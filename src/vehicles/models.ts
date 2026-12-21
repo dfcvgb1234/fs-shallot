@@ -5,8 +5,19 @@ import { Harvester, Support, Tractor, Truck } from "./categories";
  * the values that differ from the category's standard ones; add it to VEHICLE_MODELS to list it.
  */
 
+/**
+ * The low-poly combine model (`public/models/combine.glb`): body, four wheels, an unloading auger, and a
+ * header with its cross auger and reel. Its sizes are the model's at `modelScale`.
+ */
 export class CombineHarvester extends Harvester {
     readonly model = "Combine harvester";
+    override readonly asset = "models/combine.glb";
+    override readonly modelScale = 1.5;
+    /** the header is 3.36 model units wide */
+    override readonly harvestWidth = 5;
+    override readonly width = 3.7;
+    override readonly length = 11.4;
+    override readonly height = 4.5;
 }
 
 /** A smaller, older combine: narrower header, smaller tank. */

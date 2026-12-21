@@ -1,4 +1,5 @@
-import { Vehicle, type VehiclePart } from "./vehicle";
+import { axisAngle, type Quat } from "./rig";
+import { type RigNode, Vehicle, type VehiclePart } from "./vehicle";
 
 /**
  * Category base classes: one per kind of vehicle, each setting the standard values for its kind on top of
@@ -18,6 +19,8 @@ export abstract class Harvester extends Vehicle {
     override readonly color: [number, number, number] = [0.62, 0.08, 0.05];
     override readonly fuelCapacity: number = 750;
     override readonly fuelPerKm: number = 6;
+    /** combines steer with their rear wheels */
+    override readonly steering: "front" | "rear" = "rear";
 
     /** meters cut in one pass: the header's width */
     readonly harvestWidth: number = 6;
@@ -28,8 +31,43 @@ export abstract class Harvester extends Vehicle {
     /** sRGB 0–1 header color */
     readonly headerColor: [number, number, number] = [0.85, 0.72, 0.12];
 
+    /** Model nodes that move: the reel and the header's cross auger turn while cutting; the unloading auger swings out to unload. */
+    readonly reelNode: string = "Reel";
+    readonly headerAugerNode: string = "Header_Auger";
+    readonly unloadingAugerNode: string = "Unloading_Auger";
+    /** radians per second the reel and the header auger turn while cutting */
+    readonly reelSpeed: number = 3;
+    readonly headerAugerSpeed: number = 9;
+
     /** liters of grain in the tank */
     grain = 0;
+    /** set while emptying the tank: the unloading auger swings out to the left */
+    unloading = false;
+    /** 0 folded along the body, 1 swung out */
+    augerOut = 0;
+    reelAngle = 0;
+    headerAugerAngle = 0;
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        // The header spins up and down over about a second.
+        const spin = Math.min(1, Math.max(0, this.headerSpin + (this.working ? step : -step)));
+        this.headerSpin = spin;
+        this.reelAngle += this.reelSpeed * spin * step;
+        this.headerAugerAngle += this.headerAugerSpeed * spin * step;
+        const target = this.unloading ? 1 : 0;
+        this.augerOut += Math.max(-step / 3, Math.min(step / 3, target - this.augerOut));
+    }
+    private headerSpin = 0;
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        // The reel's top runs forward, sweeping the crop back onto the cutter bar.
+        if (node.name === this.reelNode) return axisAngle([1, 0, 0], this.reelAngle);
+        if (node.name === this.headerAugerNode) return axisAngle([1, 0, 0], -this.headerAugerAngle);
+        // Folded, it points back along the body; swung out, to the left (+x).
+        if (node.name === this.unloadingAugerNode) return axisAngle([0, 1, 0], (-Math.PI / 2) * this.augerOut);
+        return super.nodeMotion(node);
+    }
 
     /** The body, plus the header across the front at harvest width. */
     override parts(): VehiclePart[] {
