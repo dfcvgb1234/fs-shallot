@@ -5,13 +5,14 @@ import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Fields, polygonArea, setCrop, startDrawing, statsFor } from "../src/fields";
-import { Crops } from "../src/fields/crops";
+import { cardWidth, Crops, placeTufts, tuftSpacing } from "../src/fields/crops";
+import { WHEAT_WIND } from "../src/fields/wheat-material";
 import { advanceHarvest, Harvest, HARVEST_SPEED, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { mulberry32 } from "../src/terrain/noise";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
-import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
+import { DEFAULT_SETTINGS, heightAt, PRESETS, RESOLUTION, regenerate, Terrain } from "../src/terrain";
 
 // Draws a field through real pointer input on the rendered terrain, then checks the tint, the selection
 // and the stats. Run by path: `bun test ./tests/fields.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -246,6 +247,34 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     const allCut = fieldCells();
     console.info("cut when done", allCut.toFixed(4));
     expect(allCut).toBeGreaterThan(0.995);
+
+    // Nothing left standing at the edges: the mask is cut under both ends of every wheat card, including
+    // the cards that lean out over the field's outline.
+    const field = world.resource(Fields).list[0]!;
+    const map = world.resource(Terrain).map!;
+    const area = polygonArea(field.points);
+    const reach = cardWidth(tuftSpacing(area)) / 2 + WHEAT_WIND * 1.5;
+    const size = map.settings.size;
+    const texel = (v: number) => Math.round((v / size + 0.5) * (RESOLUTION - 1));
+    let standing = 0;
+    let ends = 0;
+    for (const tuft of placeTufts(field, map, area))
+        for (const angle of [tuft.angle, tuft.angle + Math.PI / 2])
+            for (const side of [-1, 0, 1]) {
+                const x = tuft.x + Math.cos(angle) * reach * side;
+                const z = tuft.z + Math.sin(angle) * reach * side;
+                ends++;
+                if (harvest.cut[texel(z) * RESOLUTION + texel(x)] !== 1) standing++;
+            }
+    console.info("card points left standing", standing, "of", ends);
+    expect(standing).toBe(0);
+    camera.focusX = camera.shownX = field.points[0]![0];
+    camera.focusZ = camera.shownZ = field.points[0]![1];
+    camera.distance = camera.shownDistance = 30;
+    await frame("harvest-edge");
+    camera.focusX = camera.shownX = 0;
+    camera.focusZ = camera.shownZ = 0;
+    camera.distance = camera.shownDistance = 140;
     const done = (await frame("harvest-done")).rgba;
     const [cx, cy] = fieldCenterOnScreen();
     const before = meanColor(wheat, cx, cy, 8);

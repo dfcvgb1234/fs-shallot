@@ -31,6 +31,16 @@ export interface Tuft {
     seed: number;
 }
 
+/** Width of one tuft card for a tuft spacing. */
+export function cardWidth(spacing: number): number {
+    return 0.7 * (spacing / TUFT_SPACING);
+}
+
+/** How far a field's wheat reaches past its outline: half a card plus the wind's sway. */
+export function cropReach(area: number): number {
+    return cardWidth(tuftSpacing(area)) / 2 + WHEAT_WIND * 1.5;
+}
+
 /** Spacing that keeps a field of this area under MAX_TUFTS. */
 export function tuftSpacing(area: number): number {
     return Math.max(TUFT_SPACING, Math.sqrt(area / MAX_TUFTS));
@@ -80,7 +90,7 @@ export function tuftMesh(
     const vertices = new Float32Array(tufts.length * 8 * 8);
     const uv1 = new Float32Array(tufts.length * 8 * 2);
     const indices = new Uint32Array(tufts.length * 12);
-    const width = 0.7 * (spacing / TUFT_SPACING);
+    const width = cardWidth(spacing);
     let v = 0;
     let i = 0;
     let base = 0;
