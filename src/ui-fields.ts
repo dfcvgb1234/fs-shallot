@@ -1,6 +1,5 @@
 import type { World } from "@dylanebert/shallot";
 import {
-    cancelDrawing,
     deleteField,
     draftArea,
     Fields,
@@ -11,13 +10,14 @@ import {
     renameField,
     selectField,
     setCrop,
-    startDrawing,
     statsFor,
     undoCorner,
 } from "./fields";
-import { harvestStatus, startHarvest } from "./fields/harvest";
+import { setTool } from "./build";
+import { Structures } from "./structures";
+import { type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
 
-function element<K extends keyof HTMLElementTagNameMap>(
+export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
     props: Partial<HTMLElementTagNameMap[K]> & { className?: string } = {},
     ...children: (Node | string)[]
@@ -44,7 +44,7 @@ function describe(value: number, labels: [number, string][]): string {
 export function fieldsSection(world: World): { node: HTMLElement; update(): void } {
     const state = world.resource(Fields);
     const draw = element("button", { className: "button primary" }, "Draw field");
-    draw.addEventListener("click", () => (state.mode === "drawing" ? cancelDrawing(world) : startDrawing(world)));
+    draw.addEventListener("click", () => setTool(world, "field"));
     const finish = element("button", { className: "button" }, "Finish");
     finish.addEventListener("click", () => finishField(world));
     const undo = element("button", { className: "button" }, "Undo");
@@ -136,7 +136,7 @@ function bar(parts: { value: number; color: string; label: string }[]): HTMLElem
     return node;
 }
 
-function row(label: string, value: string | Node, title = ""): HTMLElement {
+export function row(label: string, value: string | Node, title = ""): HTMLElement {
     return element(
         "div",
         { className: "stat-row", title },
@@ -197,6 +197,19 @@ function soilRows(stats: FieldStats): HTMLElement[] {
     ];
 }
 
+function harvestText(status: Exclude<HarvestStatus, { state: "none" }>): string {
+    switch (status.state) {
+        case "travelling":
+            return "Combine driving to the field…";
+        case "harvesting":
+            return `Harvesting… ${Math.floor(status.progress * 100)}%`;
+        case "returning":
+            return "Harvested · combine returning to its barn";
+        case "done":
+            return "Harvested";
+    }
+}
+
 /** The card for the selected field: name, size, terrain, soil, fertility, crops, warnings. */
 export function fieldCard(world: World): { node: HTMLElement; update(terrainVersion: number): void } {
     const state = world.resource(Fields);
@@ -210,10 +223,10 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
         update(terrainVersion) {
             if (harvestLine) {
                 const status = harvestStatus(world, harvestLine.id);
-                if (status.state === "running")
-                    harvestLine.node.textContent = `Harvesting… ${Math.floor(status.progress * 100)}%`;
+                if (status.state !== "none") harvestLine.node.textContent = harvestText(status);
             }
-            const key = `${state.selected}:${state.version}:${terrainVersion}`;
+            // Barns change whether a combine is free to harvest.
+            const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}`;
             if (key === shown) return;
             shown = key;
             const field = state.list.find((f) => f.id === state.selected);
@@ -262,14 +275,19 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 if (crop !== "wheat") return [];
                 const status = harvestStatus(world, id);
                 if (status.state === "none") {
-                    const button = element("button", { className: "button primary harvest" }, "Harvest with harvester");
+                    const problem = harvestProblem(world, id);
+                    const button = element(
+                        "button",
+                        { className: "button primary harvest", disabled: problem !== null, title: problem ?? "" },
+                        "Harvest with combine",
+                    );
                     button.addEventListener("click", () => startHarvest(world, id));
-                    return [button];
+                    if (!problem) return [button];
+                    return [button, element("div", { className: "field-hint harvest-hint" }, problem)];
                 }
                 const line = element("div", { className: "harvest-status" });
-                line.textContent =
-                    status.state === "done" ? "Harvested" : `Harvesting… ${Math.floor(status.progress * 100)}%`;
-                if (status.state === "running") harvestLine = { node: line, id };
+                line.textContent = harvestText(status);
+                if (status.state !== "done") harvestLine = { node: line, id };
                 return [line];
             };
 

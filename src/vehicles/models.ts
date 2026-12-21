@@ -46,3 +46,6 @@ export class FuelBowser extends Support {
 
 /** Every vehicle model, for menus and lookups. */
 export const VEHICLE_MODELS = [CombineHarvester, CompactCombine, UtilityTractor, GrainTruck, FuelBowser] as const;
+
+/** What a vehicle barn sells: one model per category. */
+export const SHOP = [CombineHarvester, UtilityTractor, GrainTruck, FuelBowser] as const;

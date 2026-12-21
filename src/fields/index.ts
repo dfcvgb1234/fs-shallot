@@ -225,7 +225,10 @@ export function pickAt(world: World, x: number, y: number): Vec3 | null {
     return ray ? pickTerrain(map, ray.origin, ray.direction) : null;
 }
 
-/** Handle one left click at a canvas position, as the input system does. Exported for tests. */
+/**
+ * Handle one left click at a canvas position: while drawing, place a corner or close the outline; else
+ * select the field under it. The interaction plugin sends clicks here while the field tool is active.
+ */
 export function click(world: World, x: number, y: number): void {
     const state = world.resource(Fields);
     const now = world.time.realElapsed;
@@ -292,7 +295,7 @@ function rasterize(world: World, map: Heightmap): void {
 }
 
 /** A line draped over the terrain: sampled about every meter, lifted slightly off the ground. */
-function drapedLine(world: World, map: Heightmap, a: Point2, b: Point2, color: number, width: number): void {
+export function drapedLine(world: World, map: Heightmap, a: Point2, b: Point2, color: number, width: number): void {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const steps = Math.max(1, Math.ceil(length / Math.max(1, map.settings.size / 512)));
     const lift = 0.15;
@@ -311,7 +314,7 @@ function drapedLine(world: World, map: Heightmap, a: Point2, b: Point2, color: n
     }
 }
 
-function post(world: World, map: Heightmap, p: Point2, color: number, height: number, width: number): void {
+export function post(world: World, map: Heightmap, p: Point2, color: number, height: number, width: number): void {
     const y = Math.max(heightAt(map, p[0], p[1]), 0);
     drawLine(world, [p[0], y, p[1]], [p[0], y + height, p[1]], color, { width, depthBias: -0.02 });
 }
@@ -326,10 +329,7 @@ export const FieldsPlugin: Plugin = {
                 const state = world.resource(Fields);
                 const { keys, pointer } = world.resource(Devices);
 
-                if (keys.pressed.has("KeyF")) {
-                    if (state.mode === "drawing") cancelDrawing(world);
-                    else startDrawing(world);
-                }
+                // F and clicks come through the build menu's input (src/interaction.ts).
                 if (state.mode === "drawing") {
                     if (keys.pressed.has("Escape")) cancelDrawing(world);
                     if (keys.pressed.has("Backspace")) undoCorner(world);
@@ -338,9 +338,6 @@ export const FieldsPlugin: Plugin = {
                     if (keys.pressed.has("Delete")) deleteField(world, state.selected);
                     else selectField(world, 0);
                 }
-
-                for (const event of pointer.buttonEvents)
-                    if (event.button === "left" && event.pressed) click(world, event.x, event.y);
 
                 // What is under the cursor, for the preview line and hover outline.
                 state.cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;

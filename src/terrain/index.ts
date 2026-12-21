@@ -22,11 +22,14 @@ import {
     TERRAIN_DEFAULTS,
     TerrainMaterial,
     TerrainMaterialPlugin,
+    ROAD_CELLS,
+    ROAD_FAR,
     TerrainTexture,
     terrainParameters,
 } from "./material";
 
 export * from "./generate";
+export { ROAD_CELLS, ROAD_FAR } from "./material";
 
 /** The current world: its settings, heightmap (for CPU queries) and the entities that draw it. */
 export const Terrain = {
@@ -175,6 +178,21 @@ export const TerrainPlugin: Plugin = {
         });
         world.own(harvest);
         world.resource(TerrainTexture).harvest = harvest;
+        const roads = world.gpu.device.createTexture({
+            label: "road distances",
+            size: [ROAD_CELLS + 1, ROAD_CELLS + 1],
+            format: "rg32float",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        world.own(roads);
+        world.resource(TerrainTexture).roads = roads;
+        // No roads yet: far from any road everywhere.
+        world.gpu.device.queue.writeTexture(
+            { texture: roads },
+            new Float32Array((ROAD_CELLS + 1) * (ROAD_CELLS + 1) * 2).fill(ROAD_FAR),
+            { bytesPerRow: (ROAD_CELLS + 1) * 8 },
+            [ROAD_CELLS + 1, ROAD_CELLS + 1],
+        );
         // Textures start zeroed: no fields, nothing harvested.
 
         const ground = world.create();

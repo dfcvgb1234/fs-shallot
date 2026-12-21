@@ -1,3 +1,4 @@
+import { Roads, RoadsPlugin } from "../roads";
 import {
     type MeshHandle,
     MeshInstance,
@@ -50,7 +51,13 @@ export function tuftSpacing(area: number): number {
  * Where wheat grows on a field: a jittered grid inside the outline, skipping water, beach, rock and slopes
  * too steep to farm. Deterministic for a field id and terrain.
  */
-export function placeTufts(field: Pick<Field, "id" | "points">, map: Heightmap, area: number): Tuft[] {
+export function placeTufts(
+    field: Pick<Field, "id" | "points">,
+    map: Heightmap,
+    area: number,
+    /** ground points where nothing grows, such as roads */
+    skip: (x: number, z: number) => boolean = () => false,
+): Tuft[] {
     const spacing = tuftSpacing(area);
     const random = mulberry32((field.id * 0x9e3779b1) >>> 0);
     const [minX, minZ, maxX, maxZ] = bounds(field.points);
@@ -68,6 +75,7 @@ export function placeTufts(field: Pick<Field, "id" | "points">, map: Heightmap, 
             const height = 0.85 + random() * 0.2;
             const seed = Math.floor(random() * 256);
             if (Math.abs(px) > half || Math.abs(pz) > half || !pointInPolygon(px, pz, field.points)) continue;
+            if (skip(px, pz)) continue;
             const y = heightAt(map, px, pz);
             if (y < sandTop || y > rockLine) continue;
             const dx = heightAt(map, px + probe, pz) - heightAt(map, px - probe, pz);
@@ -134,13 +142,14 @@ export const Crops = {
         material: null as MaterialHandle | null,
         fieldsVersion: -1,
         terrainVersion: -1,
+        roadsVersion: -1,
         /** tufts across all planted fields */
         tufts: 0,
     }),
 };
 
-function fieldKey(field: Field, terrainVersion: number): string {
-    return `${terrainVersion}:${field.crop}:${field.points.map((p) => p.join(",")).join(";")}`;
+function fieldKey(field: Field, terrainVersion: number, roadsVersion: number): string {
+    return `${terrainVersion}:${roadsVersion}:${field.crop}:${field.points.map((p) => p.join(",")).join(";")}`;
 }
 
 function sync(world: World): void {
@@ -149,8 +158,15 @@ function sync(world: World): void {
     const terrain = world.resource(Terrain);
     const map = terrain.map;
     if (!map) return;
-    if (crops.fieldsVersion === fields.version && crops.terrainVersion === terrain.version) return;
+    const roads = world.resource(Roads).graph;
+    if (
+        crops.fieldsVersion === fields.version &&
+        crops.terrainVersion === terrain.version &&
+        crops.roadsVersion === roads.version
+    )
+        return;
     crops.fieldsVersion = fields.version;
+    crops.roadsVersion = roads.version;
     if (crops.terrainVersion !== terrain.version && crops.material)
         world.resource(WheatMaterial).update(crops.material, { mapSize: map.settings.size });
     crops.terrainVersion = terrain.version;
@@ -159,7 +175,7 @@ function sync(world: World): void {
     const wanted = new Map(fields.list.filter((f) => f.crop).map((f) => [f.id, f]));
     for (const [id, planted] of crops.planted) {
         const field = wanted.get(id);
-        if (field && fieldKey(field, terrain.version) === planted.key) continue;
+        if (field && fieldKey(field, terrain.version, roads.version) === planted.key) continue;
         world.destroy(planted.entity);
         meshes.remove(planted.mesh);
         crops.planted.delete(id);
@@ -167,14 +183,15 @@ function sync(world: World): void {
     for (const field of wanted.values()) {
         if (crops.planted.has(field.id)) continue;
         const area = polygonArea(field.points);
-        const tufts = placeTufts(field, map, area);
+        // Nothing grows on a road (a little past its edge, so stalks don't lean over it).
+        const tufts = placeTufts(field, map, area, (x, z) => roads.surfaceDistance(x, z) < 0.3);
         if (tufts.length === 0) continue;
         const mesh = meshes.add({ name: `wheat ${field.id}`, ...tuftMesh(tufts, tuftSpacing(area)) });
         const entity = world.create();
         world.add(entity, Transform);
         world.add(entity, MeshInstance, { mesh });
         world.add(entity, MeshMaterial, crops.material!);
-        crops.planted.set(field.id, { entity, mesh, tufts: tufts.length, key: fieldKey(field, terrain.version) });
+        crops.planted.set(field.id, { entity, mesh, tufts: tufts.length, key: fieldKey(field, terrain.version, roads.version) });
     }
     crops.tufts = 0;
     for (const planted of crops.planted.values()) crops.tufts += planted.tufts;
@@ -182,7 +199,7 @@ function sync(world: World): void {
 
 export const CropsPlugin: Plugin = {
     name: "Crops",
-    dependencies: [FieldsPlugin, WheatMaterialPlugin],
+    dependencies: [FieldsPlugin, RoadsPlugin, WheatMaterialPlugin],
     initialize(world) {
         // Added before the renderer warms up, so its masked, double-sided pipelines compile with the rest.
         world.resource(Crops).material = world.resource(WheatMaterial).add(

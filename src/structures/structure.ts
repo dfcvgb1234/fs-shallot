@@ -1,0 +1,193 @@
+import { Meshes, type MeshHandle, MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
+import { boxMaterial, type Color, setMaterial } from "../boxes";
+import type { Point2 } from "../fields/geometry";
+import { heightAt, Terrain } from "../terrain";
+import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
+
+/** The kinds of structure; each has a class (see `./barn`). */
+export type StructureKind = "vehicle-barn";
+
+/**
+ * One piece of a structure's look, in its frame (x left, y up from the floor, z out of the front):
+ * a box, or a triangular prism (a gable: base along z, apex up, thickness along x), sized and turned.
+ */
+export interface StructurePart {
+    offset: Vec3;
+    size: Vec3;
+    color: Color;
+    rotation?: Quat;
+    shape?: "box" | "prism";
+}
+
+/** Ghost colors while placing. */
+const GHOST_OK: Color = [0.35, 0.85, 0.4];
+const GHOST_BAD: Color = [0.9, 0.25, 0.2];
+const GHOST_OPACITY = 0.45;
+
+/**
+ * Base class for anything built on the map. Subclasses give the footprint (`width` across, `depth` front
+ * to back) and the parts it is drawn with. A structure stands level at the mean ground height under its
+ * footprint, on a plinth that hides small slopes.
+ */
+export abstract class Structure {
+    abstract readonly kind: StructureKind;
+    /** what the build menu calls it */
+    abstract readonly label: string;
+    abstract readonly width: number;
+    abstract readonly depth: number;
+    /** biggest height difference under the footprint it can be built on, meters */
+    readonly maxSlope: number = 1.5;
+
+    id = 0;
+    name = "";
+    position: Point2 = [0, 0];
+    /** radians around the vertical; 0 has the front facing +z */
+    heading = 0;
+    /** floor height, set by `sync` */
+    floor = 0;
+    entities: number[] = [];
+    /** drawn translucent green or red, for placing */
+    ghost: { valid: boolean } | null = null;
+
+    abstract parts(): StructurePart[];
+
+    /** A point in the structure's frame, in the world. */
+    toWorld(x: number, z: number): Point2 {
+        const sin = Math.sin(this.heading);
+        const cos = Math.cos(this.heading);
+        return [this.position[0] + x * cos + z * sin, this.position[1] - x * sin + z * cos];
+    }
+
+    /** The footprint's corners in the world, counter-clockwise from the back right. */
+    footprint(): Point2[] {
+        const w = this.width / 2;
+        const d = this.depth / 2;
+        return [this.toWorld(-w, -d), this.toWorld(w, -d), this.toWorld(w, d), this.toWorld(-w, d)];
+    }
+
+    /** Whether a ground point is on the footprint, grown by `margin`. */
+    contains(x: number, z: number, margin = 0): boolean {
+        const dx = x - this.position[0];
+        const dz = z - this.position[1];
+        const sin = Math.sin(this.heading);
+        const cos = Math.cos(this.heading);
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        return Math.abs(lx) <= this.width / 2 + margin && Math.abs(lz) <= this.depth / 2 + margin;
+    }
+
+    /** Ground heights under the footprint: corners, edge middles and center. */
+    groundSamples(world: World): number[] {
+        const map = world.resource(Terrain).map;
+        if (!map) return [0];
+        const out: number[] = [];
+        for (const u of [-0.5, 0, 0.5])
+            for (const v of [-0.5, 0, 0.5]) {
+                const [x, z] = this.toWorld(u * this.width, v * this.depth);
+                out.push(heightAt(map, x, z));
+            }
+        return out;
+    }
+
+    spawn(world: World): this {
+        for (const part of this.parts()) {
+            const entity = world.create();
+            world.add(entity, Transform);
+            world.add(entity, MeshInstance, part.shape === "prism" ? { mesh: prismMesh(world) } : {});
+            world.add(entity, MeshMaterial, this.material(world, part));
+            this.entities.push(entity);
+        }
+        this.sync(world);
+        return this;
+    }
+
+    private material(world: World, part: StructurePart) {
+        if (!this.ghost) return boxMaterial(world, part.color);
+        return boxMaterial(world, this.ghost.valid ? GHOST_OK : GHOST_BAD, GHOST_OPACITY);
+    }
+
+    /** Recolor a ghost for its validity. */
+    setGhostValid(world: World, valid: boolean): void {
+        if (!this.ghost || this.ghost.valid === valid) return;
+        this.ghost.valid = valid;
+        const parts = this.parts();
+        for (let i = 0; i < this.entities.length; i++)
+            setMaterial(world, this.entities[i]!, this.material(world, parts[i]!));
+    }
+
+    /** Stand on the ground and write every part's pose. */
+    sync(world: World): void {
+        const samples = this.groundSamples(world);
+        this.floor = Math.max(0, samples.reduce((a, b) => a + b, 0) / samples.length) + 0.15;
+        const root: Pose = {
+            translation: [this.position[0], this.floor, this.position[1]],
+            rotation: axisAngle([0, 1, 0], this.heading),
+            scale: 1,
+        };
+        const transform = world.storage(Transform);
+        const parts = this.parts();
+        for (let i = 0; i < this.entities.length; i++) {
+            const part = parts[i]!;
+            const pose = compose(root, { translation: part.offset, rotation: part.rotation ?? IDENTITY, scale: 1 });
+            const entity = this.entities[i]!;
+            transform.translation.set(entity, ...pose.translation);
+            transform.rotation.set(entity, ...pose.rotation);
+            transform.scale.set(entity, ...part.size);
+        }
+    }
+
+    despawn(world: World): void {
+        for (const entity of this.entities) world.destroy(entity);
+        this.entities = [];
+    }
+}
+
+/** The shared unit gable prism: base 1 deep along z at y 0, apex at y 1, 1 thick along x, centered on x and z. */
+export const StructureMeshes = {
+    create: () => ({ prism: null as MeshHandle | null }),
+};
+
+export function prismMesh(world: World): MeshHandle {
+    const meshes = world.resource(StructureMeshes);
+    if (meshes.prism) return meshes.prism;
+    // Corners: front/back (z ±0.5) at the base, apex at y 1, each on both sides (x ±0.5).
+    const faces: { corners: Vec3[]; normal: Vec3 }[] = [];
+    const slope = 1 / Math.hypot(1, 0.5);
+    for (const side of [-0.5, 0.5]) {
+        const triangle: Vec3[] = [
+            [side, 0, -0.5],
+            [side, 0, 0.5],
+            [side, 1, 0],
+        ];
+        faces.push({ corners: side > 0 ? triangle : [triangle[0]!, triangle[2]!, triangle[1]!], normal: [Math.sign(side), 0, 0] });
+    }
+    // Sloped faces (front and back), and the base.
+    const quads: { corners: Vec3[]; normal: Vec3 }[] = [
+        { corners: [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0], [-0.5, 1, 0]], normal: [0, 0.5 * slope, slope] },
+        { corners: [[0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, 0], [0.5, 1, 0]], normal: [0, 0.5 * slope, -slope] },
+        { corners: [[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5]], normal: [0, -1, 0] },
+    ];
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    const push = (corners: Vec3[], normal: Vec3) => {
+        const base = vertices.length / 8;
+        // Wind each face counter-clockwise seen along -normal (from outside).
+        const [a, b, c] = corners as [Vec3, Vec3, Vec3];
+        const cross: Vec3 = [
+            (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+            (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+            (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+        ];
+        const flip = cross[0] * normal[0] + cross[1] * normal[1] + cross[2] * normal[2] < 0;
+        const ordered = flip ? [...corners].reverse() : corners;
+        for (const p of ordered) vertices.push(p[0], p[1], p[2], 0, normal[0], normal[1], normal[2], 0);
+        for (let k = 1; k + 1 < ordered.length; k++) indices.push(base, base + k, base + k + 1);
+    };
+    for (const face of [...faces, ...quads]) push(face.corners, face.normal);
+    meshes.prism = world.resource(Meshes).add({
+        name: "gable prism",
+        vertices: new Float32Array(vertices),
+        indices: new Uint32Array(indices),
+    });
+    return meshes.prism;
+}
