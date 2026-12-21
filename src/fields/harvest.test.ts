@@ -3,7 +3,10 @@ import { DEFAULT_SETTINGS, generateHeightmap, PRESETS, RESOLUTION } from "../ter
 import { mulberry32 } from "../terrain/noise";
 import { cardWidth, placeTufts, tuftSpacing } from "./crops";
 import { type Point2, pointInPolygon, polygonArea } from "./geometry";
-import { HARVESTER, harvestMargin, harvestOwners, harvestPath, randomEdgePoint } from "./harvest";
+import { CombineHarvester } from "../vehicles";
+import { harvestMargin, harvestOwners, harvestPath, randomEdgePoint } from "./harvest";
+
+const combine = new CombineHarvester();
 import { WHEAT_WIND } from "./wheat-material";
 
 const SHAPES: Record<string, Point2[]> = {
@@ -46,7 +49,7 @@ function covered(path: readonly Point2[], x: number, z: number): boolean {
         const hz = (bz - az) / length;
         const along = (x - ax) * hx + (z - az) * hz;
         const across = Math.abs((x - ax) * hz - (z - az) * hx);
-        if (along >= -HARVESTER.length / 2 && along <= length + HARVESTER.length / 2 && across <= HARVESTER.width / 2)
+        if (along >= -combine.reach / 2 && along <= length + combine.reach / 2 && across <= combine.harvestWidth / 2)
             return true;
     }
     return false;
@@ -57,7 +60,7 @@ for (const [name, points] of Object.entries(SHAPES)) {
         const random = mulberry32(7);
         for (let trial = 0; trial < 4; trial++) {
             const start = randomEdgePoint(points, random);
-            const path = [start, ...harvestPath(points, start)];
+            const path = [start, ...harvestPath(points, start, combine)];
             expect(path.length).toBeGreaterThan(2);
             const xs = points.map((p) => p[0]);
             const zs = points.map((p) => p[1]);
@@ -88,7 +91,7 @@ for (const [name, points] of Object.entries(SHAPES)) {
     test(`with a margin, the path also covers the band just outside a ${name} field`, () => {
         const margin = 1.5;
         const start = randomEdgePoint(points, mulberry32(11));
-        const path = [start, ...harvestPath(points, start, margin)];
+        const path = [start, ...harvestPath(points, start, combine, margin)];
         const xs = points.map((p) => p[0]);
         const zs = points.map((p) => p[1]);
         let missed = 0;
@@ -128,7 +131,7 @@ test("every wheat card, even one leaning over the edge, lies on cells its field 
 
 test("lanes run parallel to the longest edge and alternate direction", () => {
     const points = SHAPES.long!;
-    const path = harvestPath(points, [0, 0]);
+    const path = harvestPath(points, [0, 0], combine);
     // Longest edge is (0,0)→(120,10).
     const ax = 120 / Math.hypot(120, 10);
     const az = 10 / Math.hypot(120, 10);

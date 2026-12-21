@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, Transform } from "@dylanebert/shallot";
 import { pointerMove, pressButton, releaseButton } from "@dylanebert/shallot/input";
 import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
@@ -7,7 +7,8 @@ import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Fields, polygonArea, setCrop, startDrawing, statsFor } from "../src/fields";
 import { cardWidth, Crops, placeTufts, tuftSpacing } from "../src/fields/crops";
 import { WHEAT_WIND } from "../src/fields/wheat-material";
-import { advanceHarvest, Harvest, HARVEST_SPEED, harvestStatus, startHarvest } from "../src/fields/harvest";
+import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
+import { CombineHarvester, VehicleAssets, Vehicles } from "../src/vehicles";
 import { mulberry32 } from "../src/terrain/noise";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
@@ -203,8 +204,33 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
 
     expect(startHarvest(world, id, mulberry32(5))).toBe(true);
     expect(startHarvest(world, id)).toBe(false); // one harvester per field
-    const harvester = harvest.harvesters.get(id)!;
-    console.info("harvest path", harvester.path.length, "points", harvester.total.toFixed(0), "m");
+    const job = harvest.harvesters.get(id)!;
+    const harvester = job.vehicle;
+    expect(harvester).toBeInstanceOf(CombineHarvester);
+    // Drawn from its glTF model: one entity per primitive, and the model's size is the combine's.
+    const model = world.resource(VehicleAssets).models.get(harvester.asset!)!;
+    expect(model).toBeDefined();
+    expect(harvester.rig).not.toBeNull();
+    expect(harvester.entities.length).toBe(model.primitives.length);
+    const { min, max } = model.bounds;
+    const scale = harvester.modelScale;
+    console.info("combine model", model.primitives.length, "primitives", min, max);
+    expect((max[0] - min[0]) * scale).toBeCloseTo(harvester.harvestWidth, 0); // the header sets the width
+    expect((max[2] - min[2]) * scale).toBeCloseTo(harvester.length, 0);
+    expect(max[1] * scale).toBeCloseTo(harvester.height, 0);
+    expect(max[2] * scale).toBeLessThanOrEqual(harvester.reach / 2); // the cut reaches past the header
+    const entities = [...harvester.entities];
+    expect(world.resource(Vehicles).list).toContain(harvester);
+    console.info("harvest route", harvester.path.length, "waypoints", job.total.toFixed(0), "m");
+    /** Fast-forward until the harvest has come `fraction` of its route, or finished. */
+    const runUntil = (fraction: number) => {
+        for (let i = 0; i < 2000; i++) {
+            const status = harvestStatus(world, id);
+            if (status.state !== "running" || status.progress >= fraction) return i;
+            advanceHarvest(world, 1);
+        }
+        return -1;
+    };
 
     const fieldCells = () => {
         const ids = world.resource(Fields).ids!;
@@ -218,10 +244,27 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
         return cut / total;
     };
 
-    advanceHarvest(world, harvester.total / HARVEST_SPEED / 2);
+    const seconds = runUntil(0.5);
+    console.info("seconds to half way", seconds);
+    expect(seconds).toBeGreaterThan(0);
     const half = harvestStatus(world, id);
     expect(half.state).toBe("running");
     if (half.state === "running") expect(half.progress).toBeGreaterThan(0.4);
+    // The model is placed facing the way it drives: the header leads and the wheels stand on the ground.
+    const translation = world.storage(Transform).translation;
+    const at = (name: string) => {
+        const i = model.primitives.findIndex((p) => p.node === name);
+        const e = harvester.entities[i]!;
+        return [translation.x.get(e), translation.y.get(e), translation.z.get(e)] as const;
+    };
+    const ahead = (p: readonly number[]) =>
+        (p[0]! - harvester.position[0]) * Math.sin(harvester.shownHeading) +
+        (p[2]! - harvester.position[1]) * Math.cos(harvester.shownHeading);
+    console.info("header / rear wheel ahead of center", ahead(at("Header")), ahead(at("Wheel_Rear_L")));
+    expect(ahead(at("Header"))).toBeGreaterThan(1);
+    expect(ahead(at("Wheel_Rear_L"))).toBeLessThan(-2);
+    const ground = heightAt(world.resource(Terrain).map!, harvester.position[0], harvester.position[1]);
+    expect(at("Wheel_Front_L")[1] - ground).toBeCloseTo(0.735 * harvester.modelScale, 0);
     const halfCut = fieldCells();
     console.info("cut at half way", halfCut.toFixed(3));
     expect(halfCut).toBeGreaterThan(0.25);
@@ -242,7 +285,8 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     console.info("pixels changed half way", changed);
     expect(changed).toBeGreaterThan(1500);
 
-    advanceHarvest(world, harvester.total / HARVEST_SPEED);
+    const rest = runUntil(1.01);
+    console.info("seconds for the second half", rest);
     expect(harvestStatus(world, id).state).toBe("done");
     const allCut = fieldCells();
     console.info("cut when done", allCut.toFixed(4));
@@ -288,7 +332,8 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     step(3);
     expect(harvest.harvesters.size).toBe(0);
     expect(harvest.cut.some((v) => v === 1)).toBe(false);
-    expect(world.exists(harvester.entity)).toBe(false);
+    for (const entity of entities) expect(world.exists(entity)).toBe(false);
+    expect(world.resource(Vehicles).list).not.toContain(harvester);
 }, TIMEOUT.node * 3);
 
 function selectField(id: number) {

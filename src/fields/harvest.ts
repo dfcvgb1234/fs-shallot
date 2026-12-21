@@ -1,39 +1,39 @@
-import {
-    Materials,
-    MeshInstance,
-    MeshMaterial,
-    type Plugin,
-    StandardMaterial,
-    Transform,
-    type World,
-} from "@dylanebert/shallot";
-import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
-import { heightAt, type Heightmap, RESOLUTION, Terrain } from "../terrain";
+import type { Plugin, World } from "@dylanebert/shallot";
+import { type Heightmap, RESOLUTION, Terrain } from "../terrain";
 import { TerrainTexture } from "../terrain/material";
 import { type Field, Fields, FieldsPlugin } from ".";
 import { cropReach } from "./crops";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
+import {
+    addVehicle,
+    advanceVehicles,
+    CombineHarvester,
+    type Harvester,
+    removeVehicle,
+    VehiclesPlugin,
+    type Waypoint,
+} from "../vehicles";
 
-/** Harvester size in meters: the cutting width across, the length along its heading, the height. */
-export const HARVESTER = { width: 6, length: 8, height: 3.4 };
 /** Lanes overlap a little so no strip of wheat is left between passes. */
 const LANE_OVERLAP = 0.9;
-/** Driving speed, m/s. */
-export const HARVEST_SPEED = 6;
+
+/** What lane planning needs to know about a harvester. */
+export interface Cutter {
+    /** meters cut across in one pass */
+    harvestWidth: number;
+    /** meters from the back of the harvester to the front of its header */
+    reach: number;
+}
 
 /**
  * Back-and-forth lanes that cover a field, starting near `start`. Lanes run parallel to the field's longest
- * edge, spaced at most one cutting width apart. Each lane spans the field's extent across its whole strip,
- * plus half a harvester length at both ends so the harvester's footprint reaches the field's edges.
+ * edge, spaced a little under one cutting width apart. Each lane spans the field's extent across its whole
+ * strip, plus half the harvester's reach at both ends so its footprint reaches the field's edges.
  * `margin` grows the covered area past the outline on every side, for crops that lean over the edge.
  * Returns the waypoints after `start`.
  */
-export function harvestPath(
-    points: readonly Point2[],
-    start: Point2,
-    margin = 0,
-    width = HARVESTER.width * LANE_OVERLAP,
-): Point2[] {
+export function harvestPath(points: readonly Point2[], start: Point2, cutter: Cutter, margin = 0): Point2[] {
+    const width = cutter.harvestWidth * LANE_OVERLAP;
     // Lane direction a: the longest edge; b is across the lanes.
     let ax = 1;
     let az = 0;
@@ -86,7 +86,7 @@ export function harvestPath(
 
     const toWorld = (u: number, v: number): Point2 => [u * ax + v * bx, u * az + v * bz];
     const out: Point2[] = [];
-    const reach = HARVESTER.length / 2;
+    const reach = cutter.reach / 2;
     // The first lane runs away from the end nearer the start.
     let forward: boolean | null = null;
     for (const v of lanes) {
@@ -171,15 +171,10 @@ export function harvestOwners(list: readonly Field[], map: Pick<Heightmap, "sett
     return owners;
 }
 
-interface Harvester {
-    entity: number;
-    /** start then waypoints */
-    path: Point2[];
-    /** index of the waypoint being driven to */
-    target: number;
-    position: Point2;
-    heading: number;
-    travelled: number;
+/** A harvester working one field. */
+interface HarvestJob {
+    vehicle: Harvester;
+    /** meters of the whole route, for progress */
     total: number;
     done: boolean;
     /** Field.sown when the harvest began */
@@ -193,10 +188,9 @@ export const Harvest = {
         cut: new Float32Array(RESOLUTION * RESOLUTION),
         /** texel rectangle changed since the last upload: x0, y0, x1, y1 (inclusive) */
         dirty: null as [number, number, number, number] | null,
-        harvesters: new Map<number, Harvester>(),
+        harvesters: new Map<number, HarvestJob>(),
         /** planted field id per cell, including the margin past each outline; see harvestOwners */
         owners: new Int32Array(RESOLUTION * RESOLUTION),
-        material: null as MaterialHandle | null,
         idsVersion: -1,
         terrainVersion: -1,
     }),
@@ -206,62 +200,46 @@ export type HarvestStatus = { state: "none" } | { state: "running" | "done"; pro
 
 /** Whether a field is being or has been harvested, and how far along. */
 export function harvestStatus(world: World, id: number): HarvestStatus {
-    const harvester = world.resource(Harvest).harvesters.get(id);
-    if (!harvester) return { state: "none" };
-    const progress = harvester.total > 0 ? Math.min(1, harvester.travelled / harvester.total) : 1;
-    return { state: harvester.done ? "done" : "running", progress };
+    const job = world.resource(Harvest).harvesters.get(id);
+    if (!job) return { state: "none" };
+    const progress = job.total > 0 ? Math.min(1, job.vehicle.travelled / job.total) : 1;
+    return { state: job.done ? "done" : "running", progress };
 }
 
-/** Send a harvester to a planted field: it appears at a random point on the edge and covers the field. */
-export function startHarvest(world: World, id: number, random = Math.random): boolean {
+/**
+ * Send a harvester to a planted field: it appears at a random point on the edge, facing in, and drives
+ * lanes over the whole field, cutting what it drives over. `vehicle` picks the model (a CombineHarvester
+ * by default).
+ */
+export function startHarvest(
+    world: World,
+    id: number,
+    random = Math.random,
+    vehicle: Harvester = new CombineHarvester(),
+): boolean {
     const harvest = world.resource(Harvest);
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const map = world.resource(Terrain).map;
     if (!field?.crop || !map || harvest.harvesters.has(id)) return false;
     const start = randomEdgePoint(field.points, random);
     const margin = harvestMargin(field, map.settings.size / (RESOLUTION - 1));
-    const path = [start, ...harvestPath(field.points, start, margin)];
-    let total = 0;
-    for (let i = 1; i < path.length; i++)
-        total += Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]);
-
-    const entity = world.create();
-    world.add(entity, Transform, { scale: [HARVESTER.width, HARVESTER.height, HARVESTER.length] });
-    world.add(entity, MeshInstance);
-    harvest.material ??= world.resource(Materials).add(
-        StandardMaterial({ baseColor: [0.62, 0.06, 0.04, 1], perceptualRoughness: 0.5 }),
-    );
-    world.add(entity, MeshMaterial, harvest.material);
-    const next = path[1] ?? start;
-    const harvester: Harvester = {
-        entity,
-        path,
-        target: 1,
-        position: [start[0], start[1]],
-        heading: Math.atan2(next[0] - start[0], next[1] - start[1]),
-        travelled: 0,
-        total,
-        done: path.length < 2,
-        sown: field.sown,
-    };
-    harvest.harvesters.set(id, harvester);
-    place(world, harvester);
+    // Lanes alternate: drive to a lane's start, then work along it.
+    const route: Waypoint[] = harvestPath(field.points, start, vehicle, margin).map(([x, z], i) => ({
+        x,
+        z,
+        working: i % 2 === 1,
+    }));
+    vehicle.place(start);
+    vehicle.drive(route);
+    vehicle.onMove = (from, to, heading) => cutSwath(world, id, from, to, heading, vehicle);
+    addVehicle(world, vehicle);
+    harvest.harvesters.set(id, { vehicle, total: vehicle.pathLength, done: route.length === 0, sown: field.sown });
     world.resource(Fields).version++;
     return true;
 }
 
-function place(world: World, harvester: Harvester): void {
-    const map = world.resource(Terrain).map;
-    const [x, z] = harvester.position;
-    const ground = map ? Math.max(heightAt(map, x, z), 0) : 0;
-    const transform = world.storage(Transform);
-    transform.translation.set(harvester.entity, x, ground + HARVESTER.height / 2, z);
-    const half = harvester.heading / 2;
-    transform.rotation.set(harvester.entity, 0, Math.sin(half), 0, Math.cos(half));
-}
-
-/** Mark the cells of field `id` under a harvester moving from a to b as cut. */
-export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading: number): void {
+/** Mark the cells of field `id` under a harvester's footprint, moving from a to b, as cut. */
+export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading: number, cutter: Cutter): void {
     const harvest = world.resource(Harvest);
     const owners = harvest.owners;
     const map = world.resource(Terrain).map;
@@ -273,8 +251,8 @@ export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading
     const hz = Math.cos(heading);
     const cx = (a[0] + b[0]) / 2;
     const cz = (a[1] + b[1]) / 2;
-    const halfLength = HARVESTER.length / 2 + Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
-    const halfWidth = HARVESTER.width / 2;
+    const halfLength = cutter.reach / 2 + Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+    const halfWidth = cutter.harvestWidth / 2;
     const reach = Math.hypot(halfLength, halfWidth);
     const toIndex = (v: number) => (v / size + 0.5) * cells;
     const i0 = Math.max(0, Math.floor(toIndex(cx - reach)));
@@ -306,46 +284,27 @@ export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading
         : [x0, y0, x1, y1];
 }
 
-function drive(world: World, id: number, harvester: Harvester, dt: number): void {
-    let budget = HARVEST_SPEED * dt;
-    while (budget > 0 && !harvester.done) {
-        const target = harvester.path[harvester.target]!;
-        const [x, z] = harvester.position;
-        const dx = target[0] - x;
-        const dz = target[1] - z;
-        const distance = Math.hypot(dx, dz);
-        if (distance > 1e-6) harvester.heading = Math.atan2(dx, dz);
-        const move = Math.min(budget, distance);
-        const next: Point2 = distance > 1e-6 ? [x + (dx / distance) * move, z + (dz / distance) * move] : target;
-        cutSwath(world, id, harvester.position, next, harvester.heading);
-        harvester.position = next;
-        harvester.travelled += move;
-        budget -= move;
-        if (move >= distance) {
-            harvester.target++;
-            if (harvester.target >= harvester.path.length) harvester.done = true;
-        }
+/** Mark harvests whose harvester reached the end of its route as done. */
+function finish(world: World): void {
+    for (const job of world.resource(Harvest).harvesters.values()) {
+        if (job.done || job.vehicle.moving) continue;
+        job.done = true;
+        world.resource(Fields).version++;
     }
-    place(world, harvester);
 }
 
-/** Run the harvesters forward by `seconds` without rendering, in short steps (tests, fast-forward). */
+/** Run every vehicle forward by `seconds` without rendering, in short steps (tests, fast-forward). */
 export function advanceHarvest(world: World, seconds: number, step = 0.05): void {
-    const harvest = world.resource(Harvest);
-    for (let t = 0; t < seconds; t += step)
-        for (const [id, harvester] of harvest.harvesters) {
-            if (harvester.done) continue;
-            drive(world, id, harvester, Math.min(step, seconds - t));
-            if (harvester.done) world.resource(Fields).version++;
-        }
+    for (let t = 0; t < seconds; t += step) advanceVehicles(world, Math.min(step, seconds - t));
+    finish(world);
 }
 
 /** Forget a harvest: remove the harvester. Its cut cells are cleared by `validate`. */
 function remove(world: World, id: number): void {
     const harvest = world.resource(Harvest);
-    const harvester = harvest.harvesters.get(id);
-    if (!harvester) return;
-    world.destroy(harvester.entity);
+    const job = harvest.harvesters.get(id);
+    if (!job) return;
+    removeVehicle(world, job.vehicle);
     harvest.harvesters.delete(id);
 }
 
@@ -355,9 +314,9 @@ function validate(world: World): void {
     const fields = world.resource(Fields);
     const map = world.resource(Terrain).map;
     if (map) harvest.owners = harvestOwners(fields.list, map);
-    for (const [id, harvester] of harvest.harvesters) {
+    for (const [id, job] of harvest.harvesters) {
         const field = fields.list.find((f) => f.id === id);
-        if (!field?.crop || field.sown !== harvester.sown) remove(world, id);
+        if (!field?.crop || field.sown !== job.sown) remove(world, id);
     }
     let changed = false;
     for (let k = 0; k < harvest.cut.length; k++) {
@@ -387,7 +346,7 @@ function upload(world: World): void {
 
 export const HarvestPlugin: Plugin = {
     name: "Harvest",
-    dependencies: [FieldsPlugin],
+    dependencies: [FieldsPlugin, VehiclesPlugin],
     systems: [
         {
             name: "Harvest/Update",
@@ -406,12 +365,8 @@ export const HarvestPlugin: Plugin = {
                     harvest.idsVersion = fields.idsVersion;
                     validate(world);
                 }
-                const dt = Math.min(world.time.deltaTime, 0.1);
-                for (const [id, harvester] of harvest.harvesters) {
-                    if (harvester.done) continue;
-                    drive(world, id, harvester, dt);
-                    if (harvester.done) fields.version++;
-                }
+                // VehiclesPlugin drives the harvesters; their onMove cuts the mask.
+                finish(world);
                 upload(world);
             },
         },

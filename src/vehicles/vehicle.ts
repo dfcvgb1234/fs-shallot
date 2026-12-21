@@ -1,0 +1,435 @@
+import {
+    Materials,
+    MeshInstance,
+    MeshMaterial,
+    StandardMaterial,
+    Transform,
+    type World,
+} from "@dylanebert/shallot";
+import type { Gltf } from "@dylanebert/shallot/gltf";
+import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
+import type { Point2 } from "../fields/geometry";
+import { heightAt, Terrain } from "../terrain";
+import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
+
+/** The kinds of vehicle; each has a category base class in `./categories`. */
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "support";
+
+/** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
+export interface Waypoint {
+    x: number;
+    z: number;
+    working?: boolean;
+}
+
+/**
+ * One box of a vehicle's look, in the vehicle's frame: x to its left, y up from the ground, z forward
+ * (the frame glTF models use too).
+ * `offset` is the box's center; `size` its full width, height and length.
+ */
+export interface VehiclePart {
+    offset: [number, number, number];
+    size: [number, number, number];
+    /** sRGB 0–1 */
+    color: [number, number, number];
+}
+
+/** Creeping speed near a stop, so a vehicle always reaches the end of its path. */
+const CREEP = 0.4;
+/** Seconds per movement sub-step, so braking and corners stay smooth at low frame rates. */
+const SUB_STEP = 1 / 60;
+/** Steered wheels' largest angle, radians. */
+const MAX_STEER = 0.6;
+
+/**
+ * Base class for every vehicle. Subclasses set the standard values below as class fields (category base
+ * classes in `./categories` set the defaults for their kind; concrete models in `./models` override what
+ * differs). The base class drives along a path of waypoints: it accelerates up to its top speed (or its
+ * working speed on working segments), brakes ahead of corners and the end of the path, and reports each
+ * stretch it moves over to `onMove`, which jobs such as harvesting use to act on the ground.
+ *
+ * Movement (`advance`) is plain state, so it can run and be tested without a world; `spawn`, `sync` and
+ * `despawn` connect it to entities.
+ */
+export abstract class Vehicle {
+    abstract readonly category: VehicleCategory;
+    /** display name of the model */
+    abstract readonly model: string;
+
+    // Driving.
+    /** m/s on the road */
+    readonly topSpeed: number = 8;
+    /** m/s while doing field work */
+    readonly workingSpeed: number = 3;
+    /** m/s² speeding up */
+    readonly acceleration: number = 1.5;
+    /** m/s² slowing down */
+    readonly braking: number = 3;
+    /** m/s through a sharp corner */
+    readonly turnSpeed: number = 2;
+
+    // Body, in meters.
+    readonly width: number = 2.5;
+    readonly length: number = 5;
+    readonly height: number = 2.5;
+    /** sRGB 0–1 body color */
+    readonly color: [number, number, number] = [0.5, 0.5, 0.5];
+
+    /** which axle steers */
+    readonly steering: "front" | "rear" = "front";
+
+    // Look.
+    /**
+     * glTF/GLB model, as a path under `public/` (e.g. "models/combine.glb"), or null to draw `parts()` as
+     * boxes. The model's frame is the vehicle's: x left, y up from the ground, z forward. Nodes named
+     * `Wheel…` roll and steer (see `nodeMotion`); categories animate their own parts.
+     */
+    readonly asset: string | null = null;
+    /** meters per model unit */
+    readonly modelScale: number = 1;
+
+    // Running costs.
+    /** liters */
+    readonly fuelCapacity: number = 300;
+    /** liters per km */
+    readonly fuelPerKm: number = 1;
+
+    // State.
+    entities: number[] = [];
+    position: Point2 = [0, 0];
+    /** radians around the vertical; 0 faces +z */
+    heading = 0;
+    /** m/s */
+    speed = 0;
+    /** liters left */
+    fuel = 0;
+    path: Waypoint[] = [];
+    /** index of the waypoint being driven to */
+    target = 0;
+    /** meters driven along the current path */
+    travelled = 0;
+    /** meters driven in total, which turns the wheels */
+    odometer = 0;
+    /** heading the body is drawn at, easing toward `heading` through corners */
+    shownHeading = 0;
+    /** steered wheels' angle, radians; positive turns left */
+    steer = 0;
+    /** the loaded model's node tree, when the vehicle is drawn from its asset */
+    rig: Rig | null = null;
+    /** called for each stretch the vehicle moves over */
+    onMove: ((from: Point2, to: Point2, heading: number) => void) | null = null;
+
+    /** Whether the vehicle has a path and has not reached its end. */
+    get moving(): boolean {
+        return this.target < this.path.length;
+    }
+
+    /** Length of the remaining path plus what has been driven: the whole job, in meters. */
+    get pathLength(): number {
+        let total = 0;
+        let [x, z] = this.pathStart;
+        for (const point of this.path) {
+            total += Math.hypot(point.x - x, point.z - z);
+            x = point.x;
+            z = point.z;
+        }
+        return total;
+    }
+
+    private pathStart: Point2 = [0, 0];
+
+    /** The boxes the vehicle is drawn with. Default: one body box; subclasses add attachments. */
+    parts(): VehiclePart[] {
+        return [{ offset: [0, this.height / 2, 0], size: [this.width, this.height, this.length], color: this.color }];
+    }
+
+    /** Put the vehicle at a point, facing `heading`, stopped and with a full tank. */
+    place(at: Point2, heading = 0): this {
+        this.position = [at[0], at[1]];
+        this.heading = this.shownHeading = heading;
+        this.steer = 0;
+        this.speed = 0;
+        this.fuel = this.fuelCapacity;
+        return this;
+    }
+
+    /** Start driving along waypoints from the current position. */
+    drive(path: readonly Waypoint[]): void {
+        this.path = path.map((p) => ({ ...p }));
+        this.pathStart = [this.position[0], this.position[1]];
+        this.target = 0;
+        this.travelled = 0;
+        const first = this.path[0];
+        if (first && this.speed === 0)
+            this.heading = this.shownHeading = Math.atan2(first.x - this.position[0], first.z - this.position[1]);
+    }
+
+    /** Cruise speed on the segment ending at waypoint i. */
+    private cruise(i: number): number {
+        return this.path[i]?.working ? this.workingSpeed : this.topSpeed;
+    }
+
+    /**
+     * Speed allowed now: the segment's cruise speed, and no faster than lets the vehicle brake in time for
+     * each corner ahead (sharp corners to turn speed, a slower segment to its speed) and to stop at the end.
+     */
+    private speedLimit(): number {
+        const horizon = (this.topSpeed * this.topSpeed) / (2 * this.braking);
+        let limit = this.cruise(this.target);
+        let [px, pz] = this.position;
+        let distance = 0;
+        for (let j = this.target; j < this.path.length; j++) {
+            const point = this.path[j]!;
+            distance += Math.hypot(point.x - px, point.z - pz);
+            if (distance > horizon) break;
+            const next = this.path[j + 1];
+            let cornerSpeed = 0;
+            if (next) {
+                const inX = point.x - px;
+                const inZ = point.z - pz;
+                const outX = next.x - point.x;
+                const outZ = next.z - point.z;
+                const turn = Math.abs(Math.atan2(inX * outZ - inZ * outX, inX * outX + inZ * outZ));
+                const through = Math.min(this.cruise(j), this.cruise(j + 1));
+                // Gentle bends keep speed; from about 70° on, the vehicle slows to its turn speed.
+                const sharp = Math.min(1, Math.max(0, (turn - 0.2) / 1));
+                cornerSpeed = Math.min(through, through + (this.turnSpeed - through) * sharp);
+            }
+            // Measured from where this step will end, so braking starts in time.
+            const room = Math.max(0, distance - this.speed * SUB_STEP);
+            limit = Math.min(limit, Math.sqrt(cornerSpeed * cornerSpeed + 2 * this.braking * room));
+            px = point.x;
+            pz = point.z;
+        }
+        return limit;
+    }
+
+    /**
+     * Move along the path for `dt` seconds. Returns the meters moved. Calls `onMove` for each stretch, and
+     * uses fuel by distance; an empty tank stops the vehicle.
+     */
+    advance(dt: number): number {
+        let moved = 0;
+        for (let left = dt; left > 1e-9; left -= SUB_STEP) {
+            const step = Math.min(SUB_STEP, left);
+            this.tick(step);
+            if (!this.moving || this.fuel <= 0) continue;
+            const desired = Math.max(this.speedLimit(), CREEP);
+            this.speed =
+                this.speed < desired
+                    ? Math.min(desired, this.speed + this.acceleration * step)
+                    : Math.max(desired, this.speed - this.braking * step);
+            let budget = Math.max(this.speed, CREEP) * step;
+            while (budget > 1e-9 && this.moving) {
+                const point = this.path[this.target]!;
+                const dx = point.x - this.position[0];
+                const dz = point.z - this.position[1];
+                const distance = Math.hypot(dx, dz);
+                if (distance > 1e-6) this.heading = Math.atan2(dx, dz);
+                const move = Math.min(budget, distance);
+                const to: Point2 =
+                    move < distance
+                        ? [this.position[0] + (dx / distance) * move, this.position[1] + (dz / distance) * move]
+                        : [point.x, point.z];
+                this.onMove?.(this.position, to, this.heading);
+                this.position = to;
+                budget -= move;
+                moved += move;
+                if (move >= distance) this.target++;
+            }
+        }
+        if (!this.moving) this.speed = 0;
+        this.travelled += moved;
+        this.odometer += moved;
+        this.fuel = Math.max(0, this.fuel - (moved / 1000) * this.fuelPerKm);
+        return moved;
+    }
+
+    /**
+     * Called once per movement sub-step, moving or not, for moving parts and other per-vehicle animation.
+     * Subclasses that override it call `super.tick(step)`.
+     */
+    protected tick(step: number): void {
+        const delta = angleDelta(this.shownHeading, this.heading);
+        // The drawn body turns smoothly into the path's corners; the steered wheels lead the turn.
+        this.shownHeading += delta * (1 - Math.exp(-step * 3));
+        const steer = Math.max(-MAX_STEER, Math.min(MAX_STEER, delta * 1.5));
+        this.steer += (steer - this.steer) * (1 - Math.exp(-step * 6));
+    }
+
+    /** Whether the vehicle is driving a working segment now. */
+    get working(): boolean {
+        return this.moving && !!this.path[this.target]?.working;
+    }
+
+    /**
+     * Extra rotation for one node of the glTF model, applied in the node's own frame on top of its rest
+     * rotation, or null to leave it at rest. By default, nodes named `Wheel…` roll with the distance driven,
+     * and those on the steered axle (`Front` or `Rear` in the name, per `steering`) also steer.
+     */
+    protected nodeMotion(node: RigNode): Quat | null {
+        if (!/^wheel/i.test(node.name)) return null;
+        const spin = axisAngle([1, 0, 0], this.odometer / Math.max(node.radius, 0.05));
+        const steered = this.steering === "rear" ? /rear/i : /front/i;
+        if (!steered.test(node.name)) return spin;
+        // A rear-steered vehicle turns its rear wheels away from the turn.
+        const angle = this.steering === "rear" ? -this.steer : this.steer;
+        return multiply(axisAngle([0, 1, 0], angle), spin);
+    }
+
+    /** Create the vehicle's entities: the glTF model's parts if its asset is loaded, else one box per part. */
+    spawn(world: World): this {
+        const gltf = this.asset ? world.resource(VehicleAssets).models.get(this.asset) : undefined;
+        if (gltf) {
+            this.rig = buildRig(gltf);
+            for (const primitive of gltf.primitives) {
+                const entity = world.create();
+                world.add(entity, Transform);
+                world.add(entity, MeshInstance, { mesh: primitive.mesh });
+                world.add(entity, MeshMaterial, primitive.material);
+                this.entities.push(entity);
+            }
+        } else {
+            this.rig = null;
+            const cache = world.resource(VehicleMaterials);
+            for (const part of this.parts()) {
+                const key = part.color.join(",");
+                let material = cache.get(key);
+                if (!material) {
+                    material = world.resource(Materials).add(
+                        StandardMaterial({ baseColor: [...part.color, 1], perceptualRoughness: 0.55 }),
+                    );
+                    cache.set(key, material);
+                }
+                const entity = world.create();
+                world.add(entity, Transform, { scale: part.size });
+                world.add(entity, MeshInstance);
+                world.add(entity, MeshMaterial, material);
+                this.entities.push(entity);
+            }
+        }
+        this.sync(world);
+        return this;
+    }
+
+    /**
+     * Where the vehicle's frame sits now: on the terrain (or the water surface) under its middle, turned to
+     * its drawn heading, and pitched and rolled to the ground under its corners.
+     */
+    groundPose(world: World): Pose {
+        const map = world.resource(Terrain).map;
+        const [x, z] = this.position;
+        const sin = Math.sin(this.shownHeading);
+        const cos = Math.cos(this.shownHeading);
+        const ground = (ox: number, oz: number) =>
+            map ? Math.max(heightAt(map, x + ox * cos + oz * sin, z - ox * sin + oz * cos), 0) : 0;
+        const halfLength = this.length * 0.35;
+        const halfWidth = this.width * 0.45;
+        const front = ground(0, halfLength);
+        const rear = ground(0, -halfLength);
+        const left = ground(halfWidth, 0);
+        const right = ground(-halfWidth, 0);
+        const pitch = -Math.atan2(front - rear, 2 * halfLength);
+        const roll = Math.atan2(left - right, 2 * halfWidth);
+        const rotation = multiply(
+            axisAngle([0, 1, 0], this.shownHeading),
+            multiply(axisAngle([1, 0, 0], pitch), axisAngle([0, 0, 1], roll)),
+        );
+        return { translation: [x, (front + rear + left + right) / 4, z], rotation, scale: 1 };
+    }
+
+    /** Write the vehicle's pose, and its parts' poses, to its entities. */
+    sync(world: World): void {
+        const root = this.groundPose(world);
+        const transform = world.storage(Transform);
+        const write = (entity: number, pose: Pose, scale: Vec3) => {
+            transform.translation.set(entity, ...pose.translation);
+            transform.rotation.set(entity, ...pose.rotation);
+            transform.scale.set(entity, ...scale);
+        };
+        if (this.rig) {
+            const model: Pose = { ...root, scale: this.modelScale };
+            const globals: Pose[] = [];
+            for (const node of this.rig.nodes) {
+                const motion = this.nodeMotion(node);
+                const local: Pose = {
+                    translation: node.translation,
+                    rotation: motion ? multiply(node.rotation, motion) : node.rotation,
+                    scale: node.scale,
+                };
+                globals.push(compose(node.parent < 0 ? model : globals[node.parent]!, local));
+            }
+            for (let i = 0; i < this.entities.length; i++) {
+                const pose = globals[this.rig.primitiveNodes[i]!]!;
+                write(this.entities[i]!, pose, [pose.scale, pose.scale, pose.scale]);
+            }
+            return;
+        }
+        const parts = this.parts();
+        for (let i = 0; i < this.entities.length; i++) {
+            const part = parts[i]!;
+            write(this.entities[i]!, compose(root, { translation: part.offset, rotation: IDENTITY, scale: 1 }), part.size);
+        }
+    }
+
+    /** Remove the vehicle's entities. */
+    despawn(world: World): void {
+        for (const entity of this.entities) world.destroy(entity);
+        this.entities = [];
+        this.rig = null;
+    }
+}
+
+/** One node of a vehicle's glTF model, at rest, in the model's own units. */
+export interface RigNode {
+    name: string;
+    /** index of the parent in the rig's nodes, or −1 */
+    parent: number;
+    translation: Vec3;
+    rotation: Quat;
+    scale: number;
+    /** height of the node's origin above the model's ground at rest: a wheel's radius */
+    radius: number;
+}
+
+export interface Rig {
+    nodes: RigNode[];
+    /** the rig node each glTF primitive (and so each entity) hangs from */
+    primitiveNodes: number[];
+}
+
+/** The posable node tree of a loaded model. Node scales are taken as uniform. */
+export function buildRig(gltf: Pick<Gltf, "nodes" | "primitives">): Rig {
+    const globals: Pose[] = [];
+    const nodes = gltf.nodes.map((node, i): RigNode => {
+        const local: Pose = {
+            translation: [...node.translation],
+            rotation: [...node.rotation],
+            scale: node.scale[0],
+        };
+        const global = node.parent < 0 ? local : compose(globals[node.parent]!, local);
+        globals[i] = global;
+        return { name: node.name, parent: node.parent, ...local, radius: global.translation[1] };
+    });
+    return { nodes, primitiveNodes: gltf.primitives.map((p) => p.nodeIndex) };
+}
+
+/**
+ * Loaded vehicle models by asset path, and where asset paths are resolved from: the page's base URL in
+ * the browser, `public/` when run outside one (tests).
+ */
+export const VehicleAssets = {
+    create: () => ({
+        base:
+            typeof document !== "undefined"
+                ? document.baseURI
+                : new URL(PUBLIC_DIR, import.meta.url).href,
+        models: new Map<string, Gltf>(),
+    }),
+};
+const PUBLIC_DIR = "../../public/";
+
+/** One material per vehicle color, shared by every vehicle. */
+export const VehicleMaterials = {
+    create: () => new Map<string, MaterialHandle>(),
+};
