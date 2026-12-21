@@ -15,6 +15,7 @@ import {
     statsFor,
     undoCorner,
 } from "./fields";
+import { harvestStatus, startHarvest } from "./fields/harvest";
 
 function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -202,9 +203,16 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
     const node = element("div", { className: "field-card" });
     node.hidden = true;
     let shown = "";
+    /** live harvest readout, updated every frame without rebuilding the card */
+    let harvestLine: { node: HTMLElement; id: number } | null = null;
     return {
         node,
         update(terrainVersion) {
+            if (harvestLine) {
+                const status = harvestStatus(world, harvestLine.id);
+                if (status.state === "running")
+                    harvestLine.node.textContent = `Harvesting… ${Math.floor(status.progress * 100)}%`;
+            }
             const key = `${state.selected}:${state.version}:${terrainVersion}`;
             if (key === shown) return;
             shown = key;
@@ -249,10 +257,27 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 ),
             );
 
+            const harvestRows = (id: number, crop: string | null): HTMLElement[] => {
+                harvestLine = null;
+                if (crop !== "wheat") return [];
+                const status = harvestStatus(world, id);
+                if (status.state === "none") {
+                    const button = element("button", { className: "button primary harvest" }, "Harvest with harvester");
+                    button.addEventListener("click", () => startHarvest(world, id));
+                    return [button];
+                }
+                const line = element("div", { className: "harvest-status" });
+                line.textContent =
+                    status.state === "done" ? "Harvested" : `Harvesting… ${Math.floor(status.progress * 100)}%`;
+                if (status.state === "running") harvestLine = { node: line, id };
+                return [line];
+            };
+
             node.replaceChildren(
                 element("div", { className: "card-head" }, name, remove, close),
                 element("div", { className: "card-section" }, "Crop"),
                 cropRow,
+                ...harvestRows(field.id, field.crop),
                 element("div", { className: "card-section" }, "Size"),
                 row("Area", formatArea(stats.area), `${Math.round(stats.area).toLocaleString()} m² on the map`),
                 row("Surface area", formatArea(stats.surfaceArea), "Following the ground's slope"),

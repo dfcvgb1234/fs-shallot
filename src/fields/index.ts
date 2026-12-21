@@ -22,6 +22,8 @@ export interface Field {
     color: number;
     /** what grows on the field, or null for bare tilled soil */
     crop: Crop | null;
+    /** bumped each time the crop changes, so a new sowing discards the old harvest */
+    sown: number;
 }
 
 export type Crop = "wheat";
@@ -59,6 +61,9 @@ export const Fields = {
         rasterDirty: true,
         noise: null as Perlin | null,
         noiseSeed: -1,
+        /** the last field-id grid sent to the shader (negative ids have a crop), and its revision */
+        ids: null as Float32Array | null,
+        idsVersion: 0,
         /** selectedField value last sent to the shader */
         shaderSelected: -1,
     }),
@@ -132,6 +137,7 @@ export function finishField(world: World): Field | null {
             points: points.map((p) => [p[0], p[1]] as Point2),
             color: COLORS[(id - 1) % COLORS.length]!,
             crop: null,
+            sown: 0,
         };
         state.list.push(field);
         state.mode = "idle";
@@ -165,6 +171,7 @@ export function setCrop(world: World, id: number, crop: Crop | null): void {
     const field = state.list.find((f) => f.id === id);
     if (!field || field.crop === crop) return;
     field.crop = crop;
+    field.sown++;
     state.rasterDirty = true;
     changed(state);
 }
@@ -271,6 +278,8 @@ export function fieldIdGrid(list: readonly Field[], map: Heightmap): Float32Arra
 function rasterize(world: World, map: Heightmap): void {
     const state = world.resource(Fields);
     const ids = fieldIdGrid(state.list, map);
+    state.ids = ids;
+    state.idsVersion++;
     const texture = world.resource(TerrainTexture).fieldIds;
     if (texture)
         world.gpu.device.queue.writeTexture(

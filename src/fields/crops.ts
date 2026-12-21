@@ -141,6 +141,8 @@ function sync(world: World): void {
     if (!map) return;
     if (crops.fieldsVersion === fields.version && crops.terrainVersion === terrain.version) return;
     crops.fieldsVersion = fields.version;
+    if (crops.terrainVersion !== terrain.version && crops.material)
+        world.resource(WheatMaterial).update(crops.material, { mapSize: map.settings.size });
     crops.terrainVersion = terrain.version;
 
     const meshes = world.resource(Meshes);
@@ -174,9 +176,20 @@ export const CropsPlugin: Plugin = {
     initialize(world) {
         // Added before the renderer warms up, so its masked, double-sided pipelines compile with the rest.
         world.resource(Crops).material = world.resource(WheatMaterial).add(
-            { time: 0, wind: WHEAT_WIND },
+            { time: 0, wind: WHEAT_WIND, mapSize: 256 },
             { alphaMode: AlphaMode.Mask(0.5), cullMode: "none" },
         );
+        // One tuft far below the map, so the pipeline for wheat meshes (with their uv1 stream) is
+        // prepared at startup rather than with a hitch when the first field is planted.
+        const warm = world.create();
+        world.add(warm, Transform, { translation: [0, -1000, 0] });
+        world.add(warm, MeshInstance, {
+            mesh: world.resource(Meshes).add({
+                name: "wheat warm-up",
+                ...tuftMesh([{ x: 0, y: 0, z: 0, angle: 0, height: 0.01, seed: 0 }], TUFT_SPACING),
+            }),
+        });
+        world.add(warm, MeshMaterial, world.resource(Crops).material!);
     },
     systems: [
         { name: "Crops/Sync", update: sync },

@@ -16,6 +16,8 @@ export const TerrainTexture = {
         heights: null as GPUTexture | null,
         /** field id per heightmap sample (0 = no field); written by the Fields plugin */
         fieldIds: null as GPUTexture | null,
+        /** 1 where a crop has been harvested; written by the Harvest plugin */
+        harvest: null as GPUTexture | null,
     }),
 };
 
@@ -34,6 +36,7 @@ const layout = materialLayout(
     {
         heights: { type: "texture", filterable: false },
         fieldIds: { type: "texture", filterable: false },
+        harvest: { type: "texture", filterable: false },
     },
 );
 
@@ -106,6 +109,7 @@ export const TerrainMaterial = materialType({
     bindings: (world: World) => ({
         heights: world.resource(TerrainTexture).heights!,
         fieldIds: world.resource(TerrainTexture).fieldIds!,
+        harvest: world.resource(TerrainTexture).harvest!,
     }),
     vertex: (input) => {
         "use gpu";
@@ -168,7 +172,9 @@ export const TerrainMaterial = materialType({
         // The id texture holds the field id, negated when the field has a crop.
         const mapSize = p.cellSize * CELLS;
         const texel = d.vec2i(std.round(xz.div(mapSize).add(d.vec2f(0.5)).mul(CELLS)));
-        const rawId = std.textureLoad(layout.$.fieldIds, std.clamp(texel, d.vec2i(0), d.vec2i(CELLS)), 0).r;
+        const fieldTexel = std.clamp(texel, d.vec2i(0), d.vec2i(CELLS));
+        const rawId = std.textureLoad(layout.$.fieldIds, fieldTexel, 0).r;
+        const harvested = std.textureLoad(layout.$.harvest, fieldTexel, 0).r;
         const fieldId = std.abs(rawId);
         const inField = std.step(0.5, fieldId);
         const cropped = inField * (1 - std.step(-0.5, rawId));
@@ -185,6 +191,10 @@ export const TerrainMaterial = materialType({
         // Under a crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
         const straw = std.mix(d.vec3f(0.060, 0.042, 0.014), d.vec3f(0.120, 0.085, 0.030), ridge * clods);
         soil = std.mix(soil, straw, cropped);
+        // Harvested ground: pale cut stubble with scattered chaff.
+        const chaff = detail(xz.mul(6.3));
+        const stubble = std.mix(d.vec3f(0.15, 0.12, 0.065), d.vec3f(0.30, 0.25, 0.13), chaff * (0.6 + ridge * 0.4));
+        soil = std.mix(soil, stubble, cropped * harvested);
         color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
         color = std.mix(color, color.mul(d.vec3f(1.6, 1.35, 0.7)), selected * 0.35);
 

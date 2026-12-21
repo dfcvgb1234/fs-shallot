@@ -167,7 +167,15 @@ export const TerrainPlugin: Plugin = {
         });
         world.own(fieldIds);
         world.resource(TerrainTexture).fieldIds = fieldIds;
-        // Textures start zeroed: no fields.
+        const harvest = world.gpu.device.createTexture({
+            label: "harvest mask",
+            size: [RESOLUTION, RESOLUTION],
+            format: "r32float",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        world.own(harvest);
+        world.resource(TerrainTexture).harvest = harvest;
+        // Textures start zeroed: no fields, nothing harvested.
 
         const ground = world.create();
         world.add(ground, Transform);

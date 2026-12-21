@@ -82,8 +82,8 @@ test("the tuft mesh has two cards per tuft, height in v and the seed in uv1", ()
 test("planted fields are negative in the id grid the terrain shader reads", () => {
     const grid = fieldIdGrid(
         [
-            { id: 4, name: "", points: square(-40, 0, 10), color: 0, crop: null },
-            { id: 5, name: "", points: square(40, 0, 10), color: 0, crop: "wheat" },
+            { id: 4, name: "", points: square(-40, 0, 10), color: 0, crop: null, sown: 0 },
+            { id: 5, name: "", points: square(40, 0, 10), color: 0, crop: "wheat", sown: 1 },
         ],
         map,
     );

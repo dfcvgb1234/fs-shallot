@@ -6,6 +6,8 @@ import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Fields, polygonArea, setCrop, startDrawing, statsFor } from "../src/fields";
 import { Crops } from "../src/fields/crops";
+import { advanceHarvest, Harvest, HARVEST_SPEED, harvestStatus, startHarvest } from "../src/fields/harvest";
+import { mulberry32 } from "../src/terrain/noise";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
@@ -187,6 +189,77 @@ test("planting wheat grows a golden crop, and clearing it returns the soil", asy
     expect(crops.planted.size).toBe(0);
     const back = meanColor(cleared, cx, cy, 8);
     expect(Math.abs(back[0]! - soil[0]!) + Math.abs(back[1]! - soil[1]!)).toBeLessThan(12);
+}, TIMEOUT.node * 3);
+
+test("a harvester covers the field and cuts the wheat it drives over", async () => {
+    const { world } = app;
+    const id = world.resource(Fields).list[0]!.id;
+    setCrop(world, id, "wheat");
+    const camera = world.resource(RtsCamera);
+    camera.distance = camera.shownDistance = 140;
+    const wheat = (await frame("harvest-before")).rgba.slice();
+    const harvest = world.resource(Harvest);
+
+    expect(startHarvest(world, id, mulberry32(5))).toBe(true);
+    expect(startHarvest(world, id)).toBe(false); // one harvester per field
+    const harvester = harvest.harvesters.get(id)!;
+    console.info("harvest path", harvester.path.length, "points", harvester.total.toFixed(0), "m");
+
+    const fieldCells = () => {
+        const ids = world.resource(Fields).ids!;
+        let total = 0;
+        let cut = 0;
+        for (let k = 0; k < ids.length; k++)
+            if (ids[k] === -id) {
+                total++;
+                if (harvest.cut[k] === 1) cut++;
+            }
+        return cut / total;
+    };
+
+    advanceHarvest(world, harvester.total / HARVEST_SPEED / 2);
+    const half = harvestStatus(world, id);
+    expect(half.state).toBe("running");
+    if (half.state === "running") expect(half.progress).toBeGreaterThan(0.4);
+    const halfCut = fieldCells();
+    console.info("cut at half way", halfCut.toFixed(3));
+    expect(halfCut).toBeGreaterThan(0.25);
+    expect(halfCut).toBeLessThan(0.75);
+    const midway = (await frame("harvest-half")).rgba.slice();
+    camera.focusX = camera.shownX = harvester.position[0];
+    camera.focusZ = camera.shownZ = harvester.position[1];
+    camera.distance = camera.shownDistance = 45;
+    await frame("harvest-half-close");
+    camera.focusX = camera.shownX = 0;
+    camera.focusZ = camera.shownZ = 0;
+    camera.distance = camera.shownDistance = 140;
+
+    // Part of the field changed from gold wheat to stubble.
+    let changed = 0;
+    for (let i = 0; i < wheat.length; i += 4)
+        if (Math.abs(wheat[i]! - midway[i]!) + Math.abs(wheat[i + 1]! - midway[i + 1]!) > 30) changed++;
+    console.info("pixels changed half way", changed);
+    expect(changed).toBeGreaterThan(1500);
+
+    advanceHarvest(world, harvester.total / HARVEST_SPEED);
+    expect(harvestStatus(world, id).state).toBe("done");
+    const allCut = fieldCells();
+    console.info("cut when done", allCut.toFixed(4));
+    expect(allCut).toBeGreaterThan(0.995);
+    const done = (await frame("harvest-done")).rgba;
+    const [cx, cy] = fieldCenterOnScreen();
+    const before = meanColor(wheat, cx, cy, 8);
+    const after = meanColor(done, cx, cy, 8);
+    console.info("center wheat / stubble", before.map(Math.round), after.map(Math.round));
+    // Stubble is paler and much less saturated than ripe wheat.
+    expect(after[0]! - after[2]!).toBeLessThan(before[0]! - before[2]! - 30);
+
+    // Turning the crop off removes the harvester and the cut; replanting starts uncut.
+    setCrop(world, id, null);
+    step(3);
+    expect(harvest.harvesters.size).toBe(0);
+    expect(harvest.cut.some((v) => v === 1)).toBe(false);
+    expect(world.exists(harvester.entity)).toBe(false);
 }, TIMEOUT.node * 3);
 
 function selectField(id: number) {

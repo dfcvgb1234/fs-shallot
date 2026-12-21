@@ -2,9 +2,9 @@
 
 A small RTS-style terrain demo built on the [Shallot](https://github.com/dylanebert/shallot) WebGPU engine.
 
-| Farmland preset | Highlands preset | A selected field | Wheat |
-| --- | --- | --- | --- |
-| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![field](docs/fields.png) | ![wheat](docs/wheat.png) |
+| Farmland preset | Highlands preset | A selected field | Wheat | Harvesting |
+| --- | --- | --- | --- | --- |
+| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![field](docs/fields.png) | ![wheat](docs/wheat.png) | ![harvest](docs/harvest.png) |
 
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
@@ -24,6 +24,7 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
   - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
   - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated.
   - **Crops**: switch **Wheat** on in the field card to grow ripe golden wheat, swaying in the wind. It grows on the dry, gentle ground inside the field and skips water, beaches, rock and steep banks. The card says whether wheat suits the field's soil.
+  - **Harvesting**: with wheat planted, **Harvest with harvester** sends a harvester (a red box for now) to a random point on the field's edge. It drives back and forth in lanes parallel to the field's longest edge, and the wheat it drives over is cut, leaving pale stubble. The card shows its progress. Turning the wheat off and on again replants the field. Regenerating the terrain resets harvests.
 - **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings.
 
 ```bash
@@ -45,6 +46,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/fields/stats.ts` | `fieldStats`: size, terrain and soil statistics for one field |
 | `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields; outlines and the field-id texture |
 | `src/fields/crops.ts` | `CropsPlugin`: places wheat tufts in a field and builds one mesh per planted field |
+| `src/fields/harvest.ts` | `HarvestPlugin`: lane planning, the harvester, and the cut mask the terrain and wheat shaders read |
 | `src/fields/wheat-material.ts` | wheat shader (TypeGPU): procedural stalks and ears on cut-out cards, with wind sway |
 | `src/picking.ts` | screen-to-terrain rays and terrain-to-screen projection |
 | `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
@@ -59,9 +61,9 @@ Heights are absolute meters, with the water at 0. Coverage sliders use the mask 
 
 ```bash
 bun check                          # typecheck
-bun test                           # noise, heightmap, camera, picking, geometry, soil and crop logic
+bun test                           # noise, heightmap, camera, picking, geometry, soil, crop and harvest-path logic
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
-bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat and stats in the frame
+bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bunx playwright test               # browser startup checks
 ```
 

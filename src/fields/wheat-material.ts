@@ -1,7 +1,12 @@
 import { lit, MaterialPlugin, materialLayout, materialType } from "@dylanebert/shallot/standard/rendering";
+import type { World } from "@dylanebert/shallot";
 import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
+import { RESOLUTION } from "../terrain/generate";
+import { TerrainTexture } from "../terrain/material";
+
+const CELLS = RESOLUTION - 1;
 
 /** Stalks drawn across one tuft card. */
 export const STALKS_PER_CARD = 7;
@@ -14,8 +19,10 @@ const layout = materialLayout(
         time: d.f32,
         /** how far the ear of a stalk sways, in meters */
         wind: d.f32,
+        /** side of the map in meters, to find a fragment's harvest texel */
+        mapSize: d.f32,
     }),
-    {},
+    { harvest: { type: "texture", filterable: false } },
 );
 
 const hash2 = tgpu.fn(
@@ -33,7 +40,8 @@ const hash2 = tgpu.fn(
 export const WheatMaterial = materialType({
     name: "Wheat",
     layout,
-    defaults: { time: 0, wind: WHEAT_WIND },
+    defaults: { time: 0, wind: WHEAT_WIND, mapSize: 256 },
+    bindings: (world: World) => ({ harvest: world.resource(TerrainTexture).harvest! }),
     fragmentInputs: { uv: true, uv1: true },
     vertex: (input) => {
         "use gpu";
@@ -71,7 +79,10 @@ export const WheatMaterial = materialType({
         const earT = (t - (top - earLength)) / earLength;
         const earX = (u - center) / std.max(0.2, pixel * 1.2);
         const ear = std.step(earX * earX + (earT * 2 - 1) * (earT * 2 - 1), 1) * std.step(0, earT);
-        const alpha = std.max(stalk, ear);
+        // Cut where a harvester has driven.
+        const texel = d.vec2i(std.round(ctx.world.xz.div(ctx.parameters.mapSize).add(d.vec2f(0.5)).mul(CELLS)));
+        const cut = std.textureLoad(layout.$.harvest, std.clamp(texel, d.vec2i(0), d.vec2i(CELLS)), 0).r;
+        const alpha = std.max(stalk, ear) * (1 - cut);
 
         const tone = hash2(d.vec2f(k * 0.13, 3.7));
         const straw = std.mix(d.vec3f(0.30, 0.16, 0.022), d.vec3f(0.42, 0.24, 0.04), tone);
