@@ -164,7 +164,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Left-click: select a field, road or barn · Del: delete selected",
         element("br"),
-        "Build: F field · B vehicle barn · G roads (again for the next type) · Esc stop",
+        "Build: F field · B vehicle barn · G roads, T terrain tools (again for the next) · Esc stop",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 
@@ -268,7 +268,7 @@ export function hud(container: HTMLElement, world: World): () => void {
 
     container.append(corner, panel, card.node, barnCard.node, road.node, bar.node);
 
-    let shownVersion = -1;
+    let shownVersion = "";
     let frame = 0;
     const tick = (now: number) => {
         fps.frame(now);
@@ -277,8 +277,10 @@ export function hud(container: HTMLElement, world: World): () => void {
         barnCard.update();
         road.update();
         bar.update();
-        if (terrain.version !== shownVersion) {
-            shownVersion = terrain.version;
+        // A new map, or edits settled: the terrain panel's statistics change.
+        const version = `${terrain.version}.${terrain.settled}`;
+        if (version !== shownVersion) {
+            shownVersion = version;
             for (const refresh of refreshers) refresh();
         }
         frame = requestAnimationFrame(tick);

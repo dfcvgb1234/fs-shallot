@@ -142,13 +142,14 @@ export const Crops = {
         material: null as MaterialHandle | null,
         fieldsVersion: -1,
         terrainVersion: -1,
+        terrainSettled: -1,
         roadsVersion: -1,
         /** tufts across all planted fields */
         tufts: 0,
     }),
 };
 
-function fieldKey(field: Field, terrainVersion: number, roadsVersion: number): string {
+function fieldKey(field: Field, terrainVersion: string, roadsVersion: number): string {
     return `${terrainVersion}:${roadsVersion}:${field.crop}:${field.points.map((p) => p.join(",")).join(";")}`;
 }
 
@@ -162,6 +163,7 @@ function sync(world: World): void {
     if (
         crops.fieldsVersion === fields.version &&
         crops.terrainVersion === terrain.version &&
+        crops.terrainSettled === terrain.settled &&
         crops.roadsVersion === roads.version
     )
         return;
@@ -170,12 +172,15 @@ function sync(world: World): void {
     if (crops.terrainVersion !== terrain.version && crops.material)
         world.resource(WheatMaterial).update(crops.material, { mapSize: map.settings.size });
     crops.terrainVersion = terrain.version;
+    crops.terrainSettled = terrain.settled;
+    // Wheat stands on the ground: it is placed again after the ground is edited.
+    const ground = `${terrain.version}.${terrain.settled}`;
 
     const meshes = world.resource(Meshes);
     const wanted = new Map(fields.list.filter((f) => f.crop).map((f) => [f.id, f]));
     for (const [id, planted] of crops.planted) {
         const field = wanted.get(id);
-        if (field && fieldKey(field, terrain.version, roads.version) === planted.key) continue;
+        if (field && fieldKey(field, ground, roads.version) === planted.key) continue;
         world.destroy(planted.entity);
         meshes.remove(planted.mesh);
         crops.planted.delete(id);
@@ -191,7 +196,7 @@ function sync(world: World): void {
         world.add(entity, Transform);
         world.add(entity, MeshInstance, { mesh });
         world.add(entity, MeshMaterial, crops.material!);
-        crops.planted.set(field.id, { entity, mesh, tufts: tufts.length, key: fieldKey(field, terrain.version, roads.version) });
+        crops.planted.set(field.id, { entity, mesh, tufts: tufts.length, key: fieldKey(field, ground, roads.version) });
     }
     crops.tufts = 0;
     for (const planted of crops.planted.values()) crops.tufts += planted.tufts;

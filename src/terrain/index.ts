@@ -17,7 +17,9 @@ import {
     SEA_LEVEL,
     type TerrainSettings,
     terrainGrid,
+    waterDistanceField,
 } from "./generate";
+import { applyBrush, type Brush, DEFORM_RANGE, heightRange, type SampleRect, type Stroke } from "./deform";
 import {
     TERRAIN_DEFAULTS,
     TerrainMaterial,
@@ -28,6 +30,7 @@ import {
     terrainParameters,
 } from "./material";
 
+export * from "./deform";
 export * from "./generate";
 export { ROAD_CELLS, ROAD_FAR } from "./material";
 
@@ -53,6 +56,20 @@ export const Terrain = {
         nextId: 1,
         /** a finished heightmap waiting to be applied by the next frame */
         ready: null as { map: Heightmap; ms: number } | null,
+        /** the generated heights, before any edits; `map.heights` = base + offsets */
+        base: null as Float32Array | null,
+        /** the deformation layer: meters added to each base sample by the terrain tools */
+        offsets: new Float32Array(RESOLUTION * RESOLUTION),
+        /** the seed and size the edits were made on: a new seed or size clears them */
+        editsFor: null as { seed: number; size: number } | null,
+        /** whether any sample has been edited */
+        edited: false,
+        /** bumped on every edit, every frame of a stroke: things standing on the ground follow it */
+        shape: 0,
+        /** bumped when a stroke ends or edits are reset: slower things (crops, stats) catch up then */
+        settled: 0,
+        /** edits since the last settle */
+        unsettled: false,
     }),
 };
 
@@ -71,23 +88,108 @@ export function regenerate(world: World, settings?: Partial<TerrainSettings>): H
     return map;
 }
 
-/** Install a finished heightmap: CPU copy, GPU texture, scale and shader parameters. */
-function applyMap(world: World, map: Heightmap, ms: number): void {
+/**
+ * Install a finished heightmap: CPU copy, GPU texture, scale and shader parameters. The terrain edits
+ * (the deformation layer) are added on top, unless the map has a new seed or size, which clears them.
+ */
+function applyMap(world: World, generated: Heightmap, ms: number): void {
     const state = world.resource(Terrain);
+    const { seed, size } = generated.settings;
+    state.base = new Float32Array(generated.heights);
+    if (!state.editsFor || state.editsFor.seed !== seed || state.editsFor.size !== size) {
+        state.offsets.fill(0);
+        state.edited = false;
+        state.editsFor = { seed, size };
+    }
+    let map = generated;
+    if (state.edited) {
+        const heights = generated.heights;
+        const [low, high] = DEFORM_RANGE;
+        for (let k = 0; k < heights.length; k++)
+            heights[k] = Math.max(low, Math.min(high, state.base[k]! + state.offsets[k]!));
+        const [min, max] = heightRange(heights);
+        map = { ...generated, heights, waterDistance: waterDistanceField(heights, size), min, max };
+    }
     state.generateMs = ms;
     state.map = map;
+    state.unsettled = false;
     state.version++;
-
-    const texture = world.resource(TerrainTexture).heights;
-    if (texture) {
-        world.gpu.device.queue.writeTexture(
-            { texture },
-            map.heights,
-            { bytesPerRow: RESOLUTION * 4 },
-            [RESOLUTION, RESOLUTION],
-        );
-    }
+    uploadHeights(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
     applySize(world, map);
+}
+
+/** Copy a rectangle of the heightmap to the GPU texture. */
+function uploadHeights(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRect): void {
+    const texture = world.resource(TerrainTexture).heights;
+    if (!texture) return;
+    const width = i1 - i0 + 1;
+    const rows = j1 - j0 + 1;
+    let data = map.heights.subarray(j0 * RESOLUTION, (j1 + 1) * RESOLUTION);
+    if (width !== RESOLUTION) {
+        data = new Float32Array(width * rows);
+        for (let j = j0; j <= j1; j++)
+            data.set(map.heights.subarray(j * RESOLUTION + i0, j * RESOLUTION + i1 + 1), (j - j0) * width);
+    }
+    world.gpu.device.queue.writeTexture(
+        { texture, origin: [i0, j0] },
+        data,
+        { bytesPerRow: width * 4 },
+        [width, rows],
+    );
+}
+
+/**
+ * Apply a terrain tool at ground point `at` for `dt` seconds: edit the heights, record the change in the
+ * deformation layer, and update the GPU texture. Returns whether anything changed.
+ */
+export function deformTerrain(world: World, at: readonly [number, number], brush: Brush, stroke: Stroke, dt: number): boolean {
+    const state = world.resource(Terrain);
+    const map = state.map;
+    if (!map || !state.base) return false;
+    const rect = applyBrush(map.heights, state.base, state.offsets, map.settings.size, at, brush, stroke, dt);
+    if (!rect) return false;
+    // Widen the known range at once (it only bounds culling); `settleTerrain` tightens it.
+    const [i0, j0, i1, j1] = rect;
+    for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+            const h = map.heights[j * RESOLUTION + i]!;
+            if (h < map.min) map.min = h;
+            if (h > map.max) map.max = h;
+        }
+    uploadHeights(world, map, rect);
+    state.edited = true;
+    state.unsettled = true;
+    state.shape++;
+    return true;
+}
+
+/**
+ * After a stroke: recompute what depends on the whole map (distance to water, height range, culling
+ * bounds), and bump `settled` so crops and statistics catch up.
+ */
+export function settleTerrain(world: World): void {
+    const state = world.resource(Terrain);
+    const map = state.map;
+    if (!map || !state.unsettled) return;
+    state.unsettled = false;
+    map.waterDistance = waterDistanceField(map.heights, map.settings.size);
+    [map.min, map.max] = heightRange(map.heights);
+    applySize(world, map);
+    state.settled++;
+}
+
+/** Remove every terrain edit: back to the generated ground. */
+export function resetTerrainEdits(world: World): void {
+    const state = world.resource(Terrain);
+    const map = state.map;
+    if (!map || !state.base || !state.edited) return;
+    map.heights.set(state.base);
+    state.offsets.fill(0);
+    state.edited = false;
+    uploadHeights(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
+    state.unsettled = true;
+    state.shape++;
+    settleTerrain(world);
 }
 
 /**

@@ -58,6 +58,7 @@ export const Fields = {
         lastClick: { time: -1, x: 0, y: 0 },
         /** Terrain.version the id texture was last rasterized for */
         terrainVersion: -1,
+        terrainSettled: -1,
         rasterDirty: true,
         noise: null as Perlin | null,
         noiseSeed: -1,
@@ -358,6 +359,12 @@ export const FieldsPlugin: Plugin = {
                 if (state.terrainVersion !== terrain.version) {
                     state.terrainVersion = terrain.version;
                     state.rasterDirty = true;
+                    state.stats.clear();
+                    state.version++;
+                }
+                if (state.terrainSettled !== terrain.settled) {
+                    // Edited ground: the statistics change, the outlines don't.
+                    state.terrainSettled = terrain.settled;
                     state.stats.clear();
                     state.version++;
                 }

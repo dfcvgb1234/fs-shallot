@@ -33,6 +33,7 @@ export const Structures = {
         /** bumped on any change the UI should show */
         version: 0,
         terrainVersion: -1,
+        terrainShape: -1,
     }),
 };
 
@@ -280,6 +281,13 @@ export const StructuresPlugin: Plugin = {
                 for (const vehicle of world.resource(Vehicles).list)
                     if (vehicle.home && vehicle.task && !vehicle.moving) parkVehicle(world, vehicle);
                 const terrain = world.resource(Terrain);
+                if (state.terrainShape !== terrain.shape) {
+                    // Edited ground: buildings settle onto it, and parked vehicles with them.
+                    state.terrainShape = terrain.shape;
+                    for (const structure of state.list) structure.sync(world);
+                    for (const vehicle of world.resource(Vehicles).list)
+                        if (!vehicle.task && vehicle.home) parkVehicle(world, vehicle);
+                }
                 if (state.terrainVersion === terrain.version) return;
                 state.terrainVersion = terrain.version;
                 // New ground: stand everything on it again, and bring parked vehicles back to their bays.
