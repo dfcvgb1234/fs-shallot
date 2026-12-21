@@ -8,10 +8,18 @@ import {
 import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
-import { BANDS, MAX_HEIGHT, RESOLUTION, WORLD_SIZE } from "./generate";
+import { DEFAULT_SETTINGS, RESOLUTION, SEA_LEVEL, type TerrainSettings } from "./generate";
 
 /** GPU-side copy of the heightmap; written by the Terrain plugin. */
-export const TerrainTexture = { create: () => ({ heights: null as GPUTexture | null }) };
+export const TerrainTexture = {
+    create: () => ({
+        heights: null as GPUTexture | null,
+        /** field id per heightmap sample (0 = no field); written by the Fields plugin */
+        fieldIds: null as GPUTexture | null,
+        /** 1 where a crop has been harvested; written by the Harvest plugin */
+        harvest: null as GPUTexture | null,
+    }),
+};
 
 const layout = materialLayout(
     d.struct({
@@ -20,12 +28,19 @@ const layout = materialLayout(
         grassTop: d.f32,
         stoneTop: d.f32,
         blend: d.f32,
+        /** world distance between heightmap samples, for normals */
+        cellSize: d.f32,
+        /** id of the selected field, highlighted; 0 = none */
+        selectedField: d.f32,
     }),
-    { heights: { type: "texture", filterable: false } },
+    {
+        heights: { type: "texture", filterable: false },
+        fieldIds: { type: "texture", filterable: false },
+        harvest: { type: "texture", filterable: false },
+    },
 );
 
 const CELLS = RESOLUTION - 1;
-const CELL_SIZE = WORLD_SIZE / CELLS;
 
 /** Height at an integer texel, clamped to the map. */
 const heightTexel = tgpu.fn(
@@ -73,20 +88,29 @@ const detail = tgpu.fn(
     );
 });
 
-/** Band heights in meters, plus the half-width of each blend. */
-export const TERRAIN_DEFAULTS = {
-    seaLevel: BANDS.sea * MAX_HEIGHT,
-    sandTop: BANDS.sand * MAX_HEIGHT,
-    grassTop: BANDS.grass * MAX_HEIGHT,
-    stoneTop: BANDS.stone * MAX_HEIGHT,
-    blend: 1.6,
-};
+/** Material parameters for a set of terrain settings: band heights in meters and the sample spacing. */
+export function terrainParameters(s: TerrainSettings) {
+    return {
+        seaLevel: SEA_LEVEL,
+        sandTop: SEA_LEVEL + s.beachHeight,
+        grassTop: SEA_LEVEL + s.rockLine,
+        stoneTop: SEA_LEVEL + s.snowLine,
+        blend: 0.6,
+        cellSize: s.size / CELLS,
+    };
+}
+
+export const TERRAIN_DEFAULTS = { ...terrainParameters(DEFAULT_SETTINGS), selectedField: 0 };
 
 export const TerrainMaterial = materialType({
     name: "HeightBandTerrain",
     layout,
     defaults: TERRAIN_DEFAULTS,
-    bindings: (world: World) => ({ heights: world.resource(TerrainTexture).heights! }),
+    bindings: (world: World) => ({
+        heights: world.resource(TerrainTexture).heights!,
+        fieldIds: world.resource(TerrainTexture).fieldIds!,
+        harvest: world.resource(TerrainTexture).harvest!,
+    }),
     vertex: (input) => {
         "use gpu";
         // The grid's uv lands exactly on heightmap texels.
@@ -96,7 +120,7 @@ export const TerrainMaterial = materialType({
         const hr = heightTexel(texel.add(d.vec2i(1, 0)));
         const hd = heightTexel(texel.sub(d.vec2i(0, 1)));
         const hu = heightTexel(texel.add(d.vec2i(0, 1)));
-        const normal = std.normalize(d.vec3f(hl - hr, CELL_SIZE * 2, hd - hu));
+        const normal = std.normalize(d.vec3f(hl - hr, input.parameters.cellSize * 2, hd - hu));
         return {
             world: d.vec4f(input.world.x, h, input.world.z, 1),
             worldNormal: normal,
@@ -125,11 +149,12 @@ export const TerrainMaterial = materialType({
         const snow = std.mix(d.vec3f(0.718, 0.774, 0.852), d.vec3f(0.935, 0.957, 1.000), fine);
 
         // Jitter band edges so transitions are ragged, not contour lines.
-        const jitter = (coarse - 0.5) * 3 + (fine - 0.5) * 1.2;
+        const jitter = (coarse - 0.5) * 2 + (fine - 0.5) * 0.6;
         const h = y + jitter;
         const b = p.blend;
-        const toGrass = std.smoothstep(p.sandTop - b, p.sandTop + b, h);
-        const toStone = std.smoothstep(p.grassTop - b * 2, p.grassTop + b * 2, h);
+        // Beaches are thin, so their edge takes less of the jitter.
+        const toGrass = std.smoothstep(p.sandTop - b, p.sandTop + b, y + jitter * 0.35);
+        const toStone = std.smoothstep(p.grassTop - b * 3, p.grassTop + b * 3, h);
         const toSnow = std.smoothstep(p.stoneTop - b, p.stoneTop + b, h);
 
         let color = std.mix(sand, grass, toGrass);
@@ -142,6 +167,36 @@ export const TerrainMaterial = materialType({
         // Wet sand just above the waterline.
         const wet = 1 - std.smoothstep(p.seaLevel, p.seaLevel + 0.8, y);
         color = color.mul(1 - wet * 0.35);
+
+        // Fields: tilled brown soil with lighter furrow ridges, and a warm highlight on the selected one.
+        // The id texture holds the field id, negated when the field has a crop.
+        const mapSize = p.cellSize * CELLS;
+        const texel = d.vec2i(std.round(xz.div(mapSize).add(d.vec2f(0.5)).mul(CELLS)));
+        const fieldTexel = std.clamp(texel, d.vec2i(0), d.vec2i(CELLS));
+        const rawId = std.textureLoad(layout.$.fieldIds, fieldTexel, 0).r;
+        const harvested = std.textureLoad(layout.$.harvest, fieldTexel, 0).r;
+        const fieldId = std.abs(rawId);
+        const inField = std.step(0.5, fieldId);
+        const cropped = inField * (1 - std.step(-0.5, rawId));
+        const selected = inField * (1 - std.step(0.5, std.abs(fieldId - p.selectedField)));
+        const wave = std.sin(xz.x * 3.1 + (valueNoise(xz.mul(0.05)) - 0.5) * 0.6);
+        const ridge = std.smoothstep(-0.1, 0.7, wave);
+        const groove = 1 - std.smoothstep(-1, -0.6, wave);
+        const clods = detail(xz.mul(2.7));
+        const damp = coarse;
+        const loam = std.mix(d.vec3f(0.050, 0.028, 0.013), d.vec3f(0.034, 0.020, 0.010), damp);
+        const ridgeColor = std.mix(d.vec3f(0.150, 0.098, 0.052), d.vec3f(0.115, 0.075, 0.040), damp);
+        let soil = std.mix(loam, ridgeColor, ridge * (0.7 + clods * 0.3));
+        soil = soil.mul(1 - groove * 0.35).mul(0.85 + clods * 0.3);
+        // Under a crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
+        const straw = std.mix(d.vec3f(0.060, 0.042, 0.014), d.vec3f(0.120, 0.085, 0.030), ridge * clods);
+        soil = std.mix(soil, straw, cropped);
+        // Harvested ground: pale cut stubble with scattered chaff.
+        const chaff = detail(xz.mul(6.3));
+        const stubble = std.mix(d.vec3f(0.15, 0.12, 0.065), d.vec3f(0.30, 0.25, 0.13), chaff * (0.6 + ridge * 0.4));
+        soil = std.mix(soil, stubble, cropped * harvested);
+        color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
+        color = std.mix(color, color.mul(d.vec3f(1.6, 1.35, 0.7)), selected * 0.35);
 
         return d.vec4f(lit(color, n), 1);
     },

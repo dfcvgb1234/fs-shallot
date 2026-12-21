@@ -8,7 +8,7 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { heightAt, Terrain, WORLD_SIZE } from "./terrain";
+import { heightAt, Terrain } from "./terrain";
 
 /**
  * RTS camera rig: a focus point on the ground, looked at from `distance` along a yaw/pitch.
@@ -29,7 +29,8 @@ export const RtsCamera = {
         shownYaw: Math.PI / 4,
         shownDistance: 120,
         /** settings */
-        minDistance: 18,
+        minDistance: 15,
+        /** set from the map size by fitToMap */
         maxDistance: 220,
         /** pitch at min and max distance, radians: tilt toward the horizon when zoomed in */
         nearPitch: (32 * Math.PI) / 180,
@@ -41,6 +42,8 @@ export const RtsCamera = {
         edgeBand: 12,
         /** per-frame easing factor at 60 fps */
         smoothing: 0.18,
+        /** the Terrain version fitToMap last saw */
+        mapVersion: -1,
     }),
 };
 
@@ -120,7 +123,7 @@ export function applyInput(world: World, state: RtsCameraState, dt: number): voi
         state.focusZ -= (rightZ * pointer.deltaX - fwdZ * pointer.deltaY) * metersPerPixel;
     }
 
-    const limit = WORLD_SIZE / 2;
+    const limit = (world.resource(Terrain).map?.settings.size ?? 256) / 2;
     state.focusX = Math.max(-limit, Math.min(limit, state.focusX));
     state.focusZ = Math.max(-limit, Math.min(limit, state.focusZ));
 }
@@ -150,6 +153,18 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     transform.rotation.set(state.camera, qx, qy, qz, qw);
 }
 
+/** Match the zoom range, camera far plane and pan limits to the current map size. */
+export function fitToMap(world: World): void {
+    const state = world.resource(RtsCamera);
+    const size = world.resource(Terrain).map?.settings.size ?? 256;
+    state.maxDistance = Math.max(120, size * 0.9);
+    state.distance = Math.min(state.distance, state.maxDistance);
+    const limit = size / 2;
+    state.focusX = Math.max(-limit, Math.min(limit, state.focusX));
+    state.focusZ = Math.max(-limit, Math.min(limit, state.focusZ));
+    if (state.camera) world.storage(Camera).far.set(state.camera, size * 4 + 500);
+}
+
 /** Jump the shown pose to the targets (no easing), e.g. after regenerating the world. */
 export function snapPose(world: World): void {
     const state = world.resource(RtsCamera);
@@ -170,6 +185,8 @@ export const RtsCameraPlugin: Plugin = {
         world.add(camera, Camera, { clearColor: 0x8fb4d8, far: 1500 });
         world.add(camera, StandardRenderer);
         state.camera = camera;
+        fitToMap(world);
+        state.distance = state.maxDistance * 0.6;
         snapPose(world);
         updatePose(world, state, 0);
     },
@@ -179,6 +196,11 @@ export const RtsCameraPlugin: Plugin = {
             update(world) {
                 const state = world.resource(RtsCamera);
                 const dt = Math.min(world.time.deltaTime, 0.1);
+                const version = world.resource(Terrain).version;
+                if (version !== state.mapVersion) {
+                    state.mapVersion = version;
+                    fitToMap(world);
+                }
                 applyInput(world, state, dt);
                 updatePose(world, state, dt);
             },
