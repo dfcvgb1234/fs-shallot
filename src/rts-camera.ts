@@ -1,0 +1,187 @@
+import {
+    Camera,
+    lookAtRotation,
+    type Plugin,
+    StandardRenderer,
+    Transform,
+    Viewports,
+    type World,
+} from "@dylanebert/shallot";
+import { Devices } from "@dylanebert/shallot/input";
+import { heightAt, Terrain, WORLD_SIZE } from "./terrain";
+
+/**
+ * RTS camera rig: a focus point on the ground, looked at from `distance` along a yaw/pitch.
+ * Targets are set by input; the shown pose eases toward them each frame.
+ */
+export const RtsCamera = {
+    create: () => ({
+        camera: 0,
+        /** focus point on the ground (target) */
+        focusX: 0,
+        focusZ: 0,
+        yaw: Math.PI / 4,
+        distance: 120,
+        /** eased (shown) values */
+        shownX: 0,
+        shownY: 0,
+        shownZ: 0,
+        shownYaw: Math.PI / 4,
+        shownDistance: 120,
+        /** settings */
+        minDistance: 18,
+        maxDistance: 220,
+        /** pitch at min and max distance, radians: tilt toward the horizon when zoomed in */
+        nearPitch: (32 * Math.PI) / 180,
+        farPitch: (62 * Math.PI) / 180,
+        /** pan speed in screen-heights per second at the current distance */
+        panSpeed: 0.9,
+        rotateSpeed: 1.8,
+        /** screen-edge scroll band, CSS pixels (0 disables) */
+        edgeBand: 12,
+        /** per-frame easing factor at 60 fps */
+        smoothing: 0.18,
+    }),
+};
+
+export type RtsCameraState = ReturnType<typeof RtsCamera.create>;
+
+const PAN_KEYS = {
+    forward: ["KeyW", "ArrowUp"],
+    back: ["KeyS", "ArrowDown"],
+    left: ["KeyA", "ArrowLeft"],
+    right: ["KeyD", "ArrowRight"],
+};
+
+/** Pitch for a distance: lerp from nearPitch to farPitch across the zoom range. */
+export function pitchFor(state: RtsCameraState, distance: number): number {
+    const t = (distance - state.minDistance) / (state.maxDistance - state.minDistance);
+    const c = Math.max(0, Math.min(1, t));
+    return state.nearPitch + (state.farPitch - state.nearPitch) * c;
+}
+
+function anyHeld(held: ReadonlySet<string>, codes: string[]): boolean {
+    for (const code of codes) if (held.has(code)) return true;
+    return false;
+}
+
+/** Apply this frame's input to the camera targets. Exported for tests. */
+export function applyInput(world: World, state: RtsCameraState, dt: number): void {
+    const { keys, pointer } = world.resource(Devices);
+    const viewport = world.resource(Viewports).get(0);
+
+    // Zoom: scroll changes distance multiplicatively so every notch feels the same.
+    if (pointer.scroll !== 0) {
+        state.distance *= Math.exp(pointer.scroll * 0.0015);
+        state.distance = Math.max(state.minDistance, Math.min(state.maxDistance, state.distance));
+    }
+    if (keys.held.has("Equal") || keys.held.has("NumpadAdd")) state.distance *= Math.exp(-1.5 * dt);
+    if (keys.held.has("Minus") || keys.held.has("NumpadSubtract"))
+        state.distance *= Math.exp(1.5 * dt);
+    state.distance = Math.max(state.minDistance, Math.min(state.maxDistance, state.distance));
+
+    // Rotate: Q/E, or middle-mouse drag horizontally.
+    if (keys.held.has("KeyQ")) state.yaw -= state.rotateSpeed * dt;
+    if (keys.held.has("KeyE")) state.yaw += state.rotateSpeed * dt;
+    if (pointer.middle) state.yaw -= pointer.deltaX * 0.006;
+
+    // Pan direction in camera space: x = right, z = forward (away from the camera).
+    let mx = 0;
+    let mz = 0;
+    if (anyHeld(keys.held, PAN_KEYS.forward)) mz += 1;
+    if (anyHeld(keys.held, PAN_KEYS.back)) mz -= 1;
+    if (anyHeld(keys.held, PAN_KEYS.right)) mx += 1;
+    if (anyHeld(keys.held, PAN_KEYS.left)) mx -= 1;
+    if (viewport && pointer.hover && state.edgeBand > 0 && !pointer.right && !pointer.middle) {
+        if (pointer.x <= state.edgeBand) mx -= 1;
+        if (pointer.x >= viewport.cssWidth - state.edgeBand) mx += 1;
+        if (pointer.y <= state.edgeBand) mz += 1;
+        if (pointer.y >= viewport.cssHeight - state.edgeBand) mz -= 1;
+    }
+    const len = Math.hypot(mx, mz);
+    const sy = Math.sin(state.yaw);
+    const cy = Math.cos(state.yaw);
+    // Camera sits at +(sin yaw, cos yaw) from the focus, so forward on the ground is -(sin, cos).
+    const fwdX = -sy;
+    const fwdZ = -cy;
+    const rightX = cy;
+    const rightZ = -sy;
+    if (len > 0) {
+        const speed = (state.panSpeed * state.distance * dt) / len;
+        state.focusX += (rightX * mx + fwdX * mz) * speed;
+        state.focusZ += (rightZ * mx + fwdZ * mz) * speed;
+    }
+
+    // Right-drag: grab the ground and drag it.
+    if (pointer.right && (pointer.deltaX !== 0 || pointer.deltaY !== 0)) {
+        const height = viewport?.cssHeight || 800;
+        const metersPerPixel = (state.distance * 1.2) / height;
+        state.focusX -= (rightX * pointer.deltaX - fwdX * pointer.deltaY) * metersPerPixel;
+        state.focusZ -= (rightZ * pointer.deltaX - fwdZ * pointer.deltaY) * metersPerPixel;
+    }
+
+    const limit = WORLD_SIZE / 2;
+    state.focusX = Math.max(-limit, Math.min(limit, state.focusX));
+    state.focusZ = Math.max(-limit, Math.min(limit, state.focusZ));
+}
+
+/** Ease the shown pose toward the targets and write the camera transform. */
+export function updatePose(world: World, state: RtsCameraState, dt: number): void {
+    const t = 1 - (1 - state.smoothing) ** (dt * 60);
+    const map = world.resource(Terrain).map;
+    const ground = map ? heightAt(map, state.focusX, state.focusZ) : 0;
+    state.shownX += (state.focusX - state.shownX) * t;
+    state.shownZ += (state.focusZ - state.shownZ) * t;
+    state.shownY += (ground - state.shownY) * t;
+    state.shownYaw += (state.yaw - state.shownYaw) * t;
+    state.shownDistance += (state.distance - state.shownDistance) * t;
+
+    const pitch = pitchFor(state, state.shownDistance);
+    const cp = Math.cos(pitch);
+    const ex = state.shownX + state.shownDistance * cp * Math.sin(state.shownYaw);
+    let ey = state.shownY + state.shownDistance * Math.sin(pitch);
+    const ez = state.shownZ + state.shownDistance * cp * Math.cos(state.shownYaw);
+    // Never dip the eye into a hill between it and the focus.
+    if (map) ey = Math.max(ey, heightAt(map, ex, ez) + 4);
+
+    const transform = world.storage(Transform);
+    transform.translation.set(state.camera, ex, ey, ez);
+    const [qx, qy, qz, qw] = lookAtRotation(ex, ey, ez, state.shownX, state.shownY, state.shownZ);
+    transform.rotation.set(state.camera, qx, qy, qz, qw);
+}
+
+/** Jump the shown pose to the targets (no easing), e.g. after regenerating the world. */
+export function snapPose(world: World): void {
+    const state = world.resource(RtsCamera);
+    state.shownX = state.focusX;
+    state.shownZ = state.focusZ;
+    state.shownYaw = state.yaw;
+    state.shownDistance = state.distance;
+    const map = world.resource(Terrain).map;
+    state.shownY = map ? heightAt(map, state.focusX, state.focusZ) : 0;
+}
+
+export const RtsCameraPlugin: Plugin = {
+    name: "RtsCamera",
+    initialize(world) {
+        const state = world.resource(RtsCamera);
+        const camera = world.create();
+        world.add(camera, Transform);
+        world.add(camera, Camera, { clearColor: 0x8fb4d8, far: 1500 });
+        world.add(camera, StandardRenderer);
+        state.camera = camera;
+        snapPose(world);
+        updatePose(world, state, 0);
+    },
+    systems: [
+        {
+            name: "RtsCamera/Update",
+            update(world) {
+                const state = world.resource(RtsCamera);
+                const dt = Math.min(world.time.deltaTime, 0.1);
+                applyInput(world, state, dt);
+                updatePose(world, state, dt);
+            },
+        },
+    ],
+};

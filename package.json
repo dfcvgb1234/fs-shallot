@@ -1,0 +1,20 @@
+{
+    "name": "shallot-rts",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite --host 127.0.0.1",
+        "build": "vite build",
+        "preview": "vite preview --host 127.0.0.1"
+    },
+    "dependencies": {
+        "@dylanebert/shallot": "0.10.5"
+    },
+    "devDependencies": {
+        "@types/bun": "^1.4.3",
+        "playwright": "^1.64.1",
+        "vite": "^8.3.4",
+        "webgpu": "^0.6.2"
+    }
+}
