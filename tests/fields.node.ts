@@ -4,7 +4,8 @@ import { pointerMove, pressButton, releaseButton } from "@dylanebert/shallot/inp
 import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Fields, polygonArea, startDrawing, statsFor } from "../src/fields";
+import { Fields, polygonArea, setCrop, startDrawing, statsFor } from "../src/fields";
+import { Crops } from "../src/fields/crops";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
@@ -130,6 +131,11 @@ test("the field is tinted, selected and outlined in the frame", async () => {
     const idle = (await frame("fields-idle")).rgba;
     const unselected = meanColor(idle, cx, cy, 6);
     expect(unselected[0]).toBeLessThan(after[0]!);
+    // Tilled soil is brown where the grass was green.
+    console.info("field soil", unselected.map(Math.round));
+    expect(before[1]).toBeGreaterThan(before[0]!);
+    expect(unselected[0]).toBeGreaterThan(unselected[1]!);
+    expect(unselected[1]).toBeGreaterThan(unselected[2]!);
 
     // Clicking inside selects it again.
     await clickGround(0, 0);
@@ -149,3 +155,41 @@ test("the selected field reports size, terrain and soil statistics", () => {
     expect(soil.fertility).toBeGreaterThan(0);
     expect(stats.crops.length).toBeGreaterThan(0);
 });
+
+test("planting wheat grows a golden crop, and clearing it returns the soil", async () => {
+    const state = app.world.resource(Fields);
+    const id = state.list[0]!.id;
+    const crops = app.world.resource(Crops);
+    selectField(0);
+    const bare = (await frame("fields-bare")).rgba.slice();
+    const [cx, cy] = fieldCenterOnScreen();
+
+    setCrop(app.world, id, "wheat");
+    const wheat = (await frame("fields-wheat")).rgba;
+    expect(crops.planted.size).toBe(1);
+    expect(crops.tufts).toBeGreaterThan(10_000);
+    const soil = meanColor(bare, cx, cy, 8);
+    const crop = meanColor(wheat, cx, cy, 8);
+    console.info("soil / wheat", soil.map(Math.round), crop.map(Math.round), "tufts", crops.tufts);
+
+    // Up close the stalks and ears are visible, with soil showing between them.
+    const camera = app.world.resource(RtsCamera);
+    camera.distance = camera.shownDistance = 12;
+    step(4);
+    await frame("fields-wheat-close");
+    camera.distance = camera.shownDistance = 140;
+    // Ripe wheat: brighter than the soil, yellow (red and green well above blue).
+    expect(crop[0]! + crop[1]!).toBeGreaterThan((soil[0]! + soil[1]!) * 1.3);
+    expect(crop[1]! - crop[2]!).toBeGreaterThan(25);
+
+    setCrop(app.world, id, null);
+    const cleared = (await frame("fields-cleared")).rgba;
+    expect(crops.planted.size).toBe(0);
+    const back = meanColor(cleared, cx, cy, 8);
+    expect(Math.abs(back[0]! - soil[0]!) + Math.abs(back[1]! - soil[1]!)).toBeLessThan(12);
+}, TIMEOUT.node * 3);
+
+function selectField(id: number) {
+    app.world.resource(Fields).selected = id;
+    app.world.resource(Fields).version++;
+}

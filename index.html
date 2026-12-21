@@ -76,6 +76,18 @@
             .crop { padding: 1px 7px; border-radius: 10px; background: rgba(155, 227, 122, 0.16); border: 1px solid rgba(155, 227, 122, 0.4); }
             .muted { opacity: 0.6; }
             .warnings { margin-top: 6px; padding: 6px 8px 6px 22px; border-radius: 4px; background: rgba(240, 122, 106, 0.14); color: #f5b3a8; }
+            .tag { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: rgba(214, 168, 66, 0.25); color: #f3d08a; font-size: 11px; }
+            .switch-row { display: flex; align-items: center; gap: 8px; cursor: pointer !important; }
+            .switch-row > * { cursor: pointer !important; }
+            .switch-row input { position: absolute; opacity: 0; pointer-events: none; }
+            .switch { position: relative; width: 30px; height: 16px; border-radius: 8px; background: #3a342e; border: 1px solid rgba(240, 230, 214, 0.3); flex: none; transition: background 0.15s; }
+            .switch::after { content: ""; position: absolute; top: 1px; left: 1px; width: 12px; height: 12px; border-radius: 50%; background: #f0e6d6; transition: transform 0.15s; }
+            .switch-row input:checked + .switch { background: #b8892c; border-color: #e0b75a; }
+            .switch-row input:checked + .switch::after { transform: translateX(14px); }
+            .switch-row input:focus-visible + .switch { outline: 2px solid #e0b75a; outline-offset: 1px; }
+            .fit { margin-left: auto; font-size: 11px; opacity: 0.8; }
+            .fit.good { color: #9be37a; }
+            .fit.poor { color: #f3c969; }
         </style>
     </head>
     <body>

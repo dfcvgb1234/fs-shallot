@@ -164,16 +164,29 @@ export const TerrainMaterial = materialType({
         const wet = 1 - std.smoothstep(p.seaLevel, p.seaLevel + 0.8, y);
         color = color.mul(1 - wet * 0.35);
 
-        // Fields: tilled rows over the ground, and a warm highlight on the selected one.
+        // Fields: tilled brown soil with lighter furrow ridges, and a warm highlight on the selected one.
+        // The id texture holds the field id, negated when the field has a crop.
         const mapSize = p.cellSize * CELLS;
         const texel = d.vec2i(std.round(xz.div(mapSize).add(d.vec2f(0.5)).mul(CELLS)));
-        const fieldId = std.textureLoad(layout.$.fieldIds, std.clamp(texel, d.vec2i(0), d.vec2i(CELLS)), 0).r;
+        const rawId = std.textureLoad(layout.$.fieldIds, std.clamp(texel, d.vec2i(0), d.vec2i(CELLS)), 0).r;
+        const fieldId = std.abs(rawId);
         const inField = std.step(0.5, fieldId);
+        const cropped = inField * (1 - std.step(-0.5, rawId));
         const selected = inField * (1 - std.step(0.5, std.abs(fieldId - p.selectedField)));
-        const rows = std.smoothstep(0.2, 0.8, 0.5 + 0.5 * std.sin(xz.x * 3.1));
-        const tilled = std.mix(d.vec3f(0.09, 0.075, 0.035), d.vec3f(0.05, 0.11, 0.015), rows);
-        color = std.mix(color, tilled, inField * 0.45 * toGrass * (1 - toStone));
-        color = std.mix(color, d.vec3f(0.42, 0.3, 0.05), selected * 0.28);
+        const wave = std.sin(xz.x * 3.1 + (valueNoise(xz.mul(0.05)) - 0.5) * 0.6);
+        const ridge = std.smoothstep(-0.1, 0.7, wave);
+        const groove = 1 - std.smoothstep(-1, -0.6, wave);
+        const clods = detail(xz.mul(2.7));
+        const damp = coarse;
+        const loam = std.mix(d.vec3f(0.050, 0.028, 0.013), d.vec3f(0.034, 0.020, 0.010), damp);
+        const ridgeColor = std.mix(d.vec3f(0.150, 0.098, 0.052), d.vec3f(0.115, 0.075, 0.040), damp);
+        let soil = std.mix(loam, ridgeColor, ridge * (0.7 + clods * 0.3));
+        soil = soil.mul(1 - groove * 0.35).mul(0.85 + clods * 0.3);
+        // Under a crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
+        const straw = std.mix(d.vec3f(0.060, 0.042, 0.014), d.vec3f(0.120, 0.085, 0.030), ridge * clods);
+        soil = std.mix(soil, straw, cropped);
+        color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
+        color = std.mix(color, color.mul(d.vec3f(1.6, 1.35, 0.7)), selected * 0.35);
 
         return d.vec4f(lit(color, n), 1);
     },

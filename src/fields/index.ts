@@ -20,7 +20,11 @@ export interface Field {
     points: Point2[];
     /** hex sRGB outline color */
     color: number;
+    /** what grows on the field, or null for bare tilled soil */
+    crop: Crop | null;
 }
+
+export type Crop = "wheat";
 
 /** Smallest field that can be created, in m². */
 export const MIN_FIELD_AREA = 50;
@@ -127,6 +131,7 @@ export function finishField(world: World): Field | null {
             name: `Field ${id}`,
             points: points.map((p) => [p[0], p[1]] as Point2),
             color: COLORS[(id - 1) % COLORS.length]!,
+            crop: null,
         };
         state.list.push(field);
         state.mode = "idle";
@@ -151,6 +156,16 @@ export function renameField(world: World, id: number, name: string): void {
     const field = state.list.find((f) => f.id === id);
     if (!field) return;
     field.name = name.trim() || `Field ${id}`;
+    changed(state);
+}
+
+/** Plant a crop on a field, or clear it with null. */
+export function setCrop(world: World, id: number, crop: Crop | null): void {
+    const state = world.resource(Fields);
+    const field = state.list.find((f) => f.id === id);
+    if (!field || field.crop === crop) return;
+    field.crop = crop;
+    state.rasterDirty = true;
     changed(state);
 }
 
@@ -242,10 +257,20 @@ function nearFirstCorner(world: World, x: number, y: number): boolean {
 }
 
 /** Write each heightmap sample's field id to the GPU texture the terrain shader tints from. */
+/** The field-id grid the terrain shader reads: one value per heightmap sample. Exported for tests. */
+export function fieldIdGrid(list: readonly Field[], map: Heightmap): Float32Array {
+    const ids = new Float32Array(RESOLUTION * RESOLUTION);
+    for (const field of list) {
+        // Negative ids tell the terrain shader the field has a crop.
+        const value = field.crop ? -field.id : field.id;
+        for (const k of cellsInside(field.points, map)) ids[k] = value;
+    }
+    return ids;
+}
+
 function rasterize(world: World, map: Heightmap): void {
     const state = world.resource(Fields);
-    const ids = new Float32Array(RESOLUTION * RESOLUTION);
-    for (const field of state.list) for (const k of cellsInside(field.points, map)) ids[k] = field.id;
+    const ids = fieldIdGrid(state.list, map);
     const texture = world.resource(TerrainTexture).fieldIds;
     if (texture)
         world.gpu.device.queue.writeTexture(

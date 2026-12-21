@@ -11,6 +11,7 @@ import {
 import { Sky, SkyPlugin, skyBackgroundHandle } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
 import { FieldsPlugin } from "./fields";
+import { CropsPlugin } from "./fields/crops";
 import { FrameStatsPlugin } from "./frame-stats";
 import { RtsCamera, RtsCameraPlugin, snapPose } from "./rts-camera";
 import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } from "./terrain";
@@ -31,7 +32,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin],
+    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin],
     initialize(world) {
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 420 });
 

@@ -10,6 +10,7 @@ import {
     polygonArea,
     renameField,
     selectField,
+    setCrop,
     startDrawing,
     statsFor,
     undoCorner,
@@ -104,7 +105,12 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
                         "button",
                         { className: `field-row${field.id === state.selected ? " selected" : ""}` },
                         element("span", { className: "swatch" }),
-                        element("span", { className: "field-name" }, field.name),
+                        element(
+                            "span",
+                            { className: "field-name" },
+                            field.name,
+                            ...(field.crop ? [element("span", { className: "tag" }, field.crop)] : []),
+                        ),
                         element("span", { className: "field-size" }, formatArea(polygonArea(field.points))),
                     );
                     (row.firstChild as HTMLElement).style.background = hex(field.color);
@@ -227,8 +233,26 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 },
             ]);
 
+            const wheat = element("input", { type: "checkbox", checked: field.crop === "wheat" });
+            wheat.addEventListener("change", () => setCrop(world, field.id, wheat.checked ? "wheat" : null));
+            const fit = stats.crops.some((crop) => crop.name === "Wheat");
+            const cropRow = element(
+                "label",
+                { className: "switch-row", title: "Grow wheat on this field" },
+                wheat,
+                element("span", { className: "switch" }),
+                element("span", {}, "Wheat"),
+                element(
+                    "span",
+                    { className: `fit ${fit ? "good" : "poor"}` },
+                    fit ? "Suggested for this soil" : "Poor fit for this soil",
+                ),
+            );
+
             node.replaceChildren(
                 element("div", { className: "card-head" }, name, remove, close),
+                element("div", { className: "card-section" }, "Crop"),
+                cropRow,
                 element("div", { className: "card-section" }, "Size"),
                 row("Area", formatArea(stats.area), `${Math.round(stats.area).toLocaleString()} m² on the map`),
                 row("Surface area", formatArea(stats.surfaceArea), "Following the ground's slope"),

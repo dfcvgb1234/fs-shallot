@@ -2,9 +2,9 @@
 
 A small RTS-style terrain demo built on the [Shallot](https://github.com/dylanebert/shallot) WebGPU engine.
 
-| Farmland preset | Highlands preset | A selected field |
-| --- | --- | --- |
-| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![field](docs/fields.png) |
+| Farmland preset | Highlands preset | A selected field | Wheat |
+| --- | --- | --- | --- |
+| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![field](docs/fields.png) | ![wheat](docs/wheat.png) |
 
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
@@ -22,7 +22,8 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
   - Press **F** or **Draw field**, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
   - Left-click a field (or pick it in the **Fields** list) to select it. The card in the bottom left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score, suggested crops and warnings. Rename it in the card; **Delete** removes it.
   - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
-  - Fields are draped over the ground and tinted in the terrain shader, and they follow the terrain when it is regenerated.
+  - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated.
+  - **Crops**: switch **Wheat** on in the field card to grow ripe golden wheat, swaying in the wind. It grows on the dry, gentle ground inside the field and skips water, beaches, rock and steep banks. The card says whether wheat suits the field's soil.
 - **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings.
 
 ```bash
@@ -43,6 +44,8 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/fields/geometry.ts` | polygon area, perimeter, point-in-polygon, self-intersection, cells inside |
 | `src/fields/stats.ts` | `fieldStats`: size, terrain and soil statistics for one field |
 | `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields; outlines and the field-id texture |
+| `src/fields/crops.ts` | `CropsPlugin`: places wheat tufts in a field and builds one mesh per planted field |
+| `src/fields/wheat-material.ts` | wheat shader (TypeGPU): procedural stalks and ears on cut-out cards, with wind sway |
 | `src/picking.ts` | screen-to-terrain rays and terrain-to-screen projection |
 | `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
 | `src/frame-stats.ts` | counts engine frames for the FPS readout |
@@ -56,9 +59,9 @@ Heights are absolute meters, with the water at 0. Coverage sliders use the mask 
 
 ```bash
 bun check                          # typecheck
-bun test                           # noise, heightmap, camera, picking, geometry and soil logic
+bun test                           # noise, heightmap, camera, picking, geometry, soil and crop logic
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
-bun test ./tests/fields.node.ts    # draws a field with simulated clicks and checks the frame and its stats
+bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat and stats in the frame
 bunx playwright test               # browser startup checks
 ```
 
