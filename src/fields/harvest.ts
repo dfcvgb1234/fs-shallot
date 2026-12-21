@@ -255,16 +255,24 @@ export function startHarvest(world: World, id: number): boolean {
     const graph = world.resource(Roads).graph;
     const length = vehicle.length;
     const apron = barn.apron(bay, length);
-    const entry = nearestEdgePoint(field.points, apron);
+    // Along the roads to where they come closest to the field, then in.
+    const approach = route(graph, apron, center(field.points), vehicle.topSpeed, {
+        preferRoads: true,
+        area: field.points,
+    });
+    const last = approach[approach.length - 1];
+    const entry: Point2 = last ? [last.x, last.z] : nearestEdgePoint(field.points, apron);
     const margin = harvestMargin(field, map.settings.size / (RESOLUTION - 1));
     const lanes: Waypoint[] = harvestPath(field.points, entry, vehicle, margin).map(([x, z], i) => ({
         x,
         z,
         working: i % 2 === 1,
     }));
-    const out = [...barn.leaveBay(bay, length), ...route(graph, apron, entry, vehicle.topSpeed)];
+    const out = [...barn.leaveBay(bay, length), ...approach];
     const end = lanes[lanes.length - 1] ?? { x: entry[0], z: entry[1] };
-    const back = [...route(graph, [end.x, end.z], apron, vehicle.topSpeed), ...barn.enterBay(bay, length)];
+    const back = [
+        ...route(graph, [end.x, end.z], apron, vehicle.topSpeed, { preferRoads: true }),
+        ...barn.enterBay(bay, length)];
     vehicle.drive([...out, ...lanes, ...back]);
     vehicle.task = `Harvesting ${field.name}`;
     const job: HarvestJob = {
@@ -380,7 +388,10 @@ function remove(world: World, id: number, home = false): void {
     }
     const apron = barn.apron(vehicle.home.bay, vehicle.length);
     const graph = world.resource(Roads).graph;
-    vehicle.drive([...route(graph, vehicle.position, apron, vehicle.topSpeed), ...barn.enterBay(vehicle.home.bay, vehicle.length)]);
+    vehicle.drive([
+        ...route(graph, vehicle.position, apron, vehicle.topSpeed, { preferRoads: true }),
+        ...barn.enterBay(vehicle.home.bay, vehicle.length),
+    ]);
     vehicle.task = "Returning to barn";
 }
 

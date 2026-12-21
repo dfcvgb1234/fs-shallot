@@ -10,7 +10,7 @@ import type { Point2 } from "../src/fields/geometry";
 import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { GamePlugin } from "../src/game";
 import { projectToScreen } from "../src/picking";
-import { ROAD_TYPE_LIST, ROAD_TYPES, type RoadType, Roads } from "../src/roads";
+import { closestOnPolygon, crossesWater, deleteRoad, ROAD_TYPE_LIST, ROAD_TYPES, type RoadType, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
@@ -341,4 +341,104 @@ test("the combine drives from its bay along the road, harvests the field and par
     expect(Math.hypot(combine.position[0] - bay.at[0], combine.position[1] - bay.at[1])).toBeLessThan(0.01);
     expect(combine.task).toBeNull();
     expect(world.resource(Fields).list).toHaveLength(1);
+});
+
+test("with a road that goes round, the combine still keeps to it, there and back, and enters where it comes close", async () => {
+    const world = app.world;
+    const roads = world.resource(Roads);
+    const graph = roads.graph;
+    for (const id of [...graph.roads.keys()]) deleteRoad(world, id);
+    const field = world.resource(Fields).list[0]!;
+    setCrop(world, field.id, null);
+    setCrop(world, field.id, "wheat");
+    step(2);
+
+    // Like a road that leaves the barn sideways, turns, and runs down the side of the field: much longer
+    // than the straight line, and slower too, so the quickest way would cut across the grass.
+    const combine = barn.bays[0]!;
+    const apron = barn.apron(0, combine.length);
+    const [, zb] = apron;
+    const map = world.resource(Terrain).map!;
+    const x0 = FIELD[0]![0];
+    const [lowZ, highZ] = [FIELD[0]![1], FIELD[2]![1]];
+    const L = (side: number, end: number): Point2[] => [
+        [apron[0] + 6, zb],
+        [apron[0] + 6, side],
+        [x0 - 8, side],
+        [x0 - 8, end],
+    ];
+    const dryRoad = (c: Point2[]) => c.every((p, i) => i === 0 || !crossesWater(map, c[i - 1]!, p));
+    // Out past one side of the field, across, and 15 m down its edge: the first such road that stays dry.
+    const sides = [
+        ...Array.from({ length: 30 }, (_, k) => [lowZ - 6 + k, lowZ + 15] as const),
+        ...Array.from({ length: 30 }, (_, k) => [highZ + 6 - k, highZ - 15] as const),
+    ].filter(([side]) => Math.abs(side - zb) >= 12);
+    const found = sides.map(([side, end]) => L(side, end)).find(dryRoad);
+    const corners = found ?? [];
+    expect(corners).toHaveLength(4);
+    const legZ = corners[1]![1];
+    setTool(world, "dirt-road");
+    look((apron[0] + x0) / 2, legZ - 10, 110);
+    for (const p of corners.slice(0, 3)) await clickGround(p[0], p[1]);
+    // The draft shows the road's full width through the cursor.
+    await clickGround(corners[3]![0], corners[3]![1], true);
+    const draft = await frame("road-outline");
+    // The brightest pixel near the road's edge, halfway along the long leg: the white outline.
+    const [ex, ey] = screenOf((corners[1]![0] + corners[2]![0]) / 2, legZ - 3);
+    let brightest = 0;
+    for (let y = Math.round(ey) - 2; y <= Math.round(ey) + 2; y++)
+        for (let x = Math.round(ex) - 2; x <= Math.round(ex) + 2; x++) {
+            const i = (y * WIDTH + x) * 4;
+            brightest = Math.max(brightest, Math.min(draft.rgba[i]!, draft.rgba[i + 1]!, draft.rgba[i + 2]!));
+        }
+    console.info("draft outline brightness", brightest);
+    expect(brightest).toBeGreaterThan(170);
+    expect(world.resource(Roads).draft).toHaveLength(3);
+    await clickGround(corners[3]![0], corners[3]![1]);
+    expect(world.resource(Roads).draft).toHaveLength(4);
+    key("Enter");
+    key("Escape");
+    expect(graph.roads.size).toBe(1);
+    const road = [...graph.roads.values()][0]!;
+    expect(road.type).toBe("dirt-road");
+
+    expect(startHarvest(world, field.id)).toBe(true);
+    const job = world.resource(Harvest).harvesters.get(field.id)!;
+    expect(job.vehicle === combine).toBe(true);
+    // It goes in where the road first comes close to the field: right beside the road.
+    const entry = combine.path[job.workFrom - 1]!;
+    expect(graph.surfaceDistance(entry.x, entry.z)).toBeLessThan(ROAD_TYPES["dirt-road"].width + 3);
+    // That is at the corner of the road, or the field's corner if the field starts further along.
+    expect(Math.abs(entry.x - x0)).toBeLessThan(1);
+    expect(Math.abs(entry.z - Math.min(Math.max(legZ, lowZ), highZ))).toBeLessThan(1);
+
+    // Count the drive between barn and field: not the bay manoeuvres, nor the last few meters into the field.
+    const away = (x: number, z: number) =>
+        !barn.contains(x, z, 2) &&
+        Math.hypot(x - apron[0], z - apron[1]) > 8 &&
+        closestOnPolygon(x, z, FIELD).distance > 10;
+    const samples = { travelling: [0, 0], returning: [0, 0] };
+    let seconds = 0;
+    while (harvestStatus(world, field.id).state !== "done" && seconds < 3000) {
+        advanceHarvest(world, 0.5);
+        seconds += 0.5;
+        const state = harvestStatus(world, field.id).state;
+        if (state !== "travelling" && state !== "returning") continue;
+        const [x, z] = combine.position;
+        if (!away(x, z)) continue;
+        samples[state][1]++;
+        if (graph.surfaceDistance(x, z) < 0.5) samples[state][0]++;
+        if (state === "travelling" && samples.travelling[1] === 10) {
+            look(x, z, 70);
+            await frame("round-road");
+        }
+    }
+    console.info("on the road: out", samples.travelling, "back", samples.returning, "whole job", seconds, "s");
+    expect(harvestStatus(world, field.id).state).toBe("done");
+    for (const [on, all] of Object.values(samples)) {
+        expect(all).toBeGreaterThan(10);
+        expect(on / all).toBeGreaterThan(0.9);
+    }
+    const bay = barn.bayPose(0);
+    expect(Math.hypot(combine.position[0] - bay.at[0], combine.position[1] - bay.at[1])).toBeLessThan(0.01);
 });

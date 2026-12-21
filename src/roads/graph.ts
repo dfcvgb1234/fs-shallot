@@ -281,3 +281,115 @@ export function roadDistanceField(graph: RoadGraph, size: number, cells: number,
     }
     return field;
 }
+
+/** The closest pair of points between segments a→b and c→d, and their distance. */
+export function closestBetweenSegments(
+    a: { x: number; z: number },
+    b: { x: number; z: number },
+    c: { x: number; z: number },
+    d: { x: number; z: number },
+): { onAB: Point2; onCD: Point2; distance: number } {
+    const cross = segmentIntersection(a, b, c, d);
+    if (cross) {
+        const at: Point2 = [a.x + (b.x - a.x) * cross.s, a.z + (b.z - a.z) * cross.s];
+        return { onAB: at, onCD: at, distance: 0 };
+    }
+    let best = { onAB: [a.x, a.z] as Point2, onCD: [c.x, c.z] as Point2, distance: Infinity };
+    for (const p of [a, b]) {
+        const near = closestOnSegment(p.x, p.z, c, d);
+        if (near.distance < best.distance) best = { onAB: [p.x, p.z], onCD: near.at, distance: near.distance };
+    }
+    for (const p of [c, d]) {
+        const near = closestOnSegment(p.x, p.z, a, b);
+        if (near.distance < best.distance) best = { onAB: near.at, onCD: [p.x, p.z], distance: near.distance };
+    }
+    return best;
+}
+
+/** The point on a closed polygon's boundary nearest to (x, z). */
+export function closestOnPolygon(x: number, z: number, polygon: readonly Point2[]): { at: Point2; distance: number } {
+    let best = { at: polygon[0] ?? ([x, z] as Point2), distance: Infinity };
+    for (let i = 0; i < polygon.length; i++) {
+        const [ax, az] = polygon[i]!;
+        const [bx, bz] = polygon[(i + 1) % polygon.length]!;
+        const near = closestOnSegment(x, z, { x: ax, z: az }, { x: bx, z: bz });
+        if (near.distance < best.distance) best = { at: near.at, distance: near.distance };
+    }
+    return best;
+}
+
+/**
+ * The outline of a road `width` m wide along `points`, as a closed loop (first point repeated at the end):
+ * the edge on each side, rounded on the outside of bends and at both ends, as the terrain draws it.
+ * A single point gives a circle the road's width.
+ */
+export function roadOutline(points: readonly Point2[], width: number): Point2[] {
+    const r = width / 2;
+    const path: Point2[] = [];
+    for (const p of points) {
+        const last = path[path.length - 1];
+        if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 1e-3) path.push(p);
+    }
+    const arc = (c: Point2, from: number, sweep: number, out: Point2[]) => {
+        const steps = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 10)));
+        for (let s = 0; s <= steps; s++) {
+            const a = from + (sweep * s) / steps;
+            out.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]);
+        }
+    };
+    if (path.length === 0) return [];
+    if (path.length === 1) {
+        const circle: Point2[] = [];
+        arc(path[0]!, 0, Math.PI * 2, circle);
+        return circle;
+    }
+    const n = path.length;
+    const dirs: Point2[] = [];
+    for (let i = 0; i + 1 < n; i++) {
+        const dx = path[i + 1]![0] - path[i]![0];
+        const dz = path[i + 1]![1] - path[i]![1];
+        const l = Math.hypot(dx, dz);
+        dirs.push([dx / l, dz / l]);
+    }
+    const normal = (d: Point2): Point2 => [-d[1], d[0]];
+    const angle = (v: Point2) => Math.atan2(v[1], v[0]);
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    // One side of the road, from the start to the end: s = +1 left of travel, -1 right.
+    const side = (s: number): Point2[] => {
+        const out: Point2[] = [];
+        const n0 = normal(dirs[0]!);
+        out.push([path[0]![0] + s * r * n0[0], path[0]![1] + s * r * n0[1]]);
+        for (let i = 1; i + 1 < n; i++) {
+            const d1 = dirs[i - 1]!;
+            const d2 = dirs[i]!;
+            const n1 = normal(d1);
+            const n2 = normal(d2);
+            const p = path[i]!;
+            const cross = d1[0] * d2[1] - d1[1] * d2[0];
+            const dot = n1[0] * n2[0] + n1[1] * n2[1];
+            if (s * cross < 0) {
+                // Outside of the bend: round.
+                const from = angle([s * n1[0], s * n1[1]]);
+                arc(p, from, wrap(angle([s * n2[0], s * n2[1]]) - from), out);
+            } else if (1 + dot > 0.05) {
+                // Inside: where the two edges meet.
+                const k = (s * r) / (1 + dot);
+                out.push([p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k]);
+            } else {
+                out.push([p[0] + s * r * n1[0], p[1] + s * r * n1[1]], [p[0] + s * r * n2[0], p[1] + s * r * n2[1]]);
+            }
+        }
+        const nn = normal(dirs[n - 2]!);
+        out.push([path[n - 1]![0] + s * r * nn[0], path[n - 1]![1] + s * r * nn[1]]);
+        return out;
+    };
+    const outline: Point2[] = side(1);
+    // End cap: from the left edge round the front to the right edge.
+    const endLeft = angle(normal(dirs[n - 2]!));
+    arc(path[n - 1]!, endLeft, -Math.PI, outline);
+    outline.push(...side(-1).reverse());
+    // Start cap: from the right edge round the back to the left edge.
+    const n0 = normal(dirs[0]!);
+    arc(path[0]!, angle([-n0[0], -n0[1]]), -Math.PI, outline);
+    return outline;
+}

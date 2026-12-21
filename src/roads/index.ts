@@ -4,9 +4,9 @@ import { Devices } from "@dylanebert/shallot/input";
 import { drapedLine, post } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
-import { heightAt, ROAD_CELLS, Terrain, TerrainPlugin } from "../terrain";
+import { type Heightmap, heightAt, ROAD_CELLS, Terrain, TerrainPlugin } from "../terrain";
 import { TerrainTexture } from "../terrain/material";
-import { ROAD_TYPES, RoadGraph, type RoadType, roadDistanceField } from "./graph";
+import { ROAD_TYPES, RoadGraph, type RoadType, roadDistanceField, roadOutline } from "./graph";
 
 export * from "./graph";
 export * from "./route";
@@ -76,7 +76,17 @@ export function snapRoadPoint(world: World, x: number, z: number): { at: Point2;
     return { at: hit.at, snapped: true };
 }
 
-/** Add a point to the road being drawn. Refuses points in water. */
+/** Whether the straight line a→b passes over water anywhere (sampled every meter). */
+export function crossesWater(map: Heightmap, a: Point2, b: Point2): boolean {
+    const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        if (heightAt(map, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) < 0) return true;
+    }
+    return false;
+}
+
+/** Add a point to the road being drawn. Refuses points in water, and legs across it. */
 export function addRoadPoint(world: World, x: number, z: number): boolean {
     const state = world.resource(Roads);
     const map = world.resource(Terrain).map;
@@ -89,6 +99,11 @@ export function addRoadPoint(world: World, x: number, z: number): boolean {
     }
     const last = state.draft[state.draft.length - 1];
     if (last && Math.hypot(last[0] - at[0], last[1] - at[1]) < 0.5) return false;
+    if (last && crossesWater(map, last, at)) {
+        state.message = "Roads can't cross water";
+        changed(state);
+        return false;
+    }
     state.draft.push(at);
     state.message = "";
     changed(state);
@@ -168,6 +183,9 @@ function rasterize(world: World, size: number): void {
 }
 
 const HIGHLIGHT = 0xf2c14e;
+const SNAPPED = 0x9be37a;
+const REFUSED = 0xe5533d;
+const CENTERLINE = 0xd8d2c4;
 
 export const RoadsPlugin: Plugin = {
     name: "Roads",
@@ -202,31 +220,37 @@ export const RoadsPlugin: Plugin = {
                 const map = world.resource(Terrain).map;
                 if (!map) return;
                 const graph = state.graph;
-                // Outline the selected or hovered road along its centerline.
+                // Outline the selected or hovered road at its full width.
                 for (const id of new Set([state.selected, state.hovered])) {
-                    if (!id) continue;
-                    for (const edge of graph.edges.values()) {
-                        if (edge.road !== id) continue;
-                        const a = graph.node(edge.a);
-                        const b = graph.node(edge.b);
-                        drapedLine(world, map, [a.x, a.z], [b.x, b.z], HIGHLIGHT, id === state.selected ? 4 : 2);
-                    }
+                    const road = graph.roads.get(id);
+                    if (!road) continue;
+                    const loop = roadOutline(road.points, ROAD_TYPES[road.type].width);
+                    outline(world, map, loop, HIGHLIGHT, id === state.selected ? 3 : 2);
                 }
                 if (!state.drafting) return;
+                const width = ROAD_TYPES[state.drafting].width;
                 const postHeight = Math.max(1.2, map.settings.size / 200);
-                for (let i = 0; i + 1 < state.draft.length; i++)
-                    drapedLine(world, map, state.draft[i]!, state.draft[i + 1]!, 0xffffff, 3);
+                const snap = state.cursor ? snapRoadPoint(world, state.cursor[0], state.cursor[2]) : null;
+                const points = snap ? [...state.draft, snap.at] : state.draft;
+                // The road as it will be built, through the cursor: its edges, and a faint centerline.
+                const last = state.draft[state.draft.length - 1];
+                const refused =
+                    !!snap && (heightAt(map, snap.at[0], snap.at[1]) < 0 || (!!last && crossesWater(map, last, snap.at)));
+                const color = refused ? REFUSED : snap?.snapped ? SNAPPED : 0xffffff;
+                outline(world, map, roadOutline(points, width), color, 3);
+                for (let i = 0; i + 1 < points.length; i++) drapedLine(world, map, points[i]!, points[i + 1]!, CENTERLINE, 1);
                 for (const p of state.draft) post(world, map, p, 0xffffff, postHeight, 3);
-                if (state.cursor) {
-                    const { at, snapped } = snapRoadPoint(world, state.cursor[0], state.cursor[2]);
-                    post(world, map, at, snapped ? 0x9be37a : HIGHLIGHT, postHeight * 0.7, snapped ? 3 : 2);
-                    const last = state.draft[state.draft.length - 1];
-                    if (last) drapedLine(world, map, last, at, HIGHLIGHT, 2);
-                }
+                if (snap) post(world, map, snap.at, snap.snapped ? SNAPPED : HIGHLIGHT, postHeight * 0.7, snap.snapped ? 3 : 2);
             },
         },
     ],
 };
+
+/** A closed loop draped over the terrain. */
+function outline(world: World, map: Heightmap, loop: readonly Point2[], color: number, width: number): void {
+    for (let i = 0; i + 1 < loop.length; i++) drapedLine(world, map, loop[i]!, loop[i + 1]!, color, width);
+    if (loop.length > 2) drapedLine(world, map, loop[loop.length - 1]!, loop[0]!, color, width);
+}
 
 /** Length of the road being drawn, through the cursor, for the live readout. */
 export function draftLength(world: World): number {

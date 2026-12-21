@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { OFF_ROAD_SPEED, ROAD_TYPES, RoadGraph, roadDistanceField, route } from ".";
+import { closestOnSegment, OFF_ROAD_SPEED, ROAD_TYPES, RoadGraph, roadDistanceField, roadOutline, route } from ".";
+import type { Point2 } from "../fields/geometry";
 
 test("roads join where their points meet, split where they end on one, and cross at junctions", () => {
     const graph = new RoadGraph();
@@ -91,4 +92,92 @@ test("a slow road is avoided when driving around it is quicker", () => {
     graph.addRoad([[0, 0], [50, 60], [100, 0], [150, 60], [200, 0]], "dirt-path");
     const way = route(graph, [0, 0], [200, 0], 10);
     expect(way).toHaveLength(1);
+});
+
+test("preferring roads follows the zigzag that the quickest route skips, and drives straight with no road near", () => {
+    const graph = new RoadGraph();
+    const nodes: Point2[] = [
+        [0, 0],
+        [50, 60],
+        [100, 0],
+        [150, 60],
+        [200, 0],
+    ];
+    graph.addRoad(nodes, "dirt-path");
+    const way = route(graph, [0, -4], [200, -4], 10, { preferRoads: true });
+    // Onto the road at its start, along every bend, off at its end.
+    expect(way.map((w) => [w.x, w.z])).toEqual([...nodes, [200, -4]]);
+    expect(way[1]!.maxSpeed).toBeCloseTo(ROAD_TYPES["dirt-path"].speed * 10);
+
+    const far = route(graph, [0, 600], [200, 600], 10, { preferRoads: true });
+    expect(far).toHaveLength(1);
+    expect(far[0]!.maxSpeed).toBeCloseTo(OFF_ROAD_SPEED * 10);
+});
+
+test("a route to a field follows the road round to where it first comes close, then goes in", () => {
+    // Like a barn whose road turns the corner and runs along the field: straight across is much shorter.
+    const graph = new RoadGraph();
+    graph.addRoad(
+        [
+            [0, 5],
+            [-60, 5],
+            [-60, -70],
+        ],
+        "dirt-road",
+    );
+    const field: Point2[] = [
+        [-70, -20],
+        [-70, -80],
+        [-130, -80],
+        [-130, -20],
+    ];
+    const way = route(graph, [0, 0], [-100, -50], 10, { preferRoads: true, area: field });
+    const entry = way[way.length - 1]!;
+    // The corner of the field nearest the road's approach, reached from right beside it.
+    expect(entry.x).toBeCloseTo(-70);
+    expect(entry.z).toBeCloseTo(-20);
+    expect(way.map((w) => [Math.round(w.x), Math.round(w.z)])).toEqual([
+        [0, 5],
+        [-60, 5],
+        [-60, -20],
+        [-70, -20],
+    ]);
+    // With no roads at all, straight to the nearest point of the field.
+    const bare = route(new RoadGraph(), [0, 0], [-100, -50], 10, { preferRoads: true, area: field });
+    expect(bare.map((w) => [w.x, w.z])).toEqual([[-70, -20]]);
+});
+
+test("road outlines sit half the road's width from its centerline", () => {
+    const distance = (p: Point2, line: readonly Point2[]) =>
+        Math.min(
+            ...line.slice(1).map((b, i) => {
+                const a = line[i]!;
+                return closestOnSegment(p[0], p[1], { x: a[0], z: a[1] }, { x: b[0], z: b[1] }).distance;
+            }),
+        );
+    const straight: Point2[] = [
+        [0, 0],
+        [40, 0],
+    ];
+    const loop = roadOutline(straight, 6);
+    for (const p of loop) expect(distance(p, straight)).toBeCloseTo(3, 6);
+    // Rounded ends reach 3 m past each end.
+    expect(Math.min(...loop.map((p) => p[0]))).toBeCloseTo(-3);
+    expect(Math.max(...loop.map((p) => p[0]))).toBeCloseTo(43);
+
+    const bend: Point2[] = [
+        [0, 0],
+        [40, 0],
+        [40, 30],
+        [10, 50],
+    ];
+    const bent = roadOutline(bend, 7);
+    expect(bent[0]![0]).toBeCloseTo(bent[bent.length - 1]![0]);
+    expect(bent[0]![1]).toBeCloseTo(bent[bent.length - 1]![1]);
+    for (const p of bent) {
+        expect(distance(p, bend)).toBeGreaterThan(3.5 - 1e-6);
+        expect(distance(p, bend)).toBeLessThan(3.5 * 1.5);
+    }
+    // One point: a circle the road's width.
+    for (const p of roadOutline([[5, 5]], 3)) expect(Math.hypot(p[0] - 5, p[1] - 5)).toBeCloseTo(1.5);
 });
