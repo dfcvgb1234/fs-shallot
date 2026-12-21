@@ -35,7 +35,8 @@ export const GamePlugin: Plugin = {
     name: "Game",
     dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin],
     initialize(world) {
-        Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 420 });
+        // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
+        Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });
 
         const sun = world.create();
         world.add(sun, Transform, { rotation: lookAtRotation(0, 0, 0, 0.6, -1, -0.45) });
@@ -47,6 +48,13 @@ export const GamePlugin: Plugin = {
         });
         world.add(sun, SunDisk, { angularSize: 0.025, glow: 0.6 });
         world.resource(Sun).entity = sun;
+
+        // Skylight from the side away from the sun: without it, faces turned from the sun get only flat
+        // ambient, and detail such as wheel hubs and tyre lugs vanishes when seen from that side.
+        // No SunDisk, so the sky draws no second sun; no shadows.
+        const fill = world.create();
+        world.add(fill, Transform, { rotation: lookAtRotation(0, 0, 0, -0.6, -0.8, 0.45) });
+        world.add(fill, DirectionalLight, { color: 0xb8d0ff, illuminance: 1600 });
 
         const sky = world.create();
         world.add(sky, Sky, { cloudCoverage: 0.25, cloudDensity: 0.4, hazeDensity: 0.35 });
