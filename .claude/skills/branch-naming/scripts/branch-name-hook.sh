@@ -9,7 +9,7 @@ dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Branch names never contain quotes or spaces, so matching the raw JSON is enough.
 names="$(printf '%s' "$input" | grep -oE \
-  'git[^"]*(checkout +-[bB]|switch +(-c|-C|--create)|worktree +add +-[bB]|branch) +[^- "\\;&|][^ "\\;&|]*' \
+  'git( +-C +[^ "]+)? +(checkout +-[bB]|switch +(-c|-C|--create)|worktree +add +-[bB]|branch) +[^- "\\;&|][^ "\\;&|]*' \
   | grep -oE '[^ ]+$' || true)"
 
 status=0
