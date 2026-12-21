@@ -182,8 +182,51 @@ export interface Heightmap {
     settings: TerrainSettings;
     /** Row-major heights in meters, RESOLUTION × RESOLUTION; row index is z, column is x. */
     heights: Float32Array;
+    /** Distance in meters from each sample to the nearest water (0 under water); same layout as heights. */
+    waterDistance: Float32Array;
     min: number;
     max: number;
+}
+
+/**
+ * Distance to the nearest sample at or below the water line, by a two-pass chamfer transform
+ * (3-4 weights, within ~8% of true distance). Samples with no water anywhere get the map diagonal.
+ */
+export function waterDistanceField(heights: Float32Array, size: number): Float32Array {
+    const n = RESOLUTION;
+    const cell = size / (n - 1);
+    const far = size * 2;
+    const out = new Float32Array(n * n);
+    for (let k = 0; k < out.length; k++) out[k] = heights[k]! <= SEA_LEVEL ? 0 : far;
+    const straight = cell;
+    const diagonal = cell * Math.SQRT2;
+    for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+            const k = j * n + i;
+            let d = out[k]!;
+            if (i > 0) d = Math.min(d, out[k - 1]! + straight);
+            if (j > 0) {
+                d = Math.min(d, out[k - n]! + straight);
+                if (i > 0) d = Math.min(d, out[k - n - 1]! + diagonal);
+                if (i < n - 1) d = Math.min(d, out[k - n + 1]! + diagonal);
+            }
+            out[k] = d;
+        }
+    }
+    for (let j = n - 1; j >= 0; j--) {
+        for (let i = n - 1; i >= 0; i--) {
+            const k = j * n + i;
+            let d = out[k]!;
+            if (i < n - 1) d = Math.min(d, out[k + 1]! + straight);
+            if (j < n - 1) {
+                d = Math.min(d, out[k + n]! + straight);
+                if (i < n - 1) d = Math.min(d, out[k + n + 1]! + diagonal);
+                if (i > 0) d = Math.min(d, out[k + n - 1]! + diagonal);
+            }
+            out[k] = d;
+        }
+    }
+    return out;
 }
 
 const smoothstep = (a: number, b: number, x: number) => {
@@ -325,7 +368,8 @@ export function generateHeightmap(settings: TerrainSettings): Heightmap {
             if (stored > max) max = stored;
         }
     }
-    return { settings: { ...settings }, heights, min, max };
+    const waterDistance = waterDistanceField(heights, settings.size);
+    return { settings: { ...settings }, heights, waterDistance, min, max };
 }
 
 /** Bilinear terrain height at world (x, z); clamps outside the map. */

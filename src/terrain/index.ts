@@ -159,6 +159,15 @@ export const TerrainPlugin: Plugin = {
         });
         world.own(texture);
         world.resource(TerrainTexture).heights = texture;
+        const fieldIds = world.gpu.device.createTexture({
+            label: "field ids",
+            size: [RESOLUTION, RESOLUTION],
+            format: "r32float",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        world.own(fieldIds);
+        world.resource(TerrainTexture).fieldIds = fieldIds;
+        // Textures start zeroed: no fields.
 
         const ground = world.create();
         world.add(ground, Transform);

@@ -11,7 +11,13 @@ import * as std from "typegpu/std";
 import { DEFAULT_SETTINGS, RESOLUTION, SEA_LEVEL, type TerrainSettings } from "./generate";
 
 /** GPU-side copy of the heightmap; written by the Terrain plugin. */
-export const TerrainTexture = { create: () => ({ heights: null as GPUTexture | null }) };
+export const TerrainTexture = {
+    create: () => ({
+        heights: null as GPUTexture | null,
+        /** field id per heightmap sample (0 = no field); written by the Fields plugin */
+        fieldIds: null as GPUTexture | null,
+    }),
+};
 
 const layout = materialLayout(
     d.struct({
@@ -22,8 +28,13 @@ const layout = materialLayout(
         blend: d.f32,
         /** world distance between heightmap samples, for normals */
         cellSize: d.f32,
+        /** id of the selected field, highlighted; 0 = none */
+        selectedField: d.f32,
     }),
-    { heights: { type: "texture", filterable: false } },
+    {
+        heights: { type: "texture", filterable: false },
+        fieldIds: { type: "texture", filterable: false },
+    },
 );
 
 const CELLS = RESOLUTION - 1;
@@ -86,13 +97,16 @@ export function terrainParameters(s: TerrainSettings) {
     };
 }
 
-export const TERRAIN_DEFAULTS = terrainParameters(DEFAULT_SETTINGS);
+export const TERRAIN_DEFAULTS = { ...terrainParameters(DEFAULT_SETTINGS), selectedField: 0 };
 
 export const TerrainMaterial = materialType({
     name: "HeightBandTerrain",
     layout,
     defaults: TERRAIN_DEFAULTS,
-    bindings: (world: World) => ({ heights: world.resource(TerrainTexture).heights! }),
+    bindings: (world: World) => ({
+        heights: world.resource(TerrainTexture).heights!,
+        fieldIds: world.resource(TerrainTexture).fieldIds!,
+    }),
     vertex: (input) => {
         "use gpu";
         // The grid's uv lands exactly on heightmap texels.
@@ -149,6 +163,17 @@ export const TerrainMaterial = materialType({
         // Wet sand just above the waterline.
         const wet = 1 - std.smoothstep(p.seaLevel, p.seaLevel + 0.8, y);
         color = color.mul(1 - wet * 0.35);
+
+        // Fields: tilled rows over the ground, and a warm highlight on the selected one.
+        const mapSize = p.cellSize * CELLS;
+        const texel = d.vec2i(std.round(xz.div(mapSize).add(d.vec2f(0.5)).mul(CELLS)));
+        const fieldId = std.textureLoad(layout.$.fieldIds, std.clamp(texel, d.vec2i(0), d.vec2i(CELLS)), 0).r;
+        const inField = std.step(0.5, fieldId);
+        const selected = inField * (1 - std.step(0.5, std.abs(fieldId - p.selectedField)));
+        const rows = std.smoothstep(0.2, 0.8, 0.5 + 0.5 * std.sin(xz.x * 3.1));
+        const tilled = std.mix(d.vec3f(0.09, 0.075, 0.035), d.vec3f(0.05, 0.11, 0.015), rows);
+        color = std.mix(color, tilled, inField * 0.45 * toGrass * (1 - toStone));
+        color = std.mix(color, d.vec3f(0.42, 0.3, 0.05), selected * 0.28);
 
         return d.vec4f(lit(color, n), 1);
     },

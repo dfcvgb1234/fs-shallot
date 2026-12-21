@@ -7,5 +7,5 @@ self.onmessage = (event: MessageEvent<{ id: number; settings: TerrainSettings }>
     const start = performance.now();
     const map = generateHeightmap(settings);
     const ms = performance.now() - start;
-    (self as unknown as Worker).postMessage({ id, map, ms }, [map.heights.buffer]);
+    (self as unknown as Worker).postMessage({ id, map, ms }, [map.heights.buffer, map.waterDistance.buffer]);
 };

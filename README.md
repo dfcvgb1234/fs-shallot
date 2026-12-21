@@ -2,9 +2,9 @@
 
 A small RTS-style terrain demo built on the [Shallot](https://github.com/dylanebert/shallot) WebGPU engine.
 
-| Farmland preset | Highlands preset |
-| --- | --- |
-| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) |
+| Farmland preset | Highlands preset | A selected field |
+| --- | --- | --- |
+| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![field](docs/fields.png) |
 
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
@@ -18,6 +18,11 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
 - Maps build in a **Web Worker**, so the view keeps running while you drag a slider.
 - **FPS counter** (top left): frames the engine ran per second, with average and worst frame time.
 - **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs.
+- **Fields**: outline a field on the terrain and see what it is worth farming.
+  - Press **F** or **Draw field**, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
+  - Left-click a field (or pick it in the **Fields** list) to select it. The card in the bottom left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score, suggested crops and warnings. Rename it in the card; **Delete** removes it.
+  - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
+  - Fields are draped over the ground and tinted in the terrain shader, and they follow the terrain when it is regenerated.
 - **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings.
 
 ```bash
@@ -34,9 +39,15 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/terrain/worker.ts` | builds heightmaps off the main thread |
 | `src/terrain/material.ts` | terrain shader (TypeGPU): lifts the grid from the heightmap texture, blends the four surfaces |
 | `src/terrain/index.ts` | `TerrainPlugin`: heightmap texture, terrain + water entities, `regenerate` / `requestRegenerate` |
+| `src/terrain/soil.ts` | simulated soil per heightmap sample, texture class, fertility, crop suggestions |
+| `src/fields/geometry.ts` | polygon area, perimeter, point-in-polygon, self-intersection, cells inside |
+| `src/fields/stats.ts` | `fieldStats`: size, terrain and soil statistics for one field |
+| `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields; outlines and the field-id texture |
+| `src/picking.ts` | screen-to-terrain rays and terrain-to-screen projection |
 | `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
 | `src/frame-stats.ts` | counts engine frames for the FPS readout |
 | `src/ui.ts` | the HUD: FPS counter, camera help, terrain panel |
+| `src/ui-fields.ts` | the Fields panel section and the selected field's card |
 | `src/game.ts` | `GamePlugin`: sun, sky and the R key |
 
 Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. Changing the terrain only rewrites the 513×513 heightmap texture and the grid's scale. The terrain mesh is a fixed grid that the vertex shader displaces.
@@ -45,8 +56,9 @@ Heights are absolute meters, with the water at 0. Coverage sliders use the mask 
 
 ```bash
 bun check                          # typecheck
-bun test                           # noise, heightmap and camera logic
+bun test                           # noise, heightmap, camera, picking, geometry and soil logic
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
+bun test ./tests/fields.node.ts    # draws a field with simulated clicks and checks the frame and its stats
 bunx playwright test               # browser startup checks
 ```
 

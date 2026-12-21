@@ -10,6 +10,7 @@ import {
     type TerrainSettings,
     waterFraction,
 } from "./terrain";
+import { fieldCard, fieldsSection } from "./ui-fields";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
 
@@ -158,6 +159,8 @@ export function hud(container: HTMLElement, world: World): () => void {
         "WASD / arrows / screen edge: pan · Right-drag: drag map",
         element("br"),
         "Middle-drag or Q/E: rotate · Wheel or +/−: zoom · R: new seed",
+        element("br"),
+        "Left-click: select field · F: draw field · Del: delete selected",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 
@@ -242,7 +245,9 @@ export function hud(container: HTMLElement, world: World): () => void {
     });
 
     const toggle = element("button", { className: "button collapse", title: "Hide or show the panel" }, "Hide");
-    const body = element("div", { className: "panel-body" }, mapSection, ...groups, stats);
+    const fields = fieldsSection(world);
+    const card = fieldCard(world);
+    const body = element("div", { className: "panel-body" }, fields.node, mapSection, ...groups, stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
         toggle.textContent = hidden ? "Terrain" : "Hide";
@@ -254,12 +259,14 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    container.append(corner, panel);
+    container.append(corner, panel, card.node);
 
     let shownVersion = -1;
     let frame = 0;
     const tick = (now: number) => {
         fps.frame(now);
+        fields.update();
+        card.update(terrain.version);
         if (terrain.version !== shownVersion) {
             shownVersion = terrain.version;
             for (const refresh of refreshers) refresh();
@@ -268,10 +275,13 @@ export function hud(container: HTMLElement, world: World): () => void {
     };
     frame = requestAnimationFrame(tick);
     for (const refresh of refreshers) refresh();
+    fields.update();
+    card.update(terrain.version);
 
     return () => {
         cancelAnimationFrame(frame);
         corner.remove();
         panel.remove();
+        card.node.remove();
     };
 }
