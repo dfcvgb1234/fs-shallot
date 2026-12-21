@@ -7,7 +7,8 @@ import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Fields, polygonArea, setCrop, startDrawing, statsFor } from "../src/fields";
 import { cardWidth, Crops, placeTufts, tuftSpacing } from "../src/fields/crops";
 import { WHEAT_WIND } from "../src/fields/wheat-material";
-import { advanceHarvest, Harvest, HARVEST_SPEED, harvestStatus, startHarvest } from "../src/fields/harvest";
+import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
+import { CombineHarvester, Vehicles } from "../src/vehicles";
 import { mulberry32 } from "../src/terrain/noise";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
@@ -203,8 +204,22 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
 
     expect(startHarvest(world, id, mulberry32(5))).toBe(true);
     expect(startHarvest(world, id)).toBe(false); // one harvester per field
-    const harvester = harvest.harvesters.get(id)!;
-    console.info("harvest path", harvester.path.length, "points", harvester.total.toFixed(0), "m");
+    const job = harvest.harvesters.get(id)!;
+    const harvester = job.vehicle;
+    expect(harvester).toBeInstanceOf(CombineHarvester);
+    expect(harvester.entities.length).toBe(2); // body and header
+    const entities = [...harvester.entities];
+    expect(world.resource(Vehicles).list).toContain(harvester);
+    console.info("harvest route", harvester.path.length, "waypoints", job.total.toFixed(0), "m");
+    /** Fast-forward until the harvest has come `fraction` of its route, or finished. */
+    const runUntil = (fraction: number) => {
+        for (let i = 0; i < 2000; i++) {
+            const status = harvestStatus(world, id);
+            if (status.state !== "running" || status.progress >= fraction) return i;
+            advanceHarvest(world, 1);
+        }
+        return -1;
+    };
 
     const fieldCells = () => {
         const ids = world.resource(Fields).ids!;
@@ -218,7 +233,9 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
         return cut / total;
     };
 
-    advanceHarvest(world, harvester.total / HARVEST_SPEED / 2);
+    const seconds = runUntil(0.5);
+    console.info("seconds to half way", seconds);
+    expect(seconds).toBeGreaterThan(0);
     const half = harvestStatus(world, id);
     expect(half.state).toBe("running");
     if (half.state === "running") expect(half.progress).toBeGreaterThan(0.4);
@@ -242,7 +259,8 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     console.info("pixels changed half way", changed);
     expect(changed).toBeGreaterThan(1500);
 
-    advanceHarvest(world, harvester.total / HARVEST_SPEED);
+    const rest = runUntil(1.01);
+    console.info("seconds for the second half", rest);
     expect(harvestStatus(world, id).state).toBe("done");
     const allCut = fieldCells();
     console.info("cut when done", allCut.toFixed(4));
@@ -288,7 +306,8 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     step(3);
     expect(harvest.harvesters.size).toBe(0);
     expect(harvest.cut.some((v) => v === 1)).toBe(false);
-    expect(world.exists(harvester.entity)).toBe(false);
+    for (const entity of entities) expect(world.exists(entity)).toBe(false);
+    expect(world.resource(Vehicles).list).not.toContain(harvester);
 }, TIMEOUT.node * 3);
 
 function selectField(id: number) {
