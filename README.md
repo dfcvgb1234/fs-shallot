@@ -2,11 +2,23 @@
 
 A small RTS-style terrain demo built on the [Shallot](https://github.com/dylanebert/shallot) WebGPU engine.
 
-![overview](docs/overview.png) ![close-up](docs/closeup.png)
+| Farmland preset | Highlands preset |
+| --- | --- |
+| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) |
 
-- **Random world**: every start (and every press of **R**) generates a new island from seeded Perlin fBm with ridged mountains and an edge falloff.
-- **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs. The surface "textures" are procedural, so there are no image assets.
-- **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. The camera tilts toward the horizon as you zoom in and follows the ground height.
+- **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
+  - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
+  - **Hills**: medium bumps and fine roughness.
+  - **Mountains**: ridged peaks placed by their own mask noise. *Coverage* is the share of the map they take up, plus height, size and ridge sharpness.
+  - **Lakes**: basins below the water line, with coverage, depth and size.
+  - **Rivers**: winding channels with sloped valleys, with width, depth and meander size.
+  - **Coast**: how much the map edge sinks into the sea, from running off the edge to an island.
+  - **Surfaces**: beach top, rock line and snow line. These only recolor, without regenerating.
+- **Map size** of 128, 256, 512 or 1024 m per side, plus a seed field and **presets** (Farmland, Balanced, Highlands, Lake district, Archipelago). The panel shows the share of land that is flat enough to farm and how much is water.
+- Maps build in a **Web Worker**, so the view keeps running while you drag a slider.
+- **FPS counter** (top left): frames the engine ran per second, with average and worst frame time.
+- **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs.
+- **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings.
 
 ```bash
 bun install
@@ -18,13 +30,16 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | file | what |
 | --- | --- |
 | `src/terrain/noise.ts` | seeded Perlin noise + fBm |
-| `src/terrain/generate.ts` | heightmap generation, `heightAt` sampler, flat grid mesh, height bands |
+| `src/terrain/generate.ts` | `TerrainSettings`, presets, the layered generator, `heightAt`, farmable/water stats, the grid mesh |
+| `src/terrain/worker.ts` | builds heightmaps off the main thread |
 | `src/terrain/material.ts` | terrain shader (TypeGPU): lifts the grid from the heightmap texture, blends the four surfaces |
-| `src/terrain/index.ts` | `TerrainPlugin`: heightmap texture, terrain + water entities, `regenerate(world, seed)` |
-| `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input |
-| `src/game.ts` | `GamePlugin`: sun, sky, the R key, and the DOM HUD |
+| `src/terrain/index.ts` | `TerrainPlugin`: heightmap texture, terrain + water entities, `regenerate` / `requestRegenerate` |
+| `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
+| `src/frame-stats.ts` | counts engine frames for the FPS readout |
+| `src/ui.ts` | the HUD: FPS counter, camera help, terrain panel |
+| `src/game.ts` | `GamePlugin`: sun, sky and the R key |
 
-Regenerating only rewrites the 257×257 heightmap texture. The terrain mesh is a fixed grid that the vertex shader displaces.
+Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. Changing the terrain only rewrites the 513×513 heightmap texture and the grid's scale. The terrain mesh is a fixed grid that the vertex shader displaces.
 
 ## checks
 

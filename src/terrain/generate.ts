@@ -1,74 +1,339 @@
 import { Perlin } from "./noise";
 
-/** Samples per side of the heightmap (power of two plus one, so cells = 256). */
-export const RESOLUTION = 257;
-/** World size of the terrain, in meters, centered on the origin. */
-export const WORLD_SIZE = 256;
-/** Height of the highest peak, in meters. */
-export const MAX_HEIGHT = 48;
+/** Samples per side of the heightmap; the terrain grid has RESOLUTION - 1 cells per side at any map size. */
+export const RESOLUTION = 513;
+/** Water surface height, in meters. Heights are absolute: everything below this is under water. */
+export const SEA_LEVEL = 0;
+/** Height of open plains above the water, in meters: the level the land layer varies around. */
+export const PLAINS_LEVEL = 4;
 
 /**
- * Height bands, as fractions of MAX_HEIGHT. The shader blends between them, so
- * these are band *centers of transition*, not hard cuts.
+ * Every knob of the generator. Each noise layer samples its own region of the noise field,
+ * so changing one layer leaves the others where they were. Lengths and heights are in meters.
  */
-export const BANDS = {
-    sea: 0.14,
-    sand: 0.18,
-    grass: 0.5,
-    stone: 0.72,
-} as const;
-
-export const SEA_LEVEL = BANDS.sea * MAX_HEIGHT;
-
-export interface Heightmap {
+export interface TerrainSettings {
     seed: number;
-    /** Row-major heights in meters, RESOLUTION × RESOLUTION; row index is z, column is x. */
-    heights: Float32Array;
+    /** side length of the square map */
+    size: number;
+
+    /** Land: the broad rolling shape of the ground. */
+    landScale: number;
+    landHeight: number;
+    /** 0 = untouched land layer, 1 = pressed almost flat (good farmland) */
+    flatness: number;
+
+    /** Hills: medium bumps on top of the land. */
+    hillScale: number;
+    hillHeight: number;
+
+    /** Mountains: ridged peaks, placed by their own mask noise. */
+    mountainCoverage: number;
+    mountainScale: number;
+    mountainHeight: number;
+    /** 0 = rounded massifs, 1 = sharp ridges */
+    ridgeSharpness: number;
+
+    /** Lakes: basins cut below the water line, placed by their own mask noise. */
+    lakeCoverage: number;
+    lakeScale: number;
+    lakeDepth: number;
+
+    /** Rivers: winding channels along the zero line of a noise field. */
+    riverWidth: number;
+    riverScale: number;
+    riverDepth: number;
+
+    /** Fine roughness everywhere. */
+    detail: number;
+    /** 0 = land runs off the map edge, 1 = the map is an island ringed by sea */
+    coast: number;
+
+    /** Surfaces: where sand turns to grass, grass to rock, and rock to snow, in meters above the water. */
+    beachHeight: number;
+    rockLine: number;
+    snowLine: number;
 }
 
-/** Generate an island-ish heightmap from seeded Perlin fBm, normalized to [0, MAX_HEIGHT]. */
-export function generateHeightmap(seed: number): Heightmap {
-    const perlin = new Perlin(seed);
+export const DEFAULT_SETTINGS: TerrainSettings = {
+    seed: 1,
+    size: 256,
+    landScale: 220,
+    landHeight: 6,
+    flatness: 0.7,
+    hillScale: 60,
+    hillHeight: 2,
+    mountainCoverage: 0.25,
+    mountainScale: 180,
+    mountainHeight: 35,
+    ridgeSharpness: 0.5,
+    lakeCoverage: 0.12,
+    lakeScale: 90,
+    lakeDepth: 4,
+    riverWidth: 0.3,
+    riverScale: 180,
+    riverDepth: 2.5,
+    detail: 0.3,
+    coast: 0.3,
+    beachHeight: 1.2,
+    rockLine: 16,
+    snowLine: 28,
+};
+
+/** Named starting points for the controls; they leave seed, size and surfaces alone. */
+export const PRESETS: Record<string, Partial<TerrainSettings>> = {
+    Farmland: {
+        landScale: 220,
+        landHeight: 5,
+        flatness: 0.85,
+        hillScale: 60,
+        hillHeight: 1.2,
+        mountainCoverage: 0.08,
+        mountainScale: 140,
+        mountainHeight: 25,
+        ridgeSharpness: 0.4,
+        lakeCoverage: 0.08,
+        lakeScale: 90,
+        lakeDepth: 4,
+        riverWidth: 0.25,
+        riverScale: 180,
+        riverDepth: 2.5,
+        detail: 0.2,
+        coast: 0.15,
+    },
+    Balanced: {
+        landScale: DEFAULT_SETTINGS.landScale,
+        landHeight: DEFAULT_SETTINGS.landHeight,
+        flatness: DEFAULT_SETTINGS.flatness,
+        hillScale: DEFAULT_SETTINGS.hillScale,
+        hillHeight: DEFAULT_SETTINGS.hillHeight,
+        mountainCoverage: DEFAULT_SETTINGS.mountainCoverage,
+        mountainScale: DEFAULT_SETTINGS.mountainScale,
+        mountainHeight: DEFAULT_SETTINGS.mountainHeight,
+        ridgeSharpness: DEFAULT_SETTINGS.ridgeSharpness,
+        lakeCoverage: DEFAULT_SETTINGS.lakeCoverage,
+        lakeScale: DEFAULT_SETTINGS.lakeScale,
+        lakeDepth: DEFAULT_SETTINGS.lakeDepth,
+        riverWidth: DEFAULT_SETTINGS.riverWidth,
+        riverScale: DEFAULT_SETTINGS.riverScale,
+        riverDepth: DEFAULT_SETTINGS.riverDepth,
+        detail: DEFAULT_SETTINGS.detail,
+        coast: DEFAULT_SETTINGS.coast,
+    },
+    Highlands: {
+        landScale: 200,
+        landHeight: 10,
+        flatness: 0.4,
+        hillScale: 60,
+        hillHeight: 5,
+        mountainCoverage: 0.55,
+        mountainScale: 230,
+        mountainHeight: 48,
+        ridgeSharpness: 0.75,
+        lakeCoverage: 0.1,
+        lakeScale: 90,
+        lakeDepth: 4,
+        riverWidth: 0.25,
+        riverScale: 180,
+        riverDepth: 3,
+        detail: 0.5,
+        coast: 0.4,
+    },
+    "Lake district": {
+        landScale: 220,
+        landHeight: 6,
+        flatness: 0.6,
+        hillScale: 60,
+        hillHeight: 3,
+        mountainCoverage: 0.15,
+        mountainScale: 140,
+        mountainHeight: 25,
+        ridgeSharpness: 0.5,
+        lakeCoverage: 0.3,
+        lakeScale: 70,
+        lakeDepth: 5,
+        riverWidth: 0.45,
+        riverScale: 160,
+        riverDepth: 2.5,
+        detail: 0.3,
+        coast: 0.1,
+    },
+    Archipelago: {
+        landScale: 120,
+        landHeight: 14,
+        flatness: 0.2,
+        hillScale: 50,
+        hillHeight: 3,
+        mountainCoverage: 0.2,
+        mountainScale: 120,
+        mountainHeight: 30,
+        ridgeSharpness: 0.5,
+        lakeCoverage: 0.35,
+        lakeScale: 60,
+        lakeDepth: 8,
+        riverWidth: 0.1,
+        riverScale: 180,
+        riverDepth: 2,
+        detail: 0.3,
+        coast: 0.9,
+    },
+};
+
+export interface Heightmap {
+    settings: TerrainSettings;
+    /** Row-major heights in meters, RESOLUTION × RESOLUTION; row index is z, column is x. */
+    heights: Float32Array;
+    min: number;
+    max: number;
+}
+
+const smoothstep = (a: number, b: number, x: number) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+};
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Perlin fBm stretched so it spans about [-1, 1] across a map (raw fBm mostly stays within ±0.35). */
+const field = (noise: Perlin, x: number, z: number, octaves: number, stretch = 2.6) =>
+    Math.max(-1, Math.min(1, noise.fbm(x, z, octaves) * stretch));
+/** `field` remapped to [0, 1]. */
+const unit = (n: number) => n * 0.5 + 0.5;
+
+/** Mask values over the map at which each placement layer turns on, found from its coverage. */
+export interface Thresholds {
+    mountain: [number, number];
+    lake: [number, number];
+}
+
+const mountainField = (noise: Perlin, s: TerrainSettings, x: number, z: number) => {
+    const scale = s.mountainScale * 1.6;
+    return noise.fbm(x / scale + 211.3, z / scale + 57.8, 3);
+};
+const lakeField = (noise: Perlin, s: TerrainSettings, x: number, z: number) =>
+    noise.fbm(x / s.lakeScale + 301.9, z / s.lakeScale - 191.2, 3);
+
+/**
+ * Coverage sliders mean "this share of the map": sample each mask field across the map and
+ * take the value at that percentile as its threshold. Mask noise clusters around zero, so a
+ * fixed threshold would jump from nothing to everything over a small slider range.
+ */
+export function coverageThresholds(noise: Perlin, s: TerrainSettings): Thresholds {
+    const n = 96;
+    const mountains = new Float64Array(n * n);
+    const lakes = new Float64Array(n * n);
+    for (let j = 0; j < n; j++) {
+        const z = ((j + 0.5) / n - 0.5) * s.size;
+        for (let i = 0; i < n; i++) {
+            const x = ((i + 0.5) / n - 0.5) * s.size;
+            mountains[j * n + i] = mountainField(noise, s, x, z);
+            lakes[j * n + i] = lakeField(noise, s, x, z);
+        }
+    }
+    mountains.sort();
+    lakes.sort();
+    const at = (sorted: Float64Array, q: number) =>
+        sorted[Math.max(0, Math.min(sorted.length - 1, Math.round(q * (sorted.length - 1))))]!;
+    const m = 1 - s.mountainCoverage;
+    const l = 1 - s.lakeCoverage;
+    return {
+        // Mountains rise from zero at their coverage edge, reaching full height well inside it.
+        mountain: [at(mountains, m), at(mountains, Math.min(1, m + Math.max(0.12, s.mountainCoverage * 0.7))) + 1e-6],
+        // Lakes are half-full at their coverage edge, with a gentle shore either side.
+        lake: [at(lakes, Math.max(0, l - 0.07)), at(lakes, Math.min(1, l + 0.07)) + 1e-6],
+    };
+}
+
+/** One sample of the layered terrain at world (x, z), in meters. */
+export function sampleHeight(
+    noise: Perlin,
+    s: TerrainSettings,
+    x: number,
+    z: number,
+    thresholds: Thresholds = coverageThresholds(noise, s),
+): number {
+    // Distance to the map edge: 0 at the center, about 1 at the edges.
+    const u = (x / s.size) * 2;
+    const v = (z / s.size) * 2;
+    const edge = Math.max(Math.abs(u), Math.abs(v)) * 0.75 + Math.hypot(u, v) * 0.25;
+
+    // Land: broad shape around the plains level, pressed toward it by `flatness`.
+    const land = field(noise, x / s.landScale + 17.1, z / s.landScale - 3.3, 5);
+    let h = PLAINS_LEVEL + s.landHeight * land * (1 - 0.9 * s.flatness);
+
+    // Hills and fine detail.
+    h += s.hillHeight * field(noise, x / s.hillScale - 41.7, z / s.hillScale + 8.9, 4);
+    h += s.detail * field(noise, x / 9 + 93.1, z / 9 - 12.4, 3);
+
+    // Mountains: the mask decides where, ridged or rounded noise decides the shape.
+    // Squared, so mountains start as gentle foothills instead of a wall at the mask edge.
+    // The coast keeps mountains back from the edge, so they slope down before the shore.
+    const mountainMask =
+        s.mountainCoverage > 0 && s.mountainHeight > 0
+            ? smoothstep(thresholds.mountain[0], thresholds.mountain[1], mountainField(noise, s, x, z)) ** 2 *
+              (1 - s.coast * smoothstep(0.45, 0.95, edge))
+            : 0;
+    if (mountainMask > 0) {
+        const mx = x / s.mountainScale - 77.2;
+        const mz = z / s.mountainScale + 133.5;
+        const ridge = 1 - Math.abs(field(noise, mx, mz, 5));
+        const rounded = unit(field(noise, mx, mz, 4));
+        const shape = mix(rounded, ridge ** 2.2, s.ridgeSharpness);
+        h += s.mountainHeight * mountainMask * (0.35 + 0.65 * shape);
+    }
+
+    // Lakes: basins where the lake mask is high.
+    if (s.lakeCoverage > 0 && s.lakeDepth > 0) {
+        const lake =
+            smoothstep(thresholds.lake[0], thresholds.lake[1], lakeField(noise, s, x, z)) *
+            (1 - mountainMask);
+        h = mix(h, Math.min(h, SEA_LEVEL - s.lakeDepth), lake);
+    }
+
+    // Rivers: channels with low banks along the zero line of a noise field; shallower in mountains.
+    if (s.riverWidth > 0 && s.riverDepth > 0) {
+        const r = Math.abs(field(noise, x / s.riverScale - 503.3, z / s.riverScale + 402.7, 3));
+        const width = s.riverWidth * 0.08;
+        // A smooth valley profile: full depth at the center line, easing up to the land.
+        const channel = (1 - smoothstep(0, width, r)) * (1 - 0.8 * mountainMask);
+        const valley = (1 - smoothstep(width, width * 4, r)) * (1 - mountainMask);
+        h = mix(h, Math.min(h, PLAINS_LEVEL - 0.8), valley * 0.7);
+        h = mix(h, Math.min(h, SEA_LEVEL - s.riverDepth), channel);
+    }
+
+    // Coast: sink the map edges into the sea.
+    if (s.coast > 0) {
+        const fall = smoothstep(1 - s.coast * 0.32, 1.1, edge);
+        h = mix(h, SEA_LEVEL - 6, fall);
+    }
+    return h;
+}
+
+/** Generate the heightmap for `settings`. Deterministic for equal settings. */
+export function generateHeightmap(settings: TerrainSettings): Heightmap {
+    const noise = new Perlin(settings.seed);
+    const thresholds = coverageThresholds(noise, settings);
     const n = RESOLUTION;
     const heights = new Float32Array(n * n);
     let min = Infinity;
     let max = -Infinity;
     for (let j = 0; j < n; j++) {
+        const z = (j / (n - 1) - 0.5) * settings.size;
         for (let i = 0; i < n; i++) {
-            const u = i / (n - 1);
-            const v = j / (n - 1);
-            // Base continents, plus ridged noise that only shows up where the base is high.
-            const base = perlin.fbm(u * 3.2 + 11.3, v * 3.2 - 7.1, 6, 2, 0.45);
-            const ridge = 1 - Math.abs(perlin.fbm(u * 5.5 - 3.7, v * 5.5 + 19.2, 5, 2.1, 0.5) * 2);
-            const mountains = Math.max(0, base) * ridge * ridge;
-            let h = base + 0.9 * mountains;
-            // Island falloff: push the map edges down below the sea.
-            const dx = u * 2 - 1;
-            const dz = v * 2 - 1;
-            const edge = Math.max(Math.abs(dx), Math.abs(dz));
-            const radial = Math.hypot(dx, dz) * 0.7 + edge * 0.3;
-            h -= Math.max(0, radial - 0.62) * 1.8;
-            heights[j * n + i] = h;
-            // Track the stored (float32) value, so normalizing below never goes negative.
-            const stored = heights[j * n + i]!;
+            const x = (i / (n - 1) - 0.5) * settings.size;
+            const k = j * n + i;
+            heights[k] = sampleHeight(noise, settings, x, z, thresholds);
+            const stored = heights[k]!;
             if (stored < min) min = stored;
             if (stored > max) max = stored;
         }
     }
-    const range = max - min || 1;
-    for (let k = 0; k < heights.length; k++) {
-        const t = Math.max(0, Math.min(1, (heights[k]! - min) / range));
-        // Redistribute: flatter lowlands, sharper peaks.
-        heights[k] = Math.pow(t, 1.9) * MAX_HEIGHT;
-    }
-    return { seed, heights };
+    return { settings: { ...settings }, heights, min, max };
 }
 
 /** Bilinear terrain height at world (x, z); clamps outside the map. */
 export function heightAt(map: Heightmap, x: number, z: number): number {
     const n = RESOLUTION;
-    const fu = Math.max(0, Math.min(n - 1.0001, (x / WORLD_SIZE + 0.5) * (n - 1)));
-    const fv = Math.max(0, Math.min(n - 1.0001, (z / WORLD_SIZE + 0.5) * (n - 1)));
+    const size = map.settings.size;
+    const fu = Math.max(0, Math.min(n - 1.0001, (x / size + 0.5) * (n - 1)));
+    const fv = Math.max(0, Math.min(n - 1.0001, (z / size + 0.5) * (n - 1)));
     const i = Math.floor(fu);
     const j = Math.floor(fv);
     const tx = fu - i;
@@ -81,10 +346,42 @@ export function heightAt(map: Heightmap, x: number, z: number): number {
     return (1 - tz) * ((1 - tx) * a + tx * b) + tz * ((1 - tx) * c + tx * d);
 }
 
+/** Share of land samples whose slope is gentle enough to farm (under ~8°), out of all land. */
+export function farmableFraction(map: Heightmap): number {
+    const n = RESOLUTION;
+    const cell = map.settings.size / (n - 1);
+    const h = map.heights;
+    const limit = Math.tan((8 * Math.PI) / 180);
+    let land = 0;
+    let flat = 0;
+    for (let j = 1; j < n - 1; j++) {
+        for (let i = 1; i < n - 1; i++) {
+            const k = j * n + i;
+            if (h[k]! <= SEA_LEVEL + map.settings.beachHeight) continue;
+            land++;
+            const gx = (h[k + 1]! - h[k - 1]!) / (2 * cell);
+            const gz = (h[k + n]! - h[k - n]!) / (2 * cell);
+            if (Math.hypot(gx, gz) < limit && h[k]! < map.settings.rockLine) flat++;
+        }
+    }
+    return land === 0 ? 0 : flat / land;
+}
+
+/** Share of the map at or below the water line, in [0, 1]. */
+export function waterFraction(map: Heightmap): number {
+    let wet = 0;
+    for (const h of map.heights) if (h <= SEA_LEVEL) wet++;
+    return wet / map.heights.length;
+}
+
 /**
- * A flat grid matching the heightmap's samples, in Shallot's `px py pz u  nx ny nz v` layout.
- * The terrain material lifts each vertex to its height on the GPU, so regenerating the
- * world only rewrites the heightmap texture.
+ * A unit grid (−0.5…0.5 on x and z) matching the heightmap's samples, in Shallot's
+ * `px py pz u  nx ny nz v` layout. The terrain entity scales it to the map size, and the
+ * terrain material lifts each vertex to its height on the GPU, so changing the terrain only
+ * rewrites the heightmap texture and a scale.
+ *
+ * Two corners sit at y = ±1 so the mesh's culling bounds have height; scaled by the entity's
+ * y scale they cover the tallest terrain. The shader ignores the grid's y.
  */
 export function terrainGrid(): { vertices: Float32Array; indices: Uint32Array } {
     const n = RESOLUTION;
@@ -95,12 +392,11 @@ export function terrainGrid(): { vertices: Float32Array; indices: Uint32Array } 
         for (let i = 0; i < n; i++) {
             const u = i / cells;
             const v = j / cells;
-            vertices.set(
-                [(u - 0.5) * WORLD_SIZE, 0, (v - 0.5) * WORLD_SIZE, u, 0, 1, 0, v],
-                (j * n + i) * 8,
-            );
+            vertices.set([u - 0.5, 0, v - 0.5, u, 0, 1, 0, v], (j * n + i) * 8);
         }
     }
+    vertices[1] = 1;
+    vertices[(n * n - 1) * 8 + 1] = -1;
     let k = 0;
     for (let j = 0; j < cells; j++) {
         for (let i = 0; i < cells; i++) {

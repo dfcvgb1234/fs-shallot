@@ -13,9 +13,34 @@
             body { overflow: hidden; background: #141210; }
             canvas { display: block; }
             [data-shallot-bootstrap] { position: fixed; inset: 0; display: grid; place-items: center; background: #1c1917; color: #f0e6d6; font: 400 13px/20px 'IBM Plex Sans', system-ui, sans-serif; }
-            .hud { position: absolute; top: 12px; left: 12px; padding: 10px 12px; border-radius: 6px; background: rgba(20, 18, 16, 0.72); color: #f0e6d6; font: 400 13px/19px 'IBM Plex Sans', system-ui, sans-serif; pointer-events: none; }
-            .hud-title { font-size: 14px; margin-bottom: 2px; }
-            .hud-keys { margin-top: 6px; opacity: 0.8; font-size: 12px; line-height: 17px; }
+            .corner { position: absolute; top: 12px; left: 12px; display: grid; gap: 6px; pointer-events: none; font: 400 12px/17px 'IBM Plex Sans', system-ui, sans-serif; color: #f0e6d6; }
+            .fps, .help { padding: 6px 10px; border-radius: 6px; background: rgba(20, 18, 16, 0.72); width: max-content; }
+            .fps { font-variant-numeric: tabular-nums; }
+            .fps-value { font-size: 16px; font-weight: 600; }
+            .fps[data-level="good"] .fps-value { color: #9be37a; }
+            .fps[data-level="ok"] .fps-value { color: #f3c969; }
+            .fps[data-level="bad"] .fps-value { color: #f07a6a; }
+            .fps-detail, .help { opacity: 0.75; }
+            .panel { position: absolute; top: 12px; right: 12px; width: 272px; max-height: calc(100% - 24px); overflow-y: auto; padding: 10px 12px; border-radius: 8px; background: rgba(20, 18, 16, 0.84); color: #f0e6d6; font: 400 12px/17px 'IBM Plex Sans', system-ui, sans-serif; pointer-events: auto; }
+            .panel, .panel * { user-select: none; cursor: default; }
+            .panel-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+            .panel-body { margin-top: 8px; display: grid; gap: 6px; }
+            .panel-body[hidden] { display: none; }
+            .section { border-top: 1px solid rgba(240, 230, 214, 0.14); padding-top: 6px; }
+            .section summary { cursor: pointer; font-size: 13px; padding: 2px 0; }
+            .section .hint { opacity: 0.6; margin: 0 0 4px; }
+            .map { display: grid; gap: 6px; border-top: none; padding-top: 0; }
+            .row { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; }
+            .seed-row { display: flex; gap: 6px; }
+            .control-input { width: 100%; min-width: 0; padding: 3px 6px; border-radius: 4px; border: 1px solid rgba(240, 230, 214, 0.25); background: #2a2622; color: inherit; font: inherit; }
+            .seed { font-family: ui-monospace, monospace; cursor: text !important; user-select: text !important; }
+            .button { padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(240, 230, 214, 0.3); background: #3a342e; color: inherit; font: inherit; cursor: pointer !important; }
+            .button:hover { background: #4a423a; }
+            .slider { display: grid; gap: 1px; margin: 4px 0; }
+            .slider-head { display: flex; justify-content: space-between; }
+            .slider .value { font-variant-numeric: tabular-nums; opacity: 0.8; }
+            .slider input { width: 100%; accent-color: #c9a45c; cursor: pointer !important; }
+            .stats { border-top: 1px solid rgba(240, 230, 214, 0.14); padding-top: 6px; opacity: 0.75; }
         </style>
     </head>
     <body>
@@ -25,7 +50,7 @@
         <script type="module">
             import { runApp, shallotDark } from "@dylanebert/shallot";
             import { AppPlugin } from "./src/app";
-            import { hud } from "./src/game";
+            import { hud } from "./src/ui";
 
             const bootstrap = document.querySelector("[data-shallot-bootstrap]");
             await runApp({ plugins: [AppPlugin], ui: hud, loading: shallotDark({ bootstrap }) });

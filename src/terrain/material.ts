@@ -8,7 +8,7 @@ import {
 import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
-import { BANDS, MAX_HEIGHT, RESOLUTION, WORLD_SIZE } from "./generate";
+import { DEFAULT_SETTINGS, RESOLUTION, SEA_LEVEL, type TerrainSettings } from "./generate";
 
 /** GPU-side copy of the heightmap; written by the Terrain plugin. */
 export const TerrainTexture = { create: () => ({ heights: null as GPUTexture | null }) };
@@ -20,12 +20,13 @@ const layout = materialLayout(
         grassTop: d.f32,
         stoneTop: d.f32,
         blend: d.f32,
+        /** world distance between heightmap samples, for normals */
+        cellSize: d.f32,
     }),
     { heights: { type: "texture", filterable: false } },
 );
 
 const CELLS = RESOLUTION - 1;
-const CELL_SIZE = WORLD_SIZE / CELLS;
 
 /** Height at an integer texel, clamped to the map. */
 const heightTexel = tgpu.fn(
@@ -73,14 +74,19 @@ const detail = tgpu.fn(
     );
 });
 
-/** Band heights in meters, plus the half-width of each blend. */
-export const TERRAIN_DEFAULTS = {
-    seaLevel: BANDS.sea * MAX_HEIGHT,
-    sandTop: BANDS.sand * MAX_HEIGHT,
-    grassTop: BANDS.grass * MAX_HEIGHT,
-    stoneTop: BANDS.stone * MAX_HEIGHT,
-    blend: 1.6,
-};
+/** Material parameters for a set of terrain settings: band heights in meters and the sample spacing. */
+export function terrainParameters(s: TerrainSettings) {
+    return {
+        seaLevel: SEA_LEVEL,
+        sandTop: SEA_LEVEL + s.beachHeight,
+        grassTop: SEA_LEVEL + s.rockLine,
+        stoneTop: SEA_LEVEL + s.snowLine,
+        blend: 0.6,
+        cellSize: s.size / CELLS,
+    };
+}
+
+export const TERRAIN_DEFAULTS = terrainParameters(DEFAULT_SETTINGS);
 
 export const TerrainMaterial = materialType({
     name: "HeightBandTerrain",
@@ -96,7 +102,7 @@ export const TerrainMaterial = materialType({
         const hr = heightTexel(texel.add(d.vec2i(1, 0)));
         const hd = heightTexel(texel.sub(d.vec2i(0, 1)));
         const hu = heightTexel(texel.add(d.vec2i(0, 1)));
-        const normal = std.normalize(d.vec3f(hl - hr, CELL_SIZE * 2, hd - hu));
+        const normal = std.normalize(d.vec3f(hl - hr, input.parameters.cellSize * 2, hd - hu));
         return {
             world: d.vec4f(input.world.x, h, input.world.z, 1),
             worldNormal: normal,
@@ -125,11 +131,12 @@ export const TerrainMaterial = materialType({
         const snow = std.mix(d.vec3f(0.718, 0.774, 0.852), d.vec3f(0.935, 0.957, 1.000), fine);
 
         // Jitter band edges so transitions are ragged, not contour lines.
-        const jitter = (coarse - 0.5) * 3 + (fine - 0.5) * 1.2;
+        const jitter = (coarse - 0.5) * 2 + (fine - 0.5) * 0.6;
         const h = y + jitter;
         const b = p.blend;
-        const toGrass = std.smoothstep(p.sandTop - b, p.sandTop + b, h);
-        const toStone = std.smoothstep(p.grassTop - b * 2, p.grassTop + b * 2, h);
+        // Beaches are thin, so their edge takes less of the jitter.
+        const toGrass = std.smoothstep(p.sandTop - b, p.sandTop + b, y + jitter * 0.35);
+        const toStone = std.smoothstep(p.grassTop - b * 3, p.grassTop + b * 3, h);
         const toSnow = std.smoothstep(p.stoneTop - b, p.stoneTop + b, h);
 
         let color = std.mix(sand, grass, toGrass);
