@@ -10,6 +10,7 @@ import {
 } from "@dylanebert/shallot";
 import { Sky, SkyPlugin, skyBackgroundHandle } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
+import { Build, BuildPlugin } from "./build";
 import { FieldsPlugin } from "./fields";
 import { CropsPlugin } from "./fields/crops";
 import { HarvestPlugin } from "./fields/harvest";
@@ -33,7 +34,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin],
+    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, BuildPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });
@@ -66,7 +67,8 @@ export const GamePlugin: Plugin = {
         {
             name: "Game/Regenerate",
             update(world) {
-                if (world.resource(Devices).keys.pressed.has("KeyR")) newWorld(world);
+                // While building, R turns the building being placed instead.
+                if (world.resource(Build).tool === null && world.resource(Devices).keys.pressed.has("KeyR")) newWorld(world);
             },
         },
         {

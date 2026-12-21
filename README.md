@@ -6,6 +6,10 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
 | --- | --- | --- | --- | --- |
 | ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![field](docs/fields.png) | ![wheat](docs/wheat.png) | ![harvest](docs/harvest.png) |
 
+| Harvesting from a vehicle barn | Roads and paths |
+| --- | --- |
+| ![barn](docs/barn.png) | ![roads](docs/roads.png) |
+
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
   - **Hills**: medium bumps and fine roughness.
@@ -19,12 +23,16 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
 - **FPS counter** (top left): frames the engine ran per second, with average and worst frame time.
 - **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs.
 - **Fields**: outline a field on the terrain and see what it is worth farming.
-  - Press **F** or **Draw field**, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
+  - Press **F**, **Field** in the build menu or **Draw field**, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
   - Left-click a field (or pick it in the **Fields** list) to select it. The card in the bottom left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score, suggested crops and warnings. Rename it in the card; **Delete** removes it.
   - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
   - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated.
   - **Crops**: switch **Wheat** on in the field card to grow ripe golden wheat, swaying in the wind. It grows on the dry, gentle ground inside the field and skips water, beaches, rock and steep banks. The card says whether wheat suits the field's soil.
-  - **Harvesting**: with wheat planted, **Harvest with harvester** sends a combine harvester to a random point on the field's edge. It drives back and forth in lanes parallel to the field's longest edge, and the wheat it drives over is cut, leaving pale stubble. The card shows its progress. Turning the wheat off and on again replants the field. Regenerating the terrain resets harvests.
+  - **Harvesting**: with wheat planted, **Harvest with combine** sends an idle combine from the nearest vehicle barn (buy one first). It leaves its bay, follows the roads to the point on the field's edge nearest its barn, drives back and forth in lanes parallel to the field's longest edge, then drives home and reverses into its bay. The wheat it drives over is cut, leaving pale stubble. The card shows "driving to the field", the share harvested, and "returning". Turning the wheat off, deleting the field or regenerating the terrain sends the combine home. Turning the wheat off and on again replants the field.
+- **Build menu** (bottom centre): **F** field, **B** vehicle barn, **G** cycles through the road types. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a barn, a road or a field, in that order; **Delete** removes the selection.
+- **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay, and buy vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser) and they are free for now. Each parks in the next empty bay; only the combine has a model, the rest are coloured boxes. Deleting a barn removes its vehicles, and is refused while one is out working.
+- **Roads and paths**: four types, drawn into the terrain shader. Dirt path (3 m, 55% of a vehicle's top speed), dirt road (6 m, 70%, with wheel ruts), asphalt path (3 m, 80%) and asphalt road (7 m, 100%, with edge lines). Off-road driving is 45%. While drawing, the road's full outline follows the cursor (green where it will join a road, red where it would cross water, which is refused). Left-click to add points; double-click or **Enter** builds the road and keeps the tool for the next one, **Backspace** undoes a point and **Esc** drops the draft. Points join a nearby road end or road, and crossings become junctions. Click a road to see its outline, length, width and speed, and to delete it. Wheat isn't planted on roads.
+- **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 200 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse.
 - **Vehicles**: every machine is a `Vehicle`, with standard values for top speed, working speed, acceleration, braking, turn speed, size and fuel. It drives a list of waypoints, slowing for corners and for its stop, and slows to working speed on working stretches. Four category classes extend it with their own standards:
   - `Harvester`: harvest width, grain tank, unload rate (and a header part as wide as the cut).
   - `Tractor`: engine power, tow capacity, widest implement.
@@ -42,7 +50,7 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
     grainTankCapacity = 12000;
   }
   ```
-- **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings.
+- **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings (when no build tool is active).
 
 ```bash
 bun install
@@ -70,11 +78,21 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/vehicles/categories.ts` | `Harvester`, `Tractor`, `Truck`, `Support`: category classes with their standard values |
 | `src/vehicles/models.ts` | concrete models (`CombineHarvester`, `CompactCombine`, `UtilityTractor`, `GrainTruck`, `FuelBowser`) and `VEHICLE_MODELS` |
 | `src/vehicles/index.ts` | `VehiclesPlugin`: loads the vehicle models, the vehicle list, `addVehicle` / `removeVehicle`, and the system that drives them |
+| `src/build.ts` | `BuildPlugin`: the build tool (field, barn, road type), its keys, clicks and the selection |
+| `src/boxes.ts` | cached box materials for box-drawn vehicles, buildings and ghosts |
+| `src/roads/graph.ts` | `RoadGraph`: road types, joining and splitting, junctions at crossings, deletion, the distance field the terrain draws, and road outlines |
+| `src/roads/route.ts` | `route`: a path over roads plus off-road links, to a point or a field's edge, quickest or keeping to the roads, as waypoints with speed limits |
+| `src/roads/index.ts` | `RoadsPlugin`: drawing, selecting and deleting roads, and the road texture |
+| `src/structures/structure.ts` | `Structure`: the building base class, with footprint, floor height, parts and ghost colours |
+| `src/structures/barn.ts` | `VehicleBarn`: the shed's parts, bays, aprons, and the paths out of and back into a bay |
+| `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, buying and parking vehicles |
 | `src/picking.ts` | screen-to-terrain rays and terrain-to-screen projection |
 | `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
 | `src/frame-stats.ts` | counts engine frames for the FPS readout |
 | `src/ui.ts` | the HUD: FPS counter, camera help, terrain panel |
 | `src/ui-fields.ts` | the Fields panel section and the selected field's card |
+| `src/ui-build.ts` | the build menu and its hint line |
+| `src/ui-structures.ts` | the barn card (bays and shop) and the road card |
 | `public/models/combine.glb` | the low-poly combine: body, wheels, unloading auger, header with cross auger and reel |
 | `src/game.ts` | `GamePlugin`: sun, sky and the R key |
 
@@ -84,9 +102,10 @@ Heights are absolute meters, with the water at 0. Coverage sliders use the mask 
 
 ```bash
 bun check                          # typecheck
-bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path and vehicle logic
+bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route and barn logic
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
+bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road
 bunx playwright test               # browser startup checks
 ```
 

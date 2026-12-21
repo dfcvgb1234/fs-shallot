@@ -10,6 +10,8 @@ import {
     type TerrainSettings,
     waterFraction,
 } from "./terrain";
+import { buildBar } from "./ui-build";
+import { roadCard, structureCard } from "./ui-structures";
 import { fieldCard, fieldsSection } from "./ui-fields";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
@@ -160,7 +162,9 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Middle-drag or Q/E: rotate · Wheel or +/−: zoom · R: new seed",
         element("br"),
-        "Left-click: select field · F: draw field · Del: delete selected",
+        "Left-click: select a field, road or barn · Del: delete selected",
+        element("br"),
+        "Build: F field · B vehicle barn · G roads (again for the next type) · Esc stop",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 
@@ -247,6 +251,9 @@ export function hud(container: HTMLElement, world: World): () => void {
     const toggle = element("button", { className: "button collapse", title: "Hide or show the panel" }, "Hide");
     const fields = fieldsSection(world);
     const card = fieldCard(world);
+    const barnCard = structureCard(world);
+    const road = roadCard(world);
+    const bar = buildBar(world);
     const body = element("div", { className: "panel-body" }, fields.node, mapSection, ...groups, stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
@@ -259,7 +266,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    container.append(corner, panel, card.node);
+    container.append(corner, panel, card.node, barnCard.node, road.node, bar.node);
 
     let shownVersion = -1;
     let frame = 0;
@@ -267,6 +274,9 @@ export function hud(container: HTMLElement, world: World): () => void {
         fps.frame(now);
         fields.update();
         card.update(terrain.version);
+        barnCard.update();
+        road.update();
+        bar.update();
         if (terrain.version !== shownVersion) {
             shownVersion = terrain.version;
             for (const refresh of refreshers) refresh();
@@ -277,11 +287,17 @@ export function hud(container: HTMLElement, world: World): () => void {
     for (const refresh of refreshers) refresh();
     fields.update();
     card.update(terrain.version);
+    barnCard.update();
+    road.update();
+    bar.update();
 
     return () => {
         cancelAnimationFrame(frame);
         corner.remove();
         panel.remove();
         card.node.remove();
+        barnCard.node.remove();
+        road.node.remove();
+        bar.node.remove();
     };
 }

@@ -18,6 +18,11 @@ export const TerrainTexture = {
         fieldIds: null as GPUTexture | null,
         /** 1 where a crop has been harvested; written by the Harvest plugin */
         harvest: null as GPUTexture | null,
+        /**
+         * signed distance to the nearest road edge (negative on the road), asphalt in r and dirt in g, on a
+         * ROAD_CELLS grid over the map; written by the Roads plugin
+         */
+        roads: null as GPUTexture | null,
     }),
 };
 
@@ -37,8 +42,30 @@ const layout = materialLayout(
         heights: { type: "texture", filterable: false },
         fieldIds: { type: "texture", filterable: false },
         harvest: { type: "texture", filterable: false },
+        roads: { type: "texture", filterable: false },
     },
 );
+
+/** Cells per side of the road distance field: finer than the heightmap, so road edges stay crisp. */
+export const ROAD_CELLS = 1024;
+/** Distance the road field stores where no road is near, meters. */
+export const ROAD_FAR = 8;
+
+/** Road distances (asphalt, dirt) at a ground point, bilinear between texels. */
+const roadDistance = tgpu.fn(
+    [d.vec2f, d.f32],
+    d.vec2f,
+)((xz, mapSize) => {
+    "use gpu";
+    const f = std.clamp(xz.div(mapSize).add(d.vec2f(0.5)).mul(ROAD_CELLS), d.vec2f(0), d.vec2f(ROAD_CELLS - 0.001));
+    const i = d.vec2i(std.floor(f));
+    const t = std.fract(f);
+    const a = std.textureLoad(layout.$.roads, i, 0).xy;
+    const b = std.textureLoad(layout.$.roads, std.min(i.add(d.vec2i(1, 0)), d.vec2i(ROAD_CELLS)), 0).xy;
+    const c = std.textureLoad(layout.$.roads, std.min(i.add(d.vec2i(0, 1)), d.vec2i(ROAD_CELLS)), 0).xy;
+    const e = std.textureLoad(layout.$.roads, std.min(i.add(d.vec2i(1, 1)), d.vec2i(ROAD_CELLS)), 0).xy;
+    return std.mix(std.mix(a, b, t.x), std.mix(c, e, t.x), t.y);
+});
 
 const CELLS = RESOLUTION - 1;
 
@@ -110,6 +137,7 @@ export const TerrainMaterial = materialType({
         heights: world.resource(TerrainTexture).heights!,
         fieldIds: world.resource(TerrainTexture).fieldIds!,
         harvest: world.resource(TerrainTexture).harvest!,
+        roads: world.resource(TerrainTexture).roads!,
     }),
     vertex: (input) => {
         "use gpu";
@@ -197,6 +225,27 @@ export const TerrainMaterial = materialType({
         soil = std.mix(soil, stubble, cropped * harvested);
         color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
         color = std.mix(color, color.mul(d.vec3f(1.6, 1.35, 0.7)), selected * 0.35);
+
+        // Roads: distances to the nearest asphalt and dirt road edges, negative on the road.
+        const road = roadDistance(xz, mapSize);
+        const nearest = std.min(road.x, road.y);
+        // Worn verge alongside any road.
+        const verge = (1 - std.smoothstep(0, 1.4, nearest)) * std.step(0, nearest);
+        color = std.mix(color, color.mul(d.vec3f(0.85, 0.8, 0.7)), verge * 0.6);
+        // Packed dirt, with darker wheel ruts about 2 m in from the edges of wide roads.
+        const dirtOn = 1 - std.smoothstep(-0.15, 0.15, road.y);
+        const grit = detail(xz.mul(1.7));
+        let dirt = std.mix(d.vec3f(0.135, 0.092, 0.050), d.vec3f(0.200, 0.145, 0.080), grit * 0.7 + coarse * 0.3);
+        const rut = std.smoothstep(-2.5, -2.1, road.y) * (1 - std.smoothstep(-1.7, -1.3, road.y));
+        dirt = dirt.mul(1 - rut * 0.3);
+        color = std.mix(color, dirt, dirtOn);
+        // Asphalt: dark, lightly speckled, with a faded line along each edge.
+        const asphaltOn = 1 - std.smoothstep(-0.12, 0.12, road.x);
+        const speck = detail(xz.mul(4.3));
+        let asphalt = std.mix(d.vec3f(0.028, 0.029, 0.031), d.vec3f(0.050, 0.052, 0.055), speck * 0.6 + coarse * 0.4);
+        const edgeLine = std.smoothstep(-0.7, -0.6, road.x) * (1 - std.smoothstep(-0.45, -0.35, road.x));
+        asphalt = std.mix(asphalt, d.vec3f(0.42, 0.42, 0.40), edgeLine * 0.55);
+        color = std.mix(color, asphalt, asphaltOn);
 
         return d.vec4f(lit(color, n), 1);
     },

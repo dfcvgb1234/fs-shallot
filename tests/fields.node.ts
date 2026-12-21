@@ -4,12 +4,13 @@ import { pointerMove, pressButton, releaseButton } from "@dylanebert/shallot/inp
 import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Fields, polygonArea, setCrop, startDrawing, statsFor } from "../src/fields";
+import { Fields, polygonArea, setCrop, statsFor } from "../src/fields";
 import { cardWidth, Crops, placeTufts, tuftSpacing } from "../src/fields/crops";
 import { WHEAT_WIND } from "../src/fields/wheat-material";
-import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
+import { advanceHarvest, Harvest, harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
+import { setTool } from "../src/build";
+import { buyVehicle, deleteStructure, placeBarnNear } from "./structures-helpers";
 import { CombineHarvester, VehicleAssets, Vehicles } from "../src/vehicles";
-import { mulberry32 } from "../src/terrain/noise";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
@@ -108,7 +109,7 @@ let empty: Uint8ClampedArray;
 
 test("clicking four corners and the first again creates a field", async () => {
     empty = (await frame("fields-empty")).rgba.slice();
-    startDrawing(app.world);
+    setTool(app.world, "field");
     for (const [x, z] of CORNERS) await clickGround(x, z);
     const state = app.world.resource(Fields);
     expect(state.draft.length).toBe(4);
@@ -202,11 +203,19 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     const wheat = (await frame("harvest-before")).rgba.slice();
     const harvest = world.resource(Harvest);
 
-    expect(startHarvest(world, id, mulberry32(5))).toBe(true);
+    // Harvesting needs a combine parked in a barn.
+    expect(harvestProblem(world, id)).toBe("Buy a combine in a vehicle barn");
+    expect(startHarvest(world, id)).toBe(false);
+    const barn = placeBarnNear(world, [0, 0]);
+    const bought = buyVehicle(world, barn, CombineHarvester)!;
+    expect(bought).not.toBeNull();
+    const bay = barn.bayPose(0);
+    expect(startHarvest(world, id)).toBe(true);
     expect(startHarvest(world, id)).toBe(false); // one harvester per field
     const job = harvest.harvesters.get(id)!;
     const harvester = job.vehicle;
-    expect(harvester).toBeInstanceOf(CombineHarvester);
+    expect(harvester === bought).toBe(true);
+    expect(harvestStatus(world, id).state).toBe("travelling");
     // Drawn from its glTF model: one entity per primitive, and the model's size is the combine's.
     const model = world.resource(VehicleAssets).models.get(harvester.asset!)!;
     expect(model).toBeDefined();
@@ -222,11 +231,12 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     const entities = [...harvester.entities];
     expect(world.resource(Vehicles).list).toContain(harvester);
     console.info("harvest route", harvester.path.length, "waypoints", job.total.toFixed(0), "m");
-    /** Fast-forward until the harvest has come `fraction` of its route, or finished. */
+    /** Fast-forward until the field work has come `fraction` of the way, or the combine is back home. */
     const runUntil = (fraction: number) => {
-        for (let i = 0; i < 2000; i++) {
+        for (let i = 0; i < 3000; i++) {
             const status = harvestStatus(world, id);
-            if (status.state !== "running" || status.progress >= fraction) return i;
+            if (status.state === "done" || (status.state === "harvesting" && status.progress >= fraction)) return i;
+            if (status.state === "none") return -1;
             advanceHarvest(world, 1);
         }
         return -1;
@@ -248,8 +258,8 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     console.info("seconds to half way", seconds);
     expect(seconds).toBeGreaterThan(0);
     const half = harvestStatus(world, id);
-    expect(half.state).toBe("running");
-    if (half.state === "running") expect(half.progress).toBeGreaterThan(0.4);
+    expect(half.state).toBe("harvesting");
+    if (half.state === "harvesting") expect(half.progress).toBeGreaterThan(0.4);
     // The model is placed facing the way it drives: the header leads and the wheels stand on the ground.
     const translation = world.storage(Transform).translation;
     const at = (name: string) => {
@@ -288,6 +298,11 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     const rest = runUntil(1.01);
     console.info("seconds for the second half", rest);
     expect(harvestStatus(world, id).state).toBe("done");
+    // Back in its bay, parked facing out, free for the next job.
+    expect(harvester.moving).toBe(false);
+    expect(harvester.task).toBeNull();
+    expect(Math.hypot(harvester.position[0] - bay.at[0], harvester.position[1] - bay.at[1])).toBeLessThan(0.01);
+    expect(Math.cos(harvester.heading - bay.heading)).toBeCloseTo(1, 6);
     const allCut = fieldCells();
     console.info("cut when done", allCut.toFixed(4));
     expect(allCut).toBeGreaterThan(0.995);
@@ -327,11 +342,14 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     // Stubble is paler and much less saturated than ripe wheat.
     expect(after[0]! - after[2]!).toBeLessThan(before[0]! - before[2]! - 30);
 
-    // Turning the crop off removes the harvester and the cut; replanting starts uncut.
+    // Turning the crop off forgets the harvest and the cut; the combine stays parked in its barn.
     setCrop(world, id, null);
     step(3);
     expect(harvest.harvesters.size).toBe(0);
     expect(harvest.cut.some((v) => v === 1)).toBe(false);
+    for (const entity of entities) expect(world.exists(entity)).toBe(true);
+    expect(world.resource(Vehicles).list).toContain(harvester);
+    expect(deleteStructure(world, barn.id)).toBe(true);
     for (const entity of entities) expect(world.exists(entity)).toBe(false);
     expect(world.resource(Vehicles).list).not.toContain(harvester);
 }, TIMEOUT.node * 3);

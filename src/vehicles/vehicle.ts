@@ -1,13 +1,6 @@
-import {
-    Materials,
-    MeshInstance,
-    MeshMaterial,
-    StandardMaterial,
-    Transform,
-    type World,
-} from "@dylanebert/shallot";
+import { MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import type { Gltf } from "@dylanebert/shallot/gltf";
-import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
+import { boxMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { heightAt, Terrain } from "../terrain";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
@@ -20,7 +13,14 @@ export interface Waypoint {
     x: number;
     z: number;
     working?: boolean;
+    /** m/s cap on the segment ending here, e.g. the road surface's */
+    maxSpeed?: number;
+    /** drive the segment ending here backwards (into a parking bay) */
+    reverse?: boolean;
 }
+
+/** m/s cap while reversing. */
+export const REVERSE_SPEED = 2;
 
 /**
  * One box of a vehicle's look, in the vehicle's frame: x to its left, y up from the ground, z forward
@@ -108,7 +108,11 @@ export abstract class Vehicle {
     target = 0;
     /** meters driven along the current path */
     travelled = 0;
-    /** meters driven in total, which turns the wheels */
+    /** where the vehicle is kept, when it belongs to a barn */
+    home: { barn: number; bay: number } | null = null;
+    /** what it is doing, for display; null when parked */
+    task: string | null = null;
+    /** meters driven in total (less reversing), which turns the wheels */
     odometer = 0;
     /** heading the body is drawn at, easing toward `heading` through corners */
     shownHeading = 0;
@@ -161,12 +165,17 @@ export abstract class Vehicle {
         this.travelled = 0;
         const first = this.path[0];
         if (first && this.speed === 0)
-            this.heading = this.shownHeading = Math.atan2(first.x - this.position[0], first.z - this.position[1]);
+            this.heading = this.shownHeading =
+                Math.atan2(first.x - this.position[0], first.z - this.position[1]) + (first.reverse ? Math.PI : 0);
     }
 
     /** Cruise speed on the segment ending at waypoint i. */
     private cruise(i: number): number {
-        return this.path[i]?.working ? this.workingSpeed : this.topSpeed;
+        const point = this.path[i];
+        let speed = point?.working ? this.workingSpeed : this.topSpeed;
+        if (point?.maxSpeed !== undefined) speed = Math.min(speed, point.maxSpeed);
+        if (point?.reverse) speed = Math.min(speed, REVERSE_SPEED);
+        return speed;
     }
 
     /**
@@ -194,6 +203,8 @@ export abstract class Vehicle {
                 // Gentle bends keep speed; from about 70° on, the vehicle slows to its turn speed.
                 const sharp = Math.min(1, Math.max(0, (turn - 0.2) / 1));
                 cornerSpeed = Math.min(through, through + (this.turnSpeed - through) * sharp);
+                // Changing between forward and reverse needs a stop.
+                if (!!next.reverse !== !!point.reverse) cornerSpeed = 0;
             }
             // Measured from where this step will end, so braking starts in time.
             const room = Math.max(0, distance - this.speed * SUB_STEP);
@@ -210,6 +221,7 @@ export abstract class Vehicle {
      */
     advance(dt: number): number {
         let moved = 0;
+        let rolled = 0;
         for (let left = dt; left > 1e-9; left -= SUB_STEP) {
             const step = Math.min(SUB_STEP, left);
             this.tick(step);
@@ -225,7 +237,7 @@ export abstract class Vehicle {
                 const dx = point.x - this.position[0];
                 const dz = point.z - this.position[1];
                 const distance = Math.hypot(dx, dz);
-                if (distance > 1e-6) this.heading = Math.atan2(dx, dz);
+                if (distance > 1e-6) this.heading = Math.atan2(dx, dz) + (point.reverse ? Math.PI : 0);
                 const move = Math.min(budget, distance);
                 const to: Point2 =
                     move < distance
@@ -235,12 +247,13 @@ export abstract class Vehicle {
                 this.position = to;
                 budget -= move;
                 moved += move;
+                rolled += point.reverse ? -move : move;
                 if (move >= distance) this.target++;
             }
         }
         if (!this.moving) this.speed = 0;
         this.travelled += moved;
-        this.odometer += moved;
+        this.odometer += rolled;
         this.fuel = Math.max(0, this.fuel - (moved / 1000) * this.fuelPerKm);
         return moved;
     }
@@ -291,16 +304,8 @@ export abstract class Vehicle {
             }
         } else {
             this.rig = null;
-            const cache = world.resource(VehicleMaterials);
             for (const part of this.parts()) {
-                const key = part.color.join(",");
-                let material = cache.get(key);
-                if (!material) {
-                    material = world.resource(Materials).add(
-                        StandardMaterial({ baseColor: [...part.color, 1], perceptualRoughness: 0.55 }),
-                    );
-                    cache.set(key, material);
-                }
+                const material = boxMaterial(world, part.color, 1, 0.55);
                 const entity = world.create();
                 world.add(entity, Transform, { scale: part.size });
                 world.add(entity, MeshInstance);
@@ -321,8 +326,14 @@ export abstract class Vehicle {
         const [x, z] = this.position;
         const sin = Math.sin(this.shownHeading);
         const cos = Math.cos(this.shownHeading);
-        const ground = (ox: number, oz: number) =>
-            map ? Math.max(heightAt(map, x + ox * cos + oz * sin, z - ox * sin + oz * cos), 0) : 0;
+        const floors = world.resource(Floors);
+        const ground = (ox: number, oz: number) => {
+            const px = x + ox * cos + oz * sin;
+            const pz = z - ox * sin + oz * cos;
+            let h = map ? Math.max(heightAt(map, px, pz), 0) : 0;
+            for (const floor of floors) h = Math.max(h, floor(px, pz) ?? -Infinity);
+            return h;
+        };
         const halfLength = this.length * 0.35;
         const halfWidth = this.width * 0.45;
         const front = ground(0, halfLength);
@@ -380,6 +391,14 @@ export abstract class Vehicle {
     }
 }
 
+/**
+ * Built floors vehicles stand on where they are higher than the ground (a barn's floor). Each returns the
+ * floor height at a point, or null where it has none.
+ */
+export const Floors = {
+    create: () => [] as ((x: number, z: number) => number | null)[],
+};
+
 /** One node of a vehicle's glTF model, at rest, in the model's own units. */
 export interface RigNode {
     name: string;
@@ -429,7 +448,3 @@ export const VehicleAssets = {
 };
 const PUBLIC_DIR = "../../public/";
 
-/** One material per vehicle color, shared by every vehicle. */
-export const VehicleMaterials = {
-    create: () => new Map<string, MaterialHandle>(),
-};

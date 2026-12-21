@@ -3,16 +3,10 @@ import { type Heightmap, RESOLUTION, Terrain } from "../terrain";
 import { TerrainTexture } from "../terrain/material";
 import { type Field, Fields, FieldsPlugin } from ".";
 import { cropReach } from "./crops";
-import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
-import {
-    addVehicle,
-    advanceVehicles,
-    CombineHarvester,
-    type Harvester,
-    removeVehicle,
-    VehiclesPlugin,
-    type Waypoint,
-} from "../vehicles";
+import { bounds, center, type Point2, pointInPolygon, polygonArea } from "./geometry";
+import { closestOnSegment, Roads, route } from "../roads";
+import { homeBarn, idleVehicle, parkVehicle, StructuresPlugin } from "../structures";
+import { advanceVehicles, type Harvester, VehiclesPlugin, type Waypoint } from "../vehicles";
 
 /** Lanes overlap a little so no strip of wheat is left between passes. */
 const LANE_OVERLAP = 0.9;
@@ -171,11 +165,15 @@ export function harvestOwners(list: readonly Field[], map: Pick<Heightmap, "sett
     return owners;
 }
 
-/** A harvester working one field. */
+/** A combine harvesting one field: out of its barn, over the field, and back. */
 interface HarvestJob {
     vehicle: Harvester;
-    /** meters of the whole route, for progress */
+    /** path index of the first waypoint on the field, and the one after the last lane */
+    workFrom: number;
+    workTo: number;
+    /** meters of field work, and how much of it is done */
     total: number;
+    worked: number;
     done: boolean;
     /** Field.sown when the harvest began */
     sown: number;
@@ -196,46 +194,116 @@ export const Harvest = {
     }),
 };
 
-export type HarvestStatus = { state: "none" } | { state: "running" | "done"; progress: number };
+export type HarvestStatus =
+    | { state: "none" }
+    | { state: "travelling" | "harvesting" | "returning" | "done"; progress: number };
 
-/** Whether a field is being or has been harvested, and how far along. */
+/** Whether a field is being or has been harvested, what its combine is doing, and how far along the work is. */
 export function harvestStatus(world: World, id: number): HarvestStatus {
     const job = world.resource(Harvest).harvesters.get(id);
     if (!job) return { state: "none" };
-    const progress = job.total > 0 ? Math.min(1, job.vehicle.travelled / job.total) : 1;
-    return { state: job.done ? "done" : "running", progress };
+    const progress = job.total > 0 ? Math.min(1, job.worked / job.total) : 1;
+    const target = job.vehicle.target;
+    const state = job.done
+        ? "done"
+        : target < job.workFrom
+          ? "travelling"
+          : target < job.workTo
+            ? "harvesting"
+            : "returning";
+    return { state, progress };
+}
+
+/** The point on a field's outline nearest a point. */
+export function nearestEdgePoint(points: readonly Point2[], to: Point2): Point2 {
+    let best: Point2 = points[0]!;
+    let bestDistance = Infinity;
+    for (let i = 0; i < points.length; i++) {
+        const [ax, az] = points[i]!;
+        const [bx, bz] = points[(i + 1) % points.length]!;
+        const near = closestOnSegment(to[0], to[1], { x: ax, z: az }, { x: bx, z: bz });
+        if (near.distance < bestDistance) {
+            bestDistance = near.distance;
+            best = near.at;
+        }
+    }
+    return best;
+}
+
+/** Why a field can't be harvested now, or null. */
+export function harvestProblem(world: World, id: number): string | null {
+    const field = world.resource(Fields).list.find((f) => f.id === id);
+    if (!field?.crop) return "Nothing is planted";
+    if (world.resource(Harvest).harvesters.has(id)) return "Already harvesting";
+    if (!idleVehicle(world, "harvester", center(field.points))) return "Buy a combine in a vehicle barn";
+    return null;
 }
 
 /**
- * Send a harvester to a planted field: it appears at a random point on the edge, facing in, and drives
- * lanes over the whole field, cutting what it drives over. `vehicle` picks the model (a CombineHarvester
- * by default).
+ * Send the nearest parked combine to harvest a planted field. It drives out of its bay, along the roads (when
+ * they are quicker) to the point of the field nearest its barn, works lanes over the whole field cutting what
+ * it drives over, and drives back and reverses into its bay. Returns false when no combine is free.
  */
-export function startHarvest(
-    world: World,
-    id: number,
-    random = Math.random,
-    vehicle: Harvester = new CombineHarvester(),
-): boolean {
+export function startHarvest(world: World, id: number): boolean {
     const harvest = world.resource(Harvest);
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const map = world.resource(Terrain).map;
-    if (!field?.crop || !map || harvest.harvesters.has(id)) return false;
-    const start = randomEdgePoint(field.points, random);
+    if (!field || !map || harvestProblem(world, id)) return false;
+    const found = idleVehicle(world, "harvester", center(field.points))!;
+    const vehicle = found.vehicle as Harvester;
+    const { barn, bay } = found;
+    const graph = world.resource(Roads).graph;
+    const length = vehicle.length;
+    const apron = barn.apron(bay, length);
+    // Along the roads to where they come closest to the field, then in.
+    const approach = route(graph, apron, center(field.points), vehicle.topSpeed, {
+        preferRoads: true,
+        area: field.points,
+    });
+    const last = approach[approach.length - 1];
+    const entry: Point2 = last ? [last.x, last.z] : nearestEdgePoint(field.points, apron);
     const margin = harvestMargin(field, map.settings.size / (RESOLUTION - 1));
-    // Lanes alternate: drive to a lane's start, then work along it.
-    const route: Waypoint[] = harvestPath(field.points, start, vehicle, margin).map(([x, z], i) => ({
+    const lanes: Waypoint[] = harvestPath(field.points, entry, vehicle, margin).map(([x, z], i) => ({
         x,
         z,
         working: i % 2 === 1,
     }));
-    vehicle.place(start);
-    vehicle.drive(route);
-    vehicle.onMove = (from, to, heading) => cutSwath(world, id, from, to, heading, vehicle);
-    addVehicle(world, vehicle);
-    harvest.harvesters.set(id, { vehicle, total: vehicle.pathLength, done: route.length === 0, sown: field.sown });
+    const out = [...barn.leaveBay(bay, length), ...approach];
+    const end = lanes[lanes.length - 1] ?? { x: entry[0], z: entry[1] };
+    const back = [
+        ...route(graph, [end.x, end.z], apron, vehicle.topSpeed, { preferRoads: true }),
+        ...barn.enterBay(bay, length)];
+    vehicle.drive([...out, ...lanes, ...back]);
+    vehicle.task = `Harvesting ${field.name}`;
+    const job: HarvestJob = {
+        vehicle,
+        workFrom: out.length,
+        workTo: out.length + lanes.length,
+        total: pathLength(entry, lanes),
+        worked: 0,
+        done: false,
+        sown: field.sown,
+    };
+    vehicle.onMove = (from, to, heading) => {
+        // Only field work cuts; the trips there and back don't.
+        if (vehicle.target < job.workFrom || vehicle.target >= job.workTo) return;
+        job.worked += Math.hypot(to[0] - from[0], to[1] - from[1]);
+        cutSwath(world, id, from, to, heading, vehicle);
+    };
+    harvest.harvesters.set(id, job);
     world.resource(Fields).version++;
     return true;
+}
+
+function pathLength(from: Point2, path: readonly Waypoint[]): number {
+    let total = 0;
+    let [x, z] = from;
+    for (const point of path) {
+        total += Math.hypot(point.x - x, point.z - z);
+        x = point.x;
+        z = point.z;
+    }
+    return total;
 }
 
 /** Mark the cells of field `id` under a harvester's footprint, moving from a to b, as cut. */
@@ -284,11 +352,13 @@ export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading
         : [x0, y0, x1, y1];
 }
 
-/** Mark harvests whose harvester reached the end of its route as done. */
+/** Mark harvests whose combine is back in its bay as done, and park it. */
 function finish(world: World): void {
     for (const job of world.resource(Harvest).harvesters.values()) {
         if (job.done || job.vehicle.moving) continue;
         job.done = true;
+        job.worked = job.total;
+        parkVehicle(world, job.vehicle);
         world.resource(Fields).version++;
     }
 }
@@ -299,13 +369,30 @@ export function advanceHarvest(world: World, seconds: number, step = 0.05): void
     finish(world);
 }
 
-/** Forget a harvest: remove the harvester. Its cut cells are cleared by `validate`. */
-function remove(world: World, id: number): void {
+/**
+ * Forget a harvest. A combine still out drives back to its barn (or, with `home`, is put straight back in its
+ * bay). Its cut cells are cleared by `validate`.
+ */
+function remove(world: World, id: number, home = false): void {
     const harvest = world.resource(Harvest);
     const job = harvest.harvesters.get(id);
     if (!job) return;
-    removeVehicle(world, job.vehicle);
     harvest.harvesters.delete(id);
+    const vehicle = job.vehicle;
+    vehicle.onMove = null;
+    if (job.done) return;
+    const barn = homeBarn(world, vehicle);
+    if (home || !barn || !vehicle.home) {
+        parkVehicle(world, vehicle);
+        return;
+    }
+    const apron = barn.apron(vehicle.home.bay, vehicle.length);
+    const graph = world.resource(Roads).graph;
+    vehicle.drive([
+        ...route(graph, vehicle.position, apron, vehicle.topSpeed, { preferRoads: true }),
+        ...barn.enterBay(vehicle.home.bay, vehicle.length),
+    ]);
+    vehicle.task = "Returning to barn";
 }
 
 /** Recompute cell ownership; drop harvests whose field was deleted or replanted, and clear their cut cells. */
@@ -346,7 +433,7 @@ function upload(world: World): void {
 
 export const HarvestPlugin: Plugin = {
     name: "Harvest",
-    dependencies: [FieldsPlugin, VehiclesPlugin],
+    dependencies: [FieldsPlugin, VehiclesPlugin, StructuresPlugin],
     systems: [
         {
             name: "Harvest/Update",
@@ -357,7 +444,7 @@ export const HarvestPlugin: Plugin = {
                 if (harvest.terrainVersion !== terrain.version) {
                     // A new heightmap moves every cell: start over.
                     harvest.terrainVersion = terrain.version;
-                    for (const id of [...harvest.harvesters.keys()]) remove(world, id);
+                    for (const id of [...harvest.harvesters.keys()]) remove(world, id, true);
                     harvest.cut.fill(0);
                     harvest.dirty = [0, 0, RESOLUTION - 1, RESOLUTION - 1];
                 }
