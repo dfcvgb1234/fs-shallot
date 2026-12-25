@@ -205,9 +205,11 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Middle-drag or Q/E: rotate · Wheel or +/−: zoom · R: new seed",
         element("br"),
-        "Left-click: select a field, road or barn · Del: delete selected",
+        "Left-click: select what you built · Del: delete selected",
         element("br"),
-        "Build: F field · B vehicle barn · G roads, T terrain tools (again for the next) · C road shape · Esc stop",
+        "Build: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
+        element("br"),
+        "Again for the next of a kind · C road shape · Esc stop",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 
@@ -311,7 +313,14 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    container.append(corner, panel, card.node, barnCard.node, road.node, decor.node, bar.node);
+    const nodes = [corner, panel, card.node, barnCard.node, road.node, decor.node, bar.node];
+    // Letters typed into a name or the seed are text, not shortcuts: keep them from the game's own key listener.
+    for (const node of nodes)
+        node.addEventListener("keydown", (event) => {
+            const { target } = event;
+            if (target instanceof HTMLInputElement && target.type !== "range" && target.type !== "checkbox") event.stopPropagation();
+        });
+    container.append(...nodes);
 
     let shownVersion = "";
     let frame = 0;
