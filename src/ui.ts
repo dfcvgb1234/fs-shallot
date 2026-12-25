@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { DepthOfField } from "./depth-of-field";
 import { FrameStats } from "./frame-stats";
 import {
     applySurfaces,
@@ -147,6 +148,47 @@ function fpsCounter(world: World): { node: HTMLElement; frame(now: number): void
     };
 }
 
+/** The Graphics section: depth of field on or off, and how strong. */
+function graphicsSection(world: World): HTMLElement {
+    const effect = world.resource(DepthOfField);
+    const enabled = element("input", { type: "checkbox", checked: effect.enabled });
+    const strength = element("input", { type: "range", min: "0", max: "1", step: "0.01" });
+    strength.value = String(effect.strength);
+    const readout = element("span", { className: "value" });
+    const show = () => {
+        readout.textContent = format(effect.strength, 0.01);
+        strength.disabled = !effect.enabled;
+    };
+    enabled.addEventListener("change", () => {
+        effect.enabled = enabled.checked;
+        show();
+    });
+    strength.addEventListener("input", () => {
+        effect.strength = Number(strength.value);
+        show();
+    });
+    show();
+    return element(
+        "details",
+        { className: "section" },
+        element("summary", {}, "Graphics"),
+        element("div", { className: "hint" }, "Blur around the point in focus; fades out as you zoom out"),
+        element(
+            "label",
+            { className: "switch-row" },
+            enabled,
+            element("span", { className: "switch" }),
+            element("span", {}, "Depth of field"),
+        ),
+        element(
+            "label",
+            { className: "slider" },
+            element("span", { className: "slider-head" }, element("span", {}, "Strength"), readout),
+            strength,
+        ),
+    );
+}
+
 /** The HUD: FPS counter, camera help, and the terrain control panel. Mounted through runApp's `ui`. */
 export function hud(container: HTMLElement, world: World): () => void {
     const terrain = world.resource(Terrain);
@@ -254,7 +296,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const barnCard = structureCard(world);
     const road = roadCard(world);
     const bar = buildBar(world);
-    const body = element("div", { className: "panel-body" }, fields.node, mapSection, ...groups, stats);
+    const body = element("div", { className: "panel-body" }, fields.node, mapSection, ...groups, graphicsSection(world), stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
         toggle.textContent = hidden ? "Terrain" : "Hide";
