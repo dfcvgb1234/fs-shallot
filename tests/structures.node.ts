@@ -155,7 +155,7 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
 
     key("KeyB");
     const state = world.resource(Structures);
-    expect(world.resource(Build).tool).toBe("barn");
+    expect(world.resource(Build).tool).toBe("vehicle-barn");
     expect(state.ghost).not.toBeNull();
     for (let i = 0; i < 6; i++) key("KeyR"); // 6 × 15° = facing +x
     expect(state.heading).toBeCloseTo(Math.PI / 2);

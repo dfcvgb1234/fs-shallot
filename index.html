@@ -92,6 +92,12 @@
             .harvest-status { margin-top: 2px; color: #f3d08a; font-variant-numeric: tabular-nums; }
             .build-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; color: #f0e6d6; font: 400 12px/17px 'IBM Plex Sans', system-ui, sans-serif; pointer-events: none; max-width: calc(100% - 660px); min-width: 420px; }
             .build-tools { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 8px; background: rgba(20, 18, 16, 0.84); pointer-events: auto; }
+            .build-tabs { display: flex; justify-content: center; align-items: center; gap: 2px; padding: 4px 8px; border-radius: 8px; background: rgba(20, 18, 16, 0.84); pointer-events: auto; }
+            .build-tab { background: transparent; border-color: transparent; }
+            .build-tab.active { background: rgba(240, 230, 214, 0.14); border-color: rgba(240, 230, 214, 0.35); }
+            .surface-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+            .surface-row .active { background: #6b5526; border-color: #e0b75a; }
+            .brush-controls [hidden] { display: none; }
             .build-title { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.6; margin: 0 4px; }
             .build-tool { display: inline-flex; align-items: center; gap: 6px; }
             .build-tool.active { background: #6b5526; border-color: #e0b75a; }
