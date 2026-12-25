@@ -63,7 +63,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
             const used = barn.bays.filter(Boolean).length;
             const bays = barn.bays.map((vehicle, i) => {
                 const swatch = element("span", { className: "swatch" });
-                if (vehicle) swatch.style.background = hex(vehicle.asset ? [0.9, 0.62, 0.1] : vehicle.color);
+                if (vehicle) swatch.style.background = hex(vehicle.color);
                 return element(
                     "div",
                     { className: `bay-row${vehicle ? "" : " empty"}` },

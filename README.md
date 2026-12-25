@@ -6,9 +6,9 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
 | --- | --- | --- | --- | --- |
 | ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![field](docs/fields.png) | ![wheat](docs/wheat.png) | ![harvest](docs/harvest.png) |
 
-| Harvesting from a vehicle barn | Roads and paths |
-| --- | --- |
-| ![barn](docs/barn.png) | ![roads](docs/roads.png) |
+| Harvesting from a vehicle barn | Roads and paths | Combine, tractor, trailer and truck models |
+| --- | --- | --- |
+| ![barn](docs/barn.png) | ![roads](docs/roads.png) | ![vehicles](docs/vehicles.png) |
 
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
@@ -30,7 +30,7 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
   - **Crops**: switch **Wheat** on in the field card to grow ripe golden wheat, swaying in the wind. It grows on the dry, gentle ground inside the field and skips water, beaches, rock and steep banks. The card says whether wheat suits the field's soil.
   - **Harvesting**: with wheat planted, **Harvest with combine** sends an idle combine from the nearest vehicle barn (buy one first). It leaves its bay, follows the roads to the point on the field's edge nearest its barn, drives back and forth in lanes parallel to the field's longest edge, then drives home and reverses into its bay. The wheat it drives over is cut, leaving pale stubble. The card shows "driving to the field", the share harvested, and "returning". Turning the wheat off, deleting the field or regenerating the terrain sends the combine home. Turning the wheat off and on again replants the field.
 - **Build menu** (bottom centre): **F** field, **B** vehicle barn, **G** cycles through the road types. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a barn, a road or a field, in that order; **Delete** removes the selection.
-- **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay, and buy vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser) and they are free for now. Each parks in the next empty bay; only the combine has a model, the rest are coloured boxes. Deleting a barn removes its vehicles, and is refused while one is out working.
+- **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay, and buy vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser) and they are free for now. Each parks in the next empty bay; the fuel bowser is still a coloured box, the rest have models. Deleting a barn removes its vehicles, and is refused while one is out working.
 - **Roads and paths**: four types, drawn into the terrain shader. Dirt path (3 m, 55% of a vehicle's top speed), dirt road (6 m, 70%, with wheel ruts), asphalt path (3 m, 80%) and asphalt road (7 m, 100%, with edge lines). Off-road driving is 45%. While drawing, the road's full outline follows the cursor (green where it will join a road, red where it would cross water, which is refused). Left-click to add points; double-click or **Enter** builds the road and keeps the tool for the next one, **Backspace** undoes a point and **Esc** drops the draft. Points join a nearby road end or road, and crossings become junctions. Click a road to see its outline, length, width and speed, and to delete it. Wheat isn't planted on roads.
 - **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 200 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse.
 - **Vehicles**: every machine is a `Vehicle`, with standard values for top speed, working speed, acceleration, braking, turn speed, size and fuel. It drives a list of waypoints, slowing for corners and for its stop, and slows to working speed on working stretches. Four category classes extend it with their own standards:
@@ -40,6 +40,8 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
   - `Support`: service range, supply capacity and rate.
 
   Vehicles are drawn from a glTF/GLB model when they name one (`asset`, a path under `public/`, and `modelScale`), else as boxes. The model's frame is the vehicle's: x left, y up from the ground, z forward. Its nodes are posed every frame: nodes named `Wheel…` roll with the distance driven and the steered axle (`steering`: front, or rear on combines) turns into corners. The body pitches and rolls with the ground. The combine (`public/models/combine.glb`, at 1.5× scale with a 5 m header) also turns its `Reel` and `Header_Auger` while cutting, and swings its `Unloading_Auger` out to the left while `unloading` is set. A category or model animates other parts by overriding `nodeMotion`.
+
+  The tractor, truck and trailer models are in meters. The truck and trailer have a `Bed` hinged at the rear and a `Tailgate` hinged at the top of the bed: turn `Bed` by a negative angle about x to tip it, and `Tailgate` by a positive one to let it hang open. The tractor and trailer each have an empty `Hitch` node where they couple. Nothing in the game tips or tows yet, and `trailer.glb` is not loaded.
 
   A model extends a category and overrides only what differs. To add one, write a class in `src/vehicles/models.ts` and add it to `VEHICLE_MODELS`:
 
@@ -94,6 +96,9 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui-build.ts` | the build menu and its hint line |
 | `src/ui-structures.ts` | the barn card (bays and shop) and the road card |
 | `public/models/combine.glb` | the low-poly combine: body, wheels, unloading auger, header with cross auger and reel |
+| `public/models/tractor.glb` | the low-poly row-crop tractor: body, wheels, `Hitch` |
+| `public/models/truck.glb` | the low-poly grain truck: body, wheels, tipping `Bed` and `Tailgate` |
+| `public/models/trailer.glb` | the low-poly tandem grain trailer: body, wheels, tipping `Bed` and `Tailgate`, `Hitch`. Not used by the game yet |
 | `src/game.ts` | `GamePlugin`: sun, sky and the R key |
 
 Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. Changing the terrain only rewrites the 513×513 heightmap texture and the grid's scale. The terrain mesh is a fixed grid that the vertex shader displaces.

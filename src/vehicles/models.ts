@@ -18,6 +18,7 @@ export class CombineHarvester extends Harvester {
     override readonly width = 3.7;
     override readonly length = 11.4;
     override readonly height = 4.5;
+    override readonly color: [number, number, number] = [0.9, 0.62, 0.1];
 }
 
 /** A smaller, older combine: narrower header, smaller tank. */
@@ -30,12 +31,28 @@ export class CompactCombine extends Harvester {
     override readonly color: [number, number, number] = [0.2, 0.45, 0.2];
 }
 
+/**
+ * A 1970s-style row-crop tractor (`public/models/tractor.glb`, in meters): body and four wheels. Its `Hitch`
+ * node is the drawbar pin that a trailer's `Hitch` node goes on.
+ */
 export class UtilityTractor extends Tractor {
     readonly model = "Utility tractor";
+    override readonly asset = "models/tractor.glb";
+    override readonly width = 2.4;
+    override readonly length = 4.65;
+    override readonly height = 2.7;
 }
 
+/**
+ * A bonneted six-wheel grain truck (`public/models/truck.glb`, in meters). Its `Bed` node is hinged at the
+ * rear of the chassis and its `Tailgate` at the top of the bed, for tipping.
+ */
 export class GrainTruck extends Truck {
     readonly model = "Grain truck";
+    override readonly asset = "models/truck.glb";
+    override readonly width = 2.65;
+    override readonly length = 8.6;
+    override readonly height = 3.1;
 }
 
 /** Brings diesel to machines working in the field. */

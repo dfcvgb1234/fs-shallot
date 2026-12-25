@@ -150,6 +150,45 @@ test("the combine's model has the parts it animates, and wheels roll by their ow
     expect(rig.primitiveNodes.every((i) => i >= 0 && i < rig.nodes.length)).toBe(true);
 });
 
+test("the tractor, truck and trailer models have rolling wheels, hinged beds and matching hitches", async () => {
+    const load = async (path: string) => {
+        const scene = await loadGltf(new URL(`../../public/${path}`, import.meta.url));
+        const rig = buildRig({
+            nodes: scene.nodes,
+            primitives: scene.instances.map((instance) => ({
+                nodeIndex: scene.nodes.findIndex((node) => node.index === instance.nodeIndex),
+            })) as never,
+        });
+        const wheels = rig.nodes.filter((node) => /^wheel/i.test(node.name));
+        // Every wheel hangs at a hub height that is a plausible radius, left ones on +x.
+        for (const wheel of wheels) {
+            expect(wheel.radius).toBeGreaterThan(0.4);
+            expect(wheel.radius).toBeLessThan(0.9);
+            expect(Math.sign(wheel.translation[0])).toBe(wheel.name.endsWith("_L") ? 1 : -1);
+        }
+        return { names: rig.nodes.map((node) => node.name), wheels, rig };
+    };
+    const tractor = await load(new UtilityTractor().asset);
+    expect(tractor.wheels).toHaveLength(4);
+    expect(tractor.names).toContain("Hitch");
+    // Front wheels, which steer, are ahead of the rear ones.
+    const z = (model: typeof tractor, name: string) => model.wheels.find((w) => w.name === name)!.translation[2];
+    expect(z(tractor, "Wheel_Front_L")).toBeGreaterThan(z(tractor, "Wheel_Rear_L"));
+
+    const truck = await load(new GrainTruck().asset);
+    expect(truck.wheels).toHaveLength(6);
+    expect(z(truck, "Wheel_Front_L")).toBeGreaterThan(z(truck, "Wheel_Mid_L"));
+    const trailer = await load("models/trailer.glb");
+    expect(trailer.wheels).toHaveLength(4);
+    for (const { rig, names } of [truck, trailer]) {
+        // The tailgate hangs from the bed, so it tips with it.
+        expect(rig.nodes[names.indexOf("Tailgate")]!.parent).toBe(names.indexOf("Bed"));
+    }
+    // Both halves of the coupling are at one height.
+    const height = (model: typeof tractor) => model.rig.nodes[model.names.indexOf("Hitch")]!.radius;
+    expect(height(trailer)).toBeCloseTo(height(tractor), 6);
+});
+
 test("a combine's wheels roll and steer, its header turns while cutting, and its auger swings out", () => {
     const combine = new CombineHarvester().place([0, 0], 0);
     const node = (name: string, radius = 1) =>
