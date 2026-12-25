@@ -17,6 +17,7 @@ import { HarvestPlugin } from "./fields/harvest";
 import { FrameStatsPlugin } from "./frame-stats";
 import { RtsCamera, RtsCameraPlugin, snapPose } from "./rts-camera";
 import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } from "./terrain";
+import { VegetationPlugin } from "./vegetation";
 
 /** The sun entity, so its shadow range can follow the map size. */
 export const Sun = { create: () => ({ entity: 0, mapVersion: -1 }) };
@@ -34,7 +35,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, BuildPlugin],
+    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, BuildPlugin, VegetationPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });

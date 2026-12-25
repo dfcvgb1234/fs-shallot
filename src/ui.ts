@@ -13,6 +13,7 @@ import {
 import { buildBar } from "./ui-build";
 import { roadCard, structureCard } from "./ui-structures";
 import { fieldCard, fieldsSection } from "./ui-fields";
+import { vegetationSection } from "./ui-vegetation";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
 
@@ -250,11 +251,12 @@ export function hud(container: HTMLElement, world: World): () => void {
 
     const toggle = element("button", { className: "button collapse", title: "Hide or show the panel" }, "Hide");
     const fields = fieldsSection(world);
+    const vegetation = vegetationSection(world);
     const card = fieldCard(world);
     const barnCard = structureCard(world);
     const road = roadCard(world);
     const bar = buildBar(world);
-    const body = element("div", { className: "panel-body" }, fields.node, mapSection, ...groups, stats);
+    const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetation.node, ...groups, stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
         toggle.textContent = hidden ? "Terrain" : "Hide";
@@ -273,6 +275,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const tick = (now: number) => {
         fps.frame(now);
         fields.update();
+        vegetation.update();
         card.update(terrain.version);
         barnCard.update();
         road.update();
@@ -288,6 +291,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     frame = requestAnimationFrame(tick);
     for (const refresh of refreshers) refresh();
     fields.update();
+    vegetation.update();
     card.update(terrain.version);
     barnCard.update();
     road.update();

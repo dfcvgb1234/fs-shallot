@@ -80,7 +80,7 @@ const heightTexel = tgpu.fn(
 });
 
 /** Cheap hash of a 2D lattice point to [0, 1). */
-const hash2 = tgpu.fn(
+export const hash2 = tgpu.fn(
     [d.vec2f],
     d.f32,
 )((p) => {
@@ -89,7 +89,7 @@ const hash2 = tgpu.fn(
 });
 
 /** Smooth value noise in [0, 1). */
-const valueNoise = tgpu.fn(
+export const valueNoise = tgpu.fn(
     [d.vec2f],
     d.f32,
 )((p) => {

@@ -37,6 +37,8 @@ export abstract class Structure {
     abstract readonly depth: number;
     /** biggest height difference under the footprint it can be built on, meters */
     readonly maxSlope: number = 1.5;
+    /** meters in front of the building kept clear of trees and bushes */
+    readonly yard: number = 0;
 
     id = 0;
     name = "";
@@ -74,6 +76,16 @@ export abstract class Structure {
         const lx = dx * cos - dz * sin;
         const lz = dx * sin + dz * cos;
         return Math.abs(lx) <= this.width / 2 + margin && Math.abs(lz) <= this.depth / 2 + margin;
+    }
+
+    /** Whether a ground point is in the yard in front of the building, `margin` wider on each side. */
+    inYard(x: number, z: number, margin = 0): boolean {
+        const dx = x - this.position[0];
+        const dz = z - this.position[1];
+        const sin = Math.sin(this.heading);
+        const cos = Math.cos(this.heading);
+        const front = dx * sin + dz * cos - this.depth / 2;
+        return this.yard > 0 && front >= 0 && front <= this.yard && Math.abs(dx * cos - dz * sin) <= this.width / 2 + margin;
     }
 
     /** Ground heights under the footprint: corners, edge middles and center. */
