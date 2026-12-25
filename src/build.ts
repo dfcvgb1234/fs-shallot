@@ -3,6 +3,9 @@ import { Devices } from "@dylanebert/shallot/input";
 import { cancelDrawing, click as fieldClick, fieldAt, Fields, FieldsPlugin, pickAt, selectField, startDrawing } from "./fields";
 import {
     cancelRoad,
+    choosingBend,
+    clearDraft,
+    ROAD_SHAPE_LIST,
     ROAD_TYPE_LIST,
     ROAD_TYPES,
     type RoadType,
@@ -11,6 +14,7 @@ import {
     Roads,
     RoadsPlugin,
     selectRoad,
+    setRoadShape,
     startRoad,
 } from "./roads";
 import {
@@ -51,9 +55,9 @@ export function setTool(world: World, tool: Tool): void {
     else if (isRoadTool(next)) {
         const roads = world.resource(Roads);
         // Switching road type keeps the points drawn so far.
-        const draft = roads.draft;
+        const { draft, bend } = roads;
         startRoad(world, next);
-        if (isRoadTool(build.tool)) roads.draft = draft;
+        if (isRoadTool(build.tool)) Object.assign(roads, { draft, bend });
     }
     build.tool = next;
     build.version++;
@@ -91,7 +95,8 @@ export function buildClick(world: World, x: number, y: number): void {
     if (isRoadTool(tool)) {
         if (!hit) return;
         const roads = world.resource(Roads);
-        if (structureAt(world, hit[0], hit[2])) {
+        // A curve's bend isn't on the road, so it can be anywhere.
+        if (!choosingBend(world) && structureAt(world, hit[0], hit[2])) {
             roads.message = "Roads can't go through buildings";
             roads.version++;
             return;
@@ -123,12 +128,13 @@ export const BuildPlugin: Plugin = {
                     const i = isRoadTool(build.tool) ? ROAD_TYPE_LIST.indexOf(build.tool) + 1 : 0;
                     setTool(world, i < ROAD_TYPE_LIST.length ? ROAD_TYPE_LIST[i]! : null);
                 }
+                if (isRoadTool(build.tool) && keys.pressed.has("KeyC")) {
+                    const next = (ROAD_SHAPE_LIST.indexOf(roads.shape) + 1) % ROAD_SHAPE_LIST.length;
+                    setRoadShape(world, ROAD_SHAPE_LIST[next]!);
+                }
                 if (keys.pressed.has("Escape")) {
-                    if (isRoadTool(build.tool) && roads.draft.length > 0) {
-                        roads.draft = [];
-                        roads.message = "";
-                        roads.version++;
-                    } else if (build.tool === "barn" || isRoadTool(build.tool)) setTool(world, null);
+                    if (isRoadTool(build.tool) && roads.draft.length > 0) clearDraft(world);
+                    else if (build.tool === "barn" || isRoadTool(build.tool)) setTool(world, null);
                 }
 
                 for (const event of pointer.buttonEvents)

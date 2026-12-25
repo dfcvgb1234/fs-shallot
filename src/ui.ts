@@ -205,7 +205,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Left-click: select a field, road or barn · Del: delete selected",
         element("br"),
-        "Build: F field · B vehicle barn · G roads (again for the next type) · Esc stop",
+        "Build: F field · B vehicle barn · G roads (again for the next type) · C road shape · Esc stop",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 

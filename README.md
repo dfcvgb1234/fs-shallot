@@ -33,6 +33,12 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Build menu** (bottom centre): **F** field, **B** vehicle barn, **G** cycles through the road types. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a barn, a road or a field, in that order; **Delete** removes the selection.
 - **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay, and buy vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser) and they are free for now. Each parks in the next empty bay; only the combine has a model, the rest are coloured boxes. Deleting a barn removes its vehicles, and is refused while one is out working.
 - **Roads and paths**: four types, drawn into the terrain shader. Dirt path (3 m, 55% of a vehicle's top speed), dirt road (6 m, 70%, with wheel ruts), asphalt path (3 m, 80%) and asphalt road (7 m, 100%, with edge lines). Off-road driving is 45%. While drawing, the road's full outline follows the cursor (green where it will join a road, red where it would cross water, which is refused). Left-click to add points; double-click or **Enter** builds the road and keeps the tool for the next one, **Backspace** undoes a point and **Esc** drops the draft. Points join a nearby road end or road, and crossings become junctions. Click a road to see its outline, length, width and speed, and to delete it. Wheat isn't planted on roads.
+- **Curved roads**: with a road tool out, the **Shape** row (or **C**) sets how the next stretch is drawn, and one road can mix them:
+  - *Straight*: a straight line to each point.
+  - *Curved*: click where the road bends, then where it ends. The bend snaps in line with the road so far (green guide), so the curve flows on from it. A double-click ends the road there, straight.
+  - *Smooth*: each click adds an arc that flows on from the stretch before, or from the end of the road you started at.
+
+  Curves tighter than the road is wide are refused (red). Vehicles slow down for tight curves.
 - **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 500 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse.
 - **Vehicles**: every machine is a `Vehicle`, with standard values for top speed, working speed, acceleration, braking, turn speed, size and fuel. It drives a list of waypoints, slowing for corners and for its stop, and slows to working speed on working stretches. Four category classes extend it with their own standards:
   - `Harvester`: harvest width, grain tank, unload rate (and a header part as wide as the cut).
@@ -85,6 +91,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/build.ts` | `BuildPlugin`: the build tool (field, barn, road type), its keys, clicks and the selection |
 | `src/boxes.ts` | cached box materials for box-drawn vehicles, buildings and ghosts |
 | `src/roads/graph.ts` | `RoadGraph`: road types, joining and splitting, junctions at crossings, deletion, the road distances the terrain draws, and road outlines |
+| `src/roads/curve.ts` | road shapes: bends and arcs, as centerline points close enough to look smooth, with their tightest radius |
 | `src/roads/route.ts` | `route`: a path over roads plus off-road links, to a point or a field's edge, quickest or keeping to the roads, as waypoints with speed limits |
 | `src/roads/index.ts` | `RoadsPlugin`: drawing, selecting and deleting roads, and keeping the road distances up to date |
 | `src/structures/structure.ts` | `Structure`: the building base class, with footprint, floor height, parts and ghost colours |
@@ -120,6 +127,7 @@ bun test ./tests/terrain.node.ts   # renders frames with the real renderer throu
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road
 bun test ./tests/depth-of-field.node.ts  # compares frames with depth of field on and off: focus, distance, foreground, overview
+bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simulated clicks and checks them in the frame
 bunx playwright test               # browser startup checks
 ```
 
