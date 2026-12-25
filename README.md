@@ -6,9 +6,9 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- | --- | --- | --- |
 | ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![fields](docs/fields.png) | ![wheat](docs/wheat.png) | ![harvest](docs/harvest.png) |
 
-| Vehicle barn | Roads and paths | Depth of field |
-| --- | --- | --- |
-| ![barn](docs/barn.png) | ![roads](docs/roads.png) | ![depth of field](docs/depth-of-field.png) |
+| Vehicle barn | Roads and paths | Depth of field | Trees, bushes and grass |
+| --- | --- | --- | --- |
+| ![barn](docs/barn.png) | ![roads](docs/roads.png) | ![depth of field](docs/depth-of-field.png) | ![vegetation](docs/vegetation.png) |
 
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
@@ -47,6 +47,11 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - Every brush fades out toward its rim, and flatten and raise also smooth the rim, so edits blend into the ground around them without ridges or steps. Flatten blends each point by the strongest brush weight it has had in the stroke, so holding longer never turns the rim into a cliff.
   - Edits live in a **deformation layer** on top of the generated heightmap: the ground is base + edits. Moving the terrain sliders keeps them on the new base; a new seed or map size clears them, and **Reset edits** removes them. Ground lowered below the water line floods.
   - Buildings and their parked vehicles settle onto edited ground as you work; wheat is planted again, and field and terrain statistics update, when the stroke ends.
+- **Vegetation**: trees, bushes and grass, swaying in the wind, with a slider each under **Vegetation** in the panel (0 turns a kind off).
+  - Forests come from their own seeded noise mask: oak and birch in the lowlands, spruce toward the rock line, with a few lone trees in the open. Bushes, some in flower, grow along forest edges and near water. Nothing grows on beaches, above the rock line or on steep ground.
+  - They make way for what you build: fields, roads and buildings clear the plants on them (and a margin around, including the yard in front of a barn), and the plants grow back when you delete it. Vehicles driving off-road don't avoid trees.
+  - They follow the terrain tools: plants and grass ride the ground while you shape it. When the stroke ends, plants left under water, on sand or on banks that are too steep are removed, and land raised out of the water grows its own.
+  - Grass is drawn around the camera and thins out with distance, so its cost doesn't depend on the map size. Distant forests are drawn with fewer, larger and simpler trees for the same reason, and bushes stop at about 700 m.
 - **Vehicles**: every machine is a `Vehicle`, with standard values for top speed, working speed, acceleration, braking, turn speed, size and fuel. It drives a list of waypoints, slowing for corners and for its stop, and slows to working speed on working stretches. Four category classes extend it with their own standards:
   - `Harvester`: harvest width, grain tank, unload rate (and a header part as wide as the cut).
   - `Tractor`: engine power, tow capacity, widest implement.
@@ -105,6 +110,11 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/structures/structure.ts` | `Structure`: the building base class, with footprint, floor height, parts and ghost colours |
 | `src/structures/barn.ts` | `VehicleBarn`: the shed's parts, bays, aprons, and the paths out of and back into a bay |
 | `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, buying and parking vehicles |
+| `src/vegetation/placement.ts` | `placePlants`: where each tree and bush grows, decided per grid cell from the seed |
+| `src/vegetation/meshes.ts` | the low-poly tree and bush meshes, and the grass patch |
+| `src/vegetation/materials.ts` | shaders (TypeGPU): plants with wind and a tint each; grass that reads the ground, fields and roads from the terrain's textures |
+| `src/vegetation/obstacles.ts` | `Obstacles`: which ground fields, roads and buildings keep clear of trees and bushes |
+| `src/vegetation/index.ts` | `VegetationPlugin`: keeps plants in step with the terrain, fields, roads and buildings, and lays the grass around the camera |
 | `src/picking.ts` | screen-to-terrain rays and terrain-to-screen projection |
 | `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
 | `src/depth-of-field/focus.ts` | how blurred a depth is (shared by the shaders and tests), and the fade with zoom |
@@ -114,6 +124,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui.ts` | the HUD: FPS counter, camera help, terrain and graphics panel |
 | `src/ui-fields.ts` | the Fields panel section and the selected field's card |
 | `src/ui-build.ts` | the build menu, the terrain brush controls and the hint line |
+| `src/ui-vegetation.ts` | the Vegetation panel section |
 | `src/ui-structures.ts` | the barn card (bays and shop) and the road card |
 | `public/models/combine.glb` | the low-poly combine: body, wheels, unloading auger, header with cross auger and reel |
 | `src/game.ts` | `GamePlugin`: sun, sky and the R key |
@@ -130,13 +141,14 @@ Heights are absolute meters, with the water at 0. Coverage sliders use the mask 
 
 ```bash
 bun check                          # typecheck
-bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route, barn and terrain brush logic
+bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route, barn, terrain brush and vegetation logic
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road
 bun test ./tests/depth-of-field.node.ts  # compares frames with depth of field on and off: focus, distance, foreground, overview
 bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simulated clicks and checks them in the frame
 bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths with the mouse; checks soft edges, the deformation layer, buildings and stats
+bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
 bunx playwright test               # browser startup checks
 ```
 

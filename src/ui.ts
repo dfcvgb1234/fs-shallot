@@ -15,6 +15,7 @@ import {
 import { buildBar } from "./ui-build";
 import { roadCard, structureCard } from "./ui-structures";
 import { fieldCard, fieldsSection } from "./ui-fields";
+import { vegetationSection } from "./ui-vegetation";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
 
@@ -296,7 +297,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const barnCard = structureCard(world);
     const road = roadCard(world);
     const bar = buildBar(world);
-    const body = element("div", { className: "panel-body" }, fields.node, mapSection, ...groups, graphicsSection(world), stats);
+    const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetationSection(world), ...groups, graphicsSection(world), stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
         toggle.textContent = hidden ? "Terrain" : "Hide";
