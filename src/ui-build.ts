@@ -1,5 +1,5 @@
 import type { World } from "@dylanebert/shallot";
-import { Build, isRoadTool, setTool, type Tool } from "./build";
+import { brushRange, Build, isRoadTool, isTerrainTool, setBrush, setTool, type Tool } from "./build";
 import { Fields } from "./fields";
 import {
     choosingBend,
@@ -12,6 +12,7 @@ import {
     setRoadShape,
 } from "./roads";
 import { Structures } from "./structures";
+import { resetTerrainEdits, Terrain } from "./terrain";
 import { element } from "./ui-fields";
 
 const TOOLS: { tool: Tool; label: string; key?: string; swatch?: string }[] = [
@@ -23,6 +24,9 @@ const TOOLS: { tool: Tool; label: string; key?: string; swatch?: string }[] = [
         key: type === ROAD_TYPE_LIST[0] ? "G" : undefined,
         swatch: ROAD_TYPES[type].surface === "asphalt" ? "#2b2c2e" : "#8a6a44",
     })),
+    { tool: "flatten", label: "Flatten", key: "T" },
+    { tool: "raise", label: "Raise / lower" },
+    { tool: "smooth", label: "Smooth" },
 ];
 
 const SHAPES: Record<RoadShape, { label: string; title: string }> = {
@@ -41,6 +45,12 @@ function roadStep(world: World): string {
     if (shape === "smooth") return "click to set the first stretch; the next ones curve on from it";
     return "click to add points";
 }
+
+const TERRAIN_HINTS = {
+    flatten: "Hold left mouse to level the ground to the height where you pressed",
+    raise: "Hold left mouse to raise the ground · hold Shift as well to lower it",
+    smooth: "Hold left mouse to smooth bumps and steps",
+};
 
 /** The build menu along the bottom: one button per tool, and a hint line for the active one. */
 export function buildBar(world: World): { node: HTMLElement; update(): void } {
@@ -72,12 +82,34 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
         element("kbd", {}, "C"),
     );
     const hint = element("div", { className: "build-hint" });
+
+    // Brush size and strength, and resetting the edits, for the terrain tools.
+    const range = (min: number, max: number, step: number, value: number) =>
+        element("input", { type: "range", min: String(min), max: String(max), step: String(step), value: String(value) });
+    const size = range(...brushRange(world), 1, build.brush.radius);
+    size.className = "brush-size";
+    size.addEventListener("input", () => setBrush(world, { radius: Number(size.value) }));
+    const strength = range(5, 100, 5, build.brush.strength * 100);
+    strength.className = "brush-strength";
+    strength.addEventListener("input", () => setBrush(world, { strength: Number(strength.value) / 100 }));
+    const sizeLabel = element("span", { className: "brush-value" });
+    const strengthLabel = element("span", { className: "brush-value" });
+    const reset = element("button", { className: "button reset-edits", title: "Undo every terrain edit" }, "Reset edits");
+    reset.addEventListener("click", () => resetTerrainEdits(world));
+    const brushControls = element(
+        "div",
+        { className: "brush-controls" },
+        element("label", {}, "Size", size, sizeLabel),
+        element("label", {}, "Strength", strength, strengthLabel),
+        reset,
+    );
     const message = element("span", { className: "build-message" });
     const node = element(
         "div",
         { className: "build-bar" },
         element("div", { className: "build-tools" }, element("span", { className: "build-title" }, "Build"), ...buttons.map((b) => b.button)),
         shapeRow,
+        brushControls,
         hint,
     );
     let shown = "";
@@ -89,7 +121,8 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const roads = world.resource(Roads);
             const structures = world.resource(Structures);
             const length = isRoadTool(tool) ? Math.round(draftLength(world)) : 0;
-            const key = `${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}`;
+            const terrain = world.resource(Terrain);
+            const key = `${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}`;
             if (key === shown) return;
             shown = key;
             for (const { tool: t, button } of buttons) button.classList.toggle("active", t === tool);
@@ -103,6 +136,8 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             } else if (tool === "barn") {
                 text = "Click to place · R / Shift+R rotate · Esc cancel";
                 problem = structures.problem;
+            } else if (isTerrainTool(tool)) {
+                text = `${TERRAIN_HINTS[tool]} · [ ] brush size · Esc stop`;
             } else if (isRoadTool(tool)) {
                 const spec = ROAD_TYPES[tool];
                 text =
@@ -114,6 +149,13 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             message.textContent = problem;
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));
             hint.hidden = !tool;
+            brushControls.hidden = !isTerrainTool(tool);
+            [size.min, size.max] = brushRange(world).map(String) as [string, string];
+            size.value = String(Math.round(build.brush.radius));
+            sizeLabel.textContent = `${Math.round(build.brush.radius)} m`;
+            strength.value = String(Math.round(build.brush.strength * 100));
+            strengthLabel.textContent = `${Math.round(build.brush.strength * 100)}%`;
+            reset.disabled = !terrain.edited;
         },
     };
 }

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { DEFAULT_SETTINGS, generateHeightmap, heightAt, PRESETS, RESOLUTION, SEA_LEVEL } from "../terrain/generate";
 import { CROP, CUT, FIELD_ID, Ground } from "../terrain/ground";
 import type { Field } from ".";
-import { countCells, coverField, cropGrows, uncoverField } from "./cover";
+import { countCells, coverField, cropGrows, regrowField, uncoverField } from "./cover";
 import { cardWidth, TILE_SIZES, TILE_TUFTS, tuftTile } from "./crops";
 import { type Point2, pointInPolygon, polygonArea } from "./geometry";
 
@@ -132,4 +132,24 @@ test("wheat tiles hold two cards per tuft, inside the tile, each leading back to
             }
         }
     }
+});
+
+test("editing the ground moves the crop with it, inside the edit only, and leaves cut wheat cut", () => {
+    const flat = { ...map, heights: new Float32Array(RESOLUTION * RESOLUTION).fill(12) };
+    const cover = grid();
+    const planted = field(3, square(0, 0, 60));
+    coverField(cover, planted, flat);
+    const cell = (x: number, z: number) => cover.get(cover.cell(x), cover.cell(z));
+    const page = cover.pageAt(cover.cell(20.5) >> 6, cover.cell(20.5) >> 6)!;
+    page.data[(cover.cell(20.5) & 63) * 64 + (cover.cell(20.5) & 63)]! |= CUT;
+    // The whole field floods, but only part of it was reported edited.
+    flat.heights.fill(-2);
+    regrowField(cover, planted, flat, [0, 0, 40, 40]);
+    expect(cell(10.5, 10.5)).toBe(3);
+    expect(cell(-10.5, -10.5)).toBe(3 | CROP);
+    expect(cell(20.5, 20.5)).toBe(3 | CROP | CUT);
+    // Raised again, it grows back.
+    flat.heights.fill(12);
+    regrowField(cover, planted, flat, [0, 0, 40, 40]);
+    expect(cell(10.5, 10.5)).toBe(3 | CROP);
 });

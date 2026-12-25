@@ -101,6 +101,11 @@
             .build-hint { padding: 5px 10px; border-radius: 6px; background: rgba(20, 18, 16, 0.72); text-align: center; }
             .build-hint[hidden] { display: none; }
             .build-message { color: #f3c969; }
+            .brush-controls { display: flex; align-items: center; gap: 12px; padding: 5px 10px; border-radius: 6px; background: rgba(20, 18, 16, 0.84); pointer-events: auto; }
+            .brush-controls[hidden] { display: none; }
+            .brush-controls label { display: inline-flex; align-items: center; gap: 6px; }
+            .brush-controls input[type="range"] { width: 110px; accent-color: #e0b75a; }
+            .brush-value { min-width: 34px; font-variant-numeric: tabular-nums; opacity: 0.8; }
             @media (max-width: 1360px) { .build-title { display: none; } .build-bar { max-width: calc(100% - 600px); } .build-tool { gap: 4px; padding-left: 7px; padding-right: 7px; } }
             .card-title { font-size: 14px; flex: 1; }
             .bay-row { display: grid; grid-template-columns: 14px 10px 1fr auto; gap: 8px; align-items: center; padding: 2px 0; }

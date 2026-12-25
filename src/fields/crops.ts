@@ -147,6 +147,7 @@ export const Crops = {
         eye: [Infinity, 0, 0] as [number, number, number],
         coverVersion: -1,
         terrainVersion: -1,
+        terrainSettled: -1,
     }),
 };
 
@@ -176,12 +177,19 @@ function layTiles(world: World): void {
     const camera = world.resource(RtsCamera).camera;
     const eye: [number, number, number] = [at.x.get(camera), at.y.get(camera), at.z.get(camera)];
     const moved = Math.hypot(eye[0] - crops.eye[0], eye[1] - crops.eye[1], eye[2] - crops.eye[2]);
-    if (moved < 4 && crops.coverVersion === cover.version && crops.terrainVersion === terrain.version) return;
+    if (
+        moved < 4 &&
+        crops.coverVersion === cover.version &&
+        crops.terrainVersion === terrain.version &&
+        crops.terrainSettled === terrain.settled
+    )
+        return;
     if (crops.terrainVersion !== terrain.version)
         world.resource(WheatMaterial).update(crops.material!, { mapSize: map.settings.size });
     crops.eye = eye;
     crops.coverVersion = cover.version;
     crops.terrainVersion = terrain.version;
+    crops.terrainSettled = terrain.settled;
 
     const before = crops.used;
     crops.used = TILE_SIZES.map(() => 0);

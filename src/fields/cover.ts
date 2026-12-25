@@ -1,5 +1,5 @@
 import { type Heightmap, RESOLUTION, SEA_LEVEL } from "../terrain/generate";
-import { CROP, FIELD_ID, PAGE, type PagedGrid } from "../terrain/ground";
+import { CROP, CUT, FIELD_ID, PAGE, type PagedGrid } from "../terrain/ground";
 import { bounds, type Point2, rowSpans } from "./geometry";
 import { FARMABLE_SLOPE } from "./stats";
 import type { Field } from "./index";
@@ -74,6 +74,34 @@ export function coverField(cover: Cover, field: Field, map: Heightmap, where: "a
             }
         }
     }
+}
+
+/**
+ * After the ground inside `area` (x0, z0, x1, z1 in meters) was edited: a planted field's crop grows on the cells
+ * there that now suit it and goes from those that don't. Cells already cut stay cut.
+ */
+export function regrowField(cover: Cover, field: Field, map: Heightmap, area: readonly [number, number, number, number]): void {
+    const [x0, z0, x1, z1] = bounds(field.points);
+    const last = cover.size - 1;
+    const cell = (v: number) => Math.max(0, Math.min(last, cover.cell(v)));
+    if (area[0] > x1 || area[2] < x0 || area[1] > z1 || area[3] < z0) return;
+    const [i0, i1] = [cell(Math.max(x0, area[0])), cell(Math.min(x1, area[2]))];
+    const [j0, j1] = [cell(Math.max(z0, area[1])), cell(Math.min(z1, area[3]))];
+    for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+            const page = cover.pageAt(i >> 6, j >> 6);
+            if (!page) {
+                i |= PAGE - 1;
+                continue;
+            }
+            const [x, z] = [i & (PAGE - 1), j & (PAGE - 1)];
+            const value = page.data[z * PAGE + x]!;
+            if ((value & FIELD_ID) !== field.id || value & CUT) continue;
+            const next = field.id | (cropGrows(map, cover.center(i), cover.center(j)) ? CROP : 0);
+            if (next === value) continue;
+            page.data[z * PAGE + x] = next;
+            cover.touch(page, x, z, x, z);
+        }
 }
 
 /** Visit the pages a field's outline can touch. */

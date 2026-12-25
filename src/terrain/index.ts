@@ -11,6 +11,7 @@ import {
 } from "@dylanebert/shallot";
 import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
 import {
+    CHUNK_CELLS,
     CHUNK_LODS,
     chunkGrid,
     chunkRanges,
@@ -21,7 +22,9 @@ import {
     RESOLUTION,
     SEA_LEVEL,
     type TerrainSettings,
+    waterDistanceField,
 } from "./generate";
+import { applyBrush, type Brush, DEFORM_RANGE, heightRange, type SampleRect, type Stroke } from "./deform";
 import { Ground } from "./ground";
 import {
     TERRAIN_DEFAULTS,
@@ -33,6 +36,7 @@ import {
     WATER,
 } from "./material";
 
+export * from "./deform";
 export * from "./generate";
 export * from "./ground";
 
@@ -63,6 +67,25 @@ export const Terrain = {
         nextId: 1,
         /** a finished heightmap waiting to be applied by the next frame */
         ready: null as { map: Heightmap; ms: number } | null,
+        /** the generated heights, before any edits; `map.heights` = base + offsets */
+        base: null as Float32Array | null,
+        /** the deformation layer: meters added to each base sample by the terrain tools */
+        offsets: new Float32Array(RESOLUTION * RESOLUTION),
+        /** the seed and size the edits were made on: a new seed or size clears them */
+        editsFor: null as { seed: number; size: number } | null,
+        /** whether any sample has been edited */
+        edited: false,
+        /** bumped on every edit, every frame of a stroke: things standing on the ground follow it */
+        shape: 0,
+        /** bumped when a stroke ends or edits are reset: slower things (crops, stats) catch up then */
+        settled: 0,
+        /** edits since the last settle */
+        unsettled: false,
+        /**
+         * ground edited since crops last caught up with it: x0, z0, x1, z1 in meters, or null. The Fields plugin
+         * clears it once it has grown the crops there again.
+         */
+        reshaped: null as [number, number, number, number] | null,
     }),
 };
 
@@ -81,23 +104,143 @@ export function regenerate(world: World, settings?: Partial<TerrainSettings>): H
     return map;
 }
 
-/** Install a finished heightmap: CPU copy, GPU texture, scale and shader parameters. */
-function applyMap(world: World, map: Heightmap, ms: number): void {
+/**
+ * Install a finished heightmap: CPU copy, GPU texture, scale and shader parameters. The terrain edits
+ * (the deformation layer) are added on top, unless the map has a new seed or size, which clears them.
+ */
+function applyMap(world: World, generated: Heightmap, ms: number): void {
     const state = world.resource(Terrain);
+    const { seed, size } = generated.settings;
+    state.base = new Float32Array(generated.heights);
+    if (!state.editsFor || state.editsFor.seed !== seed || state.editsFor.size !== size) {
+        state.offsets.fill(0);
+        state.edited = false;
+        state.editsFor = { seed, size };
+    }
+    let map = generated;
+    if (state.edited) {
+        const heights = generated.heights;
+        const [low, high] = DEFORM_RANGE;
+        for (let k = 0; k < heights.length; k++)
+            heights[k] = Math.max(low, Math.min(high, state.base[k]! + state.offsets[k]!));
+        const [min, max] = heightRange(heights);
+        map = { ...generated, heights, waterDistance: waterDistanceField(heights, size), min, max };
+    }
     state.generateMs = ms;
     state.map = map;
+    state.unsettled = false;
+    state.reshaped = null;
     state.version++;
-
-    const texture = world.resource(TerrainTexture).heights;
-    if (texture) {
-        world.gpu.device.queue.writeTexture(
-            { texture },
-            map.heights,
-            { bytesPerRow: RESOLUTION * 4 },
-            [RESOLUTION, RESOLUTION],
-        );
-    }
+    uploadHeights(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
     applySize(world, map);
+}
+
+/** Copy a rectangle of the heightmap to the GPU texture. */
+function uploadHeights(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRect): void {
+    const texture = world.resource(TerrainTexture).heights;
+    if (!texture) return;
+    const width = i1 - i0 + 1;
+    const rows = j1 - j0 + 1;
+    let data = map.heights.subarray(j0 * RESOLUTION, (j1 + 1) * RESOLUTION);
+    if (width !== RESOLUTION) {
+        data = new Float32Array(width * rows);
+        for (let j = j0; j <= j1; j++)
+            data.set(map.heights.subarray(j * RESOLUTION + i0, j * RESOLUTION + i1 + 1), (j - j0) * width);
+    }
+    world.gpu.device.queue.writeTexture(
+        { texture, origin: [i0, j0] },
+        data,
+        { bytesPerRow: width * 4 },
+        [width, rows],
+    );
+}
+
+/**
+ * Apply a terrain tool at ground point `at` for `dt` seconds: edit the heights, record the change in the
+ * deformation layer, and update the GPU texture. Returns whether anything changed.
+ */
+export function deformTerrain(world: World, at: readonly [number, number], brush: Brush, stroke: Stroke, dt: number): boolean {
+    const state = world.resource(Terrain);
+    const map = state.map;
+    if (!map || !state.base) return false;
+    const rect = applyBrush(map.heights, state.base, state.offsets, map.settings.size, at, brush, stroke, dt);
+    if (!rect) return false;
+    widenBounds(world, map, rect);
+    uploadHeights(world, map, rect);
+    noteReshaped(world, map, rect);
+    state.edited = true;
+    state.unsettled = true;
+    state.shape++;
+    return true;
+}
+
+/** Remember that crops on a rectangle of samples need another look. An edited sample shapes the cells around it. */
+function noteReshaped(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRect): void {
+    const state = world.resource(Terrain);
+    const { size } = map.settings;
+    const at = (i: number) => (i / (RESOLUTION - 1) - 0.5) * size;
+    const was = state.reshaped ?? [Infinity, Infinity, -Infinity, -Infinity];
+    state.reshaped = [
+        Math.min(was[0], at(i0 - 1)),
+        Math.min(was[1], at(j0 - 1)),
+        Math.max(was[2], at(i1 + 1)),
+        Math.max(was[3], at(j1 + 1)),
+    ];
+}
+
+/**
+ * While a stroke runs, widen the height ranges of the map and of the chunks the brush touches, so that raised or
+ * lowered ground isn't culled. `settleTerrain` tightens them again.
+ */
+function widenBounds(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRect): void {
+    const state = world.resource(Terrain);
+    const range = state.chunkRange;
+    // Neighbouring chunks share the samples along their border.
+    const first = (i: number) => Math.max(0, Math.floor((i - 1) / CHUNK_CELLS));
+    const last = (i: number) => Math.min(CHUNKS - 1, Math.floor(i / CHUNK_CELLS));
+    for (let cj = first(j0); cj <= last(j1); cj++)
+        for (let ci = first(i0); ci <= last(i1); ci++) {
+            const k = cj * CHUNKS + ci;
+            for (let j = Math.max(j0, cj * CHUNK_CELLS); j <= Math.min(j1, (cj + 1) * CHUNK_CELLS); j++)
+                for (let i = Math.max(i0, ci * CHUNK_CELLS); i <= Math.min(i1, (ci + 1) * CHUNK_CELLS); i++) {
+                    const h = map.heights[j * RESOLUTION + i]!;
+                    if (h < range[k * 2]!) range[k * 2] = h;
+                    if (h > range[k * 2 + 1]!) range[k * 2 + 1] = h;
+                }
+            map.min = Math.min(map.min, range[k * 2]!);
+            map.max = Math.max(map.max, range[k * 2 + 1]!);
+            placeChunk(world, map, k);
+        }
+}
+
+/**
+ * After a stroke: recompute what depends on the whole map (distance to water, height range, culling
+ * bounds), and bump `settled` so crops and statistics catch up.
+ */
+export function settleTerrain(world: World): void {
+    const state = world.resource(Terrain);
+    const map = state.map;
+    if (!map || !state.unsettled) return;
+    state.unsettled = false;
+    map.waterDistance = waterDistanceField(map.heights, map.settings.size);
+    [map.min, map.max] = heightRange(map.heights);
+    applySize(world, map);
+    state.settled++;
+}
+
+/** Remove every terrain edit: back to the generated ground. */
+export function resetTerrainEdits(world: World): void {
+    const state = world.resource(Terrain);
+    const map = state.map;
+    if (!map || !state.base || !state.edited) return;
+    map.heights.set(state.base);
+    state.offsets.fill(0);
+    state.edited = false;
+    uploadHeights(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
+    noteReshaped(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
+    state.unsettled = true;
+    state.shape++;
+    settleTerrain(world);
 }
 
 /**
@@ -130,23 +273,27 @@ function startWorker(world: World): Worker | null {
     return worker;
 }
 
+/** Lay one ground chunk over the map. Its height only places the culling bounds (see chunkGrid); the shader sets the ground's. */
+function placeChunk(world: World, map: Heightmap, k: number): void {
+    const state = world.resource(Terrain);
+    const chunk = state.chunks[k];
+    if (chunk === undefined) return;
+    const { size } = map.settings;
+    const transform = world.storage(Transform);
+    const side = size / CHUNKS;
+    const low = state.chunkRange[k * 2]! - (size / (RESOLUTION - 1)) * SKIRT_CELLS;
+    const high = state.chunkRange[k * 2 + 1]!;
+    transform.translation.set(chunk, ((k % CHUNKS) + 0.5) * side - size / 2, (low + high) / 2, (Math.floor(k / CHUNKS) + 0.5) * side - size / 2);
+    transform.scale.set(chunk, side, (high - low) / 2 + 1, side);
+}
+
 /** Lay the ground chunks and water over the map, and pass the surface lines to the shader. */
 function applySize(world: World, map: Heightmap): void {
     const state = world.resource(Terrain);
     const { size } = map.settings;
     const transform = world.storage(Transform);
     state.chunkRange = chunkRanges(map);
-    const side = size / CHUNKS;
-    const skirt = (size / (RESOLUTION - 1)) * SKIRT_CELLS;
-    for (const [k, chunk] of state.chunks.entries()) {
-        const x = ((k % CHUNKS) + 0.5) * side - size / 2;
-        const z = (Math.floor(k / CHUNKS) + 0.5) * side - size / 2;
-        // Height only places the culling bounds (see chunkGrid); the shader sets the ground's.
-        const low = state.chunkRange[k * 2]! - skirt;
-        const high = state.chunkRange[k * 2 + 1]!;
-        transform.translation.set(chunk, x, (low + high) / 2, z);
-        transform.scale.set(chunk, side, (high - low) / 2 + 1, side);
-    }
+    for (let k = 0; k < state.chunks.length; k++) placeChunk(world, map, k);
     if (state.water) transform.scale.set(state.water, size * 6, 0.1, size * 6);
     if (state.material)
         world.resource(TerrainMaterial).update(state.material, terrainParameters(map.settings));

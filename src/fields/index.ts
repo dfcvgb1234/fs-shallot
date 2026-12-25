@@ -7,7 +7,7 @@ import { Ground, heightAt, type Heightmap, RESOLUTION, Terrain, TerrainPlugin } 
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
-import { coverField, uncoverField } from "./cover";
+import { coverField, regrowField, uncoverField } from "./cover";
 import { bounds, type Point2, pointInPolygon, polygonArea, selfIntersects } from "./geometry";
 import { type FieldStats, fieldStats } from "./stats";
 
@@ -59,6 +59,7 @@ export const Fields = {
         lastClick: { time: -1, x: 0, y: 0 },
         /** Terrain.version the id texture was last rasterized for */
         terrainVersion: -1,
+        terrainSettled: -1,
         rasterDirty: true,
         /** fields as last written to the ground's cover grid, by id */
         covered: new Map<number, { points: Point2[]; sown: number }>(),
@@ -374,6 +375,18 @@ export const FieldsPlugin: Plugin = {
                     world.resource(Ground).cover.reset(map.settings.size);
                     state.covered.clear();
                     state.rasterDirty = true;
+                    state.stats.clear();
+                    state.version++;
+                }
+                if (state.terrainSettled !== terrain.settled) {
+                    // Edited ground: the statistics change and crops grow where they now can; the outlines don't move.
+                    state.terrainSettled = terrain.settled;
+                    if (terrain.reshaped) {
+                        const { cover } = world.resource(Ground);
+                        for (const field of state.list)
+                            if (field.crop && state.covered.has(field.id)) regrowField(cover, field, map, terrain.reshaped);
+                        terrain.reshaped = null;
+                    }
                     state.stats.clear();
                     state.version++;
                 }
