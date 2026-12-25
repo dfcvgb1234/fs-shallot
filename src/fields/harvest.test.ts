@@ -1,13 +1,10 @@
 import { expect, test } from "bun:test";
-import { DEFAULT_SETTINGS, generateHeightmap, PRESETS, RESOLUTION } from "../terrain/generate";
 import { mulberry32 } from "../terrain/noise";
-import { cardWidth, placeTufts, tuftSpacing } from "./crops";
-import { type Point2, pointInPolygon, polygonArea } from "./geometry";
+import { type Point2, pointInPolygon } from "./geometry";
 import { CombineHarvester } from "../vehicles";
-import { harvestMargin, harvestOwners, harvestPath, randomEdgePoint } from "./harvest";
+import { harvestPath, randomEdgePoint } from "./harvest";
 
 const combine = new CombineHarvester();
-import { WHEAT_WIND } from "./wheat-material";
 
 const SHAPES: Record<string, Point2[]> = {
     square: [
@@ -102,32 +99,6 @@ for (const [name, points] of Object.entries(SHAPES)) {
         expect(missed).toBe(0);
     });
 }
-
-test("every wheat card, even one leaning over the edge, lies on cells its field owns", () => {
-    for (const size of [256, 1024]) {
-        const map = generateHeightmap({ ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234, size });
-        const scale = size / 256;
-        const points: Point2[] = SHAPES.square!.map(([x, z]) => [x * scale, z * scale]);
-        const field = { id: 3, name: "", points, color: 0, crop: "wheat" as const, sown: 1 };
-        const owners = harvestOwners([field], map);
-        const area = polygonArea(points);
-        const reach = cardWidth(tuftSpacing(area)) / 2 + WHEAT_WIND * 1.5;
-        const cells = RESOLUTION - 1;
-        const texel = (v: number) => Math.round((v / size + 0.5) * cells);
-        let checked = 0;
-        for (const tuft of placeTufts(field, map, area)) {
-            for (const angle of [tuft.angle, tuft.angle + Math.PI / 2])
-                for (const side of [-1, 1]) {
-                    const x = tuft.x + Math.cos(angle) * reach * side;
-                    const z = tuft.z + Math.sin(angle) * reach * side;
-                    expect(owners[texel(z) * RESOLUTION + texel(x)]).toBe(3);
-                    checked++;
-                }
-        }
-        expect(checked).toBeGreaterThan(1000);
-        expect(harvestMargin(field, size / cells)).toBeGreaterThan(reach);
-    }
-});
 
 test("lanes run parallel to the longest edge and alternate direction", () => {
     const points = SHAPES.long!;

@@ -1,4 +1,4 @@
-import { type Heightmap, RESOLUTION, SEA_LEVEL } from "./generate";
+import { type Heightmap, PLAINS_LEVEL, RESOLUTION, SEA_LEVEL } from "./generate";
 import { Perlin } from "./noise";
 
 /**
@@ -63,18 +63,18 @@ export function soilAt(map: Heightmap, noise: Perlin, k: number): Soil {
 
     // Terrain drivers, each in [0, 1].
     const beach = 1 - smoothstep(SEA_LEVEL + beachHeight * 0.5, SEA_LEVEL + beachHeight + 1.5, h);
-    const nearWater = Math.exp(-toWater / 25);
+    const nearWater = Math.exp(-toWater / 50);
     const steep = smoothstep(0.08, 0.45, slope);
     const flat = 1 - smoothstep(0.02, 0.15, slope);
     const highland = smoothstep(rockLine * 0.5, rockLine * 1.1, h);
-    const basin = flat * (1 - smoothstep(3, 9, h)) * (1 - nearWater * 0.6);
+    const basin = flat * (1 - smoothstep(PLAINS_LEVEL - 1, PLAINS_LEVEL + 8, h)) * (1 - nearWater * 0.6);
 
     // Parent-material variation, so neighbouring fields differ even on the same terrain.
-    const n1 = unit(noise, x / 160 + 13.7, z / 160 - 5.1);
-    const n2 = unit(noise, x / 110 - 71.3, z / 110 + 27.9);
-    const n3 = unit(noise, x / 130 + 45.2, z / 130 + 88.4);
-    const n4 = unit(noise, x / 70 - 18.6, z / 70 - 63.2);
-    const n5 = unit(noise, x / 200 + 91.1, z / 200 + 3.3);
+    const n1 = unit(noise, x / 640 + 13.7, z / 640 - 5.1);
+    const n2 = unit(noise, x / 440 - 71.3, z / 440 + 27.9);
+    const n3 = unit(noise, x / 520 + 45.2, z / 520 + 88.4);
+    const n4 = unit(noise, x / 280 - 18.6, z / 280 - 63.2);
+    const n5 = unit(noise, x / 800 + 91.1, z / 800 + 3.3);
 
     // Particle sizes: sandy beaches and slopes, silty floodplains, clay in still, low basins.
     const sandW = 22 + 55 * beach + 30 * (n1 - 0.3) + 20 * steep + 10 * highland;

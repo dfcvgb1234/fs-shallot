@@ -1,12 +1,11 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
-import { drapedLine, post } from "../fields";
+import { drapedLine, post, postSize } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
-import { type Heightmap, heightAt, ROAD_CELLS, Terrain, TerrainPlugin } from "../terrain";
-import { TerrainTexture } from "../terrain/material";
-import { ROAD_TYPES, RoadGraph, type RoadType, roadDistanceField, roadOutline } from "./graph";
+import { Ground, type Heightmap, heightAt, Terrain, TerrainPlugin } from "../terrain";
+import { drawRoad, eraseRoad, ROAD_TYPES, type Road, RoadGraph, type RoadType, roadOutline } from "./graph";
 
 export * from "./graph";
 export * from "./route";
@@ -32,8 +31,9 @@ export const Roads = {
         lastClick: { time: -1, x: 0, z: 0 },
         /** bumped on any change the UI should show */
         version: 0,
-        /** graph version and map size the distance field was last built for */
-        rastered: { graph: -1, size: -1 },
+        /** roads in the ground's road grid, and the graph version and map size it was last updated for */
+        drawn: new Map<number, Road>(),
+        drawnFor: { graph: -1, size: -1 },
     }),
 };
 
@@ -167,19 +167,26 @@ export function roadAt(world: World, x: number, z: number): number {
     return world.resource(Roads).graph.edgeAt(x, z)?.road ?? 0;
 }
 
-/** Rebuild the road distance field the terrain shader reads. */
-function rasterize(world: World, size: number): void {
+/** Bring the road grid the terrain shader reads up to date, touching only the ground near what changed. */
+function syncRoads(world: World, size: number): void {
     const state = world.resource(Roads);
-    const texture = world.resource(TerrainTexture).roads;
-    state.rastered = { graph: state.graph.version, size };
-    if (!texture) return;
-    const field = roadDistanceField(state.graph, size, ROAD_CELLS);
-    world.gpu.device.queue.writeTexture(
-        { texture },
-        field,
-        { bytesPerRow: (ROAD_CELLS + 1) * 8 },
-        [ROAD_CELLS + 1, ROAD_CELLS + 1],
-    );
+    const grid = world.resource(Ground).roads;
+    const { roads, version } = state.graph;
+    if (state.drawnFor.size !== size) {
+        grid.reset(size);
+        state.drawn.clear();
+    }
+    state.drawnFor = { graph: version, size };
+    for (const [id, road] of state.drawn) {
+        if (roads.has(id)) continue;
+        state.drawn.delete(id);
+        eraseRoad(grid, road, state.drawn.values());
+    }
+    for (const [id, road] of roads) {
+        if (state.drawn.has(id)) continue;
+        drawRoad(grid, road);
+        state.drawn.set(id, road);
+    }
 }
 
 const HIGHLIGHT = 0xf2c14e;
@@ -210,7 +217,7 @@ export const RoadsPlugin: Plugin = {
                 const map = world.resource(Terrain).map;
                 if (!map) return;
                 const size = map.settings.size;
-                if (state.rastered.graph !== state.graph.version || state.rastered.size !== size) rasterize(world, size);
+                if (state.drawnFor.graph !== state.graph.version || state.drawnFor.size !== size) syncRoads(world, size);
             },
         },
         {
@@ -229,7 +236,7 @@ export const RoadsPlugin: Plugin = {
                 }
                 if (!state.drafting) return;
                 const width = ROAD_TYPES[state.drafting].width;
-                const postHeight = Math.max(1.2, map.settings.size / 200);
+                const postHeight = postSize(world);
                 const snap = state.cursor ? snapRoadPoint(world, state.cursor[0], state.cursor[2]) : null;
                 const points = snap ? [...state.draft, snap.at] : state.draft;
                 // The road as it will be built, through the cursor: its edges, and a faint centerline.

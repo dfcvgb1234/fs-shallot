@@ -4,7 +4,8 @@ import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { RESOLUTION } from "../terrain/generate";
-import { TerrainTexture } from "../terrain/material";
+import { CROP, CUT, Ground, ROAD_DEEP, ROAD_FAR } from "../terrain/ground";
+import { atlasTexel, pageOf, TerrainTexture } from "../terrain/material";
 
 const CELLS = RESOLUTION - 1;
 
@@ -19,10 +20,18 @@ const layout = materialLayout(
         time: d.f32,
         /** how far the ear of a stalk sways, in meters */
         wind: d.f32,
-        /** side of the map in meters, to find a fragment's harvest texel */
+        /** side of the map in meters */
         mapSize: d.f32,
     }),
-    { harvest: { type: "texture", filterable: false } },
+    {
+        /** from a vertex to its tuft's root, on the ground plane */
+        root: { type: "attribute", element: d.vec2f },
+        heights: { type: "texture", filterable: false, visibility: ["vertex"] },
+        coverPages: { type: "texture", sampleType: "uint", visibility: ["vertex"] },
+        cover: { type: "texture", sampleType: "uint", visibility: ["vertex"] },
+        roadPages: { type: "texture", sampleType: "uint", visibility: ["vertex"] },
+        roads: { type: "texture", filterable: false, visibility: ["vertex"] },
+    },
 );
 
 const hash2 = tgpu.fn(
@@ -33,28 +42,92 @@ const hash2 = tgpu.fn(
     return std.fract(std.sin(std.dot(p, d.vec2f(127.1, 311.7))) * 43758.5453);
 });
 
+const heightTexel = tgpu.fn(
+    [d.vec2i],
+    d.f32,
+)((texel) => {
+    "use gpu";
+    return std.textureLoad(layout.$.heights, std.clamp(texel, d.vec2i(0), d.vec2i(CELLS)), 0).r;
+});
+
+/** Terrain height, over the same triangles as `heightAt`. */
+const groundHeight = tgpu.fn(
+    [d.vec2f, d.f32],
+    d.f32,
+)((xz, mapSize) => {
+    "use gpu";
+    const f = std.clamp(xz.div(mapSize).add(d.vec2f(0.5)).mul(CELLS), d.vec2f(0), d.vec2f(CELLS - 0.001));
+    const i = d.vec2i(std.floor(f));
+    const t = std.fract(f);
+    const a = heightTexel(i);
+    const b = heightTexel(i.add(d.vec2i(1, 0)));
+    const c = heightTexel(i.add(d.vec2i(0, 1)));
+    const e = heightTexel(i.add(d.vec2i(1, 1)));
+    const low = a + (b - a) * t.x + (c - a) * t.y;
+    const high = e + (c - e) * (1 - t.x) + (b - e) * (1 - t.y);
+    return std.select(high, low, t.x + t.y <= 1);
+});
+
+/** 1 where a crop stands on a cell: sown, growing, not cut, and not on a road. */
+const cropStands = tgpu.fn(
+    [d.vec2i],
+    d.f32,
+)((cell) => {
+    "use gpu";
+    const page = pageOf(cell);
+    const entry = std.textureLoad(layout.$.coverPages, page, 0).r;
+    if (entry === d.u32(0)) {
+        return 0;
+    }
+    const value = d.f32(std.textureLoad(layout.$.cover, atlasTexel(entry, cell), 0).r);
+    const stands = std.step(CROP, value) * (1 - std.step(CUT, value));
+    const roadEntry = std.textureLoad(layout.$.roadPages, page, 0).r;
+    if (roadEntry === d.u32(0)) {
+        return stands;
+    }
+    const road = std.textureLoad(layout.$.roads, atlasTexel(roadEntry, cell), 0);
+    // A little past the road's edge, so stalks don't lean over it.
+    return stands * std.step(0.5, std.min(road.x, road.y) * (ROAD_FAR + ROAD_DEEP) - ROAD_DEEP);
+});
+
 /**
  * Ripe wheat on tuft cards built by `src/fields/crops.ts`. A card's uv.x runs across it and uv.y up it
  * (0 at the ground, 1 at the tip); uv1.x carries a per-tuft seed in 0–255 that varies the stalks.
+ * Tufts whose root has no standing crop shrink to nothing.
  */
 export const WheatMaterial = materialType({
     name: "Wheat",
     layout,
-    defaults: { time: 0, wind: WHEAT_WIND, mapSize: 256 },
-    bindings: (world: World) => ({ harvest: world.resource(TerrainTexture).harvest! }),
+    defaults: { time: 0, wind: WHEAT_WIND, mapSize: 4096 },
+    bindings: (world: World) => {
+        const { cover, roads } = world.resource(Ground);
+        return {
+            heights: world.resource(TerrainTexture).heights!,
+            coverPages: cover.table!,
+            cover: cover.atlas!,
+            roadPages: roads.table!,
+            roads: roads.atlas!,
+        };
+    },
     fragmentInputs: { uv: true, uv1: true },
     vertex: (input) => {
         "use gpu";
         const t = input.uv.y;
-        const xz = input.world.xz;
+        const mapSize = input.parameters.mapSize;
+        const root = input.world.xz.add(layout.$.root[input.vidx]);
+        const cell = d.vec2i(std.floor(root.add(d.vec2f(mapSize * 0.5))));
+        const inMap = std.step(std.max(std.abs(root.x), std.abs(root.y)), mapSize * 0.5);
+        const stands = cropStands(cell) * inMap;
+        const xz = std.mix(root, input.world.xz, stands);
+        const y = groundHeight(root, mapSize) + input.localPos.y * stands;
         const time = input.parameters.time;
         // Rolling gusts travel across the field; a faster flutter is offset per tuft.
         const phase = std.dot(xz, d.vec2f(0.21, 0.13)) - time * 1.4;
         const gust = 0.55 + 0.45 * std.sin(phase) * std.sin(phase * 0.37 + 1.3);
         const flutter = std.sin(time * 4.3 + std.dot(xz, d.vec2f(3.1, 1.7))) * 0.25;
-        const bend = t * t * input.parameters.wind * (gust + flutter);
+        const bend = t * t * input.parameters.wind * (gust + flutter) * stands;
         return {
-            world: d.vec4f(input.world.x + bend * 0.8, input.world.y - bend * bend * 0.6, input.world.z + bend * 0.6, 1),
+            world: d.vec4f(xz.x + bend * 0.8, y - bend * bend * 0.6, xz.y + bend * 0.6, 1),
             worldNormal: input.worldNormal,
         };
     },
@@ -79,10 +152,7 @@ export const WheatMaterial = materialType({
         const earT = (t - (top - earLength)) / earLength;
         const earX = (u - center) / std.max(0.2, pixel * 1.2);
         const ear = std.step(earX * earX + (earT * 2 - 1) * (earT * 2 - 1), 1) * std.step(0, earT);
-        // Cut where a harvester has driven.
-        const texel = d.vec2i(std.round(ctx.world.xz.div(ctx.parameters.mapSize).add(d.vec2f(0.5)).mul(CELLS)));
-        const cut = std.textureLoad(layout.$.harvest, std.clamp(texel, d.vec2i(0), d.vec2i(CELLS)), 0).r;
-        const alpha = std.max(stalk, ear) * (1 - cut);
+        const alpha = std.max(stalk, ear);
 
         const tone = hash2(d.vec2f(k * 0.13, 3.7));
         const straw = std.mix(d.vec3f(0.30, 0.16, 0.022), d.vec3f(0.42, 0.24, 0.04), tone);

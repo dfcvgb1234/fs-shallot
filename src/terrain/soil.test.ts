@@ -24,8 +24,8 @@ test("beaches are sandier than inland fields", () => {
     for (let k = 0; k < map.heights.length; k += 13) {
         const h = map.heights[k]!;
         const sand = soilAt(map, noise, k).sand;
-        if (h > SEA_LEVEL && h < 0.6) { beach += sand; beachN++; }
-        else if (h > 4 && h < 8 && map.waterDistance[k]! > 40) { inland += sand; inlandN++; }
+        if (h > SEA_LEVEL && h < 1.2) { beach += sand; beachN++; }
+        else if (h > 12 && h < 24 && map.waterDistance[k]! > 160) { inland += sand; inlandN++; }
     }
     expect(beachN).toBeGreaterThan(50);
     expect(inlandN).toBeGreaterThan(50);
@@ -59,7 +59,7 @@ function flatField(): Point2[] {
             for (let d = -12; d <= 12; d += 4)
                 for (let e = -12; e <= 12; e += 4) {
                     const h = map.heights[k + d * n + e]!;
-                    if (h <= 1.5) spread += 100;
+                    if (h <= 3) spread += 100;
                     spread += Math.abs(h - map.heights[k]!);
                 }
             if (spread < bestScore) { bestScore = spread; best = k; }
@@ -93,7 +93,7 @@ test("a field over a lake reports its water", () => {
     expect(lake).toBeGreaterThan(-1);
     const x = (lake % n) * cell - map.settings.size / 2;
     const z = Math.floor(lake / n) * cell - map.settings.size / 2;
-    const stats = fieldStats([[x - 6, z - 6], [x + 6, z - 6], [x + 6, z + 6], [x - 6, z + 6]], map, noise);
+    const stats = fieldStats([[x - 20, z - 20], [x + 20, z - 20], [x + 20, z + 20], [x - 20, z + 20]], map, noise);
     expect(stats.water).toBeGreaterThan(0.2);
     expect(stats.warnings.some((w) => w.includes("under water"))).toBe(true);
 });

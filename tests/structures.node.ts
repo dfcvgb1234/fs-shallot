@@ -162,15 +162,14 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
     // The ghost follows the cursor and turns red over water.
     const map = world.resource(Terrain).map!;
     let water: Point2 | null = null;
-    for (let x = -100; x <= 100 && !water; x += 4)
-        for (let z = -100; z <= 100 && !water; z += 4) if (heightAt(map, x, z) < -1.5) water = [x, z];
-    if (water) {
-        look(water[0], water[1], 90);
-        await clickGround(water[0], water[1], true);
-        expect(state.problem).not.toBe("");
-        expect(state.ghost!.ghost!.valid).toBe(false);
-        look(spot![0], spot![1], 90);
-    }
+    for (let x = -1500; x <= 1500 && !water; x += 10)
+        for (let z = -1500; z <= 1500 && !water; z += 10) if (heightAt(map, x, z) < -1.5) water = [x, z];
+    expect(water).not.toBeNull();
+    look(water![0], water![1], 90);
+    await clickGround(water![0], water![1], true);
+    expect(state.problem).not.toBe("");
+    expect(state.ghost!.ghost!.valid).toBe(false);
+    look(spot![0], spot![1], 90);
     await clickGround(spot![0], spot![1], true);
     expect(state.problem).toBe("");
     expect(state.ghost!.ghost!.valid).toBe(true);

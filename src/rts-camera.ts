@@ -8,7 +8,11 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { heightAt, Terrain } from "./terrain";
+import { heightAt, startPoint, Terrain, updateChunks } from "./terrain";
+import { TerrainMaterial } from "./terrain/material";
+
+/** Meters from the ground a new game starts at: a couple of fields across. */
+export const START_DISTANCE = 260;
 
 /**
  * RTS camera rig: a focus point on the ground, looked at from `distance` along a yaw/pitch.
@@ -21,17 +25,17 @@ export const RtsCamera = {
         focusX: 0,
         focusZ: 0,
         yaw: Math.PI / 4,
-        distance: 120,
+        distance: START_DISTANCE,
         /** eased (shown) values */
         shownX: 0,
         shownY: 0,
         shownZ: 0,
         shownYaw: Math.PI / 4,
-        shownDistance: 120,
+        shownDistance: START_DISTANCE,
         /** settings */
         minDistance: 15,
         /** set from the map size by fitToMap */
-        maxDistance: 220,
+        maxDistance: 3700,
         /** pitch at min and max distance, radians: tilt toward the horizon when zoomed in */
         nearPitch: (32 * Math.PI) / 180,
         farPitch: (62 * Math.PI) / 180,
@@ -56,9 +60,12 @@ const PAN_KEYS = {
     right: ["KeyD", "ArrowRight"],
 };
 
-/** Pitch for a distance: lerp from nearPitch to farPitch across the zoom range. */
+/**
+ * Pitch for a distance: from nearPitch to farPitch across the zoom range, evenly per notch of zoom, since the
+ * range runs from a single machine to the whole map.
+ */
 export function pitchFor(state: RtsCameraState, distance: number): number {
-    const t = (distance - state.minDistance) / (state.maxDistance - state.minDistance);
+    const t = Math.log(distance / state.minDistance) / Math.log(state.maxDistance / state.minDistance);
     const c = Math.max(0, Math.min(1, t));
     return state.nearPitch + (state.farPitch - state.nearPitch) * c;
 }
@@ -75,7 +82,7 @@ export function applyInput(world: World, state: RtsCameraState, dt: number): voi
 
     // Zoom: scroll changes distance multiplicatively so every notch feels the same.
     if (pointer.scroll !== 0) {
-        state.distance *= Math.exp(pointer.scroll * 0.0015);
+        state.distance *= Math.exp(pointer.scroll * 0.002);
         state.distance = Math.max(state.minDistance, Math.min(state.maxDistance, state.distance));
     }
     if (keys.held.has("Equal") || keys.held.has("NumpadAdd")) state.distance *= Math.exp(-1.5 * dt);
@@ -123,7 +130,7 @@ export function applyInput(world: World, state: RtsCameraState, dt: number): voi
         state.focusZ -= (rightZ * pointer.deltaX - fwdZ * pointer.deltaY) * metersPerPixel;
     }
 
-    const limit = (world.resource(Terrain).map?.settings.size ?? 256) / 2;
+    const limit = (world.resource(Terrain).map?.settings.size ?? 4096) / 2;
     state.focusX = Math.max(-limit, Math.min(limit, state.focusX));
     state.focusZ = Math.max(-limit, Math.min(limit, state.focusZ));
 }
@@ -132,10 +139,10 @@ export function applyInput(world: World, state: RtsCameraState, dt: number): voi
 export function updatePose(world: World, state: RtsCameraState, dt: number): void {
     const t = 1 - (1 - state.smoothing) ** (dt * 60);
     const map = world.resource(Terrain).map;
-    const ground = map ? heightAt(map, state.focusX, state.focusZ) : 0;
+    const height = map ? heightAt(map, state.focusX, state.focusZ) : 0;
     state.shownX += (state.focusX - state.shownX) * t;
     state.shownZ += (state.focusZ - state.shownZ) * t;
-    state.shownY += (ground - state.shownY) * t;
+    state.shownY += (height - state.shownY) * t;
     state.shownYaw += (state.yaw - state.shownYaw) * t;
     state.shownDistance += (state.distance - state.shownDistance) * t;
 
@@ -151,13 +158,25 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     transform.translation.set(state.camera, ex, ey, ez);
     const [qx, qy, qz, qw] = lookAtRotation(ex, ey, ez, state.shownX, state.shownY, state.shownZ);
     transform.rotation.set(state.camera, qx, qy, qz, qw);
+    updateChunks(world, [ex, ey, ez]);
+    const ground = world.resource(Terrain).material;
+    if (ground) world.resource(TerrainMaterial).update(ground, { eyeX: ex, eyeY: ey, eyeZ: ez });
+}
+
+/** Look at the farmable ground nearest the middle of the map, from the starting distance. */
+export function lookAtStart(world: World): void {
+    const state = world.resource(RtsCamera);
+    const map = world.resource(Terrain).map;
+    [state.focusX, state.focusZ] = map ? startPoint(map) : [0, 0];
+    state.distance = START_DISTANCE;
+    snapPose(world);
 }
 
 /** Match the zoom range, camera far plane and pan limits to the current map size. */
 export function fitToMap(world: World): void {
     const state = world.resource(RtsCamera);
-    const size = world.resource(Terrain).map?.settings.size ?? 256;
-    state.maxDistance = Math.max(120, size * 0.9);
+    const size = world.resource(Terrain).map?.settings.size ?? 4096;
+    state.maxDistance = size * 0.9;
     state.distance = Math.min(state.distance, state.maxDistance);
     const limit = size / 2;
     state.focusX = Math.max(-limit, Math.min(limit, state.focusX));
@@ -182,12 +201,11 @@ export const RtsCameraPlugin: Plugin = {
         const state = world.resource(RtsCamera);
         const camera = world.create();
         world.add(camera, Transform);
-        world.add(camera, Camera, { clearColor: 0x8fb4d8, far: 1500 });
+        world.add(camera, Camera, { clearColor: 0x8fb4d8, far: 17_000 });
         world.add(camera, StandardRenderer);
         state.camera = camera;
         fitToMap(world);
-        state.distance = state.maxDistance * 0.6;
-        snapPose(world);
+        lookAtStart(world);
         updatePose(world, state, 0);
     },
     systems: [

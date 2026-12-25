@@ -10,7 +10,7 @@ import {
 } from "./graph";
 
 /** How far from a road a vehicle will drive off-road to reach it, in meters. */
-export const ROAD_REACH = 200;
+export const ROAD_REACH = 500;
 
 /**
  * How much more an off-road meter counts than a road meter's time when roads are preferred: a road is

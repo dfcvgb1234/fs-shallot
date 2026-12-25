@@ -1,6 +1,7 @@
 import {
     Materials,
     Meshes,
+    type MeshHandle,
     MeshInstance,
     MeshMaterial,
     type Plugin,
@@ -10,26 +11,30 @@ import {
 } from "@dylanebert/shallot";
 import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
 import {
+    CHUNK_LODS,
+    chunkGrid,
+    chunkRanges,
+    CHUNKS,
     DEFAULT_SETTINGS,
     generateHeightmap,
     type Heightmap,
     RESOLUTION,
     SEA_LEVEL,
     type TerrainSettings,
-    terrainGrid,
 } from "./generate";
+import { Ground } from "./ground";
 import {
     TERRAIN_DEFAULTS,
     TerrainMaterial,
     TerrainMaterialPlugin,
-    ROAD_CELLS,
-    ROAD_FAR,
+    SKIRT_CELLS,
     TerrainTexture,
     terrainParameters,
+    WATER,
 } from "./material";
 
 export * from "./generate";
-export { ROAD_CELLS, ROAD_FAR } from "./material";
+export * from "./ground";
 
 /** The current world: its settings, heightmap (for CPU queries) and the entities that draw it. */
 export const Terrain = {
@@ -43,7 +48,12 @@ export const Terrain = {
         version: 0,
         /** milliseconds the last heightmap took to generate */
         generateMs: 0,
-        ground: 0,
+        /** the ground: one entity per chunk, row by row, and the mesh of each level of detail */
+        chunks: [] as number[],
+        lods: [] as MeshHandle[],
+        /** level each chunk is drawn at, and its lowest and highest ground (see chunkRanges) */
+        chunkLod: new Int8Array(CHUNKS * CHUNKS).fill(-1),
+        chunkRange: new Float32Array(CHUNKS * CHUNKS * 2),
         water: 0,
         material: null as MaterialHandle | null,
         /** background generator; null where workers are unavailable (tests), which build inline */
@@ -120,19 +130,50 @@ function startWorker(world: World): Worker | null {
     return worker;
 }
 
-/** Scale the ground grid and water to the map, and pass the surface lines to the shader. */
+/** Lay the ground chunks and water over the map, and pass the surface lines to the shader. */
 function applySize(world: World, map: Heightmap): void {
     const state = world.resource(Terrain);
     const { size } = map.settings;
     const transform = world.storage(Transform);
-    if (state.ground) {
-        // y scale only widens the culling bounds (see terrainGrid); the shader sets heights.
-        const reach = Math.max(Math.abs(map.min), Math.abs(map.max), 1) + 1;
-        transform.scale.set(state.ground, size, reach, size);
+    state.chunkRange = chunkRanges(map);
+    const side = size / CHUNKS;
+    const skirt = (size / (RESOLUTION - 1)) * SKIRT_CELLS;
+    for (const [k, chunk] of state.chunks.entries()) {
+        const x = ((k % CHUNKS) + 0.5) * side - size / 2;
+        const z = (Math.floor(k / CHUNKS) + 0.5) * side - size / 2;
+        // Height only places the culling bounds (see chunkGrid); the shader sets the ground's.
+        const low = state.chunkRange[k * 2]! - skirt;
+        const high = state.chunkRange[k * 2 + 1]!;
+        transform.translation.set(chunk, x, (low + high) / 2, z);
+        transform.scale.set(chunk, side, (high - low) / 2 + 1, side);
     }
     if (state.water) transform.scale.set(state.water, size * 6, 0.1, size * 6);
     if (state.material)
         world.resource(TerrainMaterial).update(state.material, terrainParameters(map.settings));
+}
+
+/** Chunks this many of their own widths away are drawn in full; each doubling halves the detail. */
+const LOD_DISTANCE = 3;
+
+/** Pick each chunk's level of detail for a camera at `eye`. */
+export function updateChunks(world: World, eye: readonly [number, number, number]): void {
+    const state = world.resource(Terrain);
+    if (!state.map) return;
+    const size = state.map.settings.size;
+    const side = size / CHUNKS;
+    const mesh = world.storage(MeshInstance).mesh;
+    for (const [k, chunk] of state.chunks.entries()) {
+        const x = ((k % CHUNKS) + 0.5) * side - size / 2;
+        const z = (Math.floor(k / CHUNKS) + 0.5) * side - size / 2;
+        const dx = Math.max(0, Math.abs(eye[0] - x) - side / 2);
+        const dy = Math.max(0, state.chunkRange[k * 2]! - eye[1], eye[1] - state.chunkRange[k * 2 + 1]!);
+        const dz = Math.max(0, Math.abs(eye[2] - z) - side / 2);
+        const distance = Math.hypot(dx, dy, dz) / (side * LOD_DISTANCE);
+        const lod = distance < 1 ? 0 : Math.min(CHUNK_LODS - 1, 1 + Math.floor(Math.log2(distance)));
+        if (state.chunkLod[k] === lod) continue;
+        state.chunkLod[k] = lod;
+        mesh.set(chunk, state.lods[lod]!);
+    }
 }
 
 /** Only the surface lines changed: update the shader without regenerating. */
@@ -162,47 +203,20 @@ export const TerrainPlugin: Plugin = {
         });
         world.own(texture);
         world.resource(TerrainTexture).heights = texture;
-        const fieldIds = world.gpu.device.createTexture({
-            label: "field ids",
-            size: [RESOLUTION, RESOLUTION],
-            format: "r32float",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-        world.own(fieldIds);
-        world.resource(TerrainTexture).fieldIds = fieldIds;
-        const harvest = world.gpu.device.createTexture({
-            label: "harvest mask",
-            size: [RESOLUTION, RESOLUTION],
-            format: "r32float",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-        world.own(harvest);
-        world.resource(TerrainTexture).harvest = harvest;
-        const roads = world.gpu.device.createTexture({
-            label: "road distances",
-            size: [ROAD_CELLS + 1, ROAD_CELLS + 1],
-            format: "rg32float",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-        world.own(roads);
-        world.resource(TerrainTexture).roads = roads;
-        // No roads yet: far from any road everywhere.
-        world.gpu.device.queue.writeTexture(
-            { texture: roads },
-            new Float32Array((ROAD_CELLS + 1) * (ROAD_CELLS + 1) * 2).fill(ROAD_FAR),
-            { bytesPerRow: (ROAD_CELLS + 1) * 8 },
-            [ROAD_CELLS + 1, ROAD_CELLS + 1],
-        );
-        // Textures start zeroed: no fields, nothing harvested.
+        const ground = world.resource(Ground);
+        ground.cover.initialize(world);
+        ground.roads.initialize(world);
 
-        const ground = world.create();
-        world.add(ground, Transform);
-        world.add(ground, MeshInstance, {
-            mesh: world.resource(Meshes).add({ name: "terrain", ...terrainGrid() }),
-        });
         state.material = world.resource(TerrainMaterial).add(TERRAIN_DEFAULTS);
-        world.add(ground, MeshMaterial, state.material);
-        state.ground = ground;
+        for (let lod = 0; lod < CHUNK_LODS; lod++)
+            state.lods.push(world.resource(Meshes).add({ name: `ground ${lod}`, ...chunkGrid(lod) }));
+        for (let k = 0; k < CHUNKS * CHUNKS; k++) {
+            const chunk = world.create();
+            world.add(chunk, Transform);
+            world.add(chunk, MeshInstance, { mesh: state.lods[CHUNK_LODS - 1]! });
+            world.add(chunk, MeshMaterial, state.material);
+            state.chunks.push(chunk);
+        }
 
         const water = world.create();
         world.add(water, Transform, { translation: [0, SEA_LEVEL - 0.05, 0] });
@@ -213,7 +227,7 @@ export const TerrainPlugin: Plugin = {
             MeshMaterial,
             world.resource(Materials).add(
                 StandardMaterial({
-                    baseColor: [0.06, 0.22, 0.34, 1],
+                    baseColor: [...WATER, 1],
                     perceptualRoughness: 0.15,
                 }),
             ),
@@ -224,6 +238,16 @@ export const TerrainPlugin: Plugin = {
         state.worker = startWorker(world);
     },
     systems: [
+        {
+            // Runs in the draw group, after everything that changes the ground this frame.
+            name: "Terrain/Upload",
+            group: "draw",
+            update(world) {
+                const ground = world.resource(Ground);
+                ground.cover.upload(world);
+                ground.roads.upload(world);
+            },
+        },
         {
             name: "Terrain/Regenerate",
             update(world) {

@@ -1,4 +1,7 @@
 import type { Point2 } from "../fields/geometry";
+import { encodeRoad, PAGE, type Page, type PagedGrid, ROAD_FAR } from "../terrain/ground";
+
+type RoadGrid = PagedGrid<Uint8Array<ArrayBuffer>>;
 
 /** The kinds of road a player can build. */
 export type RoadType = "dirt-path" | "dirt-road" | "asphalt-path" | "asphalt-road";
@@ -249,37 +252,65 @@ export function segmentIntersection(
     return s > e && s < 1 - e && t > e && t < 1 - e ? { s, t } : null;
 }
 
-/**
- * Signed distance from each texel center of a `cells`+1 square grid over a `size` m map to the nearest
- * road edge, one channel per surface: [asphalt, dirt] interleaved. Negative on the road; capped at `cap`.
- */
-export function roadDistanceField(graph: RoadGraph, size: number, cells: number, cap = 8): Float32Array {
-    const n = cells + 1;
-    const field = new Float32Array(n * n * 2).fill(cap);
-    const cell = size / cells;
-    for (const edge of graph.edges.values()) {
-        const spec = ROAD_TYPES[edge.type];
-        const half = spec.width / 2;
-        const channel = spec.surface === "asphalt" ? 0 : 1;
-        const a = graph.node(edge.a);
-        const b = graph.node(edge.b);
-        const reach = half + cap;
-        const toIndex = (v: number) => (v + size / 2) / cell;
-        const i0 = Math.max(0, Math.floor(toIndex(Math.min(a.x, b.x) - reach)));
-        const i1 = Math.min(cells, Math.ceil(toIndex(Math.max(a.x, b.x) + reach)));
-        const j0 = Math.max(0, Math.floor(toIndex(Math.min(a.z, b.z) - reach)));
-        const j1 = Math.min(cells, Math.ceil(toIndex(Math.max(a.z, b.z) + reach)));
-        for (let j = j0; j <= j1; j++) {
-            const z = j * cell - size / 2;
-            for (let i = i0; i <= i1; i++) {
-                const x = i * cell - size / 2;
-                const k = (j * n + i) * 2 + channel;
-                const d = closestOnSegment(x, z, a, b).distance - half;
-                if (d < field[k]!) field[k] = d;
+/** Cells (1 m) from a road's edge the distance grid reaches, for the verge and soft edges. */
+const REACH = ROAD_FAR;
+
+/** Lower the distances stored around one straight piece of road to it. `only` limits it to those pages. */
+function drawPiece(grid: RoadGrid, a: Point2, b: Point2, type: RoadType, only?: ReadonlySet<Page<Uint8Array<ArrayBuffer>>>): void {
+    const { width, surface } = ROAD_TYPES[type];
+    const half = width / 2;
+    const channel = surface === "asphalt" ? 0 : 1;
+    const from = { x: a[0], z: a[1] };
+    const to = { x: b[0], z: b[1] };
+    const reach = half + REACH;
+    const last = grid.size - 1;
+    const page = (v: number) => Math.max(0, Math.min(last, grid.cell(v))) >> 6;
+    for (let pz = page(Math.min(a[1], b[1]) - reach); pz <= page(Math.max(a[1], b[1]) + reach); pz++)
+        for (let px = page(Math.min(a[0], b[0]) - reach); px <= page(Math.max(a[0], b[0]) + reach); px++) {
+            // A long diagonal road passes few of the pages in its bounds.
+            const middle = closestOnSegment(grid.center(px * PAGE) + PAGE / 2, grid.center(pz * PAGE) + PAGE / 2, from, to);
+            if (middle.distance > reach + PAGE * Math.SQRT1_2 + 1) continue;
+            const found = only ? grid.pageAt(px, pz) : grid.ensure(px, pz);
+            if (!found || (only && !only.has(found))) continue;
+            for (let j = 0; j < PAGE; j++) {
+                const z = grid.center(pz * PAGE + j);
+                for (let i = 0; i < PAGE; i++) {
+                    const k = (j * PAGE + i) * 2 + channel;
+                    const x = grid.center(px * PAGE + i);
+                    const d = encodeRoad(closestOnSegment(x, z, from, to).distance - half);
+                    if (d < found.data[k]!) found.data[k] = d;
+                }
             }
+            grid.touch(found);
         }
+}
+
+/** Draw a road into the distance grid the terrain shows roads from (see encodeRoad). */
+export function drawRoad(grid: RoadGrid, road: Road, only?: ReadonlySet<Page<Uint8Array<ArrayBuffer>>>): void {
+    for (let i = 0; i + 1 < road.points.length; i++) drawPiece(grid, road.points[i]!, road.points[i + 1]!, road.type, only);
+}
+
+/** Take a road out of the distance grid; `rest` are the roads that stay. */
+export function eraseRoad(grid: RoadGrid, road: Road, rest: Iterable<Road>): void {
+    const reach = ROAD_TYPES[road.type].width / 2 + REACH;
+    const last = grid.size - 1;
+    const page = (v: number) => Math.max(0, Math.min(last, grid.cell(v))) >> 6;
+    const touched = new Set<Page<Uint8Array<ArrayBuffer>>>();
+    for (let i = 0; i + 1 < road.points.length; i++) {
+        const [a, b] = [road.points[i]!, road.points[i + 1]!];
+        for (let pz = page(Math.min(a[1], b[1]) - reach); pz <= page(Math.max(a[1], b[1]) + reach); pz++)
+            for (let px = page(Math.min(a[0], b[0]) - reach); px <= page(Math.max(a[0], b[0]) + reach); px++) {
+                const found = grid.pageAt(px, pz);
+                if (found) touched.add(found);
+            }
     }
-    return field;
+    const far = encodeRoad(ROAD_FAR);
+    for (const found of touched) {
+        found.data.fill(far);
+        grid.touch(found);
+    }
+    for (const other of rest) drawRoad(grid, other, touched);
+    for (const found of touched) if (found.data.every((v) => v === far)) grid.remove(found);
 }
 
 /** The closest pair of points between segments a→b and c→d, and their distance. */
