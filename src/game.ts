@@ -15,21 +15,21 @@ import { FieldsPlugin } from "./fields";
 import { CropsPlugin } from "./fields/crops";
 import { HarvestPlugin } from "./fields/harvest";
 import { FrameStatsPlugin } from "./frame-stats";
-import { RtsCamera, RtsCameraPlugin, snapPose } from "./rts-camera";
+import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } from "./terrain";
 
-/** The sun entity, so its shadow range can follow the map size. */
-export const Sun = { create: () => ({ entity: 0, mapVersion: -1 }) };
+/** The sun entity, and how far from the camera it casts shadows. */
+export const Sun = { create: () => ({ entity: 0, range: 0 }) };
+
+/** Whether the camera should go to the start of a world that is still being built. */
+const NewWorld = { create: () => ({ pending: false }) };
 
 /** Rebuild the world with a new seed (same settings) and recentre the camera on it.
  *  `now` builds on this thread before returning (tests); otherwise it builds in the background. */
 export function newWorld(world: World, seed = randomSeed(), now = false): void {
     if (now) regenerate(world, { seed });
     else requestRegenerate(world, { seed }, 0);
-    const camera = world.resource(RtsCamera);
-    camera.focusX = 0;
-    camera.focusZ = 0;
-    snapPose(world);
+    world.resource(NewWorld).pending = true;
 }
 
 export const GamePlugin: Plugin = {
@@ -72,15 +72,26 @@ export const GamePlugin: Plugin = {
             },
         },
         {
+            name: "Game/Start",
+            update(world) {
+                const start = world.resource(NewWorld);
+                const terrain = world.resource(Terrain);
+                if (!start.pending || terrain.map?.settings.seed !== terrain.settings.seed) return;
+                start.pending = false;
+                lookAtStart(world);
+            },
+        },
+        {
             name: "Game/ShadowRange",
             update(world) {
+                // Shadows reach a little past what the camera looks at, in steps so they don't shimmer while
+                // zooming: a range for the whole map would leave machines up close without any.
                 const sun = world.resource(Sun);
-                const terrain = world.resource(Terrain);
-                if (sun.mapVersion === terrain.version || !terrain.map) return;
-                sun.mapVersion = terrain.version;
-                world
-                    .storage(DirectionalLight)
-                    .maximumDistance.set(sun.entity, Math.max(300, terrain.map.settings.size * 1.6));
+                const distance = world.resource(RtsCamera).shownDistance;
+                const range = Math.max(300, 300 * 1.5 ** Math.ceil(Math.log((distance * 2.5) / 300) / Math.log(1.5)));
+                if (sun.range === range) return;
+                sun.range = range;
+                world.storage(DirectionalLight).maximumDistance.set(sun.entity, range);
             },
         },
     ],

@@ -5,8 +5,8 @@ import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Fields, polygonArea, setCrop, statsFor } from "../src/fields";
-import { cardWidth, Crops, placeTufts, tuftSpacing } from "../src/fields/crops";
-import { WHEAT_WIND } from "../src/fields/wheat-material";
+import { countCells } from "../src/fields/cover";
+import { Crops } from "../src/fields/crops";
 import { advanceHarvest, Harvest, harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { setTool } from "../src/build";
 import { buyVehicle, deleteStructure, placeBarnNear } from "./structures-helpers";
@@ -14,7 +14,8 @@ import { CombineHarvester, VehicleAssets, Vehicles } from "../src/vehicles";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
-import { DEFAULT_SETTINGS, heightAt, PRESETS, RESOLUTION, regenerate, Terrain } from "../src/terrain";
+import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
+import { CROP, CUT, Ground } from "../src/terrain/ground";
 
 // Draws a field through real pointer input on the rendered terrain, then checks the tint, the selection
 // and the stats. Run by path: `bun test ./tests/fields.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -171,11 +172,13 @@ test("planting wheat grows a golden crop, and clearing it returns the soil", asy
 
     setCrop(app.world, id, "wheat");
     const wheat = (await frame("fields-wheat")).rgba;
-    expect(crops.planted.size).toBe(1);
-    expect(crops.tufts).toBeGreaterThan(10_000);
+    const cover = app.world.resource(Ground).cover;
+    const sown = countCells(cover, state.list[0]!, CROP);
+    expect(sown.set / sown.total).toBeGreaterThan(0.95);
+    expect(crops.used.some((n) => n > 0)).toBe(true);
     const soil = meanColor(bare, cx, cy, 8);
     const crop = meanColor(wheat, cx, cy, 8);
-    console.info("soil / wheat", soil.map(Math.round), crop.map(Math.round), "tufts", crops.tufts);
+    console.info("soil / wheat", soil.map(Math.round), crop.map(Math.round), "tiles", crops.used);
 
     // Up close the stalks and ears are visible, with soil showing between them.
     const camera = app.world.resource(RtsCamera);
@@ -189,7 +192,8 @@ test("planting wheat grows a golden crop, and clearing it returns the soil", asy
 
     setCrop(app.world, id, null);
     const cleared = (await frame("fields-cleared")).rgba;
-    expect(crops.planted.size).toBe(0);
+    expect(countCells(cover, state.list[0]!, CROP).set).toBe(0);
+    expect(crops.used.every((n) => n === 0)).toBe(true);
     const back = meanColor(cleared, cx, cy, 8);
     expect(Math.abs(back[0]! - soil[0]!) + Math.abs(back[1]! - soil[1]!)).toBeLessThan(12);
 }, TIMEOUT.node * 3);
@@ -242,16 +246,11 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
         return -1;
     };
 
+    const { cover } = world.resource(Ground);
+    const field = world.resource(Fields).list[0]!;
     const fieldCells = () => {
-        const ids = world.resource(Fields).ids!;
-        let total = 0;
-        let cut = 0;
-        for (let k = 0; k < ids.length; k++)
-            if (ids[k] === -id) {
-                total++;
-                if (harvest.cut[k] === 1) cut++;
-            }
-        return cut / total;
+        const { set, total } = countCells(cover, field, CUT);
+        return set / total;
     };
 
     const seconds = runUntil(0.5);
@@ -305,27 +304,11 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     expect(Math.cos(harvester.heading - bay.heading)).toBeCloseTo(1, 6);
     const allCut = fieldCells();
     console.info("cut when done", allCut.toFixed(4));
-    expect(allCut).toBeGreaterThan(0.995);
+    expect(allCut).toBe(1);
 
-    // Nothing left standing at the edges: the mask is cut under both ends of every wheat card, including
-    // the cards that lean out over the field's outline.
-    const field = world.resource(Fields).list[0]!;
-    const map = world.resource(Terrain).map!;
-    const area = polygonArea(field.points);
-    const reach = cardWidth(tuftSpacing(area)) / 2 + WHEAT_WIND * 1.5;
-    const size = map.settings.size;
-    const texel = (v: number) => Math.round((v / size + 0.5) * (RESOLUTION - 1));
+    // Nothing left standing, the cells along the field's outline included.
     let standing = 0;
-    let ends = 0;
-    for (const tuft of placeTufts(field, map, area))
-        for (const angle of [tuft.angle, tuft.angle + Math.PI / 2])
-            for (const side of [-1, 0, 1]) {
-                const x = tuft.x + Math.cos(angle) * reach * side;
-                const z = tuft.z + Math.sin(angle) * reach * side;
-                ends++;
-                if (harvest.cut[texel(z) * RESOLUTION + texel(x)] !== 1) standing++;
-            }
-    console.info("card points left standing", standing, "of", ends);
+    for (const page of cover.pages.values()) for (const v of page.data) if (v & CROP && !(v & CUT)) standing++;
     expect(standing).toBe(0);
     camera.focusX = camera.shownX = field.points[0]![0];
     camera.focusZ = camera.shownZ = field.points[0]![1];
@@ -346,7 +329,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     setCrop(world, id, null);
     step(3);
     expect(harvest.harvesters.size).toBe(0);
-    expect(harvest.cut.some((v) => v === 1)).toBe(false);
+    expect(countCells(cover, field, CUT).set).toBe(0);
     for (const entity of entities) expect(world.exists(entity)).toBe(true);
     expect(world.resource(Vehicles).list).toContain(harvester);
     expect(deleteStructure(world, barn.id)).toBe(true);

@@ -3,6 +3,7 @@ import { FrameStats } from "./frame-stats";
 import {
     applySurfaces,
     farmableFraction,
+    MAP_SIZES,
     PRESETS,
     randomSeed,
     requestRegenerate,
@@ -42,16 +43,16 @@ const GROUPS: Group[] = [
         open: true,
         sliders: [
             { key: "flatness", label: "Flatness", min: 0, max: 1, step: 0.01, hint: "Presses the land layer toward flat plains" },
-            { key: "landHeight", label: "Relief", min: 0, max: 30, step: 0.5, unit: "m" },
-            { key: "landScale", label: "Feature size", min: 60, max: 600, step: 10, unit: "m" },
+            { key: "landHeight", label: "Relief", min: 0, max: 80, step: 1, unit: "m" },
+            { key: "landScale", label: "Feature size", min: 300, max: 4000, step: 50, unit: "m" },
         ],
     },
     {
         title: "Hills",
         hint: "Medium bumps on top of the land",
         sliders: [
-            { key: "hillHeight", label: "Height", min: 0, max: 12, step: 0.1, unit: "m" },
-            { key: "hillScale", label: "Size", min: 15, max: 200, step: 5, unit: "m" },
+            { key: "hillHeight", label: "Height", min: 0, max: 30, step: 0.5, unit: "m" },
+            { key: "hillScale", label: "Size", min: 100, max: 1000, step: 10, unit: "m" },
             { key: "detail", label: "Roughness", min: 0, max: 2, step: 0.05, unit: "m" },
         ],
     },
@@ -61,8 +62,8 @@ const GROUPS: Group[] = [
         open: true,
         sliders: [
             { key: "mountainCoverage", label: "Coverage", min: 0, max: 1, step: 0.01 },
-            { key: "mountainHeight", label: "Height", min: 0, max: 100, step: 1, unit: "m" },
-            { key: "mountainScale", label: "Size", min: 40, max: 400, step: 5, unit: "m" },
+            { key: "mountainHeight", label: "Height", min: 0, max: 600, step: 5, unit: "m" },
+            { key: "mountainScale", label: "Size", min: 300, max: 4000, step: 50, unit: "m" },
             { key: "ridgeSharpness", label: "Ridge sharpness", min: 0, max: 1, step: 0.01 },
         ],
     },
@@ -72,8 +73,8 @@ const GROUPS: Group[] = [
         open: true,
         sliders: [
             { key: "lakeCoverage", label: "Coverage", min: 0, max: 1, step: 0.01 },
-            { key: "lakeDepth", label: "Depth", min: 0, max: 15, step: 0.5, unit: "m" },
-            { key: "lakeScale", label: "Size", min: 20, max: 300, step: 5, unit: "m" },
+            { key: "lakeDepth", label: "Depth", min: 0, max: 40, step: 0.5, unit: "m" },
+            { key: "lakeScale", label: "Size", min: 150, max: 2000, step: 25, unit: "m" },
         ],
     },
     {
@@ -81,8 +82,8 @@ const GROUPS: Group[] = [
         hint: "Winding channels with low banks",
         sliders: [
             { key: "riverWidth", label: "Width", min: 0, max: 1, step: 0.01 },
-            { key: "riverDepth", label: "Depth", min: 0, max: 8, step: 0.25, unit: "m" },
-            { key: "riverScale", label: "Meander size", min: 60, max: 500, step: 10, unit: "m" },
+            { key: "riverDepth", label: "Depth", min: 0, max: 15, step: 0.25, unit: "m" },
+            { key: "riverScale", label: "Meander size", min: 500, max: 4000, step: 50, unit: "m" },
         ],
     },
     {
@@ -95,14 +96,12 @@ const GROUPS: Group[] = [
         hint: "Where sand, grass, rock and snow meet (recolor only)",
         surfaces: true,
         sliders: [
-            { key: "beachHeight", label: "Beach top", min: 0, max: 5, step: 0.1, unit: "m" },
-            { key: "rockLine", label: "Rock line", min: 2, max: 60, step: 0.5, unit: "m" },
-            { key: "snowLine", label: "Snow line", min: 4, max: 100, step: 0.5, unit: "m" },
+            { key: "beachHeight", label: "Beach top", min: 0, max: 10, step: 0.1, unit: "m" },
+            { key: "rockLine", label: "Rock line", min: 20, max: 300, step: 1, unit: "m" },
+            { key: "snowLine", label: "Snow line", min: 40, max: 600, step: 1, unit: "m" },
         ],
     },
 ];
-
-const SIZES = [128, 256, 512, 1024];
 
 function format(value: number, step: number, unit = ""): string {
     const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
@@ -170,7 +169,8 @@ export function hud(container: HTMLElement, world: World): () => void {
 
     // Map section: size, seed, preset.
     const size = element("select", { className: "control-input" });
-    for (const value of SIZES) size.append(element("option", { value: String(value) }, `${value} × ${value} m`));
+    for (const value of MAP_SIZES)
+        size.append(element("option", { value: String(value) }, `${value / 1024} × ${value / 1024} km`));
     size.addEventListener("change", () => requestRegenerate(world, { size: Number(size.value) }, 0));
     refreshers.push(() => (size.value = String(settings.size)));
 

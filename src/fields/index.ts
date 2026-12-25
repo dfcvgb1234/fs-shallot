@@ -1,13 +1,14 @@
-import type { Plugin, World } from "@dylanebert/shallot";
+import { type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
 import { pickTerrain, projectToScreen, screenRay, type Vec3 } from "../picking";
 import { RtsCamera } from "../rts-camera";
-import { heightAt, type Heightmap, RESOLUTION, Terrain, TerrainPlugin } from "../terrain";
-import { TerrainMaterial, TerrainTexture } from "../terrain/material";
+import { Ground, heightAt, type Heightmap, RESOLUTION, Terrain, TerrainPlugin } from "../terrain";
+import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
-import { cellsInside, type Point2, pointInPolygon, polygonArea, selfIntersects } from "./geometry";
+import { coverField, uncoverField } from "./cover";
+import { bounds, type Point2, pointInPolygon, polygonArea, selfIntersects } from "./geometry";
 import { type FieldStats, fieldStats } from "./stats";
 
 export * from "./geometry";
@@ -59,11 +60,10 @@ export const Fields = {
         /** Terrain.version the id texture was last rasterized for */
         terrainVersion: -1,
         rasterDirty: true,
+        /** fields as last written to the ground's cover grid, by id */
+        covered: new Map<number, { points: Point2[]; sown: number }>(),
         noise: null as Perlin | null,
         noiseSeed: -1,
-        /** the last field-id grid sent to the shader (negative ids have a crop), and its revision */
-        ids: null as Float32Array | null,
-        idsVersion: 0,
         /** selectedField value last sent to the shader */
         shaderSelected: -1,
     }),
@@ -266,39 +266,53 @@ function nearFirstCorner(world: World, x: number, y: number): boolean {
     return screen !== null && Math.hypot(screen[0] - x, screen[1] - y) <= CLOSE_RADIUS;
 }
 
-/** Write each heightmap sample's field id to the GPU texture the terrain shader tints from. */
-/** The field-id grid the terrain shader reads: one value per heightmap sample. Exported for tests. */
-export function fieldIdGrid(list: readonly Field[], map: Heightmap): Float32Array {
-    const ids = new Float32Array(RESOLUTION * RESOLUTION);
-    for (const field of list) {
-        // Negative ids tell the terrain shader the field has a crop.
-        const value = field.crop ? -field.id : field.id;
-        for (const k of cellsInside(field.points, map)) ids[k] = value;
-    }
-    return ids;
-}
-
-function rasterize(world: World, map: Heightmap): void {
+/** Bring the ground's cover grid up to date with the fields, touching only those that changed. */
+export function syncCover(world: World, map: Heightmap): void {
     const state = world.resource(Fields);
-    const ids = fieldIdGrid(state.list, map);
-    state.ids = ids;
-    state.idsVersion++;
-    const texture = world.resource(TerrainTexture).fieldIds;
-    if (texture)
-        world.gpu.device.queue.writeTexture(
-            { texture },
-            ids,
-            { bytesPerRow: RESOLUTION * 4 },
-            [RESOLUTION, RESOLUTION],
-        );
+    const cover = world.resource(Ground).cover;
+    const current = new Set(state.list.map((f) => f.id));
+    for (const [id, was] of state.covered) {
+        if (current.has(id)) continue;
+        uncoverField(cover, id, was.points);
+        state.covered.delete(id);
+        // Fields it lay over get their ground back, the latest first, as they were drawn.
+        const [x0, z0, x1, z1] = bounds(was.points);
+        for (const field of [...state.list].reverse()) {
+            const [a0, b0, a1, b1] = bounds(field.points);
+            if (a0 < x1 && a1 > x0 && b0 < z1 && b1 > z0) coverField(cover, field, map, "free");
+        }
+    }
+    for (const field of state.list) {
+        const was = state.covered.get(field.id);
+        if (was?.sown === field.sown) continue;
+        coverField(cover, field, map, was ? "own" : "all");
+        state.covered.set(field.id, { points: field.points, sown: field.sown });
+    }
     state.rasterDirty = false;
 }
 
-/** A line draped over the terrain: sampled about every meter, lifted slightly off the ground. */
+/** Height of a marker post at a point, so it stays visible as the camera zooms out. */
+export function postSize(world: World): number {
+    return Math.max(1.2, world.resource(RtsCamera).shownDistance / 60);
+}
+
+/**
+ * A line draped over the terrain, lifted slightly off it. Sampled about twice per heightmap cell close up, and
+ * more coarsely further off, so that the outlines of hundreds of fields stay cheap.
+ */
 export function drapedLine(world: World, map: Heightmap, a: Point2, b: Point2, color: number, width: number): void {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const steps = Math.max(1, Math.ceil(length / Math.max(1, map.settings.size / 512)));
-    const lift = 0.15;
+    const camera = world.resource(RtsCamera);
+    const eye = world.storage(Transform).translation;
+    const away = Math.hypot(
+        eye.x.get(camera.camera) - (a[0] + b[0]) / 2,
+        eye.y.get(camera.camera),
+        eye.z.get(camera.camera) - (a[1] + b[1]) / 2,
+    );
+    const nearest = Math.max(0, away - length / 2);
+    const step = Math.max(1, map.settings.size / (RESOLUTION - 1) / 2, nearest / 150);
+    const steps = Math.max(1, Math.ceil(length / step));
+    const lift = 0.15 + nearest * 0.0008;
     let px = a[0];
     let pz = a[1];
     let py = Math.max(heightAt(map, px, pz), 0) + lift;
@@ -357,11 +371,13 @@ export const FieldsPlugin: Plugin = {
                 if (!map) return;
                 if (state.terrainVersion !== terrain.version) {
                     state.terrainVersion = terrain.version;
+                    world.resource(Ground).cover.reset(map.settings.size);
+                    state.covered.clear();
                     state.rasterDirty = true;
                     state.stats.clear();
                     state.version++;
                 }
-                if (state.rasterDirty) rasterize(world, map);
+                if (state.rasterDirty) syncCover(world, map);
                 const material = terrain.material;
                 if (material && state.shaderSelected !== state.selected) {
                     world.resource(TerrainMaterial).update(material, { selectedField: state.selected });
@@ -375,10 +391,12 @@ export const FieldsPlugin: Plugin = {
                 const state = world.resource(Fields);
                 const map = world.resource(Terrain).map;
                 if (!map) return;
-                const postHeight = Math.max(1.2, map.settings.size / 200);
+                const postHeight = postSize(world);
+                // From high up, thick outlines would hide small fields.
+                const idleWidth = world.resource(RtsCamera).shownDistance > 1200 ? 1 : 2;
                 for (const field of state.list) {
                     const active = field.id === state.selected || field.id === state.hovered;
-                    const width = field.id === state.selected ? 4 : active ? 3 : 2;
+                    const width = field.id === state.selected ? 4 : active ? 3 : idleWidth;
                     const color = active ? field.color : 0xf0e6d6;
                     for (let i = 0; i < field.points.length; i++)
                         drapedLine(world, map, field.points[i]!, field.points[(i + 1) % field.points.length]!, color, width);
