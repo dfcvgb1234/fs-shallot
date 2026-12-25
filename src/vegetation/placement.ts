@@ -54,6 +54,37 @@ export function cellHash(seed: number, i: number, j: number, salt: number): numb
     return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 
+const SALT: Record<PlantKind, number> = { tree: 0, bush: 16 };
+
+/** Where in its cell a plant of a kind would stand, whether or not one grows there, and its key. */
+export function plantSpot(
+    seed: number,
+    cells: number,
+    i: number,
+    j: number,
+    kind: PlantKind,
+): { key: number; x: number; z: number } {
+    return {
+        key: (j * cells + i) * 2 + (kind === "tree" ? 0 : 1),
+        x: (i + 0.5 + (cellHash(seed, i, j, SALT[kind]) - 0.5) * 0.85 - cells / 2) * PLANT_CELL,
+        z: (j + 0.5 + (cellHash(seed, i, j, SALT[kind] + 1) - 0.5) * 0.85 - cells / 2) * PLANT_CELL,
+    };
+}
+
+/** Keys of the plants that would stand within `radius` of a ground point, whether or not they grow there now. */
+export function spotsWithin(seed: number, size: number, [x, z]: readonly [number, number], radius: number): number[] {
+    const cells = cellsAcross(size);
+    const cell = (v: number) => Math.max(0, Math.min(cells - 1, Math.floor(v / PLANT_CELL + cells / 2)));
+    const out: number[] = [];
+    for (let j = cell(z - radius); j <= cell(z + radius); j++)
+        for (let i = cell(x - radius); i <= cell(x + radius); i++)
+            for (const kind of ["tree", "bush"] as const) {
+                const spot = plantSpot(seed, cells, i, j, kind);
+                if (Math.hypot(spot.x - x, spot.z - z) <= radius) out.push(spot.key);
+            }
+    return out;
+}
+
 /** Ground slope at a point, as rise over run. */
 export function riseAt(map: Heightmap, x: number, z: number): number {
     const probe = 0.75;
@@ -124,18 +155,17 @@ export function placePlants(
 
     for (const kind of ["tree", "bush"] as const) {
         if (settings[kind === "tree" ? "trees" : "bushes"] <= 0 || share[kind] <= 0) continue;
-        const salt = kind === "tree" ? 0 : 16;
+        const salt = SALT[kind];
         for (let j = j0; j < Math.min(j1, cells); j++)
             for (let i = i0; i < Math.min(i1, cells); i++) {
                 const hash = (k: number) => cellHash(seed, i, j, k + salt);
                 if (hash(6) >= share[kind]) continue;
-                const x = (i + 0.5 + (hash(0) - 0.5) * 0.85 - cells / 2) * PLANT_CELL;
-                const z = (j + 0.5 + (hash(1) - 0.5) * 0.85 - cells / 2) * PLANT_CELL;
+                const { key, x, z } = plantSpot(seed, cells, i, j, kind);
                 if (hash(2) >= (kind === "tree" ? treeChance(x, z) : bushChance(x, z))) continue;
                 const y = heightAt(map, x, z);
                 if (y < low || y > high || riseAt(map, x, z) > MAX_RISE[kind]) continue;
                 plants.push({
-                    key: (j * cells + i) * 2 + (kind === "tree" ? 0 : 1),
+                    key,
                     kind,
                     species:
                         kind === "tree"

@@ -10,6 +10,8 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
+import { Areas, AreasPlugin } from "../areas";
+import { Barriers, BarriersPlugin } from "../barriers";
 import { Fields, FieldsPlugin } from "../fields";
 import { Roads, RoadsPlugin } from "../roads";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
@@ -29,6 +31,7 @@ import {
 } from "./materials";
 import { grassPatch, PATCH_SIZE, plantMesh } from "./meshes";
 import { Obstacles } from "./obstacles";
+import { addPlantedMeshes, syncPlanted, uprootPlanted } from "./planted";
 import {
     cellsAcross,
     DEFAULT_VEGETATION,
@@ -38,10 +41,12 @@ import {
     type Plant,
     placePlants,
     type Species,
+    spotsWithin,
     type VegetationSettings,
 } from "./placement";
 
 export * from "./placement";
+export * from "./planted";
 
 /** Plant cells along a side of a tile, the square of ground whose plants are placed and thinned together. */
 const TILE_CELLS = 16;
@@ -88,6 +93,9 @@ export const Vegetation = {
         tiles: [] as Tile[],
         mask: null as ForestMask | null,
         obstacles: null as Obstacles | null,
+        /** keys of the plants cleared by hand, and the map (seed and size) they were cleared on */
+        cleared: new Set<number>(),
+        clearedOn: "",
         meshes: new Map<Species, MeshHandle[]>(),
         plantMaterial: null as MaterialHandle | null,
         grassMaterial: null as MaterialHandle | null,
@@ -99,6 +107,8 @@ export const Vegetation = {
         groundFor: "",
         obstaclesFor: "",
         eye: [Infinity, 0, 0] as [number, number, number],
+        /** whether some tiles have to be looked at again though nothing else changed */
+        recheck: false,
         shape: -1,
         grassFor: "",
         clearedFor: "",
@@ -110,6 +120,47 @@ export function setVegetation(world: World, settings: Partial<VegetationSettings
     const state = world.resource(Vegetation);
     for (const [key, value] of Object.entries(settings) as [keyof VegetationSettings, number][])
         state.settings[key] = Math.max(0, Math.min(1, value));
+}
+
+/**
+ * Remove every tree and bush within `radius` of a ground point, planted or grown. Nothing grows there again until
+ * `restorePlants`, a new seed or another map size.
+ */
+export function clearPlants(world: World, at: readonly [number, number], radius: number): void {
+    const state = world.resource(Vegetation);
+    const map = world.resource(Terrain).map;
+    if (!map) return;
+    uprootPlanted(world, at, radius);
+    const { seed, size } = map.settings;
+    resetCleared(world, map);
+    const across = Math.ceil(cellsAcross(size) / TILE_CELLS);
+    for (const key of spotsWithin(seed, size, at, radius)) {
+        if (state.cleared.has(key)) continue;
+        state.cleared.add(key);
+        const cell = key >> 1;
+        const i = cell % cellsAcross(size);
+        const tile = state.tiles[Math.floor((cell - i) / cellsAcross(size) / TILE_CELLS) * across + Math.floor(i / TILE_CELLS)];
+        if (tile) tile.level = -1;
+        state.recheck = true;
+    }
+}
+
+/** Let everything cleared by hand grow back; what was planted by hand and cleared is gone. */
+export function restorePlants(world: World): void {
+    const state = world.resource(Vegetation);
+    if (state.cleared.size === 0) return;
+    state.cleared.clear();
+    for (const tile of state.tiles) tile.level = -1;
+    state.recheck = true;
+}
+
+/** Forget what was cleared on another map. */
+function resetCleared(world: World, map: Heightmap): void {
+    const state = world.resource(Vegetation);
+    const on = [map.settings.seed, map.settings.size].join();
+    if (on === state.clearedOn) return;
+    state.clearedOn = on;
+    state.cleared.clear();
 }
 
 function eyeOf(world: World): [number, number, number] {
@@ -154,6 +205,7 @@ function syncPlants(world: World, map: Heightmap): void {
     const { seed, size, beachHeight, rockLine } = map.settings;
     const { trees, bushes } = state.settings;
 
+    resetCleared(world, map);
     const maskFor = [seed, size, trees].join();
     if (maskFor !== state.maskFor) {
         state.maskFor = maskFor;
@@ -170,16 +222,19 @@ function syncPlants(world: World, map: Heightmap): void {
         fields.map((f) => f.id).join(),
         structures.map((s) => `${s.id}@${s.position}/${s.heading}`).join(";"),
         graph.version,
+        world.resource(Areas).list.map((a) => a.id).join(),
+        world.resource(Barriers).list.map((b) => b.id).join(),
     ].join("|");
     const rebuilt = obstaclesFor !== state.obstaclesFor || !state.obstacles;
     if (rebuilt) {
         state.obstaclesFor = obstaclesFor;
-        state.obstacles = new Obstacles(fields, graph, structures);
+        state.obstacles = new Obstacles(fields, graph, structures, world.resource(Areas).list, world.resource(Barriers).list);
     }
 
     const eye = eyeOf(world);
     const moved = Math.hypot(eye[0] - state.eye[0], eye[1] - state.eye[1], eye[2] - state.eye[2]) > 10;
-    if (!regrow && !rebuilt && !moved) return;
+    if (!regrow && !rebuilt && !moved && !state.recheck) return;
+    state.recheck = false;
     state.eye = eye;
 
     const cells = cellsAcross(size);
@@ -206,6 +261,7 @@ function syncPlants(world: World, map: Heightmap): void {
             tile.level = level;
             const range = { i0: ti * TILE_CELLS, j0: tj * TILE_CELLS, i1: (ti + 1) * TILE_CELLS, j1: (tj + 1) * TILE_CELLS };
             tile.plants = placePlants(map, state.settings, state.mask!, range, LEVELS[level]!);
+            if (state.cleared.size > 0) tile.plants = tile.plants.filter((p) => !state.cleared.has(p.key));
         } else if (!rebuilt) continue;
         const blocked = state.obstacles!.within([x0, z0, x0 + TILE, z0 + TILE]);
         if (fresh || blocked || tile.obstructed)
@@ -304,6 +360,8 @@ export const VegetationPlugin: Plugin = {
     dependencies: [
         TerrainPlugin,
         FieldsPlugin,
+        AreasPlugin,
+        BarriersPlugin,
         RoadsPlugin,
         StructuresPlugin,
         RtsCameraPlugin,
@@ -328,6 +386,7 @@ export const VegetationPlugin: Plugin = {
                 meshes.add({ name: `${species} far`, ...plantMesh(species, 0, true) }),
             ]);
         state.plantMaterial = world.resource(PlantMaterial).add(PLANT_DEFAULTS);
+        addPlantedMeshes(world, state.meshes, state.plantMaterial);
 
         state.grassMeshes = GRASS_SHARES.map((share) => meshes.add({ name: `grass ${share}`, ...grassPatch(share) }));
         state.grassMaterial = world.resource(GrassMaterial).add(GRASS_DEFAULTS, { cullMode: "none" });
@@ -350,6 +409,7 @@ export const VegetationPlugin: Plugin = {
                 const map = terrain.map;
                 if (!map) return;
                 syncPlants(world, map);
+                syncPlanted(world, map, state.obstaclesFor, eyeOf(world));
                 if (state.shape !== terrain.shape) {
                     state.shape = terrain.shape;
                     ridePlants(world, map);
