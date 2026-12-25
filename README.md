@@ -6,9 +6,9 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- | --- | --- | --- |
 | ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![fields](docs/fields.png) | ![wheat](docs/wheat.png) | ![harvest](docs/harvest.png) |
 
-| Vehicle barn | Roads and paths |
-| --- | --- |
-| ![barn](docs/barn.png) | ![roads](docs/roads.png) |
+| Vehicle barn | Roads and paths | Depth of field |
+| --- | --- | --- |
+| ![barn](docs/barn.png) | ![roads](docs/roads.png) | ![depth of field](docs/depth-of-field.png) |
 
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
@@ -52,6 +52,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   }
   ```
 - **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings (when no build tool is active).
+- **Depth of field**: the point the camera looks at stays sharp, while the distance and the foreground blur. It is strongest within 25 m and fades out by 160 m, so the overview stays readable. The **Graphics** section of the panel switches it on or off and sets its strength. While it shows, the scene is drawn once more for depth; switched off or zoomed out, it costs nothing.
 
 ```bash
 bun install
@@ -91,8 +92,11 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, buying and parking vehicles |
 | `src/picking.ts` | screen-to-terrain rays and terrain-to-screen projection |
 | `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
+| `src/depth-of-field/focus.ts` | how blurred a depth is (shared by the shaders and tests), and the fade with zoom |
+| `src/depth-of-field/shaders.ts` | the three passes (TypeGPU): half-resolution prefilter, disc blur, composite |
+| `src/depth-of-field/index.ts` | `DepthOfFieldPlugin`: on/off and strength, the focus distance, and the passes before tonemapping |
 | `src/frame-stats.ts` | counts engine frames for the FPS readout |
-| `src/ui.ts` | the HUD: FPS counter, camera help, terrain panel |
+| `src/ui.ts` | the HUD: FPS counter, camera help, terrain and graphics panel |
 | `src/ui-fields.ts` | the Fields panel section and the selected field's card |
 | `src/ui-build.ts` | the build menu and its hint line |
 | `src/ui-structures.ts` | the barn card (bays and shop) and the road card |
@@ -115,6 +119,7 @@ bun test                           # noise, heightmap, camera, picking, geometry
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road
+bun test ./tests/depth-of-field.node.ts  # compares frames with depth of field on and off: focus, distance, foreground, overview
 bunx playwright test               # browser startup checks
 ```
 
