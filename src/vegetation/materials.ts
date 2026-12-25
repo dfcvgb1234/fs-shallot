@@ -79,6 +79,8 @@ const layout = materialLayout(
         cover: { type: "texture", sampleType: "uint", visibility: ["vertex"] },
         roadPages: { type: "texture", sampleType: "uint", visibility: ["vertex"] },
         roads: { type: "texture", filterable: false, visibility: ["vertex"] },
+        areaPages: { type: "texture", sampleType: "uint", visibility: ["vertex"] },
+        areas: { type: "texture", filterable: false, visibility: ["vertex"] },
         cleared: { type: "texture", filterable: false, visibility: ["vertex"] },
     },
 );
@@ -91,7 +93,7 @@ const heightTexel = tgpu.fn(
     return std.textureLoad(layout.$.heights, std.clamp(texel, d.vec2i(0), d.vec2i(CELLS)), 0).r;
 });
 
-/** 1 where a cell is in no field, down to 0 at a road's edge. */
+/** 1 where a cell is in no field or surfaced area, down to 0 at a road's edge. */
 const openGround = tgpu.fn(
     [d.vec2i],
     d.f32,
@@ -111,12 +113,18 @@ const openGround = tgpu.fn(
         const road = std.textureLoad(layout.$.roads, atlasTexel(roadEntry, cell), 0);
         open = open * std.smoothstep(0.4, 1.5, std.min(road.x, road.y) * (ROAD_FAR + ROAD_DEEP) - ROAD_DEEP);
     }
+    const areaEntry = std.textureLoad(layout.$.areaPages, page, 0).r;
+    if (areaEntry !== d.u32(0)) {
+        const area = std.textureLoad(layout.$.areas, atlasTexel(areaEntry, cell), 0);
+        const nearest = std.min(std.min(area.x, area.y), std.min(area.z, area.w));
+        open = open * std.smoothstep(0.1, 0.9, nearest * (ROAD_FAR + ROAD_DEEP) - ROAD_DEEP);
+    }
     return open;
 });
 
 /**
  * Grass on the patches built by `grassPatch`. Each blade finds its own ground in the terrain's textures, so
- * it follows terrain edits as they happen, and shrinks to nothing in fields, on roads, under buildings, on
+ * it follows terrain edits as they happen, and shrinks to nothing in fields, on roads and surfaced areas, under buildings, on
  * sand, rock and steep banks, and far from the camera.
  */
 export const GrassMaterial = materialType({
@@ -124,13 +132,15 @@ export const GrassMaterial = materialType({
     layout,
     defaults: GRASS_DEFAULTS,
     bindings: (world: World) => {
-        const { cover, roads } = world.resource(Ground);
+        const { cover, roads, areas } = world.resource(Ground);
         return {
             heights: world.resource(TerrainTexture).heights!,
             coverPages: cover.table!,
             cover: cover.atlas!,
             roadPages: roads.table!,
             roads: roads.atlas!,
+            areaPages: areas.table!,
+            areas: areas.atlas!,
             cleared: world.resource(ClearedTexture).texture!,
         };
     },

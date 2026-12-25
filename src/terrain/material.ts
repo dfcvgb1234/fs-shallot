@@ -39,6 +39,8 @@ const layout = materialLayout(
         cover: { type: "texture", sampleType: "uint", visibility: ["fragment"] },
         roadPages: { type: "texture", sampleType: "uint", visibility: ["fragment"] },
         roads: { type: "texture", filterable: false, visibility: ["fragment"] },
+        areaPages: { type: "texture", sampleType: "uint", visibility: ["fragment"] },
+        areas: { type: "texture", filterable: false, visibility: ["fragment"] },
     },
 );
 
@@ -91,6 +93,35 @@ const roadDistance = tgpu.fn(
     const b = roadCell(i.add(d.vec2i(1, 0)));
     const c = roadCell(i.add(d.vec2i(0, 1)));
     const e = roadCell(i.add(d.vec2i(1, 1)));
+    return std.mix(std.mix(a, b, t.x), std.mix(c, e, t.x), t.y);
+});
+
+/** Distances to the edges of asphalt, gravel, dirt and mown-grass areas stored in a cell. */
+const areaCell = tgpu.fn(
+    [d.vec2i],
+    d.vec4f,
+)((cell) => {
+    "use gpu";
+    const entry = std.textureLoad(layout.$.areaPages, pageOf(cell), 0).r;
+    if (entry === d.u32(0)) {
+        return d.vec4f(ROAD_FAR);
+    }
+    return std.textureLoad(layout.$.areas, atlasTexel(entry, cell), 0).mul(ROAD_FAR + ROAD_DEEP).sub(ROAD_DEEP);
+});
+
+/** Distances to the edges of the areas at a ground point, bilinear between cell centers. */
+const areaDistance = tgpu.fn(
+    [d.vec2f, d.f32],
+    d.vec4f,
+)((xz, mapSize) => {
+    "use gpu";
+    const f = xz.add(d.vec2f(mapSize * 0.5 - 0.5));
+    const i = d.vec2i(std.floor(f));
+    const t = std.fract(f);
+    const a = areaCell(i);
+    const b = areaCell(i.add(d.vec2i(1, 0)));
+    const c = areaCell(i.add(d.vec2i(0, 1)));
+    const e = areaCell(i.add(d.vec2i(1, 1)));
     return std.mix(std.mix(a, b, t.x), std.mix(c, e, t.x), t.y);
 });
 
@@ -222,13 +253,15 @@ export const TerrainMaterial = materialType({
     layout,
     defaults: TERRAIN_DEFAULTS,
     bindings: (world: World) => {
-        const { cover, roads } = world.resource(Ground);
+        const { cover, roads, areas } = world.resource(Ground);
         return {
             heights: world.resource(TerrainTexture).heights!,
             coverPages: cover.table!,
             cover: cover.atlas!,
             roadPages: roads.table!,
             roads: roads.atlas!,
+            areaPages: areas.table!,
+            areas: areas.atlas!,
         };
     },
     vertex: (input) => {
@@ -299,8 +332,32 @@ export const TerrainMaterial = materialType({
         const wet = 1 - std.smoothstep(p.seaLevel, p.seaLevel + 0.8, y);
         color = color.mul(1 - wet * 0.35);
 
-        // Fields: tilled brown soil with lighter furrow ridges, and a warm highlight on the selected one.
+        // Surfaced areas: yards, gravel, bare dirt and mown grass. Where two meet, each covers half.
         const mapSize = p.cellSize * CELLS;
+        const areaSoft = std.max(0.15, pixel * 0.6);
+        const areaAt = areaDistance(xz, mapSize);
+        const areaOn = d.vec4f(1).sub(std.smoothstep(d.vec4f(-areaSoft), d.vec4f(areaSoft), areaAt));
+        const areaSum = areaOn.x + areaOn.y + areaOn.z + areaOn.w;
+        const chips = std.mix(0.5, detail(xz.mul(4.3)), near);
+        const wear = detail(xz.mul(0.35));
+        // Asphalt: dark, with paler worn patches.
+        const tarmac = std.mix(d.vec3f(0.030, 0.031, 0.033), d.vec3f(0.062, 0.063, 0.065), chips * 0.5 + wear * 0.5);
+        // Gravel: gray stones of many shades, with gaps between them.
+        const stones = std.mix(0.5, valueNoise(xz.mul(7.3)) * 0.6 + valueNoise(xz.mul(13.1)) * 0.4, near);
+        const gravel = std.mix(d.vec3f(0.105, 0.098, 0.088), d.vec3f(0.345, 0.325, 0.290), stones * 0.75 + wear * 0.25);
+        // Dirt: packed, with darker damp patches.
+        const earth = std.mix(d.vec3f(0.098, 0.064, 0.034), d.vec3f(0.200, 0.142, 0.080), chips * 0.45 + wear * 0.55);
+        // Mown grass: even and a little lighter than the meadow.
+        const lawn = std.mix(d.vec3f(0.030, 0.088, 0.009), d.vec3f(0.066, 0.142, 0.016), chips * 0.5 + wear * 0.3 + broad * 0.2);
+        const surface = tarmac
+            .mul(areaOn.x)
+            .add(gravel.mul(areaOn.y))
+            .add(earth.mul(areaOn.z))
+            .add(lawn.mul(areaOn.w))
+            .div(std.max(areaSum, 0.001));
+        color = std.mix(color, surface, std.min(areaSum, 1) * std.smoothstep(p.seaLevel, p.seaLevel + 0.3, y));
+
+        // Fields: tilled brown soil with lighter furrow ridges, and a warm highlight on the selected one.
         const cover = coverAt(xz, mapSize, p.selectedField);
         const inField = std.smoothstep(0.35, 0.65, cover.x);
         const cropped = std.smoothstep(0.35, 0.65, cover.y);
