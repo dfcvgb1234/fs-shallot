@@ -27,6 +27,8 @@ export interface RoadNode {
     id: number;
     x: number;
     z: number;
+    /** a point partway round a curve, not an end, corner or junction: other roads join the curve, not this point */
+    curve?: boolean;
 }
 
 /** A straight piece of road between two nodes. `road` is the drawn road it belongs to. */
@@ -38,12 +40,15 @@ export interface RoadEdge {
     road: number;
 }
 
-/** One road as the player drew it: its type and its points (for display and deletion). */
+/** One road as the player drew it: its type and its centerline's points (for display and deletion). */
 export interface Road {
     id: number;
     type: RoadType;
     points: Point2[];
 }
+
+/** Shortest edge a split leaves, meters. */
+const MIN_EDGE = 0.3;
 
 /**
  * The road network: drawn roads, split into edges between nodes. Roads that meet share a node, so the
@@ -89,6 +94,7 @@ export class RoadGraph {
         let best: { node: number } | null = null;
         let bestDistance = radius;
         for (const node of this.nodes.values()) {
+            if (node.curve) continue;
             const distance = Math.hypot(node.x - x, node.z - z);
             if (distance <= bestDistance) {
                 bestDistance = distance;
@@ -109,11 +115,18 @@ export class RoadGraph {
         return onEdge;
     }
 
-    /** Split an edge at `t` (0–1 along a→b) with a new node; returns the node. */
+    /** Split an edge at `t` (0–1 along a→b) with a new node, or use its end when that close; returns the node. */
     splitEdge(id: number, t: number): number {
         const edge = this.edges.get(id)!;
         const a = this.node(edge.a);
         const b = this.node(edge.b);
+        // Right at an end of the edge, that node is the junction.
+        const length = this.edgeLength(edge);
+        const end = t * length < MIN_EDGE ? a : (1 - t) * length < MIN_EDGE ? b : null;
+        if (end) {
+            end.curve = false;
+            return end.id;
+        }
         const node = this.addNode(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
         this.edges.delete(id);
         this.addEdge(edge.a, node, edge.type, edge.road);
@@ -123,16 +136,19 @@ export class RoadGraph {
 
     /**
      * Add a road through `points`. Each point joins an existing node or edge within the road's width;
-     * where the new road crosses an existing one, both get a junction. Returns the road's id, or 0 when
-     * fewer than two distinct points remain.
+     * where the new road crosses an existing one, or itself, there is a junction. Points whose index is in
+     * `curve` only shape the road between the others: they are used as they are, without joining anything.
+     * Returns the road's id, or 0 when fewer than two distinct points remain.
      */
-    addRoad(points: readonly Point2[], type: RoadType): number {
+    addRoad(points: readonly Point2[], type: RoadType, curve: ReadonlySet<number> = new Set()): number {
         const radius = ROAD_TYPES[type].width;
         const road = this.nextId++;
         // Nodes for the drawn points, joined to the network where close.
+        // Every joining point goes first, so none joins the points of the road's own curves.
+        const joined = points.map(([x, z], i) => (curve.has(i) ? 0 : this.join(x, z, radius)));
         const path: number[] = [];
-        for (const [x, z] of points) {
-            const node = this.join(x, z, radius);
+        for (const [i, [x, z]] of points.entries()) {
+            const node = joined[i] || this.addNode(x, z, true);
             if (path[path.length - 1] !== node) path.push(node);
         }
         if (path.length < 2) {
@@ -140,7 +156,7 @@ export class RoadGraph {
             return 0;
         }
         for (let i = 0; i + 1 < path.length; i++) {
-            const existing = [...this.edges.values()].filter((e) => e.road !== road);
+            const existing = [...this.edges.values()];
             // Junctions where this segment crosses existing edges, in order along it.
             const a = this.node(path[i]!);
             const b = this.node(path[i + 1]!);
@@ -154,7 +170,7 @@ export class RoadGraph {
             crossings.sort((p, q) => p.s - q.s);
             let from = a.id;
             for (const { node } of crossings) {
-                if (node !== from) this.addEdge(from, node, type, road);
+                if (node !== from && node !== b.id) this.addEdge(from, node, type, road);
                 from = node;
             }
             if (from !== b.id) this.addEdge(from, b.id, type, road);
@@ -203,9 +219,9 @@ export class RoadGraph {
         return this.splitEdge(snapped.edge, snapped.t);
     }
 
-    private addNode(x: number, z: number): number {
+    private addNode(x: number, z: number, curve = false): number {
         const id = this.nextId++;
-        this.nodes.set(id, { id, x, z });
+        this.nodes.set(id, { id, x, z, curve });
         return id;
     }
 
