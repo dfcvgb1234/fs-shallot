@@ -55,10 +55,10 @@ function openPreview(world: World, canvas: HTMLCanvasElement): void {
     world.storage(Transform).translation.set(floor, 0, STAGE - 0.1, 0);
     world.storage(Transform).scale.set(floor, 600, 0.2, 600);
     world.add(floor, MeshInstance);
-    world.add(floor, MeshMaterial, boxMaterial(world, [0.07, 0.055, 0.04], 1, 0.95));
+    world.add(floor, MeshMaterial, boxMaterial(world, [0.33, 0.26, 0.165], 1, 0.95));
     preview.shade = make();
     world.add(preview.shade, MeshInstance);
-    world.add(preview.shade, MeshMaterial, boxMaterial(world, [0.012, 0.01, 0.008], 0.6, 1));
+    world.add(preview.shade, MeshMaterial, boxMaterial(world, [0.09, 0.065, 0.04], 0.6, 1));
 
     preview.camera = make();
     world.add(preview.camera, Camera, { fov: FOV, clearColor: 0xa8966e, near: 0.5, far: 400 });

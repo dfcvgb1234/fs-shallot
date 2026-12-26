@@ -2,6 +2,10 @@
 
 An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/shallot) WebGPU engine.
 
+| A field's card and the build tools | The menu under Esc |
+| --- | --- |
+| ![screen](docs/screen.png) | ![menu](docs/menu.png) |
+
 | Farmland preset | Highlands preset | 300 fields | Wheat | Harvesting |
 | --- | --- | --- | --- | --- |
 | ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![fields](docs/fields.png) | ![wheat](docs/wheat.png) | ![harvest](docs/harvest.png) |
