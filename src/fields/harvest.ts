@@ -1,15 +1,15 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { type Heightmap, RESOLUTION, Terrain } from "../terrain";
-import { TerrainTexture } from "../terrain/material";
-import { type Field, Fields, FieldsPlugin } from ".";
-import { cropReach } from "./crops";
-import { bounds, center, type Point2, pointInPolygon, polygonArea } from "./geometry";
+import { CROP, CUT, FIELD_ID, Ground, PAGE, Terrain } from "../terrain";
+import { Fields, FieldsPlugin } from ".";
+import { center, type Point2 } from "./geometry";
 import { closestOnSegment, Roads, route } from "../roads";
 import { homeBarn, idleVehicle, parkVehicle, StructuresPlugin } from "../structures";
 import { advanceVehicles, type Harvester, VehiclesPlugin, type Waypoint } from "../vehicles";
 
 /** Lanes overlap a little so no strip of wheat is left between passes. */
 const LANE_OVERLAP = 0.9;
+/** How far past its outline a field is harvested, so the ground cells its edge runs through are all cut. */
+const EDGE_MARGIN = 0.75;
 
 /** What lane planning needs to know about a harvester. */
 export interface Cutter {
@@ -23,7 +23,7 @@ export interface Cutter {
  * Back-and-forth lanes that cover a field, starting near `start`. Lanes run parallel to the field's longest
  * edge, spaced a little under one cutting width apart. Each lane spans the field's extent across its whole
  * strip, plus half the harvester's reach at both ends so its footprint reaches the field's edges.
- * `margin` grows the covered area past the outline on every side, for crops that lean over the edge.
+ * `margin` grows the covered area past the outline on every side, so nothing is left standing along the edge.
  * Returns the waypoints after `start`.
  */
 export function harvestPath(points: readonly Point2[], start: Point2, cutter: Cutter, margin = 0): Point2[] {
@@ -114,57 +114,6 @@ export function randomEdgePoint(points: readonly Point2[], random = Math.random)
     return points[0]!;
 }
 
-/** Distance from (x, z) to the segment a–b. */
-function segmentDistance(x: number, z: number, a: Point2, b: Point2): number {
-    const dx = b[0] - a[0];
-    const dz = b[1] - a[1];
-    const length2 = dx * dx + dz * dz;
-    const t = length2 > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length2)) : 0;
-    return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
-}
-
-/** How far past its outline a field's harvest reaches: its crop's lean plus a cell of the cut mask. */
-export function harvestMargin(field: Pick<Field, "points">, cellSize: number): number {
-    return cropReach(polygonArea(field.points)) + cellSize * 0.75;
-}
-
-/**
- * Which planted field each cut-mask cell belongs to (0 for none): the cells inside a field's outline and
- * within its harvest margin outside it, so stalks leaning over the edge are cut too. Where two fields'
- * margins overlap, the earlier field keeps the cell.
- */
-export function harvestOwners(list: readonly Field[], map: Pick<Heightmap, "settings">): Int32Array<ArrayBuffer> {
-    const owners = new Int32Array(RESOLUTION * RESOLUTION);
-    const size = map.settings.size;
-    const cells = RESOLUTION - 1;
-    const cell = size / cells;
-    const toIndex = (v: number) => (v / size + 0.5) * cells;
-    for (const field of list) {
-        if (!field.crop) continue;
-        const margin = harvestMargin(field, cell);
-        const [minX, minZ, maxX, maxZ] = bounds(field.points);
-        const i0 = Math.max(0, Math.floor(toIndex(minX - margin)));
-        const i1 = Math.min(cells, Math.ceil(toIndex(maxX + margin)));
-        const j0 = Math.max(0, Math.floor(toIndex(minZ - margin)));
-        const j1 = Math.min(cells, Math.ceil(toIndex(maxZ + margin)));
-        for (let j = j0; j <= j1; j++) {
-            const z = j * cell - size / 2;
-            for (let i = i0; i <= i1; i++) {
-                const k = j * RESOLUTION + i;
-                if (owners[k] !== 0) continue;
-                const x = i * cell - size / 2;
-                let inside = pointInPolygon(x, z, field.points);
-                for (let e = 0; !inside && e < field.points.length; e++)
-                    inside =
-                        segmentDistance(x, z, field.points[e]!, field.points[(e + 1) % field.points.length]!) <=
-                        margin;
-                if (inside) owners[k] = field.id;
-            }
-        }
-    }
-    return owners;
-}
-
 /** A combine harvesting one field: out of its barn, over the field, and back. */
 interface HarvestJob {
     vehicle: Harvester;
@@ -179,17 +128,11 @@ interface HarvestJob {
     sown: number;
 }
 
-/** Harvest state: the cut mask over the heightmap grid and one harvester per field being harvested. */
+/** One harvester per field being harvested. What is cut is marked in the ground's cover grid (CUT). */
 export const Harvest = {
     create: () => ({
-        /** 1 where the crop is cut, per heightmap sample */
-        cut: new Float32Array(RESOLUTION * RESOLUTION),
-        /** texel rectangle changed since the last upload: x0, y0, x1, y1 (inclusive) */
-        dirty: null as [number, number, number, number] | null,
         harvesters: new Map<number, HarvestJob>(),
-        /** planted field id per cell, including the margin past each outline; see harvestOwners */
-        owners: new Int32Array(RESOLUTION * RESOLUTION),
-        idsVersion: -1,
+        fieldsVersion: -1,
         terrainVersion: -1,
     }),
 };
@@ -247,8 +190,7 @@ export function harvestProblem(world: World, id: number): string | null {
 export function startHarvest(world: World, id: number): boolean {
     const harvest = world.resource(Harvest);
     const field = world.resource(Fields).list.find((f) => f.id === id);
-    const map = world.resource(Terrain).map;
-    if (!field || !map || harvestProblem(world, id)) return false;
+    if (!field || harvestProblem(world, id)) return false;
     const found = idleVehicle(world, "harvester", center(field.points))!;
     const vehicle = found.vehicle as Harvester;
     const { barn, bay } = found;
@@ -262,8 +204,7 @@ export function startHarvest(world: World, id: number): boolean {
     });
     const last = approach[approach.length - 1];
     const entry: Point2 = last ? [last.x, last.z] : nearestEdgePoint(field.points, apron);
-    const margin = harvestMargin(field, map.settings.size / (RESOLUTION - 1));
-    const lanes: Waypoint[] = harvestPath(field.points, entry, vehicle, margin).map(([x, z], i) => ({
+    const lanes: Waypoint[] = harvestPath(field.points, entry, vehicle, EDGE_MARGIN).map(([x, z], i) => ({
         x,
         z,
         working: i % 2 === 1,
@@ -308,13 +249,7 @@ function pathLength(from: Point2, path: readonly Waypoint[]): number {
 
 /** Mark the cells of field `id` under a harvester's footprint, moving from a to b, as cut. */
 export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading: number, cutter: Cutter): void {
-    const harvest = world.resource(Harvest);
-    const owners = harvest.owners;
-    const map = world.resource(Terrain).map;
-    if (!map) return;
-    const size = map.settings.size;
-    const cells = RESOLUTION - 1;
-    const cell = size / cells;
+    const cover = world.resource(Ground).cover;
     const hx = Math.sin(heading);
     const hz = Math.cos(heading);
     const cx = (a[0] + b[0]) / 2;
@@ -322,34 +257,26 @@ export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading
     const halfLength = cutter.reach / 2 + Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
     const halfWidth = cutter.harvestWidth / 2;
     const reach = Math.hypot(halfLength, halfWidth);
-    const toIndex = (v: number) => (v / size + 0.5) * cells;
-    const i0 = Math.max(0, Math.floor(toIndex(cx - reach)));
-    const i1 = Math.min(cells, Math.ceil(toIndex(cx + reach)));
-    const j0 = Math.max(0, Math.floor(toIndex(cz - reach)));
-    const j1 = Math.min(cells, Math.ceil(toIndex(cz + reach)));
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -1;
-    let y1 = -1;
+    const last = cover.size - 1;
+    const i0 = Math.max(0, cover.cell(cx - reach));
+    const i1 = Math.min(last, cover.cell(cx + reach));
+    const j0 = Math.max(0, cover.cell(cz - reach));
+    const j1 = Math.min(last, cover.cell(cz + reach));
     for (let j = j0; j <= j1; j++) {
-        const dz = j * cell - size / 2 - cz;
+        const dz = cover.center(j) - cz;
         for (let i = i0; i <= i1; i++) {
-            const k = j * RESOLUTION + i;
-            if (owners[k] !== id || harvest.cut[k] === 1) continue;
-            const dx = i * cell - size / 2 - cx;
+            const dx = cover.center(i) - cx;
             if (Math.abs(dx * hx + dz * hz) > halfLength || Math.abs(dx * hz - dz * hx) > halfWidth) continue;
-            harvest.cut[k] = 1;
-            x0 = Math.min(x0, i);
-            x1 = Math.max(x1, i);
-            y0 = Math.min(y0, j);
-            y1 = Math.max(y1, j);
+            const page = cover.pageAt(i >> 6, j >> 6);
+            if (!page) continue;
+            const x = i & (PAGE - 1);
+            const z = j & (PAGE - 1);
+            const value = page.data[z * PAGE + x]!;
+            if ((value & FIELD_ID) !== id || (value & (CROP | CUT)) !== CROP) continue;
+            page.data[z * PAGE + x] = value | CUT;
+            cover.touch(page, x, z, x, z);
         }
     }
-    if (x1 < 0) return;
-    const d = harvest.dirty;
-    harvest.dirty = d
-        ? [Math.min(d[0], x0), Math.min(d[1], y0), Math.max(d[2], x1), Math.max(d[3], y1)]
-        : [x0, y0, x1, y1];
 }
 
 /** Mark harvests whose combine is back in its bay as done, and park it. */
@@ -371,7 +298,7 @@ export function advanceHarvest(world: World, seconds: number, step = 0.05): void
 
 /**
  * Forget a harvest. A combine still out drives back to its barn (or, with `home`, is put straight back in its
- * bay). Its cut cells are cleared by `validate`.
+ * bay). Sowing the field again, or deleting it, clears its cut cells.
  */
 function remove(world: World, id: number, home = false): void {
     const harvest = world.resource(Harvest);
@@ -395,40 +322,13 @@ function remove(world: World, id: number, home = false): void {
     vehicle.task = "Returning to barn";
 }
 
-/** Recompute cell ownership; drop harvests whose field was deleted or replanted, and clear their cut cells. */
+/** Drop harvests whose field was deleted or sown again. */
 function validate(world: World): void {
-    const harvest = world.resource(Harvest);
     const fields = world.resource(Fields);
-    const map = world.resource(Terrain).map;
-    if (map) harvest.owners = harvestOwners(fields.list, map);
-    for (const [id, job] of harvest.harvesters) {
+    for (const [id, job] of world.resource(Harvest).harvesters) {
         const field = fields.list.find((f) => f.id === id);
         if (!field?.crop || field.sown !== job.sown) remove(world, id);
     }
-    let changed = false;
-    for (let k = 0; k < harvest.cut.length; k++) {
-        if (harvest.cut[k] === 0) continue;
-        const id = harvest.owners[k]!;
-        if (id > 0 && harvest.harvesters.has(id)) continue;
-        harvest.cut[k] = 0;
-        changed = true;
-    }
-    if (changed) harvest.dirty = [0, 0, RESOLUTION - 1, RESOLUTION - 1];
-}
-
-function upload(world: World): void {
-    const harvest = world.resource(Harvest);
-    const texture = world.resource(TerrainTexture).harvest;
-    const d = harvest.dirty;
-    if (!d || !texture) return;
-    const [x0, y0, x1, y1] = d;
-    world.gpu.device.queue.writeTexture(
-        { texture, origin: [x0, y0] },
-        harvest.cut,
-        { offset: (y0 * RESOLUTION + x0) * 4, bytesPerRow: RESOLUTION * 4 },
-        [x1 - x0 + 1, y1 - y0 + 1],
-    );
-    harvest.dirty = null;
 }
 
 export const HarvestPlugin: Plugin = {
@@ -442,19 +342,16 @@ export const HarvestPlugin: Plugin = {
                 const fields = world.resource(Fields);
                 const terrain = world.resource(Terrain);
                 if (harvest.terrainVersion !== terrain.version) {
-                    // A new heightmap moves every cell: start over.
+                    // A new heightmap is a new farm: every field stands again.
                     harvest.terrainVersion = terrain.version;
                     for (const id of [...harvest.harvesters.keys()]) remove(world, id, true);
-                    harvest.cut.fill(0);
-                    harvest.dirty = [0, 0, RESOLUTION - 1, RESOLUTION - 1];
                 }
-                if (harvest.idsVersion !== fields.idsVersion) {
-                    harvest.idsVersion = fields.idsVersion;
+                if (harvest.fieldsVersion !== fields.version) {
+                    harvest.fieldsVersion = fields.version;
                     validate(world);
                 }
-                // VehiclesPlugin drives the harvesters; their onMove cuts the mask.
+                // VehiclesPlugin drives the harvesters; their onMove cuts the crop.
                 finish(world);
-                upload(world);
             },
         },
     ],

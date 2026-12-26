@@ -1,24 +1,29 @@
 # shallot-rts
 
-A small RTS-style terrain demo built on the [Shallot](https://github.com/dylanebert/shallot) WebGPU engine.
+An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/shallot) WebGPU engine.
 
-| Farmland preset | Highlands preset | A selected field | Wheat | Harvesting |
+| Farmland preset | Highlands preset | 300 fields | Wheat | Harvesting |
 | --- | --- | --- | --- | --- |
-| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![field](docs/fields.png) | ![wheat](docs/wheat.png) | ![harvest](docs/harvest.png) |
+| ![farmland](docs/farmland.png) | ![highlands](docs/highlands.png) | ![fields](docs/fields.png) | ![wheat](docs/wheat.png) | ![harvest](docs/harvest.png) |
 
-| Harvesting from a vehicle barn | Roads and paths | Combine, tractor, trailer and truck models |
+| Vehicle barn | Roads and paths | Depth of field | Trees, bushes and grass |
+| --- | --- | --- | --- |
+| ![barn](docs/barn.png) | ![roads](docs/roads.png) | ![depth of field](docs/depth-of-field.png) | ![vegetation](docs/vegetation.png) |
+
+| Farm buildings, yards and fences | A farm from above | Combine, tractor, trailer and truck models |
 | --- | --- | --- |
-| ![barn](docs/barn.png) | ![roads](docs/roads.png) | ![vehicles](docs/vehicles.png) |
+| ![farm](docs/farm.png) | ![farm from above](docs/farm-overview.png) | ![vehicles](docs/vehicles.png) |
 
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
   - **Hills**: medium bumps and fine roughness.
   - **Mountains**: ridged peaks placed by their own mask noise. *Coverage* is the share of the map they take up, plus height, size and ridge sharpness.
   - **Lakes**: basins below the water line, with coverage, depth and size.
-  - **Rivers**: winding channels with sloped valleys, with width, depth and meander size.
+  - **Rivers**: winding channels with sloped valleys, with width, depth and meander size. They rise in the foothills.
   - **Coast**: how much the map edge sinks into the sea, from running off the edge to an island.
   - **Surfaces**: beach top, rock line and snow line. These only recolor, without regenerating.
-- **Map size** of 128, 256, 512 or 1024 m per side, plus a seed field and **presets** (Farmland, Balanced, Highlands, Lake district, Archipelago). The panel shows the share of land that is flat enough to farm and how much is water.
+- **Real scale**: one unit is one meter, for the land as well as the machines. The combine is 11 m long and the barn 8.5 m tall; plains lie about 12 m above the water, and mountains rise a few hundred meters.
+- **Map size** of 1, 2, 4 (the default) or 8 km per side, plus a seed field and **presets** (Farmland, Balanced, Highlands, Lake district, Archipelago). The panel shows the share of land that is flat enough to farm and how much is water.
 - Maps build in a **Web Worker**, so the view keeps running while you drag a slider.
 - **FPS counter** (top left): frames the engine ran per second, with average and worst frame time.
 - **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs.
@@ -26,13 +31,36 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
   - Press **F**, **Field** in the build menu or **Draw field**, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
   - Left-click a field (or pick it in the **Fields** list) to select it. The card in the bottom left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score, suggested crops and warnings. Rename it in the card; **Delete** removes it.
   - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
-  - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated.
+  - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated. A map holds hundreds of large fields: what they cost depends on the ground they cover and what is near the camera, not on their number.
   - **Crops**: switch **Wheat** on in the field card to grow ripe golden wheat, swaying in the wind. It grows on the dry, gentle ground inside the field and skips water, beaches, rock and steep banks. The card says whether wheat suits the field's soil.
   - **Harvesting**: with wheat planted, **Harvest with combine** sends an idle combine from the nearest vehicle barn (buy one first). It leaves its bay, follows the roads to the point on the field's edge nearest its barn, drives back and forth in lanes parallel to the field's longest edge, then drives home and reverses into its bay. The wheat it drives over is cut, leaving pale stubble. The card shows "driving to the field", the share harvested, and "returning". Turning the wheat off, deleting the field or regenerating the terrain sends the combine home. Turning the wheat off and on again replants the field.
-- **Build menu** (bottom centre): **F** field, **B** vehicle barn, **G** cycles through the road types. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a barn, a road or a field, in that order; **Delete** removes the selection.
+- **Build menu** (bottom centre): tabs for **Ground**, **Roads**, **Buildings**, **Fences**, **Plants** and **Terrain**, each with its tools. Shortcuts open the right tab: **F** field, **B** vehicle barn, **X** clear plants, and **P** ground areas, **G** roads, **H** hedges and fences, **N** plants and **T** terrain tools, where pressing again takes the next of the kind. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a building, a gate, hedge or fence, a road, a field or a ground area, in that order; **Delete** removes the selection. Shortcuts rest while you type in a text box.
+- **Ground areas** (**P**): asphalt, gravel, dirt and mown grass (grass without the blades), outlined like a field, from 4 m². Corners snap to those of nearby areas and fields. A newer area covers an older one, and fields and roads are drawn on top, so a yard can be outlined loosely up to them. Click an area to rename it, change its surface or delete it.
+- **Farm buildings**: farmhouse, livestock barn, shed, greenhouse, grain silo, hay shelter and slurry tank. They are placed and turned like the vehicle barn, and are scenery only.
+- **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
+- **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
+- Decorations last for the session, like fields and roads, and vehicles don't steer around them.
 - **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay, and buy vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser) and they are free for now. Each parks in the next empty bay; the fuel bowser is still a coloured box, the rest have models. Deleting a barn removes its vehicles, and is refused while one is out working.
 - **Roads and paths**: four types, drawn into the terrain shader. Dirt path (3 m, 55% of a vehicle's top speed), dirt road (6 m, 70%, with wheel ruts), asphalt path (3 m, 80%) and asphalt road (7 m, 100%, with edge lines). Off-road driving is 45%. While drawing, the road's full outline follows the cursor (green where it will join a road, red where it would cross water, which is refused). Left-click to add points; double-click or **Enter** builds the road and keeps the tool for the next one, **Backspace** undoes a point and **Esc** drops the draft. Points join a nearby road end or road, and crossings become junctions. Click a road to see its outline, length, width and speed, and to delete it. Wheat isn't planted on roads.
-- **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 200 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse.
+- **Curved roads**: with a road tool out, the **Shape** row (or **C**) sets how the next stretch is drawn, and one road can mix them:
+  - *Straight*: a straight line to each point.
+  - *Curved*: click where the road bends, then where it ends. The bend snaps in line with the road so far (green guide), so the curve flows on from it. A double-click ends the road there, straight.
+  - *Smooth*: each click adds an arc that flows on from the stretch before, or from the end of the road you started at.
+
+  Curves tighter than the road is wide are refused (red). Vehicles slow down for tight curves.
+- **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 500 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse.
+- **Terrain tools** (**T**, or the build menu): hold the left button over the ground to shape it under a round brush. A ring shows the brush; **[** / **]** or the **Size** slider resize it (at least three heightmap cells: 3 m on a 1 km map, 12 m on a 4 km one), and **Strength** sets how fast it works.
+  - **Flatten** levels the ground to the height where you pressed, across the brush's core; dragging extends the level pad.
+  - **Raise / lower** lifts the ground in a rounded hill; hold **Shift** as well to dig it down.
+  - **Smooth** wears down bumps and steps.
+  - Every brush fades out toward its rim, and flatten and raise also smooth the rim, so edits blend into the ground around them without ridges or steps. Flatten blends each point by the strongest brush weight it has had in the stroke, so holding longer never turns the rim into a cliff.
+  - Edits live in a **deformation layer** on top of the generated heightmap: the ground is base + edits. Moving the terrain sliders keeps them on the new base; a new seed or map size clears them, and **Reset edits** removes them. Ground lowered below the water line floods.
+  - Buildings and their parked vehicles settle onto edited ground as you work; wheat is planted again, and field and terrain statistics update, when the stroke ends.
+- **Vegetation**: trees, bushes and grass, swaying in the wind, with a slider each under **Vegetation** in the panel (0 turns a kind off).
+  - Forests come from their own seeded noise mask: oak and birch in the lowlands, spruce toward the rock line, with a few lone trees in the open. Bushes, some in flower, grow along forest edges and near water. Nothing grows on beaches, above the rock line or on steep ground.
+  - They make way for what you build: fields, roads and buildings clear the plants on them (and a margin around, including the yard in front of a barn), and the plants grow back when you delete it. Vehicles driving off-road don't avoid trees.
+  - They follow the terrain tools: plants and grass ride the ground while you shape it. When the stroke ends, plants left under water, on sand or on banks that are too steep are removed, and land raised out of the water grows its own.
+  - Grass is drawn around the camera and thins out with distance, so its cost doesn't depend on the map size. Distant forests are drawn with fewer, larger and simpler trees for the same reason, and bushes stop at about 700 m.
 - **Vehicles**: every machine is a `Vehicle`, with standard values for top speed, working speed, acceleration, braking, turn speed, size and fuel. It drives a list of waypoints, slowing for corners and for its stop, and slows to working speed on working stretches. Four category classes extend it with their own standards:
   - `Harvester`: harvest width, grain tank, unload rate (and a header part as wide as the cut).
   - `Tractor`: engine power, tow capacity, widest implement.
@@ -53,6 +81,7 @@ A small RTS-style terrain demo built on the [Shallot](https://github.com/dylaneb
   }
   ```
 - **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings (when no build tool is active).
+- **Depth of field**: the point the camera looks at stays sharp, while the distance and the foreground blur. It is strongest within 25 m and fades out by 160 m, so the overview stays readable. The **Graphics** section of the panel switches it on or off and sets its strength. While it shows, the scene is drawn once more for depth; switched off or zoomed out, it costs nothing.
 
 ```bash
 bun install
@@ -64,53 +93,86 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | file | what |
 | --- | --- |
 | `src/terrain/noise.ts` | seeded Perlin noise + fBm |
-| `src/terrain/generate.ts` | `TerrainSettings`, presets, the layered generator, `heightAt`, farmable/water stats, the grid mesh |
+| `src/terrain/generate.ts` | `TerrainSettings`, presets, the layered generator, `heightAt`, farmable/water stats, a good starting point, the chunk mesh |
 | `src/terrain/worker.ts` | builds heightmaps off the main thread |
-| `src/terrain/material.ts` | terrain shader (TypeGPU): lifts the grid from the heightmap texture, blends the four surfaces |
-| `src/terrain/index.ts` | `TerrainPlugin`: heightmap texture, terrain + water entities, `regenerate` / `requestRegenerate` |
+| `src/terrain/material.ts` | terrain shader (TypeGPU): lifts the chunks from the heightmap texture, blends the four surfaces, draws fields, roads and distant crops |
+| `src/terrain/index.ts` | `TerrainPlugin`: heightmap texture, terrain chunks and their level of detail, water, `regenerate` / `requestRegenerate`, and the deformation layer (`deformTerrain`, `settleTerrain`, `resetTerrainEdits`) |
+| `src/terrain/ground.ts` | what covers the ground at 1 m per cell: `PagedGrid`, and the `Ground` resource with field cover and the distances to road and area edges |
+| `src/terrain/deform.ts` | the terrain tools' brush: falloff, flatten, raise/lower, smooth and rim smoothing on a heightmap and its deformation layer |
 | `src/terrain/soil.ts` | simulated soil per heightmap sample, texture class, fertility, crop suggestions |
 | `src/fields/geometry.ts` | polygon area, perimeter, point-in-polygon, self-intersection, cells inside |
 | `src/fields/stats.ts` | `fieldStats`: size, terrain and soil statistics for one field |
-| `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields; outlines and the field-id texture |
-| `src/fields/crops.ts` | `CropsPlugin`: places wheat tufts in a field and builds one mesh per planted field |
-| `src/fields/harvest.ts` | `HarvestPlugin`: lane planning, the harvest job for a `Harvester` vehicle, and the cut mask the terrain and wheat shaders read |
-| `src/fields/wheat-material.ts` | wheat shader (TypeGPU): procedural stalks and ears on cut-out cards, with wind sway |
+| `src/fields/outline.ts` | drawing an outline by its corners, shared by fields and ground areas: closing, undo, snapping, the draped lines |
+| `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields; outlines |
+| `src/fields/cover.ts` | writes fields and their crops into the ground cover, and counts cells sown or cut |
+| `src/fields/crops.ts` | `CropsPlugin`: keeps shared tiles of wheat tufts laid out around the camera |
+| `src/fields/harvest.ts` | `HarvestPlugin`: lane planning, the harvest job for a `Harvester` vehicle, and cutting the wheat in the ground cover |
+| `src/fields/wheat-material.ts` | wheat shader (TypeGPU): procedural stalks and ears on cut-out cards, with wind sway; stands them on the ground where a crop grows |
+| `src/areas/index.ts` | `AreasPlugin`: drawing, selecting, resurfacing and deleting ground areas |
+| `src/areas/surface.ts` | writes the areas' edge distances into the ground, one per surface |
 | `src/vehicles/vehicle.ts` | `Vehicle`: the base class, with standard values, path driving, fuel, terrain tilt, and its model (or box) entities |
 | `src/vehicles/rig.ts` | quaternion and pose helpers for posing a model's nodes |
 | `src/vehicles/categories.ts` | `Harvester`, `Tractor`, `Truck`, `Support`: category classes with their standard values |
 | `src/vehicles/models.ts` | concrete models (`CombineHarvester`, `CompactCombine`, `UtilityTractor`, `GrainTruck`, `FuelBowser`) and `VEHICLE_MODELS` |
 | `src/vehicles/index.ts` | `VehiclesPlugin`: loads the vehicle models, the vehicle list, `addVehicle` / `removeVehicle`, and the system that drives them |
-| `src/build.ts` | `BuildPlugin`: the build tool (field, barn, road type), its keys, clicks and the selection |
+| `src/build.ts` | `BuildPlugin`: the build tool, its keys and clicks, the terrain and clearing brushes, and the selection |
 | `src/boxes.ts` | cached box materials for box-drawn vehicles, buildings and ghosts |
-| `src/roads/graph.ts` | `RoadGraph`: road types, joining and splitting, junctions at crossings, deletion, the distance field the terrain draws, and road outlines |
+| `src/roads/graph.ts` | `RoadGraph`: road types, joining and splitting, junctions at crossings, deletion, the road distances the terrain draws, and road outlines |
+| `src/roads/curve.ts` | road shapes: bends and arcs, as centerline points close enough to look smooth, with their tightest radius |
 | `src/roads/route.ts` | `route`: a path over roads plus off-road links, to a point or a field's edge, quickest or keeping to the roads, as waypoints with speed limits |
-| `src/roads/index.ts` | `RoadsPlugin`: drawing, selecting and deleting roads, and the road texture |
+| `src/roads/index.ts` | `RoadsPlugin`: drawing, selecting and deleting roads, and keeping the road distances up to date |
 | `src/structures/structure.ts` | `Structure`: the building base class, with footprint, floor height, parts and ghost colours |
 | `src/structures/barn.ts` | `VehicleBarn`: the shed's parts, bays, aprons, and the paths out of and back into a bay |
+| `src/structures/farm.ts` | the farm buildings: farmhouse, livestock barn, shed, greenhouse, silo, hay shelter and slurry tank |
 | `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, buying and parking vehicles |
+| `src/barriers/pieces.ts` | splits a hedge or fence line into pieces, with its gates and the gaps at roads and buildings |
+| `src/barriers/meshes.ts` | the hedge, fence and gate meshes |
+| `src/barriers/index.ts` | `BarriersPlugin`: drawing, selecting and deleting hedges, fences and gates, and seating them on the ground |
+| `src/vegetation/placement.ts` | `placePlants`: where each tree and bush grows, decided per grid cell from the seed |
+| `src/vegetation/meshes.ts` | the low-poly tree and bush meshes, and the grass patch |
+| `src/vegetation/materials.ts` | shaders (TypeGPU): plants with wind and a tint each; grass that reads the ground, fields and roads from the terrain's textures |
+| `src/vegetation/obstacles.ts` | `Obstacles`: which ground everything built keeps clear of trees and bushes |
+| `src/vegetation/planted.ts` | `Planted`: trees and bushes planted by hand |
+| `src/vegetation/index.ts` | `VegetationPlugin`: keeps plants in step with the terrain, fields, roads and buildings, and lays the grass around the camera |
 | `src/picking.ts` | screen-to-terrain rays and terrain-to-screen projection |
 | `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
+| `src/depth-of-field/focus.ts` | how blurred a depth is (shared by the shaders and tests), and the fade with zoom |
+| `src/depth-of-field/shaders.ts` | the three passes (TypeGPU): half-resolution prefilter, disc blur, composite |
+| `src/depth-of-field/index.ts` | `DepthOfFieldPlugin`: on/off and strength, the focus distance, and the passes before tonemapping |
 | `src/frame-stats.ts` | counts engine frames for the FPS readout |
-| `src/ui.ts` | the HUD: FPS counter, camera help, terrain panel |
+| `src/ui.ts` | the HUD: FPS counter, camera help, terrain and graphics panel |
 | `src/ui-fields.ts` | the Fields panel section and the selected field's card |
-| `src/ui-build.ts` | the build menu and its hint line |
+| `src/ui-build.ts` | the build menu's tabs, the brush controls and the hint line |
+| `src/ui-vegetation.ts` | the Vegetation panel section |
 | `src/ui-structures.ts` | the barn card (bays and shop) and the road card |
+| `src/ui-decor.ts` | the card of a ground area, farm building, hedge, fence or gate |
 | `public/models/combine.glb` | the low-poly combine: body, wheels, unloading auger, header with cross auger and reel |
 | `public/models/tractor.glb` | the low-poly row-crop tractor: body, wheels, `Hitch` |
 | `public/models/truck.glb` | the low-poly grain truck: body, wheels, tipping `Bed` and `Tailgate` |
 | `public/models/trailer.glb` | the low-poly tandem grain trailer: body, wheels, tipping `Bed` and `Tailgate`, `Hitch`. Not used by the game yet |
 | `src/game.ts` | `GamePlugin`: sun, sky and the R key |
 
-Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. Changing the terrain only rewrites the 513×513 heightmap texture and the grid's scale. The terrain mesh is a fixed grid that the vertex shader displaces.
+Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. 
+
+### how it stays fast on a big map
+
+- **Terrain**: one 1025×1025 heightmap for any map size (4 m between samples at 4 km), drawn as 16×16 chunks. Each chunk picks one of five meshes by its distance from the camera, with skirts to hide the seams; the vertex shader lifts them from the heightmap, so changing the terrain only rewrites the texture.
+- **Fields and roads** are stored at 1 m per cell in 64 m pages that exist only where something is. Drawing a field, building a road or cutting a swath updates and uploads only the cells it touches.
+- **Wheat** is drawn as stalks within 320 m of the camera, from a fixed pool of shared tiles. The shader looks up each tuft's root in the ground cover and drops it where no crop stands. Beyond that distance the terrain is coloured like the crop, so the number of fields doesn't matter.
 
 ## checks
 
 ```bash
 bun check                          # typecheck
-bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route and barn logic
+bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route, barn, terrain brush and vegetation logic
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road
+bun test ./tests/depth-of-field.node.ts  # compares frames with depth of field on and off: focus, distance, foreground, overview
+bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simulated clicks and checks them in the frame
+bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths with the mouse; checks soft edges, the deformation layer, buildings and stats
+bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
+bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
 bunx playwright test               # browser startup checks
 ```
 

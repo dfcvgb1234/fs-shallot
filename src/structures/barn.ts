@@ -24,6 +24,8 @@ export class VehicleBarn extends Structure {
     /** wall height at the eaves */
     readonly wallHeight = 5.5;
     readonly roofRise = 3;
+    /** room for a combine to pull out and reverse back in */
+    override readonly yard = 24;
 
     /** the vehicle parked in (or belonging to) each bay */
     bays: (Vehicle | null)[] = Array.from({ length: this.bayCount }, () => null);
@@ -108,6 +110,3 @@ export class VehicleBarn extends Structure {
         return -this.width / 2 + (i + 0.5) * this.bayWidth;
     }
 }
-
-/** Every structure the build menu offers. */
-export const STRUCTURE_TYPES = [VehicleBarn] as const;

@@ -1,11 +1,13 @@
 import { Perlin } from "./noise";
 
 /** Samples per side of the heightmap; the terrain grid has RESOLUTION - 1 cells per side at any map size. */
-export const RESOLUTION = 513;
+export const RESOLUTION = 1025;
+/** Side lengths a map can have, in meters. The ground grid's pages (see `./ground`) need multiples of 64. */
+export const MAP_SIZES = [1024, 2048, 4096, 8192] as const;
 /** Water surface height, in meters. Heights are absolute: everything below this is under water. */
 export const SEA_LEVEL = 0;
 /** Height of open plains above the water, in meters: the level the land layer varies around. */
-export const PLAINS_LEVEL = 4;
+export const PLAINS_LEVEL = 12;
 
 /**
  * Every knob of the generator. Each noise layer samples its own region of the noise field,
@@ -56,47 +58,47 @@ export interface TerrainSettings {
 
 export const DEFAULT_SETTINGS: TerrainSettings = {
     seed: 1,
-    size: 256,
-    landScale: 220,
-    landHeight: 6,
+    size: 4096,
+    landScale: 1400,
+    landHeight: 14,
     flatness: 0.7,
-    hillScale: 60,
-    hillHeight: 2,
-    mountainCoverage: 0.25,
-    mountainScale: 180,
-    mountainHeight: 35,
+    hillScale: 380,
+    hillHeight: 5,
+    mountainCoverage: 0.22,
+    mountainScale: 1500,
+    mountainHeight: 280,
     ridgeSharpness: 0.5,
-    lakeCoverage: 0.12,
-    lakeScale: 90,
-    lakeDepth: 4,
+    lakeCoverage: 0.08,
+    lakeScale: 600,
+    lakeDepth: 8,
     riverWidth: 0.3,
-    riverScale: 180,
-    riverDepth: 2.5,
+    riverScale: 1500,
+    riverDepth: 4,
     detail: 0.3,
     coast: 0.3,
-    beachHeight: 1.2,
-    rockLine: 16,
-    snowLine: 28,
+    beachHeight: 2.5,
+    rockLine: 110,
+    snowLine: 220,
 };
 
 /** Named starting points for the controls; they leave seed, size and surfaces alone. */
 export const PRESETS: Record<string, Partial<TerrainSettings>> = {
     Farmland: {
-        landScale: 220,
-        landHeight: 5,
+        landScale: 1400,
+        landHeight: 12,
         flatness: 0.85,
-        hillScale: 60,
-        hillHeight: 1.2,
+        hillScale: 380,
+        hillHeight: 3,
         mountainCoverage: 0.08,
-        mountainScale: 140,
-        mountainHeight: 25,
+        mountainScale: 1100,
+        mountainHeight: 180,
         ridgeSharpness: 0.4,
-        lakeCoverage: 0.08,
-        lakeScale: 90,
-        lakeDepth: 4,
+        lakeCoverage: 0.05,
+        lakeScale: 500,
+        lakeDepth: 7,
         riverWidth: 0.25,
-        riverScale: 180,
-        riverDepth: 2.5,
+        riverScale: 1500,
+        riverDepth: 4,
         detail: 0.2,
         coast: 0.15,
     },
@@ -120,59 +122,59 @@ export const PRESETS: Record<string, Partial<TerrainSettings>> = {
         coast: DEFAULT_SETTINGS.coast,
     },
     Highlands: {
-        landScale: 200,
-        landHeight: 10,
+        landScale: 1200,
+        landHeight: 26,
         flatness: 0.4,
-        hillScale: 60,
-        hillHeight: 5,
-        mountainCoverage: 0.55,
-        mountainScale: 230,
-        mountainHeight: 48,
+        hillScale: 340,
+        hillHeight: 13,
+        mountainCoverage: 0.5,
+        mountainScale: 2000,
+        mountainHeight: 420,
         ridgeSharpness: 0.75,
-        lakeCoverage: 0.1,
-        lakeScale: 90,
-        lakeDepth: 4,
+        lakeCoverage: 0.08,
+        lakeScale: 550,
+        lakeDepth: 10,
         riverWidth: 0.25,
-        riverScale: 180,
-        riverDepth: 3,
-        detail: 0.5,
+        riverScale: 1300,
+        riverDepth: 5,
+        detail: 0.6,
         coast: 0.4,
     },
     "Lake district": {
-        landScale: 220,
-        landHeight: 6,
+        landScale: 1400,
+        landHeight: 14,
         flatness: 0.6,
-        hillScale: 60,
-        hillHeight: 3,
+        hillScale: 380,
+        hillHeight: 8,
         mountainCoverage: 0.15,
-        mountainScale: 140,
-        mountainHeight: 25,
+        mountainScale: 1100,
+        mountainHeight: 220,
         ridgeSharpness: 0.5,
-        lakeCoverage: 0.3,
-        lakeScale: 70,
-        lakeDepth: 5,
+        lakeCoverage: 0.25,
+        lakeScale: 480,
+        lakeDepth: 12,
         riverWidth: 0.45,
-        riverScale: 160,
-        riverDepth: 2.5,
+        riverScale: 1200,
+        riverDepth: 5,
         detail: 0.3,
         coast: 0.1,
     },
     Archipelago: {
-        landScale: 120,
-        landHeight: 14,
+        landScale: 800,
+        landHeight: 36,
         flatness: 0.2,
-        hillScale: 50,
-        hillHeight: 3,
-        mountainCoverage: 0.2,
-        mountainScale: 120,
-        mountainHeight: 30,
+        hillScale: 300,
+        hillHeight: 8,
+        mountainCoverage: 0.18,
+        mountainScale: 900,
+        mountainHeight: 220,
         ridgeSharpness: 0.5,
-        lakeCoverage: 0.35,
-        lakeScale: 60,
-        lakeDepth: 8,
+        lakeCoverage: 0.32,
+        lakeScale: 420,
+        lakeDepth: 20,
         riverWidth: 0.1,
-        riverScale: 180,
-        riverDepth: 2,
+        riverScale: 1200,
+        riverDepth: 5,
         detail: 0.3,
         coast: 0.9,
     },
@@ -284,6 +286,28 @@ export function coverageThresholds(noise: Perlin, s: TerrainSettings): Threshold
     };
 }
 
+/** Half a river's width at `riverWidth` 1, in meters. */
+const RIVER_HALF_WIDTH = 60;
+
+/**
+ * About how far a point is from the nearest river's center line, in meters. Rivers follow the zero line of a noise
+ * field; dividing the field by its slope turns it into a distance, so a river keeps its width all along
+ * instead of pinching off where the field is steep.
+ */
+function riverDistance(noise: Perlin, s: TerrainSettings, x: number, z: number): number {
+    const at = (px: number, pz: number) => noise.fbm(px / s.riverScale - 503.3, pz / s.riverScale + 402.7, 3);
+    const here = at(x, z);
+    // Nowhere near a river: the slope never makes up for a value this large.
+    if (Math.abs(here) > 0.25) return Infinity;
+    const step = 4;
+    const slope = Math.hypot(at(x + step, z) - here, at(x, z + step) - here) / step;
+    // Where the field is nearly level the line is blurred; a floor keeps it from flooding the plain.
+    return Math.abs(here) / Math.max(slope, 0.25 / s.riverScale);
+}
+
+/** Wavelength of the fine roughness, in meters: several heightmap samples, or it would alias into spikes. */
+const DETAIL_SCALE = 40;
+
 /** One sample of the layered terrain at world (x, z), in meters. */
 export function sampleHeight(
     noise: Perlin,
@@ -303,7 +327,7 @@ export function sampleHeight(
 
     // Hills and fine detail.
     h += s.hillHeight * field(noise, x / s.hillScale - 41.7, z / s.hillScale + 8.9, 4);
-    h += s.detail * field(noise, x / 9 + 93.1, z / 9 - 12.4, 3);
+    h += s.detail * field(noise, x / DETAIL_SCALE + 93.1, z / DETAIL_SCALE - 12.4, 2);
 
     // Mountains: the mask decides where, ridged or rounded noise decides the shape.
     // Squared, so mountains start as gentle foothills instead of a wall at the mask edge.
@@ -330,21 +354,23 @@ export function sampleHeight(
         h = mix(h, Math.min(h, SEA_LEVEL - s.lakeDepth), lake);
     }
 
-    // Rivers: channels with low banks along the zero line of a noise field; shallower in mountains.
+    // Rivers: channels with low banks along the zero line of a noise field. They rise in the foothills:
+    // carried on into the mountains they would cut slots hundreds of meters deep.
     if (s.riverWidth > 0 && s.riverDepth > 0) {
-        const r = Math.abs(field(noise, x / s.riverScale - 503.3, z / s.riverScale + 402.7, 3));
-        const width = s.riverWidth * 0.08;
+        const center = riverDistance(noise, s, x, z);
+        const width = s.riverWidth * RIVER_HALF_WIDTH;
+        const lowland = 1 - smoothstep(0, 0.12, mountainMask);
         // A smooth valley profile: full depth at the center line, easing up to the land.
-        const channel = (1 - smoothstep(0, width, r)) * (1 - 0.8 * mountainMask);
-        const valley = (1 - smoothstep(width, width * 4, r)) * (1 - mountainMask);
-        h = mix(h, Math.min(h, PLAINS_LEVEL - 0.8), valley * 0.7);
+        const channel = (1 - smoothstep(width * 0.3, width, center)) * lowland;
+        const valley = (1 - smoothstep(width, width + 60, center)) * lowland;
+        h = mix(h, Math.min(h, PLAINS_LEVEL - 4), valley * 0.7);
         h = mix(h, Math.min(h, SEA_LEVEL - s.riverDepth), channel);
     }
 
     // Coast: sink the map edges into the sea.
     if (s.coast > 0) {
         const fall = smoothstep(1 - s.coast * 0.32, 1.1, edge);
-        h = mix(h, SEA_LEVEL - 6, fall);
+        h = mix(h, SEA_LEVEL - 15, fall);
     }
     return h;
 }
@@ -372,7 +398,10 @@ export function generateHeightmap(settings: TerrainSettings): Heightmap {
     return { settings: { ...settings }, heights, waterDistance, min, max };
 }
 
-/** Bilinear terrain height at world (x, z); clamps outside the map. */
+/**
+ * Terrain height at world (x, z); clamps outside the map. Interpolates over the same two triangles per cell
+ * that the ground is drawn with (see `chunkGrid`), so things placed at this height stand on what is seen.
+ */
 export function heightAt(map: Heightmap, x: number, z: number): number {
     const n = RESOLUTION;
     const size = map.settings.size;
@@ -383,11 +412,37 @@ export function heightAt(map: Heightmap, x: number, z: number): number {
     const tx = fu - i;
     const tz = fv - j;
     const h = map.heights;
-    const a = h[j * n + i]!;
-    const b = h[j * n + i + 1]!;
-    const c = h[(j + 1) * n + i]!;
-    const d = h[(j + 1) * n + i + 1]!;
-    return (1 - tz) * ((1 - tx) * a + tx * b) + tz * ((1 - tx) * c + tx * d);
+    const k = j * n + i;
+    const b = h[k + 1]!;
+    const c = h[k + n]!;
+    if (tx + tz <= 1) {
+        const a = h[k]!;
+        return a + (b - a) * tx + (c - a) * tz;
+    }
+    const e = h[k + n + 1]!;
+    return e + (c - e) * (1 - tx) + (b - e) * (1 - tz);
+}
+
+/**
+ * Dry, gentle ground nearest the middle of the map, where a new game starts looking. Spirals out from the
+ * center; falls back to the center itself.
+ */
+export function startPoint(map: Heightmap): [number, number] {
+    const { size, beachHeight, rockLine } = map.settings;
+    const limit = Math.tan((5 * Math.PI) / 180) * 80;
+    for (let radius = 0; radius < size * 0.4; radius += 60) {
+        const steps = Math.max(1, Math.round(radius / 12));
+        for (let s = 0; s < steps; s++) {
+            const angle = (s / steps) * Math.PI * 2;
+            const x = Math.sin(angle) * radius;
+            const z = Math.cos(angle) * radius;
+            const around = [[0, 0], [80, 0], [-80, 0], [0, 80], [0, -80]].map(([dx, dz]) => heightAt(map, x + dx!, z + dz!));
+            const low = Math.min(...around);
+            const high = Math.max(...around);
+            if (low > SEA_LEVEL + beachHeight && high < rockLine && high - low < limit) return [x, z];
+        }
+    }
+    return [0, 0];
 }
 
 /** Share of land samples whose slope is gentle enough to farm (under ~8°), out of all land. */
@@ -418,38 +473,70 @@ export function waterFraction(map: Heightmap): number {
     return wet / map.heights.length;
 }
 
+/** Heightmap cells per side of one ground chunk. */
+export const CHUNK_CELLS = 64;
+/** Ground chunks per side of the map. */
+export const CHUNKS = (RESOLUTION - 1) / CHUNK_CELLS;
+/** Levels of detail a chunk is drawn at; each one halves the triangles along a side. */
+export const CHUNK_LODS = 5;
+
 /**
- * A unit grid (−0.5…0.5 on x and z) matching the heightmap's samples, in Shallot's
- * `px py pz u  nx ny nz v` layout. The terrain entity scales it to the map size, and the
- * terrain material lifts each vertex to its height on the GPU, so changing the terrain only
- * rewrites the heightmap texture and a scale.
+ * One chunk's grid (−0.5…0.5 on x and z) at a level of detail, in Shallot's `px py pz u  nx ny nz v` layout.
+ * Its vertices land on heightmap samples once the chunk's entity places and scales it, and the terrain
+ * material lifts them to their heights on the GPU, so changing the terrain never rebuilds a mesh.
  *
- * Two corners sit at y = ±1 so the mesh's culling bounds have height; scaled by the entity's
- * y scale they cover the tallest terrain. The shader ignores the grid's y.
+ * A skirt hangs from the border (y = −1, which the shader lowers), hiding the gaps where neighbors are drawn at
+ * different levels. One unused vertex at y = 1 gives the culling bounds height; the entity's y scale fits them
+ * to the chunk's terrain.
  */
-export function terrainGrid(): { vertices: Float32Array; indices: Uint32Array } {
-    const n = RESOLUTION;
-    const cells = n - 1;
-    const vertices = new Float32Array(n * n * 8);
-    const indices = new Uint32Array(cells * cells * 6);
-    for (let j = 0; j < n; j++) {
-        for (let i = 0; i < n; i++) {
-            const u = i / cells;
-            const v = j / cells;
-            vertices.set([u - 0.5, 0, v - 0.5, u, 0, 1, 0, v], (j * n + i) * 8);
-        }
-    }
-    vertices[1] = 1;
-    vertices[(n * n - 1) * 8 + 1] = -1;
-    let k = 0;
-    for (let j = 0; j < cells; j++) {
+export function chunkGrid(lod: number): { vertices: Float32Array; indices: Uint32Array } {
+    const cells = CHUNK_CELLS >> lod;
+    const n = cells + 1;
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    const vertex = (i: number, j: number, y: number) => {
+        vertices.push(i / cells - 0.5, y, j / cells - 0.5, 0, 0, 1, 0, 0);
+        return vertices.length / 8 - 1;
+    };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) vertex(i, j, 0);
+    for (let j = 0; j < cells; j++)
         for (let i = 0; i < cells; i++) {
             const a = j * n + i;
             const b = a + n;
-            // Counter-clockwise seen from above (+y).
-            indices.set([a, b, a + 1, a + 1, b, b + 1], k);
-            k += 6;
+            // Counter-clockwise seen from above (+y); heightAt splits cells along the same diagonal.
+            indices.push(a, b, a + 1, a + 1, b, b + 1);
         }
+    // The border in one loop, counter-clockwise seen from above: down the left side, along the bottom, and back.
+    const loop: [number, number][] = [];
+    for (let k = 0; k < cells; k++) loop.push([0, k]);
+    for (let k = 0; k < cells; k++) loop.push([k, cells]);
+    for (let k = 0; k < cells; k++) loop.push([cells, cells - k]);
+    for (let k = 0; k < cells; k++) loop.push([cells - k, 0]);
+    const skirt = loop.map(([i, j]) => vertex(i, j, -1));
+    for (let k = 0; k < loop.length; k++) {
+        const next = (k + 1) % loop.length;
+        const a = loop[k]![1] * n + loop[k]![0];
+        const b = loop[next]![1] * n + loop[next]![0];
+        indices.push(a, skirt[k]!, b, b, skirt[k]!, skirt[next]!);
     }
-    return { vertices, indices };
+    vertices.push(0, 1, 0, 0, 0, 1, 0, 0);
+    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+}
+
+/** Lowest and highest sample of each chunk, interleaved, row by row. */
+export function chunkRanges(map: Heightmap): Float32Array<ArrayBuffer> {
+    const out = new Float32Array(CHUNKS * CHUNKS * 2);
+    for (let cj = 0; cj < CHUNKS; cj++)
+        for (let ci = 0; ci < CHUNKS; ci++) {
+            let min = Infinity;
+            let max = -Infinity;
+            for (let j = cj * CHUNK_CELLS; j <= (cj + 1) * CHUNK_CELLS; j++)
+                for (let i = ci * CHUNK_CELLS; i <= (ci + 1) * CHUNK_CELLS; i++) {
+                    const h = map.heights[j * RESOLUTION + i]!;
+                    if (h < min) min = h;
+                    if (h > max) max = h;
+                }
+            out.set([min, max], (cj * CHUNKS + ci) * 2);
+        }
+    return out;
 }

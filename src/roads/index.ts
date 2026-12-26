@@ -1,18 +1,28 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
-import { drapedLine, post } from "../fields";
+import { drapedLine, post, postSize } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
-import { type Heightmap, heightAt, ROAD_CELLS, Terrain, TerrainPlugin } from "../terrain";
-import { TerrainTexture } from "../terrain/material";
-import { ROAD_TYPES, RoadGraph, type RoadType, roadDistanceField, roadOutline } from "./graph";
+import { Ground, type Heightmap, heightAt, Terrain, TerrainPlugin } from "../terrain";
+import { arcTo, bendVia, type Curve, directionTo, type RoadShape, straight } from "./curve";
+import { drawRoad, eraseRoad, ROAD_TYPES, type Road, RoadGraph, type RoadType, roadOutline } from "./graph";
 
+export * from "./curve";
 export * from "./graph";
 export * from "./route";
 
 /** Seconds between two clicks that make a double-click. */
 const DOUBLE_CLICK = 0.35;
+
+/** A clicked point of the road being drawn. */
+export interface DraftPoint {
+    at: Point2;
+    /** centerline from the point before, both ends included; empty for the first point */
+    path: Point2[];
+    /** unit direction the road arrives in, which a curve can flow on from; null where there is none */
+    direction: Point2 | null;
+}
 
 /** The road network and the road being drawn. */
 export const Roads = {
@@ -20,7 +30,11 @@ export const Roads = {
         graph: new RoadGraph(),
         /** type of the road being drawn, or null */
         drafting: null as RoadType | null,
-        draft: [] as Point2[],
+        /** how the next stretch is drawn */
+        shape: "straight" as RoadShape,
+        draft: [] as DraftPoint[],
+        /** where the curve being drawn bends, once chosen */
+        bend: null as Point2 | null,
         /** terrain point under the cursor, or null */
         cursor: null as Vec3 | null,
         /** id of the selected road, or 0 */
@@ -32,8 +46,9 @@ export const Roads = {
         lastClick: { time: -1, x: 0, z: 0 },
         /** bumped on any change the UI should show */
         version: 0,
-        /** graph version and map size the distance field was last built for */
-        rastered: { graph: -1, size: -1 },
+        /** roads in the ground's road grid, and the graph version and map size it was last updated for */
+        drawn: new Map<number, Road>(),
+        drawnFor: { graph: -1, size: -1 },
     }),
 };
 
@@ -47,6 +62,7 @@ export function startRoad(world: World, type: RoadType): void {
     const state = world.resource(Roads);
     state.drafting = type;
     state.draft = [];
+    state.bend = null;
     state.selected = 0;
     state.message = "";
     changed(state);
@@ -55,9 +71,7 @@ export function startRoad(world: World, type: RoadType): void {
 export function cancelRoad(world: World): void {
     const state = world.resource(Roads);
     state.drafting = null;
-    state.draft = [];
-    state.message = "";
-    changed(state);
+    clearDraft(world);
 }
 
 /**
@@ -86,34 +100,136 @@ export function crossesWater(map: Heightmap, a: Point2, b: Point2): boolean {
     return false;
 }
 
-/** Add a point to the road being drawn. Refuses points in water, and legs across it. */
-export function addRoadPoint(world: World, x: number, z: number): boolean {
+/** Whether the next click sets where a curve bends, rather than a point the road goes through. */
+export function choosingBend(world: World): boolean {
+    const { shape, draft, bend } = world.resource(Roads);
+    return shape === "curved" && draft.length > 0 && !bend;
+}
+
+/** Where a curve's bend placed at (x, z) lands: in line with the road so far when nearly so, so it flows on. */
+export function snapBend(world: World, x: number, z: number): { at: Point2; snapped: boolean } {
+    const { draft, drafting } = world.resource(Roads);
+    const last = draft[draft.length - 1];
+    if (last?.direction) {
+        const [dx, dz] = last.direction;
+        const along = (x - last.at[0]) * dx + (z - last.at[1]) * dz;
+        const aside = Math.abs((x - last.at[0]) * dz - (z - last.at[1]) * dx);
+        if (along > 0 && aside < Math.max(ROAD_TYPES[drafting ?? "dirt-road"].width / 2, along * 0.12))
+            return { at: [last.at[0] + dx * along, last.at[1] + dz * along], snapped: true };
+    }
+    return { at: [x, z], snapped: false };
+}
+
+/** The way a road ending at a point runs out of it, so a new one can flow on; null anywhere else. */
+function directionOut(graph: RoadGraph, [x, z]: Point2): Point2 | null {
+    for (const node of graph.nodes.values()) {
+        if (Math.hypot(node.x - x, node.z - z) > 1e-6) continue;
+        const [edge, ...others] = graph.edgesAt(node.id);
+        if (!edge || others.length > 0) return null;
+        const from = graph.node(edge.a === node.id ? edge.b : edge.a);
+        return directionTo([from.x, from.z], [node.x, node.z]);
+    }
+    return null;
+}
+
+/** The next stretch of the road being drawn, if (x, z) were clicked: its end, its curve, and why it can't be built. */
+export interface Leg {
+    at: Point2;
+    snapped: boolean;
+    /** null for the first point */
+    curve: Curve | null;
+    problem: string;
+}
+
+export function planLeg(world: World, map: Heightmap, x: number, z: number, shape = world.resource(Roads).shape): Leg {
+    const state = world.resource(Roads);
+    const { at, snapped } = snapRoadPoint(world, x, z);
+    const leg: Leg = { at, snapped, curve: null, problem: "" };
+    const last = state.draft[state.draft.length - 1];
+    if (heightAt(map, at[0], at[1]) < 0) leg.problem = "Roads can't be built in water";
+    if (!last) return leg;
+    if (shape === "curved" && state.bend) leg.curve = bendVia(last.at, state.bend, at);
+    else if (shape === "smooth" && last.direction) leg.curve = arcTo(last.at, last.direction, at);
+    else leg.curve = straight(last.at, at);
+    if (leg.problem) return leg;
+    if (!leg.curve) {
+        leg.problem = "That is too far back to curve to";
+        return leg;
+    }
+    const { path, radius } = leg.curve;
+    const half = map.settings.size / 2;
+    if (radius < ROAD_TYPES[state.drafting ?? "dirt-road"].width) leg.problem = "That curve is too tight";
+    else if (path.some(([px, pz]) => Math.abs(px) > half || Math.abs(pz) > half)) leg.problem = "Roads can't leave the map";
+    else if (path.some((p, i) => i > 0 && crossesWater(map, path[i - 1]!, p))) leg.problem = "Roads can't cross water";
+    return leg;
+}
+
+/** Choose how the next stretch is drawn; the stretches drawn so far stay as they are. */
+export function setRoadShape(world: World, shape: RoadShape): void {
+    const state = world.resource(Roads);
+    state.shape = shape;
+    state.bend = null;
+    state.message = "";
+    changed(state);
+}
+
+/** Drop the points drawn so far, keeping the tool. */
+export function clearDraft(world: World): void {
+    const state = world.resource(Roads);
+    state.draft = [];
+    state.bend = null;
+    state.message = "";
+    changed(state);
+}
+
+/**
+ * Add a point to the road being drawn, or set where its curve bends (see `choosingBend`). Refuses points in
+ * water, stretches across it, and curves tighter than the road is wide.
+ */
+export function addRoadPoint(world: World, x: number, z: number, shape?: RoadShape): boolean {
     const state = world.resource(Roads);
     const map = world.resource(Terrain).map;
     if (!state.drafting || !map) return false;
-    const { at } = snapRoadPoint(world, x, z);
-    if (heightAt(map, at[0], at[1]) < 0) {
-        state.message = "Roads can't be built in water";
-        changed(state);
-        return false;
-    }
     const last = state.draft[state.draft.length - 1];
-    if (last && Math.hypot(last[0] - at[0], last[1] - at[1]) < 0.5) return false;
-    if (last && crossesWater(map, last, at)) {
-        state.message = "Roads can't cross water";
+    if (last && !shape && choosingBend(world)) {
+        const { at } = snapBend(world, x, z);
+        if (Math.hypot(last.at[0] - at[0], last.at[1] - at[1]) < 0.5) return false;
+        state.bend = at;
+        state.message = "";
         changed(state);
-        return false;
+        return true;
     }
-    state.draft.push(at);
-    state.message = "";
+    const { at, curve, problem } = planLeg(world, map, x, z, shape);
+    if (last && Math.hypot(last.at[0] - at[0], last.at[1] - at[1]) < 0.5) return false;
+    state.message = problem;
+    if (!problem) {
+        state.draft.push({ at, path: curve?.path ?? [], direction: curve ? curve.direction : directionOut(state.graph, at) });
+        state.bend = null;
+    }
     changed(state);
-    return true;
+    return !problem;
 }
 
+/** The centerline drawn so far, and which of its points only shape a curve between clicked ones. */
+function draftPath(draft: readonly DraftPoint[]): { points: Point2[]; curve: Set<number> } {
+    const points: Point2[] = [];
+    const curve = new Set<number>();
+    for (const { at, path } of draft) {
+        for (const p of path.slice(1, -1)) {
+            curve.add(points.length);
+            points.push(p);
+        }
+        points.push(at);
+    }
+    return { points, curve };
+}
+
+/** Take back the last click: a curve's bend, or the last point. */
 export function undoRoadPoint(world: World): void {
     const state = world.resource(Roads);
     if (!state.drafting || state.draft.length === 0) return;
-    state.draft.pop();
+    if (state.bend) state.bend = null;
+    else state.draft.pop();
     state.message = "";
     changed(state);
 }
@@ -127,8 +243,10 @@ export function finishRoad(world: World): number {
         changed(state);
         return 0;
     }
-    const id = state.graph.addRoad(state.draft, state.drafting);
+    const { points, curve } = draftPath(state.draft);
+    const id = state.graph.addRoad(points, state.drafting, curve);
     state.draft = [];
+    state.bend = null;
     state.message = id ? "" : "That road is too short";
     changed(state);
     return id;
@@ -141,6 +259,8 @@ export function roadClick(world: World, x: number, z: number): void {
     const last = state.lastClick;
     const isDouble = now - last.time < DOUBLE_CLICK && Math.hypot(x - last.x, z - last.z) < 3;
     state.lastClick = { time: now, x, z };
+    // A double-click where a curve would bend ends the road there, straight.
+    if (isDouble && state.bend && !addRoadPoint(world, x, z, "straight")) return;
     if (isDouble && state.draft.length >= 2) {
         finishRoad(world);
         return;
@@ -167,19 +287,26 @@ export function roadAt(world: World, x: number, z: number): number {
     return world.resource(Roads).graph.edgeAt(x, z)?.road ?? 0;
 }
 
-/** Rebuild the road distance field the terrain shader reads. */
-function rasterize(world: World, size: number): void {
+/** Bring the road grid the terrain shader reads up to date, touching only the ground near what changed. */
+function syncRoads(world: World, size: number): void {
     const state = world.resource(Roads);
-    const texture = world.resource(TerrainTexture).roads;
-    state.rastered = { graph: state.graph.version, size };
-    if (!texture) return;
-    const field = roadDistanceField(state.graph, size, ROAD_CELLS);
-    world.gpu.device.queue.writeTexture(
-        { texture },
-        field,
-        { bytesPerRow: (ROAD_CELLS + 1) * 8 },
-        [ROAD_CELLS + 1, ROAD_CELLS + 1],
-    );
+    const grid = world.resource(Ground).roads;
+    const { roads, version } = state.graph;
+    if (state.drawnFor.size !== size) {
+        grid.reset(size);
+        state.drawn.clear();
+    }
+    state.drawnFor = { graph: version, size };
+    for (const [id, road] of state.drawn) {
+        if (roads.has(id)) continue;
+        state.drawn.delete(id);
+        eraseRoad(grid, road, state.drawn.values());
+    }
+    for (const [id, road] of roads) {
+        if (state.drawn.has(id)) continue;
+        drawRoad(grid, road);
+        state.drawn.set(id, road);
+    }
 }
 
 const HIGHLIGHT = 0xf2c14e;
@@ -210,7 +337,7 @@ export const RoadsPlugin: Plugin = {
                 const map = world.resource(Terrain).map;
                 if (!map) return;
                 const size = map.settings.size;
-                if (state.rastered.graph !== state.graph.version || state.rastered.size !== size) rasterize(world, size);
+                if (state.drawnFor.graph !== state.graph.version || state.drawnFor.size !== size) syncRoads(world, size);
             },
         },
         {
@@ -229,18 +356,32 @@ export const RoadsPlugin: Plugin = {
                 }
                 if (!state.drafting) return;
                 const width = ROAD_TYPES[state.drafting].width;
-                const postHeight = Math.max(1.2, map.settings.size / 200);
-                const snap = state.cursor ? snapRoadPoint(world, state.cursor[0], state.cursor[2]) : null;
-                const points = snap ? [...state.draft, snap.at] : state.draft;
-                // The road as it will be built, through the cursor: its edges, and a faint centerline.
+                const postHeight = postSize(world);
+                const { points } = draftPath(state.draft);
                 const last = state.draft[state.draft.length - 1];
-                const refused =
-                    !!snap && (heightAt(map, snap.at[0], snap.at[1]) < 0 || (!!last && crossesWater(map, last, snap.at)));
-                const color = refused ? REFUSED : snap?.snapped ? SNAPPED : 0xffffff;
+                for (const { at } of state.draft) post(world, map, at, 0xffffff, postHeight, 3);
+                let color = 0xffffff;
+                if (state.cursor) {
+                    const [x, , z] = state.cursor;
+                    if (last && choosingBend(world)) {
+                        // Only the direction so far: a guide to the bend, green when it carries the road straight on.
+                        const { at, snapped } = snapBend(world, x, z);
+                        drapedLine(world, map, last.at, at, snapped ? SNAPPED : HIGHLIGHT, 2);
+                        post(world, map, at, snapped ? SNAPPED : HIGHLIGHT, postHeight * 0.7, 2);
+                    } else {
+                        const leg = planLeg(world, map, x, z);
+                        if (last && state.bend) {
+                            for (const end of [last.at, leg.at]) drapedLine(world, map, end, state.bend, HIGHLIGHT, 1);
+                            post(world, map, state.bend, HIGHLIGHT, postHeight * 0.7, 2);
+                        }
+                        points.push(...(leg.curve ? leg.curve.path.slice(1) : [leg.at]));
+                        color = leg.problem ? REFUSED : leg.snapped ? SNAPPED : 0xffffff;
+                        post(world, map, leg.at, leg.snapped ? SNAPPED : HIGHLIGHT, postHeight * 0.7, leg.snapped ? 3 : 2);
+                    }
+                }
+                // The road as it will be built, through the cursor: its edges, and a faint centerline.
                 outline(world, map, roadOutline(points, width), color, 3);
                 for (let i = 0; i + 1 < points.length; i++) drapedLine(world, map, points[i]!, points[i + 1]!, CENTERLINE, 1);
-                for (const p of state.draft) post(world, map, p, 0xffffff, postHeight, 3);
-                if (snap) post(world, map, snap.at, snap.snapped ? SNAPPED : HIGHLIGHT, postHeight * 0.7, snap.snapped ? 3 : 2);
             },
         },
     ],
@@ -255,7 +396,10 @@ function outline(world: World, map: Heightmap, loop: readonly Point2[], color: n
 /** Length of the road being drawn, through the cursor, for the live readout. */
 export function draftLength(world: World): number {
     const state = world.resource(Roads);
-    const points = state.cursor ? [...state.draft, [state.cursor[0], state.cursor[2]] as Point2] : state.draft;
+    const map = world.resource(Terrain).map;
+    const { points } = draftPath(state.draft);
+    if (state.cursor && map && !choosingBend(world))
+        points.push(...(planLeg(world, map, state.cursor[0], state.cursor[2]).curve?.path.slice(1) ?? []));
     let sum = 0;
     for (let i = 0; i + 1 < points.length; i++)
         sum += Math.hypot(points[i + 1]![0] - points[i]![0], points[i + 1]![1] - points[i]![1]);

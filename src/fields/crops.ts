@@ -1,225 +1,231 @@
-import { Roads, RoadsPlugin } from "../roads";
 import {
     type MeshHandle,
     MeshInstance,
     MeshMaterial,
     Meshes,
+    NotShadowCaster,
     type Plugin,
     Transform,
     type World,
 } from "@dylanebert/shallot";
 import { AlphaMode, type MaterialHandle } from "@dylanebert/shallot/standard/rendering";
-import { heightAt, type Heightmap, SEA_LEVEL, Terrain } from "../terrain";
+import * as d from "typegpu/data";
+import { RoadsPlugin } from "../roads";
+import { RtsCamera } from "../rts-camera";
+import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
-import { type Field, Fields, FieldsPlugin } from ".";
-import { bounds, pointInPolygon, polygonArea } from "./geometry";
-import { FARMABLE_SLOPE } from "./stats";
+import { FieldsPlugin } from ".";
 import { WHEAT_WIND, WheatMaterial, WheatMaterialPlugin } from "./wheat-material";
 
-/** Meters between tufts on a field small enough to plant at full density. */
-export const TUFT_SPACING = 0.45;
-/** Most tufts on one field; bigger fields space them further apart. */
-export const MAX_TUFTS = 40_000;
+/**
+ * Wheat is drawn from a few shared square tiles of tufts, laid over the planted ground near the camera. The
+ * wheat shader stands each tuft on the terrain and drops those whose spot has no standing crop, so a field
+ * costs no geometry of its own, however large it is and however many there are. Tiles further off are bigger
+ * and sparser; past CROP_DISTANCE the terrain shader colors the ground like the crop.
+ */
 
-export interface Tuft {
-    x: number;
-    y: number;
-    z: number;
-    /** radians around the vertical */
-    angle: number;
-    height: number;
-    /** 0–255, varies stalks between tufts */
-    seed: number;
-}
+/** Tile side in meters per level; the largest is one page of the cover grid. */
+export const TILE_SIZES = [16, 32, 64] as const;
+/** Tufts along a side of every tile, so spacing grows with the tile. */
+export const TILE_TUFTS = 32;
+/** Meters from the camera within which each finer level is used. */
+const LEVEL_DISTANCE = [72, 144] as const;
+/** How far above and below its center a tile's culling bounds reach: farmable slopes across the largest tile. */
+const TILE_RELIEF = 10;
 
 /** Width of one tuft card for a tuft spacing. */
 export function cardWidth(spacing: number): number {
-    return 0.7 * (spacing / TUFT_SPACING);
-}
-
-/** How far a field's wheat reaches past its outline: half a card plus the wind's sway. */
-export function cropReach(area: number): number {
-    return cardWidth(tuftSpacing(area)) / 2 + WHEAT_WIND * 1.5;
-}
-
-/** Spacing that keeps a field of this area under MAX_TUFTS. */
-export function tuftSpacing(area: number): number {
-    return Math.max(TUFT_SPACING, Math.sqrt(area / MAX_TUFTS));
+    return 1.55 * spacing;
 }
 
 /**
- * Where wheat grows on a field: a jittered grid inside the outline, skipping water, beach, rock and slopes
- * too steep to farm. Deterministic for a field id and terrain.
+ * A tile of jittered tufts, centered on the origin: two crossed vertical cards each, in the 8-float vertex
+ * layout (px py pz u nx ny nz v). y is the height above the ground at the tuft's root, and `root` leads from a
+ * vertex to that root on the ground plane. v runs up the card and uv1.x carries the tuft's seed.
  */
-export function placeTufts(
-    field: Pick<Field, "id" | "points">,
-    map: Heightmap,
-    area: number,
-    /** ground points where nothing grows, such as roads */
-    skip: (x: number, z: number) => boolean = () => false,
-): Tuft[] {
-    const spacing = tuftSpacing(area);
-    const random = mulberry32((field.id * 0x9e3779b1) >>> 0);
-    const [minX, minZ, maxX, maxZ] = bounds(field.points);
-    const sandTop = SEA_LEVEL + map.settings.beachHeight;
-    const rockLine = SEA_LEVEL + map.settings.rockLine;
-    const maxRise = Math.tan((FARMABLE_SLOPE * Math.PI) / 180);
-    const probe = 0.5;
-    const half = map.settings.size / 2;
-    const tufts: Tuft[] = [];
-    for (let z = minZ + spacing / 2; z < maxZ; z += spacing) {
-        for (let x = minX + spacing / 2; x < maxX; x += spacing) {
-            const px = x + (random() - 0.5) * spacing * 0.8;
-            const pz = z + (random() - 0.5) * spacing * 0.8;
+export function tuftTile(level: number): {
+    vertices: Float32Array;
+    indices: Uint32Array;
+    uv1: Float32Array;
+    root: Float32Array;
+} {
+    const size = TILE_SIZES[level]!;
+    const spacing = size / TILE_TUFTS;
+    const width = cardWidth(spacing);
+    const random = mulberry32(0x3ea7 + level);
+    const count = TILE_TUFTS * TILE_TUFTS;
+    // Two more vertices, in no triangle, give the culling bounds their height.
+    const vertexCount = count * 8 + 2;
+    const vertices = new Float32Array(vertexCount * 8);
+    const uv1 = new Float32Array(vertexCount * 2);
+    const root = new Float32Array(vertexCount * 2);
+    const indices = new Uint32Array(count * 12);
+    const sink = 0.05;
+    let v = 0;
+    let at = 0;
+    for (let j = 0; j < TILE_TUFTS; j++)
+        for (let i = 0; i < TILE_TUFTS; i++) {
+            const x = (i + 0.5 + (random() - 0.5) * 0.8) * spacing - size / 2;
+            const z = (j + 0.5 + (random() - 0.5) * 0.8) * spacing - size / 2;
             const angle = random() * Math.PI;
             const height = 0.85 + random() * 0.2;
             const seed = Math.floor(random() * 256);
-            if (Math.abs(px) > half || Math.abs(pz) > half || !pointInPolygon(px, pz, field.points)) continue;
-            if (skip(px, pz)) continue;
-            const y = heightAt(map, px, pz);
-            if (y < sandTop || y > rockLine) continue;
-            const dx = heightAt(map, px + probe, pz) - heightAt(map, px - probe, pz);
-            const dz = heightAt(map, px, pz + probe) - heightAt(map, px, pz - probe);
-            if (Math.hypot(dx, dz) / (2 * probe) > maxRise) continue;
-            tufts.push({ x: px, y, z: pz, angle, height, seed });
-        }
-    }
-    return tufts;
-}
-
-/**
- * Two crossed vertical cards per tuft, in the 8-float vertex layout (px py pz u nx ny nz v). Normals point
- * up so the crop is lit like the ground under it; v runs up the card and uv1.x carries the tuft's seed.
- */
-export function tuftMesh(
-    tufts: readonly Tuft[],
-    spacing: number,
-): { vertices: Float32Array; indices: Uint32Array; uv1: Float32Array } {
-    const vertices = new Float32Array(tufts.length * 8 * 8);
-    const uv1 = new Float32Array(tufts.length * 8 * 2);
-    const indices = new Uint32Array(tufts.length * 12);
-    const width = cardWidth(spacing);
-    let v = 0;
-    let i = 0;
-    let base = 0;
-    for (const tuft of tufts) {
-        for (let card = 0; card < 2; card++) {
-            const a = tuft.angle + (card * Math.PI) / 2;
-            const dx = (Math.cos(a) * width) / 2;
-            const dz = (Math.sin(a) * width) / 2;
-            const sink = 0.05;
-            const corners: [number, number, number, number, number][] = [
-                [-dx, -sink, -dz, 0, 0],
-                [dx, -sink, dz, 1, 0],
-                [dx, tuft.height, dz, 1, 1],
-                [-dx, tuft.height, -dz, 0, 1],
-            ];
-            for (const [cx, cy, cz, u, t] of corners) {
-                vertices.set([tuft.x + cx, tuft.y + cy, tuft.z + cz, u, 0, 1, 0, t], v);
-                uv1[v / 4] = tuft.seed;
-                v += 8;
+            for (let card = 0; card < 2; card++) {
+                const a = angle + (card * Math.PI) / 2;
+                const dx = (Math.cos(a) * width) / 2;
+                const dz = (Math.sin(a) * width) / 2;
+                indices.set([v, v + 1, v + 2, v, v + 2, v + 3], at);
+                at += 6;
+                for (const [side, up] of [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const) {
+                    vertices.set(
+                        [x + side * dx, up ? height : -sink, z + side * dz, (side + 1) / 2, 0, 1, 0, up],
+                        v * 8,
+                    );
+                    uv1[v * 2] = seed;
+                    root.set([-side * dx, -side * dz], v * 2);
+                    v++;
+                }
             }
-            indices.set([base, base + 1, base + 2, base, base + 2, base + 3], i);
-            i += 6;
-            base += 4;
         }
-    }
-    return { vertices, indices, uv1 };
+    vertices.set([0, TILE_RELIEF, 0, 0, 0, 1, 0, 0, 0, -TILE_RELIEF, 0, 0, 0, 1, 0, 0], v * 8);
+    return { vertices, indices, uv1, root };
 }
 
-interface Planted {
-    entity: number;
-    mesh: MeshHandle;
-    tufts: number;
-    /** what the mesh was built for */
-    key: string;
+export interface Tile {
+    level: number;
+    /** center on the ground plane */
+    x: number;
+    z: number;
 }
 
-/** One crop entity per planted field. */
+/** Whether any crop still stands on a page of the cover grid. */
+function standing(page: Page<Uint16Array>): boolean {
+    for (const value of page.data) if ((value & (CROP | CUT)) === CROP) return true;
+    return false;
+}
+
+/** The wheat tiles to draw for a camera at `eye`: fine ones near it, coarser ones out to CROP_DISTANCE. */
+export function wheatTiles(world: World, eye: readonly [number, number, number]): Tile[] {
+    const map = world.resource(Terrain).map;
+    const cover = world.resource(Ground).cover;
+    const tiles: Tile[] = [];
+    if (!map || cover.pages.size === 0) return tiles;
+    const distance = (x: number, z: number, side: number) =>
+        Math.hypot(
+            Math.max(0, Math.abs(eye[0] - x) - side / 2),
+            Math.max(0, eye[1] - heightAt(map, x, z)),
+            Math.max(0, Math.abs(eye[2] - z) - side / 2),
+        );
+    const page = TILE_SIZES[2];
+    const index = (v: number) => Math.max(0, Math.min(cover.size - 1, cover.cell(v))) >> 6;
+    const add = (level: number, x: number, z: number) => {
+        const side = TILE_SIZES[level]!;
+        if (level > 0 && distance(x, z, side) < LEVEL_DISTANCE[level - 1]!) {
+            for (const dx of [-1, 1]) for (const dz of [-1, 1]) add(level - 1, x + (dx * side) / 4, z + (dz * side) / 4);
+        } else tiles.push({ level, x, z });
+    };
+    for (let pz = index(eye[2] - CROP_DISTANCE); pz <= index(eye[2] + CROP_DISTANCE); pz++)
+        for (let px = index(eye[0] - CROP_DISTANCE); px <= index(eye[0] + CROP_DISTANCE); px++) {
+            const found = cover.pageAt(px, pz);
+            if (!found) continue;
+            const x = (px + 0.5) * page - cover.size / 2;
+            const z = (pz + 0.5) * page - cover.size / 2;
+            if (distance(x, z, page) < CROP_DISTANCE && standing(found)) add(2, x, z);
+        }
+    return tiles;
+}
+
 export const Crops = {
     create: () => ({
-        planted: new Map<number, Planted>(),
         material: null as MaterialHandle | null,
-        fieldsVersion: -1,
+        meshes: [] as MeshHandle[],
+        /** tile entities per level, reused as the camera moves */
+        pool: TILE_SIZES.map(() => [] as number[]),
+        /** how many of each pool are placed */
+        used: TILE_SIZES.map(() => 0),
+        /** what the tiles were last laid for */
+        eye: [Infinity, 0, 0] as [number, number, number],
+        coverVersion: -1,
         terrainVersion: -1,
-        roadsVersion: -1,
-        /** tufts across all planted fields */
-        tufts: 0,
+        terrainSettled: -1,
     }),
 };
 
-function fieldKey(field: Field, terrainVersion: number, roadsVersion: number): string {
-    return `${terrainVersion}:${roadsVersion}:${field.crop}:${field.points.map((p) => p.join(",")).join(";")}`;
+/** Where tiles not in use wait, out of every view. */
+const PARKED = -10_000;
+
+function tileEntity(world: World, level: number): number {
+    const crops = world.resource(Crops);
+    const entity = world.create();
+    world.add(entity, Transform, { translation: [0, PARKED, 0] });
+    world.add(entity, MeshInstance, { mesh: crops.meshes[level]! });
+    world.add(entity, MeshMaterial, crops.material!);
+    // Stalks this far off cast shadows finer than the shadow map.
+    if (level > 0) world.add(entity, NotShadowCaster);
+    crops.pool[level]!.push(entity);
+    return entity;
 }
 
-function sync(world: World): void {
+/** Lay the tiles again when the camera has moved or the crops have changed. */
+function layTiles(world: World): void {
     const crops = world.resource(Crops);
-    const fields = world.resource(Fields);
     const terrain = world.resource(Terrain);
+    const cover = world.resource(Ground).cover;
     const map = terrain.map;
     if (!map) return;
-    const roads = world.resource(Roads).graph;
+    const at = world.storage(Transform).translation;
+    const camera = world.resource(RtsCamera).camera;
+    const eye: [number, number, number] = [at.x.get(camera), at.y.get(camera), at.z.get(camera)];
+    const moved = Math.hypot(eye[0] - crops.eye[0], eye[1] - crops.eye[1], eye[2] - crops.eye[2]);
     if (
-        crops.fieldsVersion === fields.version &&
+        moved < 4 &&
+        crops.coverVersion === cover.version &&
         crops.terrainVersion === terrain.version &&
-        crops.roadsVersion === roads.version
+        crops.terrainSettled === terrain.settled
     )
         return;
-    crops.fieldsVersion = fields.version;
-    crops.roadsVersion = roads.version;
-    if (crops.terrainVersion !== terrain.version && crops.material)
-        world.resource(WheatMaterial).update(crops.material, { mapSize: map.settings.size });
+    if (crops.terrainVersion !== terrain.version)
+        world.resource(WheatMaterial).update(crops.material!, { mapSize: map.settings.size });
+    crops.eye = eye;
+    crops.coverVersion = cover.version;
     crops.terrainVersion = terrain.version;
+    crops.terrainSettled = terrain.settled;
 
-    const meshes = world.resource(Meshes);
-    const wanted = new Map(fields.list.filter((f) => f.crop).map((f) => [f.id, f]));
-    for (const [id, planted] of crops.planted) {
-        const field = wanted.get(id);
-        if (field && fieldKey(field, terrain.version, roads.version) === planted.key) continue;
-        world.destroy(planted.entity);
-        meshes.remove(planted.mesh);
-        crops.planted.delete(id);
+    const before = crops.used;
+    crops.used = TILE_SIZES.map(() => 0);
+    for (const { level, x, z } of wheatTiles(world, eye)) {
+        const entity = crops.pool[level]![crops.used[level]!++] ?? tileEntity(world, level);
+        at.set(entity, x, heightAt(map, x, z), z);
     }
-    for (const field of wanted.values()) {
-        if (crops.planted.has(field.id)) continue;
-        const area = polygonArea(field.points);
-        // Nothing grows on a road (a little past its edge, so stalks don't lean over it).
-        const tufts = placeTufts(field, map, area, (x, z) => roads.surfaceDistance(x, z) < 0.3);
-        if (tufts.length === 0) continue;
-        const mesh = meshes.add({ name: `wheat ${field.id}`, ...tuftMesh(tufts, tuftSpacing(area)) });
-        const entity = world.create();
-        world.add(entity, Transform);
-        world.add(entity, MeshInstance, { mesh });
-        world.add(entity, MeshMaterial, crops.material!);
-        crops.planted.set(field.id, { entity, mesh, tufts: tufts.length, key: fieldKey(field, terrain.version, roads.version) });
-    }
-    crops.tufts = 0;
-    for (const planted of crops.planted.values()) crops.tufts += planted.tufts;
+    for (let level = 0; level < TILE_SIZES.length; level++)
+        for (let i = crops.used[level]!; i < before[level]!; i++) at.set(crops.pool[level]![i]!, 0, PARKED, 0);
 }
 
 export const CropsPlugin: Plugin = {
     name: "Crops",
     dependencies: [FieldsPlugin, RoadsPlugin, WheatMaterialPlugin],
     initialize(world) {
-        // Added before the renderer warms up, so its masked, double-sided pipelines compile with the rest.
-        world.resource(Crops).material = world.resource(WheatMaterial).add(
-            { time: 0, wind: WHEAT_WIND, mapSize: 256 },
+        const crops = world.resource(Crops);
+        // Added before the renderer warms up, with one tile each, so its masked, double-sided pipelines compile
+        // with the rest rather than with a hitch when the first field is planted.
+        crops.material = world.resource(WheatMaterial).add(
+            { time: 0, wind: WHEAT_WIND, mapSize: 4096 },
             { alphaMode: AlphaMode.Mask(0.5), cullMode: "none" },
         );
-        // One tuft far below the map, so the pipeline for wheat meshes (with their uv1 stream) is
-        // prepared at startup rather than with a hitch when the first field is planted.
-        const warm = world.create();
-        world.add(warm, Transform, { translation: [0, -1000, 0] });
-        world.add(warm, MeshInstance, {
-            mesh: world.resource(Meshes).add({
-                name: "wheat warm-up",
-                ...tuftMesh([{ x: 0, y: 0, z: 0, angle: 0, height: 0.01, seed: 0 }], TUFT_SPACING),
-            }),
-        });
-        world.add(warm, MeshMaterial, world.resource(Crops).material!);
+        for (let level = 0; level < TILE_SIZES.length; level++) {
+            const { root, ...mesh } = tuftTile(level);
+            crops.meshes.push(
+                world.resource(Meshes).add({
+                    name: `wheat ${TILE_SIZES[level]} m`,
+                    ...mesh,
+                    attributes: { root: { element: d.vec2f, data: root } },
+                }),
+            );
+            tileEntity(world, level);
+        }
     },
     systems: [
-        { name: "Crops/Sync", update: sync },
+        { name: "Crops/Tiles", update: layTiles },
         {
             name: "Crops/Wind",
             update(world) {

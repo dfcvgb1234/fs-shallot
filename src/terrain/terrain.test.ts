@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
 import {
+    CHUNK_CELLS,
+    CHUNK_LODS,
+    CHUNKS,
+    chunkGrid,
+    chunkRanges,
     DEFAULT_SETTINGS,
     farmableFraction,
     generateHeightmap,
@@ -7,8 +12,8 @@ import {
     PRESETS,
     RESOLUTION,
     SEA_LEVEL,
+    startPoint,
     type TerrainSettings,
-    terrainGrid,
     waterFraction,
 } from "./generate";
 import { Perlin } from "./noise";
@@ -41,16 +46,16 @@ test("generation is deterministic and finite", () => {
     const b = generateHeightmap(settings());
     expect(a.heights).toEqual(b.heights);
     expect(a.heights.length).toBe(RESOLUTION * RESOLUTION);
-    for (const h of a.heights) expect(Number.isFinite(h)).toBe(true);
+    expect(a.heights.every(Number.isFinite)).toBe(true);
 });
 
 test("the mountain controls raise and remove peaks", () => {
     const none = highest(settings({ mountainCoverage: 0 }));
-    const some = highest(settings({ mountainCoverage: 0.4, mountainHeight: 40 }));
-    const tall = highest(settings({ mountainCoverage: 0.4, mountainHeight: 80 }));
-    expect(none).toBeLessThan(15);
-    expect(some).toBeGreaterThan(none + 15);
-    expect(tall).toBeGreaterThan(some + 15);
+    const some = highest(settings({ mountainCoverage: 0.4, mountainHeight: 200 }));
+    const tall = highest(settings({ mountainCoverage: 0.4, mountainHeight: 400 }));
+    expect(none).toBeLessThan(40);
+    expect(some).toBeGreaterThan(none + 80);
+    expect(tall).toBeGreaterThan(some + 80);
 });
 
 test("lake coverage adds water inland", () => {
@@ -82,8 +87,8 @@ test("flatness and the Farmland preset give mostly farmable land", () => {
 });
 
 test("map size scales the world without changing its shape per meter", () => {
-    const small = generateHeightmap(settings({ size: 128, coast: 0 }));
-    const big = generateHeightmap(settings({ size: 512, coast: 0 }));
+    const small = generateHeightmap(settings({ size: 1024, coast: 0 }));
+    const big = generateHeightmap(settings({ size: 4096, coast: 0 }));
     // The same world point has nearly the same height (only sampling density differs).
     expect(heightAt(big, 20, -30)).toBeCloseTo(heightAt(small, 20, -30), 0);
 });
@@ -99,15 +104,42 @@ test("heightAt interpolates the samples and clamps outside the map", () => {
     expect(heightAt(map, -1e6, -1e6)).toBeCloseTo(map.heights[0]!, 3);
 });
 
-test("the terrain grid is a unit square that faces up", () => {
-    const { vertices, indices } = terrainGrid();
-    expect(vertices.length).toBe(RESOLUTION * RESOLUTION * 8);
-    expect(indices.length).toBe((RESOLUTION - 1) ** 2 * 6);
-    expect(vertices[0]).toBe(-0.5);
-    expect(vertices[(RESOLUTION * RESOLUTION - 1) * 8]).toBe(0.5);
-    const p = (k: number) => [vertices[k * 8]!, vertices[k * 8 + 2]!];
-    const [a, b, c] = [p(indices[0]!), p(indices[1]!), p(indices[2]!)];
-    const e1 = [b[0]! - a[0]!, b[1]! - a[1]!];
-    const e2 = [c[0]! - a[0]!, c[1]! - a[1]!];
-    expect(e1[1]! * e2[0]! - e1[0]! * e2[1]!).toBeGreaterThan(0);
+test("mountains dwarf the machines and barns, which are drawn at their real size", () => {
+    // The combine is 4.5 m tall and the barn 8.5 m.
+    for (const seed of [1, 7]) expect(highest(settings({ seed }))).toBeGreaterThan(20 * 8.5);
+});
+
+for (const [name, preset] of Object.entries(PRESETS))
+    test(`a new ${name} game starts on dry, level ground`, () => {
+        const map = generateHeightmap(settings({ ...preset, seed: 7 }));
+        expect(heightAt(map, ...startPoint(map))).toBeGreaterThan(SEA_LEVEL + map.settings.beachHeight);
+    });
+
+test("ground chunks tile the map, face up, and put every vertex on a heightmap sample", () => {
+    expect(CHUNKS * CHUNK_CELLS).toBe(RESOLUTION - 1);
+    for (let lod = 0; lod < CHUNK_LODS; lod++) {
+        const { vertices, indices } = chunkGrid(lod);
+        const cells = CHUNK_CELLS >> lod;
+        const at = (k: number) => [vertices[k * 8]!, vertices[k * 8 + 1]!, vertices[k * 8 + 2]!] as const;
+        expect(indices.length).toBe(cells * cells * 6 + cells * 4 * 6);
+        let area = 0;
+        for (let t = 0; t < indices.length; t += 3) {
+            const [a, b, c] = [at(indices[t]!), at(indices[t + 1]!), at(indices[t + 2]!)];
+            const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+            expect(up).toBeGreaterThanOrEqual(-1e-9); // skirts are upright: zero
+            area += up / 2;
+        }
+        expect(area).toBeCloseTo(1, 5);
+        for (let k = 0; k < (cells + 1) ** 2; k++) {
+            const sample = (at(k)[0] + 0.5) * CHUNK_CELLS;
+            expect(sample).toBeCloseTo(Math.round(sample), 4);
+        }
+    }
+});
+
+test("chunk ranges bound the chunk's heights", () => {
+    const map = generateHeightmap(settings());
+    const ranges = chunkRanges(map);
+    expect(Math.min(...ranges)).toBe(map.min);
+    expect(Math.max(...ranges)).toBe(map.max);
 });
