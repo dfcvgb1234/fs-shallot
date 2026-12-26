@@ -1,4 +1,4 @@
-import { Drill, Harvester, Implement, Support, Tractor, Trailer, Truck } from "./categories";
+import { Drill, Harvester, Header, Implement, Support, Tractor, Trailer, Truck } from "./categories";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -9,6 +9,7 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     support: "Support",
     trailer: "Trailer",
     drill: "Seed drill",
+    header: "Header",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -30,7 +31,7 @@ export function vehicleActivity(vehicle: Vehicle): string {
 function kindRows(vehicle: Vehicle): StatSection["rows"] {
     if (vehicle instanceof Harvester)
         return [
-            ["Cutting width", `${vehicle.harvestWidth} m`],
+            vehicle.detachable ? ["Widest header", `${vehicle.maxHeaderWidth} m`] : ["Cutting width", `${vehicle.harvestWidth} m`],
             ["Grain tank", `${whole(vehicle.grainTankCapacity)} L`],
             ["Unloading", `${whole(vehicle.unloadRate)} L/s`],
         ];
@@ -49,6 +50,11 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
     if (vehicle instanceof Drill)
         return [
             ["Sowing width", `${vehicle.sowingWidth} m`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof Header)
+        return [
+            ["Cutting width", `${vehicle.cuttingWidth} m`],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof Support)

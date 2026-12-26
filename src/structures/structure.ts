@@ -11,6 +11,7 @@ export type StructureKind =
     | "vehicle-barn"
     | "parking-small"
     | "parking-large"
+    | "parking-header"
     | "carport-small"
     | "carport-large"
     | "farmhouse"

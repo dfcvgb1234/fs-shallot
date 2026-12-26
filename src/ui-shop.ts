@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { durationText } from "./economy/clock";
 import { formatMoney, Money } from "./economy/money";
-import { VEHICLE_PRICES } from "./economy/prices";
+import { vehiclePrice } from "./economy/prices";
 import { Intake } from "./planning/intake";
 import { closeShop, Shop } from "./shop";
 import { Preview } from "./shop-preview";
@@ -26,7 +26,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
 
     const entries = SHOP.map((Model) => {
         const vehicle = new Model();
-        const price = VEHICLE_PRICES[vehicle.category].cost;
+        const price = vehiclePrice(vehicle).cost;
         const button = element(
             "button",
             { className: "button shop-item" },
@@ -58,12 +58,12 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     /** what was last bought, and where it goes */
     let bought = "";
     buy.addEventListener("click", () => {
-        const { model, category } = new shop.Model();
+        const vehicle = new shop.Model();
         const ref = orderVehicle(world, shop.Model, shop.bay);
         if (!ref) return;
-        const { months } = VEHICLE_PRICES[category];
+        const { months } = vehiclePrice(vehicle);
         const name = ref.parking.bayCount > 1 ? `bay ${ref.bay + 1} of ${ref.parking.name}` : ref.parking.name;
-        bought = `${model} ${sandbox || months === 0 ? "delivered to" : "ordered for"} ${name}.`;
+        bought = `${vehicle.model} ${sandbox || months === 0 ? "delivered to" : "ordered for"} ${name}.`;
         // That bay is taken now: the next one goes wherever it suits.
         shop.bay = null;
         shop.version++;
@@ -132,7 +132,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             problemLine.hidden = !problem;
             thanks.textContent = bought;
             thanks.hidden = !bought;
-            const { cost, months } = VEHICLE_PRICES[vehicle.category];
+            const { cost, months } = vehiclePrice(vehicle);
             buy.textContent = sandbox ? "Get it" : `Buy · ${formatMoney(cost)} · ${months > 0 ? `arrives in ${durationText(months)}` : "arrives at once"}`;
             buy.disabled = problem !== null;
             buy.title = problem ?? "";

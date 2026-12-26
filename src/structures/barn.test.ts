@@ -29,8 +29,10 @@ test("a barn's bays sit side by side inside it, with aprons out in front", () =>
     expect(barn.contains(barn.position[0], barn.position[1])).toBe(true);
 });
 
-test("the shop sells one model per category", () => {
-    expect(new Set(SHOP.map((M) => new M().category))).toEqual(new Set(["harvester", "tractor", "truck", "trailer", "drill", "support"]));
+test("the shop sells every category, with three sizes of tractor and combine", () => {
+    expect(new Set(SHOP.map((M) => new M().category))).toEqual(new Set(["harvester", "tractor", "truck", "trailer", "drill", "header", "support"]));
+    const count = (category: string) => SHOP.filter((M) => new M().category === category).length;
+    expect([count("tractor"), count("harvester"), count("header")]).toEqual([3, 3, 2]);
 });
 
 test("vehicles leave a bay forwards and reverse back into it, ending parked facing out", () => {

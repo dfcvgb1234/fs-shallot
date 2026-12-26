@@ -9,6 +9,7 @@ import {
     FuelBowser,
     GrainTruck,
     Harvester,
+    Header,
     Support,
     Tractor,
     Trailer,
@@ -21,7 +22,7 @@ import {
 } from ".";
 
 test("every model is a Vehicle of its category, with the category's standard values", () => {
-    const categories = { harvester: Harvester, tractor: Tractor, truck: Truck, support: Support, trailer: Trailer, drill: Drill };
+    const categories = { harvester: Harvester, tractor: Tractor, truck: Truck, support: Support, trailer: Trailer, drill: Drill, header: Header };
     const names = new Set<string>();
     for (const Model of VEHICLE_MODELS) {
         const vehicle = new Model();
@@ -33,7 +34,7 @@ test("every model is a Vehicle of its category, with the category's standard val
     }
     expect(names.size).toBe(VEHICLE_MODELS.length);
     expect(new Set(VEHICLE_MODELS.map((M) => new M().category))).toEqual(
-        new Set(["harvester", "tractor", "truck", "support", "trailer", "drill"]),
+        new Set(["harvester", "tractor", "truck", "support", "trailer", "drill", "header"]),
     );
 
     // Category values reach the models, and a model overrides only what it sets.

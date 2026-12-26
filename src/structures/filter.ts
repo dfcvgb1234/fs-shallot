@@ -22,6 +22,7 @@ const PLURALS: Record<VehicleCategory, string> = {
     support: "Support vehicles",
     trailer: "Trailers",
     drill: "Seeders",
+    header: "Headers",
 };
 
 const FOR_SALE = SHOP.map((Type) => new Type());
@@ -38,16 +39,16 @@ function group(label: string, categories: readonly VehicleCategory[]): FilterNod
 /** Everything a bay can be set to, from broad to narrow. */
 export const FILTER_TREE: readonly FilterNode[] = [
     group("Vehicles", ["harvester", "tractor", "truck", "support"]),
-    group("Implements", ["trailer", "drill"]),
+    group("Implements", ["trailer", "drill", "header"]),
 ];
 
 /** Whether a filter lets a model in. */
 export const accepts = (filter: BayFilter, model: string): boolean => filter === null || filter.has(model);
 
-/** Whether a machine is small enough for a bay, header and drawbar included. */
+/** Whether a machine is small enough for a bay, drawbar and a header that stays on included. */
 export function fitsIn(parking: Parking, vehicle: Vehicle): boolean {
-    const width = vehicle instanceof Harvester ? Math.max(vehicle.width, vehicle.harvestWidth) : vehicle.width;
-    const back = (vehicle instanceof Harvester ? vehicle.reach : vehicle.length) / 2;
+    const width = vehicle instanceof Harvester && !vehicle.detachable ? Math.max(vehicle.width, vehicle.harvestWidth) : vehicle.width;
+    const back = (vehicle instanceof Harvester && !vehicle.detachable ? vehicle.reach : vehicle.length) / 2;
     const front = vehicle instanceof Implement ? Math.max(back, vehicle.drawbar[2]) : back;
     return width + 0.5 <= parking.bayWidth && Math.max(back, front) + 0.1 <= parking.depth / 2 && vehicle.height + 0.2 <= parking.clearHeight;
 }

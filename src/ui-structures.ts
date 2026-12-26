@@ -195,7 +195,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
                     line,
                     element("div", { className: "bay-tools" }, ...tools),
                     ...(misplaced({ parking, bay })
-                        ? [element("div", { className: "field-hint harvest-hint" }, vehicle instanceof Implement ? "It moves once another space for it and a tractor are free." : "It moves once another space for it is free.")]
+                        ? [element("div", { className: "field-hint harvest-hint" }, vehicle instanceof Implement ? `It moves once another space for it and a ${vehicle.noseIn ? "combine" : "tractor"} are free.` : "It moves once another space for it is free.")]
                         : []),
                     ...(choosing === id ? [filterChoice(world, parking, bay)] : []),
                 ];

@@ -196,10 +196,19 @@ export interface Berth {
     parking: Parking;
     bay: number;
     forward?: number;
+    /** set where it drives in front first: how far ahead of its middle it reaches with what it fetches or brings */
+    front?: number;
 }
 
 /** The way from a point back into a bay. */
-export function wayHome(world: World, vehicle: Vehicle, from: Point2, { parking, bay, forward }: Berth): Waypoint[] {
+export function wayHome(world: World, vehicle: Vehicle, from: Point2, { parking, bay, forward, front }: Berth): Waypoint[] {
+    if (front !== undefined) {
+        const [first, ...last] = parking.driveInto(bay, forward ?? 0, front);
+        return avoidBuildings(world.resource(Structures).list, from, [
+            ...route(world.resource(Roads).graph, from, [first!.x, first!.z], vehicle.topSpeed, { preferRoads: true, arrive: first!.why }),
+            ...last,
+        ]);
+    }
     const { length, towed, topSpeed } = vehicle;
     return avoidBuildings(world.resource(Structures).list, from, [
         ...route(world.resource(Roads).graph, from, parking.apron(bay, length, towed), topSpeed, { preferRoads: true, arrive: `Reach the front of the ${parking.bayCount > 1 ? "barn" : "parking space"}` }),
@@ -223,7 +232,12 @@ export interface Departure {
 }
 
 /** Setting off from a bay. */
-export function leaving(vehicle: Vehicle, { parking, bay }: Berth, towed = vehicle.towed): Departure {
+export function leaving(vehicle: Vehicle, { parking, bay, front }: Berth, towed = vehicle.towed): Departure {
+    if (front !== undefined) {
+        const exit = parking.backOut(bay, front);
+        const { x, z } = exit[exit.length - 1]!;
+        return { from: [x, z], exit };
+    }
     return { from: parking.apron(bay, vehicle.length, towed), exit: parking.leaveBay(bay, vehicle.length, towed) };
 }
 
