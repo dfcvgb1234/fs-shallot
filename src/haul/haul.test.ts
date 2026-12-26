@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { loadGltf } from "@dylanebert/shallot/gltf";
-import { Silo, VehicleBarn } from "../structures";
+import { fitsIn, LargeCarport, LargeSpace, Silo, SmallCarport, SmallSpace, VehicleBarn } from "../structures";
 import { GrainTrailer, GrainTruck, UtilityTractor, type Vehicle } from "../vehicles";
 import { angleDelta } from "../vehicles/rig";
 
@@ -73,39 +73,34 @@ test("a towed trailer stays on the hitch, cuts corners, never folds up, and stra
     expect(trailer.odometer).toBeGreaterThan(100);
 });
 
-test("a tractor and trailer fit in a bay, and reverse into it in line", () => {
-    const barn = new VehicleBarn();
-    barn.position = [40, -20];
-    barn.heading = 0.7;
-    const { tractor, trailer } = pair();
-    const { at, heading } = barn.bayPose(1, tractor.towed);
-    tractor.place(at, heading);
-    const inside = () => {
-        const [, front] = barn.toLocal(...tractor.toWorld(0, tractor.length / 2));
-        const [x, back] = barn.toLocal(...trailer.toWorld(0, -trailer.length / 2));
-        expect(front).toBeLessThan(barn.depth / 2);
-        expect(back).toBeGreaterThan(-barn.depth / 2 + 0.3);
-        return x;
-    };
-    const parked = inside();
-    const apron = barn.apron(1, tractor.length, tractor.towed);
-    // Clear of the building at the apron.
-    tractor.drive(barn.leaveBay(1, tractor.length, tractor.towed));
-    run(tractor);
-    expect(barn.contains(...trailer.toWorld(0, -trailer.length / 2))).toBe(false);
-    tractor.drive([{ x: apron[0] + 50, z: apron[1] + 10 }, { x: apron[0] + 20, z: apron[1] + 40 }, ...barn.enterBay(1, tractor.length, tractor.towed)]);
-    let side = 0;
-    run(tractor, () => {
-        // While any of the trailer is in the barn it is within the bay's posts.
-        for (const [x, z] of [[1.32, -2.6], [-1.32, -2.6], [1.32, 2.4], [-1.32, 2.4]] as const) {
-            const [bx, bz] = barn.toLocal(...trailer.toWorld(x, z));
-            if (Math.abs(bz) < barn.depth / 2) side = Math.max(side, Math.abs(bx - parked));
-        }
-    });
-    expect(side).toBeGreaterThan(1.3);
-    expect(side).toBeLessThan(barn.bayWidth / 2 - 0.3);
-    expect(inside()).toBeCloseTo(parked, 1);
-    expect(Math.abs(angleDelta(tractor.shownHeading, trailer.heading))).toBeLessThan(0.02);
+test("a tractor reverses a trailer into every space it fits, in line and clear of the sides", () => {
+    for (const Type of [VehicleBarn, SmallSpace, SmallCarport, LargeSpace, LargeCarport]) {
+        const parking = new Type();
+        parking.position = [40, -20];
+        parking.heading = 0.7;
+        const { tractor, trailer } = pair();
+        expect(fitsIn(parking, trailer)).toBe(true);
+        const bay = parking.bayCount > 1 ? 1 : 0;
+        const { at } = parking.bayPose(bay);
+        const apron = parking.apron(bay, tractor.length, tractor.towed);
+        tractor.place([apron[0] + 55, apron[1] + 5], 0.7);
+        tractor.drive([{ x: apron[0] + 50, z: apron[1] + 10 }, { x: apron[0] + 20, z: apron[1] + 40 }, ...parking.enterBay(bay, tractor.length, tractor.towed, tractor.reachTo(trailer))]);
+        const [middle] = parking.toLocal(...at);
+        let side = 0;
+        run(tractor, () => {
+            // While any of the trailer is in the space it is within its sides.
+            for (const [x, z] of [[1.32, -2.6], [-1.32, -2.6], [1.32, 2.4], [-1.32, 2.4]] as const) {
+                const [bx, bz] = parking.toLocal(...trailer.toWorld(x, z));
+                if (Math.abs(bz) < parking.depth / 2) side = Math.max(side, Math.abs(bx - middle));
+            }
+        });
+        expect(side).toBeGreaterThan(1.3);
+        expect(side).toBeLessThan(parking.bayWidth / 2 - 0.3);
+        expect(Math.hypot(trailer.position[0] - at[0], trailer.position[1] - at[1])).toBeLessThan(0.1);
+        expect(Math.abs(angleDelta(parking.heading, trailer.heading))).toBeLessThan(0.02);
+        const [, back] = parking.toLocal(...trailer.toWorld(0, -trailer.length / 2));
+        expect(back).toBeGreaterThan(-parking.depth / 2);
+    }
 });
 
 test("a truck and a trailer reverse up to a silo's grate from any side without driving into it", () => {
@@ -115,7 +110,7 @@ test("a truck and a trailer reverse up to a silo's grate from any side without d
             silo.position = [10, 5];
             silo.heading = 1.1;
             const vehicle = make();
-            const tail = vehicle instanceof UtilityTractor ? vehicle.trailer! : vehicle;
+            const tail: Vehicle = vehicle instanceof UtilityTractor ? vehicle.implement! : vehicle;
             const a = (i / 12) * Math.PI * 2;
             const from = [10 + Math.sin(a) * 60, 5 + Math.cos(a) * 60] as [number, number];
             vehicle.place(from, a + Math.PI);

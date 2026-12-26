@@ -237,7 +237,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     const harvest = world.resource(Harvest);
 
     // Harvesting needs a combine parked in a barn.
-    expect(harvestProblem(world, id)).toBe("Buy a combine in a vehicle barn");
+    expect(harvestProblem(world, id)).toBe("Buy a combine in the shop");
     expect(startHarvest(world, id)).toBe(false);
     const barn = placeBarnNear(world, [0, 0]);
     const bought = buyVehicle(world, barn, CombineHarvester)!;

@@ -2,7 +2,6 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { ClockPlugin, gameDelta } from "../economy/clock";
 import { TerrainPlugin } from "../terrain";
 import { loadGltfScene } from "@dylanebert/shallot/gltf";
-import { Tractor } from "./categories";
 import { rayBox } from "../picking";
 import { VEHICLE_MODELS } from "./models";
 import { compose, IDENTITY, type Vec3 } from "./rig";
@@ -35,9 +34,8 @@ export function addVehicle<V extends Vehicle>(world: World, vehicle: V): V {
     return vehicle;
 }
 
-/** Remove a vehicle and its entities, and the trailer it tows. */
+/** Remove a vehicle and its entities. */
 export function removeVehicle(world: World, vehicle: Vehicle): void {
-    if (vehicle instanceof Tractor && vehicle.trailer) removeVehicle(world, vehicle.trailer);
     const vehicles = world.resource(Vehicles);
     vehicles.list = vehicles.list.filter((v) => v !== vehicle);
     if (vehicles.selected === vehicle.id) vehicles.selected = 0;

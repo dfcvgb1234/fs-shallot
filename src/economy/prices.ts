@@ -16,6 +16,10 @@ export interface Price {
 
 export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     "vehicle-barn": { cost: 40_000, months: 2 },
+    "parking-small": { cost: 1_500, months: 0.5 },
+    "parking-large": { cost: 2_500, months: 0.5 },
+    "carport-small": { cost: 6_000, months: 1 },
+    "carport-large": { cost: 11_000, months: 1 },
     farmhouse: { cost: 80_000, months: 5 },
     "livestock-barn": { cost: 60_000, months: 4 },
     shed: { cost: 12_000, months: 1 },

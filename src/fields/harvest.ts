@@ -1,6 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { monthText, today } from "../economy/clock";
-import { homeBarn, idleVehicle, parkVehicle, StructuresPlugin } from "../structures";
+import { homeParking, idleVehicle, parkVehicle, StructuresPlugin } from "../structures";
 import { CROP, CUT, Ground, PAGE, Terrain } from "../terrain";
 import { advanceVehicles, type Harvester, VehiclesPlugin } from "../vehicles";
 import { type Crop, Fields, FieldsPlugin, shareLeft } from ".";
@@ -8,7 +8,7 @@ import { type Cutter, markSwath, planFieldTrip, wayHome } from "./field-work";
 import { center } from "./geometry";
 import { beingSown } from "./sowing";
 
-/** A combine harvesting one field: out of its barn, over the field, and back. */
+/** A combine harvesting one field: out of its bay, over the field, and back. */
 interface HarvestJob {
     vehicle: Harvester;
     /** path index of the first waypoint on the field, and the one after the last lane */
@@ -62,13 +62,13 @@ export function harvestProblem(world: World, id: number): string | null {
     if (beingSown(world, id)) return "Still being sown";
     const now = today(world);
     if (field.growth!.ripe > now) return `Ripe in ${monthText(field.growth!.ripe, now)}`;
-    if (!idleVehicle(world, "harvester", center(field.points))) return "Buy a combine in a vehicle barn";
+    if (!idleVehicle(world, "harvester", center(field.points))) return "Buy a combine in the shop";
     return null;
 }
 
 /**
  * Send the nearest parked combine to harvest a planted field. It drives out of its bay, along the roads (when
- * they are quicker) to the point of the field nearest its barn, works lanes over the whole field cutting what
+ * they are quicker) to the point of the field nearest its bay, works lanes over the whole field cutting what
  * it drives over, and drives back and reverses into its bay. Returns false when no combine is free.
  */
 export function startHarvest(world: World, id: number): boolean {
@@ -136,7 +136,7 @@ export function advanceHarvest(world: World, seconds: number, step = 0.05): void
 }
 
 /**
- * Forget a harvest. A combine still out drives back to its barn (or, with `home`, is put straight back in its
+ * Forget a harvest. A combine still out drives back to its bay (or, with `home`, is put straight back in its
  * bay). Sowing the field again, or deleting it, clears its cut cells.
  */
 function remove(world: World, id: number, home = false): void {
@@ -147,13 +147,13 @@ function remove(world: World, id: number, home = false): void {
     const vehicle = job.vehicle;
     vehicle.onMove = null;
     if (job.done) return;
-    const barn = homeBarn(world, vehicle);
-    if (home || !barn || !vehicle.home) {
+    const parking = homeParking(world, vehicle);
+    if (home || !parking || !vehicle.home) {
         parkVehicle(world, vehicle);
         return;
     }
-    vehicle.drive(wayHome(world, vehicle, vehicle.position, { barn, bay: vehicle.home.bay }));
-    vehicle.task = "Returning to barn";
+    vehicle.drive(wayHome(world, vehicle, vehicle.position, { parking, bay: vehicle.home.bay }));
+    vehicle.task = "Returning to its space";
 }
 
 /** Drop harvests whose field was deleted or sown again. */

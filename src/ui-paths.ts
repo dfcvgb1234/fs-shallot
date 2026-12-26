@@ -67,7 +67,7 @@ export function pathOverlay(world: World): { labels: HTMLElement; panel: HTMLEle
                 );
             }),
         );
-        if (!all.length) list.replaceChildren(element("div", { className: "muted" }, "No vehicles yet. Buy one in a vehicle barn."));
+        if (!all.length) list.replaceChildren(element("div", { className: "muted" }, "No vehicles yet. Buy one in the shop (V)."));
     };
 
     const placeLabels = (all: { vehicle: Vehicle; steps: PathStep[] }[]) => {

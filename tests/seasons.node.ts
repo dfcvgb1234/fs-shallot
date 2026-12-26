@@ -11,9 +11,9 @@ import { beingSown, expectedYield, seedCost, sowProblem, sowStatus, startSowing 
 import { haulProblem, saleProblem } from "../src/haul";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
-import { buyTrailer, buyVehicle, type Market, type Silo, type VehicleBarn } from "../src/structures";
+import { buyVehicle, type Market, type Silo, type VehicleBarn } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, SeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
+import { CombineHarvester, GrainTrailer, SeedDrill, removeVehicle, UtilityTractor, Vehicles } from "../src/vehicles";
 import { placeBarnNear, placeNear } from "./structures-helpers";
 
 // A year on the farm, in the full game: sowing with a drill, growing, harvesting in time, and storing by grain.
@@ -57,7 +57,7 @@ const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
 
 const cells = (bit: number) => countCells(app.world.resource(Ground).cover, field, bit);
 
-test("a tractor leaves its trailer, fetches the drill, and sows the ground it drives over", () => {
+test("a tractor fetches the drill, leaves the trailer where it is, and sows the ground it drives over", () => {
     const { world } = app;
     field = createField(world, [[-50, -50], [50, -50], [50, 50], [-50, 50]]);
     world.step(1 / 60);
@@ -70,7 +70,7 @@ test("a tractor leaves its trailer, fetches the drill, and sows the ground it dr
     drill = buyVehicle(world, barn, SeedDrill) as SeedDrill;
     expect(sowProblem(world, field.id, "barley")).toContain("tractor");
     tractor = buyVehicle(world, barn, UtilityTractor) as UtilityTractor;
-    const trailer = buyTrailer(world, barn)!;
+    const trailer = buyVehicle(world, barn, GrainTrailer)!;
     const [trailerAt, drillAt] = [[...trailer.position], [...drill.position]];
     expect(sowProblem(world, field.id, "barley")).toBeNull();
 
@@ -79,7 +79,6 @@ test("a tractor leaves its trailer, fetches the drill, and sows the ground it dr
     const had = world.resource(Money).balance;
     expect(startSowing(world, field.id, "barley")).toBe(true);
     expect(world.resource(Money).balance).toBe(had - cost);
-    expect(tractor.trailer).toBe(trailer);
     expect(tractor.implement).toBeNull();
     pass(200, () => tractor.implement === drill);
     expect(tractor.implement).toBe(drill);
@@ -103,7 +102,9 @@ test("a tractor leaves its trailer, fetches the drill, and sows the ground it dr
     expect(cells(CROP).set).toBeGreaterThan(total * 0.995);
     pass(400, () => !tractor.task);
     expect(tractor.task).toBeNull();
-    expect(tractor.implement).toBe(trailer);
+    expect(tractor.implement).toBeNull();
+    expect(barn.bays.indexOf(tractor)).toBe(1);
+    expect(barn.contains(...tractor.position)).toBe(true);
     expect(trailer.position[0]).toBeCloseTo(trailerAt[0]!, 1);
     expect(trailer.position[1]).toBeCloseTo(trailerAt[1]!, 1);
     expect(drill.position[0]).toBeCloseTo(drillAt[0]!, 1);
@@ -198,7 +199,10 @@ test("the sandbox sows without machines, money or season, and gives what the soi
     const other = createField(world, [[-50, 60], [-20, 60], [-20, 90], [-50, 90]]);
     world.step(1 / 60);
     const had = world.resource(Money).balance;
-    world.resource(Vehicles).list.find((v) => v instanceof SeedDrill)!.task = "Busy";
+    // Without a drill of its own there is nothing to wait for.
+    const bay = drill.home!.bay;
+    barn.bays[bay] = null;
+    removeVehicle(world, drill);
     expect(startSowing(world, other.id, "maize")).toBe(true);
     world.step(1 / 60);
     expect(world.resource(Money).balance).toBe(had);

@@ -20,6 +20,7 @@ import { economyBar } from "./ui-economy";
 import { fieldCard, fieldsSection, refreshDeleteButtons } from "./ui-fields";
 import { planPanel } from "./ui-plan";
 import { pathOverlay } from "./ui-paths";
+import { shopWindow } from "./ui-shop";
 import { vegetationSection } from "./ui-vegetation";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
@@ -223,7 +224,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Plan: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
         element("br"),
-        "Again for the next of a kind · C road shape · Esc stop · Key left of 1, or F2: console",
+        "Again for the next of a kind · C road shape · V shop · Esc stop · Key left of 1, or F2: console",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 
@@ -319,6 +320,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const economy = economyBar(world);
     const plan = planPanel(world);
     const paths = pathOverlay(world);
+    const shop = shopWindow(world);
     const commands = consolePanel(world);
     const graphics = graphicsSection(world);
     const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetationSection(world), ...groups, graphics.node, stats);
@@ -333,7 +335,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    const nodes = [paths.labels, corner, panel, paths.panel, card.node, barnCard.node, vehicle.node, road.node, decor.node, bar.node, economy.node, plan.node, commands.node];
+    const nodes = [paths.labels, corner, panel, paths.panel, card.node, barnCard.node, vehicle.node, road.node, decor.node, bar.node, economy.node, plan.node, shop.node, commands.node];
     const cards = [card.node, barnCard.node, road.node, decor.node];
     // A clicked button would take the next Space for itself, which pauses the game.
     for (const node of nodes)
@@ -361,6 +363,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         bar.update();
         economy.update();
         plan.update();
+        shop.update();
         refreshDeleteButtons(world, cards);
         paths.update();
         commands.update();
@@ -385,6 +388,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     bar.update();
     economy.update();
     plan.update();
+    shop.update();
 
     return () => {
         cancelAnimationFrame(frame);
@@ -398,6 +402,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         bar.node.remove();
         economy.node.remove();
         plan.node.remove();
+        shop.node.remove();
         paths.labels.remove();
         paths.panel.remove();
         commands.dispose();

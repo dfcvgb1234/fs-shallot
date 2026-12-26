@@ -56,6 +56,7 @@ import {
 import { RtsCamera } from "./rts-camera";
 import {
     cancelPlacing,
+    PARKING_KINDS,
     placeStructure,
     selectStructure,
     startPlacing,
@@ -326,7 +327,10 @@ export function buildClick(world: World, x: number, y: number): void {
     }
     if (isStructureTool(tool)) {
         placeStructure(world);
-        if (!world.resource(Structures).ghost) setTool(world, null);
+        if (world.resource(Structures).ghost) return;
+        // Parking spaces are built in rows: the next one is in hand at once.
+        if (tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)) startPlacing(world, tool);
+        else setTool(world, null);
         return;
     }
     const hit = pickAt(world, x, y);
@@ -373,8 +377,8 @@ export const BuildPlugin: Plugin = {
                 if (isAreaTool(build.tool) && !world.resource(Areas).drawing) setTool(world, null);
 
                 if (keys.pressed.has("KeyF")) setTool(world, "field");
-                if (keys.pressed.has("KeyB")) setTool(world, "vehicle-barn");
                 // These step through a kind of tool, then put it away.
+                if (keys.pressed.has("KeyB")) setTool(world, cycle(PARKING_KINDS, build.tool));
                 if (keys.pressed.has("KeyG")) setTool(world, cycle(ROAD_TYPE_LIST, build.tool));
                 if (keys.pressed.has("KeyT")) setTool(world, cycle(TERRAIN_TOOLS, build.tool));
                 if (keys.pressed.has("KeyP")) setTool(world, cycle(SURFACES, build.tool));

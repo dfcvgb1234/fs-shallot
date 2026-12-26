@@ -1,46 +1,32 @@
 import type { Color } from "../boxes";
-import type { Point2 } from "../fields/geometry";
 import { axisAngle } from "../vehicles/rig";
-import type { Vehicle, Waypoint } from "../vehicles/vehicle";
-import { Structure, type StructurePart } from "./structure";
+import { Parking } from "./parking";
+import type { StructurePart } from "./structure";
 
 const WALL: Color = [0.55, 0.12, 0.08];
 const TRIM: Color = [0.92, 0.9, 0.84];
 const ROOF: Color = [0.2, 0.21, 0.23];
 const FLOOR: Color = [0.62, 0.6, 0.56];
 
-/** A vehicle bought and paid for, on its way. */
-export interface VehicleOrder {
-    Model: new () => Vehicle;
-    cost: number;
-    /** game time it is delivered at, seconds */
-    arrives: number;
-}
-
-/**
- * An open-front machine shed with a row of bays. Bought vehicles park in a bay facing out, and leave and
- * come back through the apron in front of it.
- */
-export class VehicleBarn extends Structure {
+/** An open-front machine shed with a row of four bays. */
+export class VehicleBarn extends Parking {
     readonly kind = "vehicle-barn" as const;
     readonly label = "Vehicle barn";
     readonly bayCount = 4;
-    /** meters across one bay */
     readonly bayWidth = 7.5;
     readonly width = this.bayCount * this.bayWidth;
     readonly depth = 16;
     /** wall height at the eaves */
     readonly wallHeight = 5.5;
+    readonly clearHeight = this.wallHeight - 0.7;
     readonly roofRise = 3;
     /** room for a combine to pull out and reverse back in */
     override readonly yard = 24;
 
-    /** the vehicle parked in (or belonging to) each bay */
-    bays: (Vehicle | null)[] = Array.from({ length: this.bayCount }, () => null);
-    /** the vehicle on order for each bay */
-    orders: (VehicleOrder | null)[] = Array.from({ length: this.bayCount }, () => null);
-    /** trailers on order; each goes to a tractor here that has none */
-    trailerOrders: VehicleOrder[] = [];
+    constructor() {
+        super();
+        this.empty();
+    }
 
     parts(): StructurePart[] {
         const w = this.width;
@@ -77,46 +63,5 @@ export class VehicleBarn extends Structure {
                 rotation: axisAngle([1, 0, 0], side * pitch),
             });
         return parts;
-    }
-
-    /** Index of the first bay that is empty and not kept for a vehicle on order, or −1. */
-    freeBay(): number {
-        return this.bays.findIndex((v, i) => v === null && this.orders[i] === null);
-    }
-
-    /**
-     * Where a vehicle parks in bay i: its center, and the heading facing out. One towing a trailer `towed`
-     * meters long stands further forward, so both are inside.
-     */
-    bayPose(i: number, towed = 0): { at: Point2; heading: number } {
-        return { at: this.toWorld(this.bayX(i), towed / 2), heading: this.heading };
-    }
-
-    /** The point in front of bay i, lined up with it, where trips start and end. */
-    apron(i: number, length = 12, towed = 0): Point2 {
-        return this.toWorld(this.bayX(i), this.outside(length, towed));
-    }
-
-    /** Waypoints out of bay i to its apron, for a vehicle of `length`. */
-    leaveBay(i: number, length: number, towed = 0): Waypoint[] {
-        const [x, z] = this.apron(i, length, towed);
-        return [{ x, z, maxSpeed: 3, why: `Drive out of bay ${i + 1}` }];
-    }
-
-    /**
-     * Waypoints from anywhere near the apron back into bay i, facing out: swing out past the apron, then
-     * reverse straight in, until the vehicle's middle is `forward` meters ahead of the bay's.
-     */
-    enterBay(i: number, length: number, towed = 0, forward = towed / 2): Waypoint[] {
-        return this.reverseTo(this.bayX(i), forward, this.outside(length, towed), this.bayWidth * 0.6, length, towed, `bay ${i + 1}`);
-    }
-
-    /** How far out a vehicle is clear of the barn. */
-    private outside(length: number, towed: number): number {
-        return this.depth / 2 + length * 0.6 + 2 + towed;
-    }
-
-    private bayX(i: number): number {
-        return -this.width / 2 + (i + 0.5) * this.bayWidth;
     }
 }

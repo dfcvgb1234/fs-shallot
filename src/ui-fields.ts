@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { monthNames, monthText, today } from "./economy/clock";
 import { formatMoney } from "./economy/money";
-import { beingSown, expectedYield, fieldBusy, seedCost, sowProblem, type SowStatus, sowStatus, startSowing } from "./fields/sowing";
+import { beingSown, cancelSowing, expectedYield, fieldBusy, seedCost, sowProblem, type SowStatus, sowStatus, startSowing } from "./fields/sowing";
 import {
     type Crop,
     CROP_TYPES,
@@ -161,6 +161,7 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
 /** What the list says about a field: its crop, and whether there is something to do. */
 function fieldTags(world: World, field: Field): string[] {
     const now = today(world);
+    if (sowStatus(world, field.id).state === "waiting") return ["waiting to be sown"];
     if (fieldBusy(world, field.id) === null) return CROPS.some((crop) => sowable(crop, now)) ? ["sow now"] : [];
     if (!field.crop || !field.growth) return [];
     const { grain } = CROP_TYPES[field.crop];
@@ -169,10 +170,11 @@ function fieldTags(world: World, field: Field): string[] {
 }
 
 const SOWING: Record<Exclude<SowStatus["state"], "none">, string> = {
+    waiting: "Waiting for a free tractor and seed drill…",
     fetching: "Tractor fetching the seed drill…",
     travelling: "Tractor driving to the field…",
     sowing: "Sowing…",
-    returning: "Sown · tractor returning to its barn",
+    returning: "Sown · tractor returning to its space",
 };
 
 /** What was last picked to sow, by field. */
@@ -331,7 +333,7 @@ function harvestText(world: World, id: number, status: Exclude<HarvestStatus, { 
         case "harvesting":
             return `Harvesting… ${Math.floor(status.progress * 100)}%`;
         case "returning":
-            return "Harvested · combine returning to its barn";
+            return "Harvested · combine returning to its space";
         case "done":
             return "Harvested";
     }
@@ -392,6 +394,11 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                     rows.push(line);
                     const hold = crop && harvest !== "none" && harvest !== "done" ? haulProblem(world, crop) : null;
                     if (hold) rows.push(element("div", { className: "field-hint muted" }, `${hold}.`));
+                }
+                if (sowing === "waiting") {
+                    const cancel = element("button", { className: "button cancel-sowing", title: "Take the field out of the queue and get the seed's price back" }, "Cancel sowing");
+                    cancel.addEventListener("click", () => cancelSowing(world, id));
+                    return [...rows, cancel];
                 }
                 if (bare) return [...rows, ...sowRows(world, field, stats, () => state.version++)];
                 if (harvest === "none" && !beingSown(world, id) && growth && growth.ripe <= today(world)) {

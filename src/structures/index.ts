@@ -11,28 +11,35 @@ import { confirmRemoval } from "../removal";
 import { planGraph, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
-import { addVehicle, GrainTrailer, removeVehicle, Tractor, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
+import { addVehicle, removeVehicle, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/vehicle";
-import { VehicleBarn, type VehicleOrder } from "./barn";
+import { VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
+import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
 import { Market } from "./market";
+import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
 import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
 
 export * from "./avoid";
 export * from "./barn";
 export * from "./dock";
 export * from "./farm";
+export * from "./filter";
 export * from "./market";
+export * from "./parking";
 export * from "./structure";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...FARM_BUILDINGS, Market];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
     const { kind, label } = new Type();
     return { kind, label };
 });
+
+/** The kinds that machines are kept in, in the order B steps through them. */
+export const PARKING_KINDS: readonly StructureKind[] = [VehicleBarn, ...PARKING_SPACES].map((Type) => new Type().kind);
 
 /** Radians a press of R turns the structure being placed. */
 export const ROTATE_STEP = Math.PI / 12;
@@ -112,6 +119,8 @@ export function placementProblem(world: World, structure: Structure): string | n
     const roads = planGraph(world);
     const plan = world.resource(Intake);
     const others = [...world.resource(Structures).list, ...plan.structures].filter((s) => s !== structure);
+    // Parking spaces stand side by side; everything else keeps a meter apart.
+    const gap = (other: Structure) => (structure instanceof ParkingSpace && other instanceof ParkingSpace ? -0.1 : 1);
     // Sample the footprint every couple of meters.
     const steps = (length: number) => Math.max(2, Math.ceil(length / 2));
     const nu = steps(structure.width);
@@ -121,18 +130,39 @@ export function placementProblem(world: World, structure: Structure): string | n
             const [x, z] = structure.toWorld((i / nu - 0.5) * structure.width, (j / nv - 0.5) * structure.depth);
             if (fieldAt(world, x, z) || plan.fields.some((f) => pointInPolygon(x, z, f.points))) return "Overlaps a field";
             if (roads.surfaceDistance(x, z) < 0) return "Overlaps a road";
-            if (others.some((s) => s.contains(x, z, 1))) return "Overlaps another building";
+            if (others.some((s) => s.contains(x, z, gap(s)))) return "Overlaps another building";
         }
     return null;
 }
 
-/** Move the ghost to a ground point and check it. */
+/** Meters from its place in a row at which a parking space being placed jumps into it. */
+const SNAP = 3.5;
+
+/** Where a parking space near `at` would stand in line with one that is there already, or null. */
+function besideSpace(world: World, space: ParkingSpace, at: Point2): { position: Point2; heading: number } | null {
+    const spaces = [...world.resource(Structures).list, ...world.resource(Intake).structures].filter((s) => s instanceof ParkingSpace);
+    let best: { position: Point2; heading: number } | null = null;
+    let nearest = SNAP;
+    for (const other of spaces)
+        for (const side of [-1, 1]) {
+            // Fronts in line, whatever their depths.
+            const position = other.toWorld((side * (other.width + space.width)) / 2, (other.depth - space.depth) / 2);
+            const distance = Math.hypot(position[0] - at[0], position[1] - at[1]);
+            if (distance >= nearest || spaces.some((s) => s.contains(...position))) continue;
+            nearest = distance;
+            best = { position, heading: other.heading };
+        }
+    return best;
+}
+
+/** Move the ghost to a ground point and check it. A parking space joins the row it is next to. */
 export function moveGhost(world: World, at: Point2 | null): void {
     const state = world.resource(Structures);
     const ghost = state.ghost;
     if (!ghost) return;
-    ghost.heading = state.heading;
-    ghost.position = at ?? [0, -1e4];
+    const row = at && ghost instanceof ParkingSpace ? besideSpace(world, ghost, at) : null;
+    ghost.heading = row?.heading ?? state.heading;
+    ghost.position = row?.position ?? at ?? [0, -1e4];
     const problem = at ? placementProblem(world, ghost) : "Point at the ground";
     ghost.setGhostValid(world, problem === null);
     ghost.sync(world);
@@ -232,8 +262,8 @@ export function renameStructure(world: World, id: number, name: string): void {
 /** Why a structure can't be removed now, or null. */
 export function deleteProblem(world: World, id: number): string | null {
     const structure = world.resource(Structures).list.find((s) => s.id === id);
-    if (structure instanceof VehicleBarn && structure.bays.some((v) => v?.task))
-        return "A vehicle from this barn is out working";
+    if (structure instanceof Parking && structure.bays.some((v) => v?.task))
+        return structure.bayCount > 1 ? "A machine kept here is out working" : "The machine kept here is out working";
     return null;
 }
 
@@ -242,10 +272,11 @@ export function deleteStructure(world: World, id: number): boolean {
     const state = world.resource(Structures);
     const structure = state.list.find((s) => s.id === id);
     if (!structure || deleteProblem(world, id)) return false;
-    if (structure instanceof VehicleBarn) for (const vehicle of structure.bays) if (vehicle) removeVehicle(world, vehicle);
-    // What was on its way is sent back.
-    if (structure instanceof VehicleBarn)
-        for (const order of [...structure.orders, ...structure.trailerOrders]) if (order) earn(world, order.cost);
+    if (structure instanceof Parking) {
+        for (const vehicle of structure.bays) if (vehicle) removeVehicle(world, vehicle);
+        // What was on its way is sent back.
+        for (const order of structure.orders) if (order) earn(world, order.cost);
+    }
     structure.despawn(world);
     state.list = state.list.filter((s) => s !== structure);
     if (state.selected === id) state.selected = 0;
@@ -253,12 +284,11 @@ export function deleteStructure(world: World, id: number): boolean {
     return true;
 }
 
-/** Put a vehicle back in its bay, parked facing out. */
+/** Put a vehicle or implement back in its bay, parked facing out. */
 export function parkVehicle(world: World, vehicle: Vehicle): void {
-    const home = vehicle.home;
-    const barn = home && world.resource(Structures).list.find((s) => s.id === home.barn);
-    if (!(barn instanceof VehicleBarn) || !home) return;
-    const { at, heading } = barn.bayPose(home.bay, vehicle.towed);
+    const parking = homeParking(world, vehicle);
+    if (!parking || !vehicle.home) return;
+    const { at, heading } = parking.bayPose(vehicle.home.bay);
     vehicle.place(at, heading);
     vehicle.drive([]);
     vehicle.task = null;
@@ -268,114 +298,151 @@ export function parkVehicle(world: World, vehicle: Vehicle): void {
     changed(world);
 }
 
-/**
- * Put a new vehicle in the first free bay of a barn, at once and for free (see `orderVehicle` for buying one).
- * Returns it, or null when the barn is full.
- */
-export function buyVehicle(world: World, barn: VehicleBarn, Model: new () => Vehicle): Vehicle | null {
-    const bay = barn.freeBay();
-    return bay < 0 ? null : fillBay(world, barn, bay, Model);
+/** One bay of a parking. */
+export interface BayRef {
+    parking: Parking;
+    bay: number;
 }
 
-function fillBay(world: World, barn: VehicleBarn, bay: number, Model: new () => Vehicle): Vehicle {
+/** Everything machines can be kept in, building sites included. */
+export const parkings = (world: World): Parking[] => world.resource(Structures).list.filter((s): s is Parking => s instanceof Parking);
+
+/** Whether nothing belongs in a bay, is on order for it, or still stands in it on its way out. */
+export function bayFree(world: World, { parking, bay }: BayRef): boolean {
+    if (parking.bays[bay] !== null || parking.orders[bay] !== null) return false;
+    return !world.resource(Vehicles).list.some((v) => parking.bayAt(...v.position) === bay);
+}
+
+/** Whether a bay can be given to a kind of machine: free, big enough, and meant for it. */
+const takes = (world: World, ref: BayRef, vehicle: Vehicle): boolean =>
+    accepts(ref.parking.filters[ref.bay]!, vehicle.model) && fitsIn(ref.parking, vehicle) && bayFree(world, ref);
+
+/** Every bay a kind of machine could be given now. */
+export function openBays(world: World, vehicle: Vehicle): BayRef[] {
+    return parkings(world).flatMap((parking) => parking.bays.map((_, bay) => ({ parking, bay })).filter((ref) => takes(world, ref, vehicle)));
+}
+
+/**
+ * A bay for a new machine: at random among those with the narrowest filter that lets it in, so that bays meant
+ * for tractors fill up before ones meant for anything. Bays that are finished go before ones being built.
+ */
+export function pickBay(world: World, vehicle: Vehicle, random = Math.random): BayRef | null {
+    const rank = ({ parking, bay }: BayRef) => (parking.construction === null ? 0 : 1000) + breadth(parking, bay);
+    const open = openBays(world, vehicle).map((ref) => ({ ref, rank: rank(ref) }));
+    const best = Math.min(...open.map((o) => o.rank));
+    const choice = open.filter((o) => o.rank === best);
+    return choice[Math.floor(random() * choice.length)]?.ref ?? null;
+}
+
+/** Say what may be kept in a bay. Something on order that no longer may goes to another bay if one is free. */
+export function setFilter(world: World, { parking, bay }: BayRef, filter: BayFilter): void {
+    parking.filters[bay] = filter;
+    const order = parking.orders[bay];
+    if (order) {
+        const vehicle = new order.Model();
+        const other = accepts(filter, vehicle.model) ? null : pickBay(world, vehicle);
+        if (other) {
+            parking.orders[bay] = null;
+            other.parking.orders[other.bay] = order;
+        }
+    }
+    changed(world);
+}
+
+/** Make a bay a machine's own, giving up the one it had. */
+export function assignBay(world: World, vehicle: Vehicle, { parking, bay }: BayRef): void {
+    const old = homeParking(world, vehicle);
+    if (old && old.bays[vehicle.home!.bay] === vehicle) old.bays[vehicle.home!.bay] = null;
+    vehicle.home = { parking: parking.id, bay };
+    parking.bays[bay] = vehicle;
+    changed(world);
+}
+
+/**
+ * Put a new machine in the first free bay of a parking that takes it, at once and for free (see `orderVehicle`
+ * for buying one). Returns it, or null when there is none.
+ */
+export function buyVehicle(world: World, parking: Parking, Model: Model): Vehicle | null {
     const vehicle = new Model();
-    vehicle.home = { barn: barn.id, bay };
-    barn.bays[bay] = vehicle;
-    const { at, heading } = barn.bayPose(bay);
+    const bay = parking.bays.findIndex((_, i) => takes(world, { parking, bay: i }, vehicle));
+    return bay < 0 ? null : fillBay(world, { parking, bay }, vehicle);
+}
+
+function fillBay(world: World, ref: BayRef, vehicle: Vehicle): Vehicle {
+    assignBay(world, vehicle, ref);
+    const { at, heading } = ref.parking.bayPose(ref.bay);
     vehicle.place(at, heading);
     addVehicle(world, vehicle);
-    changed(world);
     return vehicle;
 }
 
-/** Why a barn can't take a trailer now, or null. A trailer shares the bay of the tractor it is coupled to. */
-export function trailerProblem(barn: VehicleBarn): string | null {
-    const tractors = barn.bays.filter((v) => v instanceof Tractor);
-    if (!tractors.length) return "Buy a tractor to pull it first";
-    if (tractors.every((v) => v.trailer)) return "Every tractor here has a trailer";
-    if (!tractors.some((v) => !v.trailer && !v.task)) return "The tractor is out working";
-    return null;
+/** Why a machine can't be ordered now, for a bay or for whichever takes it, or null. */
+export function orderProblem(world: World, Model: Model, bay: BayRef | null = null): string | null {
+    const vehicle = new Model();
+    if (bay) {
+        const { parking } = bay;
+        if (!parkings(world).includes(parking)) return "That space is gone";
+        if (!fitsIn(parking, vehicle)) return "It is too big for that space";
+        if (!accepts(parking.filters[bay.bay]!, vehicle.model)) return "That space is set to other machines";
+        if (!bayFree(world, bay)) return "That space is taken";
+    } else if (!openBays(world, vehicle).length) {
+        const all = parkings(world).flatMap((parking) => parking.filters.map((filter) => ({ parking, filter })));
+        if (!all.length) return "Build a parking space or a vehicle barn first";
+        const big = all.filter(({ parking }) => fitsIn(parking, vehicle));
+        if (!big.length) return "No space is big enough: build a large one";
+        return big.some(({ filter }) => accepts(filter, vehicle.model)) ? "Every space for it is taken" : "No space is set to take it";
+    }
+    const { cost } = VEHICLE_PRICES[vehicle.category];
+    return world.resource(Intake).sandbox || canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`;
 }
 
-/** Couple a new grain trailer to a parked tractor in the barn, at once and for free. */
-export function buyTrailer(world: World, barn: VehicleBarn): GrainTrailer | null {
-    if (trailerProblem(barn)) return null;
-    const tractor = barn.bays.find((v): v is Tractor => v instanceof Tractor && !v.trailer && !v.task)!;
-    const trailer = new GrainTrailer();
-    if (!tractor.couple(trailer)) return null;
-    addVehicle(world, trailer);
-    parkVehicle(world, tractor);
-    return trailer;
-}
-
-const short = (world: World, cost: number) => (canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`);
-
-/** Why a vehicle can't be ordered for a barn now, or null. */
-export function orderProblem(world: World, barn: VehicleBarn, category: VehicleCategory): string | null {
-    if (category === "trailer") {
-        const tractors = [...barn.bays, ...barn.orders.map((order) => order && new order.Model())].filter((v) => v instanceof Tractor);
-        if (!tractors.length) return "Buy a tractor to pull it first";
-        if (tractors.filter((v) => !v.trailer).length <= barn.trailerOrders.length) return "Every tractor here has a trailer";
-    } else if (barn.freeBay() < 0) return "Every bay is taken";
-    return world.resource(Intake).sandbox ? null : short(world, VEHICLE_PRICES[category].cost);
-}
-
-/** Buy a vehicle for a barn: it is paid now, keeps a bay (a trailer goes to a tractor), and is delivered later. */
-export function orderVehicle(world: World, barn: VehicleBarn, Model: new () => Vehicle): VehicleOrder | null {
-    const { category } = new Model();
-    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : VEHICLE_PRICES[category];
-    if (orderProblem(world, barn, category) || !spend(world, cost)) return null;
+/** Buy a machine: it is paid now, a bay is kept for it (see `pickBay`), and it is delivered there later. */
+export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, random = Math.random): BayRef | null {
+    const vehicle = new Model();
+    if (orderProblem(world, Model, bay)) return null;
+    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : VEHICLE_PRICES[vehicle.category];
+    const ref = bay ?? pickBay(world, vehicle, random);
+    if (!ref || !spend(world, cost)) return null;
     const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH };
-    if (category === "trailer") barn.trailerOrders.push(order);
-    else barn.orders[barn.freeBay()] = order;
+    ref.parking.orders[ref.bay] = order;
     changed(world);
-    return order;
+    return ref;
 }
 
-/** Bring the vehicles that are due. A trailer waits until a tractor for it is in the barn. */
+/** Bring the machines that are due. */
 export function deliverVehicles(world: World): void {
     const now = world.resource(Clock).elapsed;
-    for (const barn of world.resource(Structures).list) {
-        // What comes before the barn is finished waits for it.
-        if (!(barn instanceof VehicleBarn) || barn.construction !== null) continue;
-        for (const [bay, order] of barn.orders.entries()) {
+    // What comes before the building is finished waits for it.
+    for (const parking of parkings(world)) {
+        if (parking.construction !== null) continue;
+        for (const [bay, order] of parking.orders.entries()) {
             if (!order || order.arrives > now) continue;
-            barn.orders[bay] = null;
-            fillBay(world, barn, bay, order.Model);
-        }
-        const due = barn.trailerOrders.find((order) => order.arrives <= now);
-        if (due && buyTrailer(world, barn)) {
-            barn.trailerOrders = barn.trailerOrders.filter((order) => order !== due);
-            changed(world);
+            parking.orders[bay] = null;
+            fillBay(world, { parking, bay }, new order.Model());
         }
     }
 }
 
-/** A parked vehicle of a category, from the barn nearest `near`; null if there is none. */
-export function idleVehicle(
-    world: World,
-    category: VehicleCategory,
-    near: Point2,
-): { vehicle: Vehicle; barn: VehicleBarn; bay: number } | null {
-    let best: { vehicle: Vehicle; barn: VehicleBarn; bay: number } | null = null;
+/** A parked vehicle of a category, from the parking nearest `near`; null if there is none. */
+export function idleVehicle(world: World, category: VehicleCategory, near: Point2): (BayRef & { vehicle: Vehicle }) | null {
+    let best: (BayRef & { vehicle: Vehicle }) | null = null;
     let bestDistance = Infinity;
-    for (const structure of world.resource(Structures).list) {
-        if (!(structure instanceof VehicleBarn)) continue;
-        const distance = Math.hypot(structure.position[0] - near[0], structure.position[1] - near[1]);
+    for (const parking of parkings(world)) {
+        const distance = Math.hypot(parking.position[0] - near[0], parking.position[1] - near[1]);
         if (distance >= bestDistance) continue;
-        const bay = structure.bays.findIndex((v) => v?.category === category && !v.task);
+        const bay = parking.bays.findIndex((v) => v?.category === category && !v.task);
         if (bay < 0) continue;
-        best = { vehicle: structure.bays[bay]!, barn: structure, bay };
+        best = { vehicle: parking.bays[bay]!, parking, bay };
         bestDistance = distance;
     }
     return best;
 }
 
-/** The barn a vehicle belongs to. */
-export function homeBarn(world: World, vehicle: Vehicle): VehicleBarn | null {
-    const home = vehicle.home;
-    const barn = home && world.resource(Structures).list.find((s) => s.id === home.barn);
-    return barn instanceof VehicleBarn ? barn : null;
+/** What a machine is kept in. */
+export function homeParking(world: World, vehicle: Vehicle): Parking | null {
+    const { home } = vehicle;
+    const parking = home && world.resource(Structures).list.find((s) => s.id === home.parking);
+    return parking instanceof Parking ? parking : null;
 }
 
 export const StructuresPlugin: Plugin = {

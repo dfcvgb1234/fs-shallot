@@ -126,14 +126,16 @@ export abstract class Tractor extends Vehicle {
 
     /** what is coupled to it, which follows wherever it drives */
     implement: Implement | null = null;
-    /** its own trailer, which it leaves in its bay when it pulls something else */
-    trailer: Trailer | null = null;
 
-    /** Couple something to tow, standing straight behind. Returns false if something is on already or it is too heavy. */
+    /** Whether it is strong enough for something. */
+    canTow(implement: Implement): boolean {
+        return implement.grossMass <= this.towCapacity && implement.width <= this.maxImplementWidth;
+    }
+
+    /** Couple something to tow, standing straight behind. Returns false if something is on already or it is too much for it. */
     couple(implement: Implement): boolean {
-        if (this.implement || implement.grossMass > this.towCapacity) return false;
+        if (this.implement || !this.canTow(implement)) return false;
         this.implement = implement;
-        if (implement instanceof Trailer) this.trailer = implement;
         implement.tractor = this;
         implement.lineUp();
         return true;
@@ -185,8 +187,8 @@ export abstract class Tractor extends Vehicle {
         this.implement?.follow();
     }
 
-    override sync(world: World): void {
-        super.sync(world);
+    override sync(world: World, root?: Pose): void {
+        super.sync(world, root);
         this.implement?.sync(world);
     }
 }

@@ -4,7 +4,7 @@ import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, de
 import { select } from "./build";
 import { grainName } from "./fields/crop-types";
 import { perimeter, polygonArea } from "./fields/geometry";
-import { deleteStructure, Market, renameStructure, Silo, type Structure, Structures, VehicleBarn } from "./structures";
+import { deleteStructure, Market, Parking, renameStructure, Silo, type Structure, Structures } from "./structures";
 import { SURFACES } from "./terrain";
 import { Planning, planSurface, plannedSurface } from "./planning";
 import { deleteButton, element, formatArea, row } from "./ui-fields";
@@ -91,8 +91,8 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
             shown = key;
             const area = areas.list.find((a) => a.id === areas.selected);
             const barrier = barriers.list.find((b) => b.id === barriers.selected);
-            // The vehicle barn has a card of its own.
-            const structure = selected instanceof VehicleBarn ? undefined : selected;
+            // What machines are kept in has a card of its own.
+            const structure = selected instanceof Parking ? undefined : selected;
             node.hidden = !area && !barrier && !structure;
             live = null;
             if (area) node.replaceChildren(...areaRows(world, area));

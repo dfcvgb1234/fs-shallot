@@ -15,7 +15,7 @@ import { closestOnPolygon, crossesWater, deleteRoad, ROAD_TYPE_LIST, ROAD_TYPES,
 import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
-import { SeedDrill, SHOP, type Vehicle, Vehicles } from "../src/vehicles";
+import { GrainTrailer, SeedDrill, SHOP, type Vehicle, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
 
 // Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle of
@@ -199,8 +199,8 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
     expect(state.selected).toBe(barn.id);
 });
 
-/** What the shop sells, but for the seed drill: one vehicle for each of the four bays. */
-const KINDS = SHOP.filter((Model) => Model !== SeedDrill);
+/** The vehicles the shop sells: one vehicle for each of the four bays. */
+const KINDS = SHOP.filter((Model) => Model !== SeedDrill && Model !== GrainTrailer);
 
 test("buying fills the bays, one vehicle of each kind, until the barn is full", async () => {
     const world = app.world;

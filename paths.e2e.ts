@@ -28,9 +28,16 @@ test("the console's paths command labels each vehicle's waypoints on the map and
     };
     await press("b");
     await clickSpots(page, frames, [[620, 440], [520, 440], [720, 440], [620, 500], [520, 380], [720, 380]], async () => (await texts(page, ".structure-card")).length > 0);
-    await click(page, ".shop-item", "Combine harvester");
-    await click(page, ".shop-item", "Utility tractor");
-    await frames.run();
+    // Each into the first bay that is still empty.
+    for (const model of ["Combine harvester", "Utility tractor"]) {
+        await click(page, ".bay-buy", "Buy");
+        await click(page, ".shop-item", model);
+        await until(frames, () => texts(page, ".shop-view .card-title")).toEqual([model]);
+        await click(page, ".shop-buy", "Get it");
+        await until(frames, () => texts(page, ".shop-bought")).toHaveLength(1);
+        await click(page, ".shop-close", "×");
+        await until(frames, async () => (await texts(page, ".bay-row")).some((row) => row.includes(model))).toBe(true);
+    }
     await press("f");
     for (const [x, y] of [[560, 220], [760, 220], [760, 320], [560, 320]] as const) await corner(x, y);
     await press("Enter");

@@ -6,9 +6,13 @@ import { heightAt, shownMap } from "../terrain";
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
 import type { Waypoint } from "../vehicles/vehicle";
 
-/** The kinds of structure; each has a class (see `./barn` and `./farm`). */
+/** The kinds of structure; each has a class (see `./barn`, `./parking` and `./farm`). */
 export type StructureKind =
     | "vehicle-barn"
+    | "parking-small"
+    | "parking-large"
+    | "carport-small"
+    | "carport-large"
     | "farmhouse"
     | "livestock-barn"
     | "shed"
@@ -180,6 +184,11 @@ export abstract class Structure {
             setMaterial(world, this.entities[i]!, this.material(world, parts[i]!));
     }
 
+    /** How high the floor lies, given the ground's heights under it. */
+    protected floorOn(samples: readonly number[]): number {
+        return samples.reduce((a, b) => a + b, 0) / samples.length + 0.15;
+    }
+
     /** The structure's frame in the world, on its floor. */
     private pose(): Pose {
         return {
@@ -213,7 +222,7 @@ export abstract class Structure {
     /** Stand on the ground and write every part's pose. */
     sync(world: World): void {
         const samples = this.groundSamples(world);
-        this.floor = Math.max(0, samples.reduce((a, b) => a + b, 0) / samples.length) + 0.15;
+        this.floor = Math.max(0, this.floorOn(samples));
         const root = this.pose();
         const transform = world.storage(Transform);
         const parts = this.parts();

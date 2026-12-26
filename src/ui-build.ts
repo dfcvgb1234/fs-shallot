@@ -30,7 +30,7 @@ import { durationText } from "./economy/clock";
 import { formatMoney } from "./economy/money";
 import { areaPrice, barrierPrice, CLEAR_COST, earthworksPrice, fieldPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
 import { Intake, plannedVolume, Planning, removeItems } from "./planning";
-import { STRUCTURE_LIST, Structures } from "./structures";
+import { PARKING_KINDS, STRUCTURE_LIST, Structures } from "./structures";
 import { SURFACES, Terrain } from "./terrain";
 import { element, formatArea } from "./ui-fields";
 import { Planted, restorePlants, SPECIES, SPECIES_LIST, Vegetation } from "./vegetation";
@@ -68,8 +68,12 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
         })),
     },
     {
+        title: "Parking",
+        tools: STRUCTURE_LIST.filter(({ kind }) => PARKING_KINDS.includes(kind)).map(({ kind, label }) => ({ tool: kind, label, key: kind === "vehicle-barn" ? "B" : undefined })),
+    },
+    {
         title: "Buildings",
-        tools: STRUCTURE_LIST.filter(({ kind }) => kind !== "market").map(({ kind, label }) => ({ tool: kind, label, key: kind === "vehicle-barn" ? "B" : undefined })),
+        tools: STRUCTURE_LIST.filter(({ kind }) => kind !== "market" && !PARKING_KINDS.includes(kind)).map(({ kind, label }) => ({ tool: kind, label })),
     },
     { title: "Markets", tools: [{ tool: "market", label: "Market" }] },
     {
@@ -285,7 +289,10 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             } else if (tool === "clear-plants") {
                 text = "Hold left mouse to clear trees and bushes · [ ] brush size · Esc stop";
             } else if (isStructureTool(tool)) {
-                text = "Click to place · Ctrl+wheel or R / Shift+R rotate · Esc cancel";
+                text =
+                    tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)
+                        ? "Click to place, one after another; next to a space it joins the row · Ctrl+wheel or R / Shift+R rotate · Esc stop"
+                        : "Click to place · Ctrl+wheel or R / Shift+R rotate · Esc cancel";
                 problem = structures.problem;
             } else if (isTerrainTool(tool)) {
                 text = `${TERRAIN_HINTS[tool]} · [ ] brush size · Esc stop`;

@@ -2,11 +2,13 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { cropStands, Harvest, HarvestPlugin } from "../fields/harvest";
 import { type Crop, CROP_TYPES, CROPS, Fields } from "../fields";
 import type { Point2 } from "../fields/geometry";
+import type { Berth } from "../fields/field-work";
+import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, returnImplement, shelve, unhitch } from "../hitching";
 import { Roads, route } from "../roads";
-import { avoidBuildings, DREGS, type GrainDock, homeBarn, Market, parkVehicle, Silo, Structures, StructuresPlugin } from "../structures";
+import { avoidBuildings, DREGS, type GrainDock, Market, parkVehicle, Silo, Structures, StructuresPlugin } from "../structures";
 import { MarketPlugin, markets } from "../economy/market";
 import { Terrain } from "../terrain";
-import { type Harvester, type TippingBed, Tractor, Truck, VehicleJobs, Vehicles, type Vehicle, VehiclesPlugin, type Waypoint } from "../vehicles";
+import { type Harvester, type TippingBed, Tractor, Trailer, Truck, VehicleJobs, Vehicles, type Vehicle, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { angleDelta } from "../vehicles/rig";
 import { GrainView, syncGrain } from "./view";
 
@@ -19,15 +21,20 @@ const PULL_AWAY = 14;
 /** Meters straight ahead from a grate before turning off. */
 const LEAVE_GRATE = 7;
 
-/** A vehicle that can haul grain: a truck, or a tractor with a tipping trailer. */
+/** What hauls grain: a truck, or a tractor with a tipping trailer. */
 type Hauler = Truck | Tractor;
 
-type Stage = "fetching" | "filling" | "collecting" | "loading" | "delivering" | "tipping" | "lowering" | "returning";
+/** "hitching" is a tractor fetching its trailer, and "parking" its own way home after it has brought that back. */
+type Stage = "hitching" | "parking" | "fetching" | "filling" | "collecting" | "loading" | "delivering" | "tipping" | "lowering" | "returning";
 
 /** One hauler's work: from a waiting combine to a silo, or from a silo to a market, and home. */
 interface HaulJob {
     vehicle: Hauler;
+    /** what a tractor pulls */
+    trailer: Trailer | null;
     bed: TippingBed;
+    /** the bay it is standing in, before it has set off */
+    berth: Berth | null;
     stage: Stage;
     /** the combine it is emptying, or on its way to */
     combine: Harvester | null;
@@ -47,22 +54,18 @@ export const Haul = {
 
 /** The bed a vehicle hauls grain in, or null. */
 export function bedOf(vehicle: Vehicle): TippingBed | null {
-    if (vehicle instanceof Truck) return vehicle.bed;
-    if (vehicle instanceof Tractor) return vehicle.implement === vehicle.trailer ? (vehicle.trailer?.bed ?? null) : null;
+    if (vehicle instanceof Truck || vehicle instanceof Trailer) return vehicle.bed;
+    if (vehicle instanceof Tractor && vehicle.implement instanceof Trailer) return vehicle.implement.bed;
     return null;
 }
 
 /** Where the middle of the hauler's bed is, meters ahead of the vehicle's own middle. */
-function bedZ(vehicle: Hauler): number {
+function bedZ({ vehicle, trailer }: HaulJob): number {
     if (vehicle instanceof Truck) return -vehicle.length / 2 + (vehicle.space.from + vehicle.space.to) / 2;
-    return vehicle.hitch[2] - vehicle.trailer!.drawbar[2];
+    return -vehicle.reachTo(trailer!);
 }
 
 const silos = (world: World) => world.resource(Structures).list.filter((s): s is Silo => s instanceof Silo && s.construction === null);
-const distance = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const nearest = <T extends { position: Point2 }>(list: readonly T[], to: Point2): T | null =>
-    list.reduce<T | null>((best, item) => (!best || distance(item.position, to) < distance(best.position, to) ? item : best), null);
-
 /** The silos a grain can go to: with room, and neither holding another grain nor about to be brought some. */
 function openSilos(world: World, crop: Crop): Silo[] {
     const { jobs } = world.resource(Haul);
@@ -80,9 +83,34 @@ function pickSilo(world: World, from: Point2, crop: Crop): Silo | null {
     return nearest(open.filter((s) => !taken.has(s)), from) ?? nearest(open, from);
 }
 
-/** Parked haulers. */
-function idleHaulers(world: World): Hauler[] {
-    return world.resource(Vehicles).list.filter((v): v is Hauler => !!v.home && !v.task && bedOf(v) !== null);
+const isTrailer = (vehicle: Vehicle): vehicle is Trailer => vehicle instanceof Trailer;
+
+/** A truck, or a tractor with the trailer it is to fetch. */
+interface Candidate {
+    vehicle: Hauler;
+    trailer: Trailer | null;
+    bed: TippingBed;
+}
+
+/** The parked truck, or tractor for a parked trailer, nearest a point whose bed will do. */
+function findHauler(world: World, near: Point2, suits: (bed: TippingBed, at: Point2) => boolean): Candidate | null {
+    const truck = nearest(
+        world.resource(Vehicles).list.filter((v): v is Truck => v instanceof Truck && isIdle(v) && suits(v.bed, v.position)),
+        near,
+    );
+    const rig = findRig(world, near, (v): v is Trailer => isTrailer(v) && suits(v.bed, v.position));
+    if (rig && (!truck || distance(rig.tractor.position, near) < distance(truck.position, near)))
+        return { vehicle: rig.tractor, trailer: rig.implement, bed: rig.implement.bed };
+    return truck && { vehicle: truck, trailer: null, bed: truck.bed };
+}
+
+/** Which machine is missing to haul grain at all, or null. */
+function machineProblem(world: World, purpose: string): string | null {
+    const { list } = world.resource(Vehicles);
+    if (list.some((v) => v instanceof Truck)) return null;
+    const trailers = list.filter(isTrailer);
+    if (!trailers.length) return `Buy a truck, or a grain trailer, ${purpose}`;
+    return list.some((v) => v instanceof Tractor && trailers.some((t) => v.canTow(t))) ? null : "Buy a tractor to pull the grain trailer";
 }
 
 /** Whether a bed has room for a grain: empty, or with some of the same in it. */
@@ -90,7 +118,11 @@ const fits = (bed: TippingBed, crop: Crop) => bed.load <= DREGS || (bed.crop ===
 
 /** Whether some hauler can take a grain now, or will be able to once it is back from what it is doing. */
 function canCollect(world: World, crop: Crop): boolean {
-    if (idleHaulers(world).some((v) => fits(bedOf(v)!, crop))) return true;
+    if (findHauler(world, [0, 0], (bed) => fits(bed, crop))) return true;
+    // A parked trailer gets a tractor when one is back from sowing or the like.
+    const { list } = world.resource(Vehicles);
+    const trailers = list.filter((v): v is Trailer => isTrailer(v) && isIdle(v) && fits(v.bed, crop));
+    if (list.some((v) => v instanceof Tractor && trailers.some((t) => v.canTow(t)))) return true;
     return world
         .resource(Haul)
         .jobs.some((job) => (job.bed.load > DREGS && openSilos(world, job.bed.crop).length > 0) || (job.stage !== "loading" && fits(job.bed, crop)));
@@ -98,8 +130,8 @@ function canCollect(world: World, crop: Crop): boolean {
 
 /** What is holding up the collection of a grain, for the player, or null. */
 export function haulProblem(world: World, crop: Crop): string | null {
-    const haulers = world.resource(Vehicles).list.some((v) => v.home && bedOf(v));
-    if (!haulers) return "Buy a grain trailer or a truck to collect the grain";
+    const machines = machineProblem(world, "to collect the grain");
+    if (machines) return machines;
     if (!silos(world).length) return "Build a grain silo to unload the grain at";
     if (openSilos(world, crop).length) return null;
     const { grain } = CROP_TYPES[crop];
@@ -129,11 +161,14 @@ function setOff(world: World, vehicle: Vehicle, path: readonly Waypoint[]): void
     vehicle.drive(avoidBuildings(world.resource(Structures).list, vehicle.position, path));
 }
 
-/** The way out of where a vehicle stands: its bay, a silo's grate, or from beside a combine. */
-function wayOut(world: World, job: HaulJob): Waypoint[] {
-    const { vehicle } = job;
-    const barn = homeBarn(world, vehicle);
-    if (barn?.contains(...vehicle.position)) return barn.leaveBay(vehicle.home!.bay, vehicle.length, vehicle.towed);
+/** The way out of where a hauler stands: a bay, a silo's grate, or from beside a combine. On its way home there is nothing in the way. */
+function wayOut(job: HaulJob): Waypoint[] {
+    const { vehicle, berth } = job;
+    if (berth) {
+        job.berth = null;
+        return berth.parking.leaveBay(berth.bay, vehicle.length, vehicle.towed);
+    }
+    if (job.stage === "returning") return [];
     const [x, z] = vehicle.toWorld(0, job.docked ? LEAVE_GRATE : PULL_AWAY);
     return [{ x, z, maxSpeed: 4, why: job.docked && job.dock ? `Pull away from the ${job.dock.kind}'s grate` : "Pull away from the combine" }];
 }
@@ -141,10 +176,10 @@ function wayOut(world: World, job: HaulJob): Waypoint[] {
 /** Send a hauler to pull up beside a waiting combine, its bed under the unloading auger. */
 function collect(world: World, job: HaulJob, combine: Harvester): void {
     const { vehicle } = job;
-    const exit = wayOut(world, job);
+    const exit = wayOut(job);
     const from: Point2 = exit.length ? [exit[0]!.x, exit[0]!.z] : vehicle.position;
     const [side, , along] = combine.spout;
-    const stop = along - bedZ(vehicle);
+    const stop = along - bedZ(job);
     const lineUp = combine.toWorld(side, stop - LINE_UP);
     const path = travel(world, vehicle, exit, lineUp, "Line up behind the combine's unloading auger");
     // Coming from ahead of the combine or from its other side, go round the back of it.
@@ -185,7 +220,7 @@ function deliver(world: World, job: HaulJob): boolean {
 /** Send a hauler to back up to a silo's or market's grate. */
 function driveTo(world: World, job: HaulJob, silo: GrainDock): void {
     const { vehicle } = job;
-    const trip = travel(world, vehicle, wayOut(world, job), silo.apron(vehicle.length, vehicle.towed), `Reach the front of the ${silo.kind}`);
+    const trip = travel(world, vehicle, wayOut(job), silo.apron(vehicle.length, vehicle.towed), `Reach the front of the ${silo.kind}`);
     trip.pop();
     const last = trip[trip.length - 1];
     const dock = silo.dock(last ? [last.x, last.z] : vehicle.position, vehicle.length, vehicle.towed);
@@ -202,7 +237,7 @@ export function onTheWay(world: World, market: Market, crop: Crop): number {
     return world
         .resource(Haul)
         .jobs.filter((job) => job.market === market && job.crop === crop)
-        .reduce((sum, job) => sum + (job.stage === "fetching" || job.stage === "filling" ? Math.max(job.amount, job.bed.load) : job.bed.load), 0);
+        .reduce((sum, job) => sum + (job.stage === "hitching" || job.stage === "fetching" || job.stage === "filling" ? Math.max(job.amount, job.bed.load) : job.bed.load), 0);
 }
 
 /** Liters in a silo that no hauler is coming for. */
@@ -211,9 +246,16 @@ function spare(world: World, silo: Silo): number {
     return jobs.reduce((left, job) => left - (job.dock === silo && job.market ? Math.max(0, job.amount - job.bed.load) : 0), silo.grain);
 }
 
-/** A load worth hauling with a bed: the market it is for, and the silo it is in. Null if there is none. */
-function findSale(world: World, vehicle: Hauler): { market: Market; crop: Crop; silo: Silo; amount: number } | null {
-    const bed = bedOf(vehicle)!;
+/** A load to sell: the market it is for, and the silo it is in. */
+interface Sale {
+    market: Market;
+    crop: Crop;
+    silo: Silo;
+    amount: number;
+}
+
+/** A load worth hauling with a bed from where it is, or null. */
+function findSale(world: World, bed: TippingBed, from: Point2): Sale | null {
     if (bed.load > DREGS) return null;
     for (const market of markets(world))
         for (const crop of CROPS) {
@@ -222,50 +264,70 @@ function findSale(world: World, vehicle: Hauler): { market: Market; crop: Crop; 
             if (need <= DREGS) continue;
             // The end of an order is worth any trip; otherwise wait until there is half a load.
             const worth = Math.min(need, bed.capacity / 2);
-            const silo = nearest(silos(world).filter((s) => s.holds === crop && spare(world, s) >= worth), vehicle.position);
+            const silo = nearest(silos(world).filter((s) => s.holds === crop && spare(world, s) >= worth), from);
             if (silo) return { market, crop, silo, amount: Math.min(need, bed.room, spare(world, silo)) };
         }
     return null;
 }
 
 /** Send a hauler to a silo for a load to sell. Returns false when nothing is to be sold. */
-function fetchSale(world: World, job: HaulJob): boolean {
-    const sale = findSale(world, job.vehicle);
+function fetchSale(world: World, job: HaulJob, sale = findSale(world, job.bed, job.vehicle.position)): boolean {
     if (!sale) return false;
     driveTo(world, job, sale.silo);
-    job.market = sale.market;
-    job.crop = sale.crop;
-    job.amount = sale.amount;
+    claim(job, sale);
     job.stage = "fetching";
     job.vehicle.task = `Fetching ${CROP_TYPES[sale.crop].grain} from ${sale.silo.name}`;
     return true;
 }
 
+/** Keep a load for a hauler, so that no other comes for it. */
+function claim(job: HaulJob, { market, crop, silo, amount }: Sale): void {
+    Object.assign(job, { market, crop, amount, dock: silo });
+}
+
 /** What keeps a market's order for a grain from being filled, for the player, or null. */
 export function saleProblem(world: World, market: Market, crop: Crop): string | null {
     if (!market.trade[crop].order || onTheWay(world, market, crop) > 0) return null;
-    if (!world.resource(Vehicles).list.some((v) => v.home && bedOf(v))) return "Buy a truck, or a tractor and trailer, to haul the grain";
+    const machines = machineProblem(world, "to haul the grain");
+    if (machines) return machines;
     if (!silos(world).length) return "Build a grain silo to sell from";
     if (!silos(world).some((s) => s.holds === crop)) return `There is no ${CROP_TYPES[crop].grain} in the silos`;
-    if (!idleHaulers(world).length) return "Waiting for a free truck or trailer";
+    if (!findHauler(world, market.position, () => true)) return "Waiting for a free truck or trailer";
     return "Waiting for more grain, or an empty truck or trailer";
 }
 
-/** Send a hauler back to its bay. */
+/** Send a hauler back to its bay, or a tractor to its trailer's. */
 function goHome(world: World, job: HaulJob): void {
-    const { vehicle } = job;
+    const { vehicle, trailer } = job;
+    const exit = wayOut(job);
     job.stage = "returning";
-    const exit = wayOut(world, job);
     job.combine = job.dock = job.market = null;
     job.docked = false;
-    vehicle.task = "Returning to barn";
-    const barn = homeBarn(world, vehicle);
-    if (!barn || !vehicle.home) return vehicle.drive([]);
-    const { bay } = vehicle.home;
-    const back = travel(world, vehicle, exit, barn.apron(bay, vehicle.length, vehicle.towed), "Reach the front of the barn");
+    if (vehicle instanceof Tractor) {
+        const last = exit[exit.length - 1];
+        return returnImplement(world, { tractor: vehicle, implement: trailer! }, { from: last ? [last.x, last.z] : vehicle.position, exit });
+    }
+    vehicle.task = "Returning to its space";
+    const home = berthOf(world, vehicle);
+    if (!home) return vehicle.drive([]);
+    const { parking, bay } = home;
+    const back = travel(world, vehicle, exit, parking.apron(bay, vehicle.length), "Reach the front of the bay");
     // The swing into the bay takes the place of the last leg's end.
     back.pop();
-    setOff(world, vehicle, [...back, ...barn.enterBay(bay, vehicle.length, vehicle.towed)]);
+    setOff(world, vehicle, [...back, ...parking.enterBay(bay, vehicle.length)]);
+}
+
+/** What a tractor does with the trailer it has just hitched: what it was sent out for, if that still wants doing. */
+function setOut(world: World, job: HaulJob): void {
+    const { combine, market, crop } = job;
+    const silo = job.dock as Silo | null;
+    job.combine = job.dock = job.market = null;
+    if (combine && waitingCombines(world).includes(combine)) return collect(world, job, combine);
+    if (market?.trade[crop].order && silo && silos(world).includes(silo) && silo.holds === crop) {
+        fetchSale(world, job, { market, crop, silo, amount: job.amount });
+        return;
+    }
+    next(world, job);
 }
 
 /** What a hauler does once it is free: its load to where it goes, else the next waiting combine, else a load to sell, else home. */
@@ -303,7 +365,7 @@ function directCombines(world: World): void {
             if (!vehicle.working || !straight || full < CALL_AT) continue;
             const [side, , along] = vehicle.spout;
             const clear = [-12, -4, 4].every((z) => !cropStands(world, ...vehicle.toWorld(side, along + z)));
-            const ready = clear && idleHaulers(world).some((v) => fits(bedOf(v)!, vehicle.crop));
+            const ready = clear && findHauler(world, vehicle.position, (bed) => fits(bed, vehicle.crop)) !== null;
             if (full >= 1 || ready) vehicle.holding = true;
             continue;
         }
@@ -319,6 +381,16 @@ function advanceJob(world: World, job: HaulJob, seconds: number): void {
     const { vehicle, bed, combine, dock } = job;
     const docks: GrainDock[] = [...silos(world), ...markets(world)];
     switch (job.stage) {
+        case "hitching": {
+            if (vehicle.moving) return;
+            const { trailer } = job;
+            (vehicle as Tractor).couple(trailer!);
+            job.berth = berthOf(world, trailer!);
+            return setOut(world, job);
+        }
+        case "parking":
+            if (!vehicle.moving) parkVehicle(world, vehicle);
+            return;
         case "collecting":
         case "loading": {
             if (job.stage === "collecting") {
@@ -394,7 +466,9 @@ function advanceJob(world: World, job: HaulJob, seconds: number): void {
             return next(world, job);
         case "returning":
             if (vehicle.moving) return;
-            parkVehicle(world, vehicle);
+            if (!(vehicle instanceof Tractor)) return parkVehicle(world, vehicle);
+            job.stage = "parking";
+            unhitch(world, { tractor: vehicle, implement: job.trailer! });
     }
 }
 
@@ -403,31 +477,61 @@ export function haulStep(world: World, seconds: number): void {
     const haul = world.resource(Haul);
     const terrain = world.resource(Terrain);
     if (haul.terrainVersion !== terrain.version) {
-        // A new map: everyone starts again from the barn.
+        // A new map: everyone starts again from where they are kept.
         haul.terrainVersion = terrain.version;
         for (const job of haul.jobs) {
             job.bed.reset();
-            parkVehicle(world, job.vehicle);
+            if (job.vehicle instanceof Tractor) shelve(world, { tractor: job.vehicle, implement: job.trailer! });
+            else parkVehicle(world, job.vehicle);
         }
         haul.jobs = [];
     }
     for (const dock of [...silos(world), ...markets(world)]) dock.drain(seconds);
     directCombines(world);
-    const start = (vehicle: Hauler): HaulJob => {
-        const job: HaulJob = { vehicle, bed: bedOf(vehicle)!, stage: "returning", combine: null, dock: null, docked: false, market: null, crop: bedOf(vehicle)!.crop, amount: 0 };
-        vehicle.engaged = true;
+    /** Give a parked hauler a job. A tractor fetches its trailer first, while `job` keeps what it is for. */
+    const start = ({ vehicle, trailer, bed }: Candidate): HaulJob => {
+        const job: HaulJob = { vehicle, trailer, bed, berth: null, stage: "returning", combine: null, dock: null, docked: false, market: null, crop: bed.crop, amount: 0 };
         haul.jobs.push(job);
+        if (vehicle instanceof Tractor) {
+            job.stage = "hitching";
+            fetchImplement(world, { tractor: vehicle, implement: trailer! }, "Hauling grain");
+        } else {
+            job.berth = berthOf(world, vehicle);
+            vehicle.engaged = true;
+        }
         return job;
     };
+    /** Haulers on their way home that can take something else on. */
+    const passing = (suits: (bed: TippingBed) => boolean) => haul.jobs.filter((job) => job.stage === "returning" && canTurnBack(job.vehicle) && suits(job.bed));
     for (const combine of waitingCombines(world)) {
-        const hauler = nearest(idleHaulers(world).filter((v) => fits(bedOf(v)!, combine.crop)), combine.position);
-        if (hauler) collect(world, start(hauler), combine);
+        const suits = (bed: TippingBed) => fits(bed, combine.crop);
+        const returning = passing(suits);
+        const near = nearest(returning.map((job) => job.vehicle), combine.position);
+        const found = findHauler(world, combine.position, suits);
+        const turnsBack = near && (!found || distance(near.position, combine.position) <= distance(found.vehicle.position, combine.position));
+        const job = turnsBack ? returning.find((j) => j.vehicle === near)! : found && start(found);
+        if (!job) continue;
+        if (job.stage === "hitching") job.combine = combine;
+        else collect(world, job, combine);
     }
     // Grain brought home for want of a silo goes to one as soon as there is one.
-    for (const hauler of idleHaulers(world))
-        if (bedOf(hauler)!.load > DREGS && openSilos(world, bedOf(hauler)!.crop).length) deliver(world, start(hauler));
+    const full = (bed: TippingBed) => bed.load > DREGS && openSilos(world, bed.crop).length > 0;
+    for (const job of passing(full)) deliver(world, job);
+    for (let found = findHauler(world, [0, 0], full); found; found = findHauler(world, [0, 0], full)) {
+        const job = start(found);
+        if (job.stage !== "hitching") deliver(world, job);
+    }
     // Whoever is left takes grain to market.
-    for (const hauler of idleHaulers(world)) if (findSale(world, hauler)) fetchSale(world, start(hauler));
+    for (const job of passing((bed) => bed.load <= DREGS)) fetchSale(world, job);
+    for (const market of markets(world))
+        for (;;) {
+            const found = findHauler(world, market.position, (bed, at) => findSale(world, bed, at) !== null);
+            if (!found) break;
+            const sale = findSale(world, found.bed, (found.trailer ?? found.vehicle).position)!;
+            const job = start(found);
+            if (job.stage === "hitching") claim(job, sale);
+            else fetchSale(world, job, sale);
+        }
     for (const job of haul.jobs) advanceJob(world, job, seconds);
     haul.jobs = haul.jobs.filter((job) => job.vehicle.task !== null);
 }

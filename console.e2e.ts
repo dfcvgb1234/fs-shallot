@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, test } from "playwright/test";
-import { open, texts } from "./tests/browser-helpers";
+import { open, texts, until } from "./tests/browser-helpers";
 
 // The console's window and keys. What each command does is checked in src/console/console.test.ts.
 test.use(pipelineWarnings);
@@ -15,6 +15,9 @@ test("the console opens over the top, runs what is typed, and keeps it from the 
 
     await press("v");
     expect(await texts(page, ".path-panel")).toEqual([]);
+    // It opens the shop, which would cover the map.
+    await press("v");
+    await until(frames, () => texts(page, ".shop-window")).toEqual([]);
 
     // The page itself takes the console's keys; frames are only needed for what the game then shows.
     const { keyboard } = page;

@@ -114,8 +114,8 @@ export abstract class Vehicle {
     target = 0;
     /** meters driven along the current path */
     travelled = 0;
-    /** where the vehicle is kept, when it belongs to a barn */
-    home: { barn: number; bay: number } | null = null;
+    /** the parking and bay the vehicle is kept in */
+    home: { parking: number; bay: number } | null = null;
     /** what it is doing, for display; null when parked */
     task: string | null = null;
     /** a job is running the vehicle, so it is not parked when it stops at the end of a path */
@@ -376,9 +376,8 @@ export abstract class Vehicle {
         return { translation: [x, (front + rear + left + right) / 4, z], rotation, scale: 1 };
     }
 
-    /** Write the vehicle's pose, and its parts' poses, to its entities. */
-    sync(world: World): void {
-        const root = this.groundPose(world);
+    /** Write the vehicle's pose, and its parts' poses, to its entities: on the ground, or at a given place. */
+    sync(world: World, root = this.groundPose(world)): void {
         const transform = world.storage(Transform);
         const write = (entity: number, pose: Pose, scale: Vec3) => {
             transform.translation.set(entity, ...pose.translation);

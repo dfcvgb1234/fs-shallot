@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { closestOnSegment, Roads, route } from "../roads";
-import { avoidBuildings, Structures, type VehicleBarn } from "../structures";
+import { avoidBuildings, Structures, type Parking } from "../structures";
 import { FIELD_ID, Ground, PAGE } from "../terrain";
 import type { Vehicle, Waypoint } from "../vehicles";
 import { center, type Point2 } from "./geometry";
@@ -193,17 +193,17 @@ export function markSwath(
 
 /** Where a machine is kept, and how far ahead of its bay's middle it stands. */
 export interface Berth {
-    barn: VehicleBarn;
+    parking: Parking;
     bay: number;
     forward?: number;
 }
 
 /** The way from a point back into a bay. */
-export function wayHome(world: World, vehicle: Vehicle, from: Point2, { barn, bay, forward }: Berth): Waypoint[] {
+export function wayHome(world: World, vehicle: Vehicle, from: Point2, { parking, bay, forward }: Berth): Waypoint[] {
     const { length, towed, topSpeed } = vehicle;
     return avoidBuildings(world.resource(Structures).list, from, [
-        ...route(world.resource(Roads).graph, from, barn.apron(bay, length, towed), topSpeed, { preferRoads: true, arrive: "Reach the front of the barn" }),
-        ...barn.enterBay(bay, length, towed, forward),
+        ...route(world.resource(Roads).graph, from, parking.apron(bay, length, towed), topSpeed, { preferRoads: true, arrive: `Reach the front of the ${parking.bayCount > 1 ? "barn" : "parking space"}` }),
+        ...parking.enterBay(bay, length, towed, forward),
     ]);
 }
 
@@ -216,26 +216,44 @@ export interface FieldTrip {
     total: number;
 }
 
+/** Where a trip to a field starts: a point to find the way from, and how to get there. */
+export interface Departure {
+    from: Point2;
+    exit: Waypoint[];
+}
+
+/** Setting off from a bay. */
+export function leaving(vehicle: Vehicle, { parking, bay }: Berth, towed = vehicle.towed): Departure {
+    return { from: parking.apron(bay, vehicle.length, towed), exit: parking.leaveBay(bay, vehicle.length, towed) };
+}
+
 /**
- * A trip from a bay to a field and back: out of the bay, along the roads (when they are quicker) to where they
- * come closest to the field, lanes over the whole of it, and back into the bay. `verb` says what is done in a lane.
+ * A trip to a field and into a bay: along the roads (when they are quicker) to where they come closest to the
+ * field, lanes over the whole of it, and back into `berth`. `verb` says what is done in a lane. It sets off from
+ * the berth unless told otherwise.
  */
-export function planFieldTrip(world: World, field: Field, vehicle: Vehicle, cutter: Cutter, berth: Berth, verb: string): FieldTrip {
-    const { length, towed } = vehicle;
-    const apron = berth.barn.apron(berth.bay, length, towed);
-    const approach = route(world.resource(Roads).graph, apron, center(field.points), vehicle.topSpeed, {
+export function planFieldTrip(
+    world: World,
+    field: Field,
+    vehicle: Vehicle,
+    cutter: Cutter,
+    berth: Berth,
+    verb: string,
+    { from, exit } = leaving(vehicle, berth),
+): FieldTrip {
+    const approach = route(world.resource(Roads).graph, from, center(field.points), vehicle.topSpeed, {
         preferRoads: true,
         area: field.points,
         arrive: `Enter ${field.name}`,
     });
     const last = approach[approach.length - 1];
-    const entry: Point2 = last ? [last.x, last.z] : nearestEdgePoint(field.points, apron);
+    const entry: Point2 = last ? [last.x, last.z] : nearestEdgePoint(field.points, from);
     const corners = harvestPath(field.points, entry, cutter, EDGE_MARGIN);
     const lanes = corners.map(([x, z], i): Waypoint => {
         const lane = `lane ${Math.floor(i / 2) + 1} of ${corners.length / 2}`;
         return { x, z, working: i % 2 === 1, why: i % 2 === 1 ? `${verb} ${lane}` : `Turn to the start of ${lane}` };
     });
-    const out = avoidBuildings(world.resource(Structures).list, vehicle.position, [...berth.barn.leaveBay(berth.bay, length, towed), ...approach]);
+    const out = avoidBuildings(world.resource(Structures).list, vehicle.position, [...exit, ...approach]);
     const end = lanes[lanes.length - 1] ?? { x: entry[0], z: entry[1] };
     return {
         path: [...out, ...lanes, ...wayHome(world, vehicle, [end.x, end.z], berth)],

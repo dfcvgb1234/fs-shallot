@@ -184,7 +184,7 @@ test("a plan of things that build on each other is paid at once and built in ord
     pass(8, () => !planning().projects.includes(earth!));
     expect(real(20, 5)).toBeCloseTo(planned, 2);
     // Vehicles can be ordered already.
-    expect(orderProblem(world, barn, "harvester")).toBeNull();
+    expect(orderProblem(world, CombineHarvester)).toBeNull();
     pass(STRUCTURE_PRICES["vehicle-barn"].months / 2);
     expect(barn.construction).toBeCloseTo(0.5, 1);
     // Half of it stands; the rest waits out of sight.
@@ -304,23 +304,18 @@ test("vehicles are paid when ordered, keep their bay, and come after months", ()
     const { world } = app;
     world.resource(Money).balance = 400_000;
     const [barn] = structures(VehicleBarn);
-    expect(orderProblem(world, barn!, "trailer")).toContain("tractor");
-    expect(orderVehicle(world, barn!, CombineHarvester)).not.toBeNull();
-    expect(orderVehicle(world, barn!, UtilityTractor)).not.toBeNull();
-    expect(orderVehicle(world, barn!, GrainTrailer)).not.toBeNull();
-    expect(orderProblem(world, barn!, "trailer")).toContain("has a trailer");
+    for (const [bay, Model] of [CombineHarvester, UtilityTractor, GrainTrailer].entries())
+        expect(orderVehicle(world, Model, { parking: barn!, bay })).toEqual({ parking: barn!, bay });
+    expect(orderProblem(world, GrainTruck, { parking: barn!, bay: 1 })).toBe("That space is taken");
     const { harvester, tractor, trailer, truck } = VEHICLE_PRICES;
     expect(money()).toBe(400_000 - harvester.cost - tractor.cost - trailer.cost);
-    expect(barn!.freeBay()).toBe(2);
+    expect(barn!.freeBay()).toBe(3);
     expect(barn!.bays.every((bay) => bay === null)).toBe(true);
     world.resource(Money).balance = truck.cost - 1;
-    expect(orderVehicle(world, barn!, GrainTruck)).toBeNull();
-    pass(1.9);
-    // The trailer is there before its tractor, and waits for it.
-    expect(world.resource(Vehicles).list).toHaveLength(0);
-    pass(0.2);
+    expect(orderVehicle(world, GrainTruck)).toBeNull();
+    pass(Math.max(tractor.months, trailer.months) + 0.1);
     expect(barn!.bays[1]).toBeInstanceOf(UtilityTractor);
-    expect((barn!.bays[1] as UtilityTractor).trailer).toBeInstanceOf(GrainTrailer);
+    expect(barn!.bays[2]).toBeInstanceOf(GrainTrailer);
     expect(barn!.bays[0]).toBeNull();
     pass(1);
     expect(barn!.bays[0]).toBeInstanceOf(CombineHarvester);
@@ -380,7 +375,7 @@ test("wheat goes from the field to the silo and to the market, and every liter i
     const price = priceNow(world, market!.trade.wheat);
     pass(10, () => onTheWay(world, market!, "wheat") > 0);
     expect(onTheWay(world, market!, "wheat")).toBeLessThanOrEqual(15_000);
-    const bed = () => (structures(VehicleBarn)[0]!.bays[1] as UtilityTractor).trailer!.bed;
+    const bed = () => (structures(VehicleBarn)[0]!.bays[2] as GrainTrailer).bed;
     pass(10, () => bed().load > 4000);
     pass(10, () => bed().tip > 0.6);
     pass(20, () => market!.trade.wheat.order === null && onTheWay(world, market!, "wheat") === 0 && market!.heap === 0 && market!.trade.wheat.unpaid === 0);
@@ -427,7 +422,7 @@ test("a vehicle ordered while its barn is being built arrives once that stands",
     expect(confirmPlan(world)).toBe(true);
     leavePlanning(world);
     const barn = structures(VehicleBarn).find((b) => !before.has(b))!;
-    expect(orderVehicle(world, barn, SeedDrill)).not.toBeNull();
+    expect(orderVehicle(world, SeedDrill, { parking: barn, bay: 0 })).not.toBeNull();
     expect(VEHICLE_PRICES.drill.months).toBeLessThan(STRUCTURE_PRICES["vehicle-barn"].months);
     // The ground is leveled first, then the barn goes up.
     pass(VEHICLE_PRICES.drill.months + 0.3);
