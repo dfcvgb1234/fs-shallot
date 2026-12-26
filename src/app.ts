@@ -5,10 +5,11 @@ import { Dock, DockPlugin } from "./dock";
 import { MainMenuPlugin, openMainMenu } from "./main-menu";
 import { Intake } from "./planning/intake";
 import { SettingsPlugin } from "./settings";
+import { SoundPlugin } from "./sound";
 
 export const AppPlugin: Plugin = {
     name: "ShallotRtsApp",
-    dependencies: [GamePlugin, DockPlugin, SettingsPlugin, MainMenuPlugin],
+    dependencies: [GamePlugin, DockPlugin, SettingsPlugin, MainMenuPlugin, SoundPlugin],
     initialize(world) {
         // `?sandbox` in the address: everything is built and delivered at once, for free.
         world.resource(Intake).sandbox = new URLSearchParams(location.search).has("sandbox");

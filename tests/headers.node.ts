@@ -209,7 +209,7 @@ test("called off on the field, the combine still brings the header back; before 
     deleteField(world, field.id);
     until(() => vehicle.task === null && header!.task === null);
     expect(vehicle.implement).toBeNull();
-    expect(world.resource(Harvest).recalled.length).toBe(0);
+    expect(world.resource(Harvest).homebound.length).toBe(0);
     stands(vehicle, vehicle === medium ? bays.medium : bays.large);
     stands(header!, header === grain ? bays.grain : bays.draper, Math.PI);
 
@@ -226,6 +226,46 @@ test("called off on the field, the combine still brings the header back; before 
     until(() => next.vehicle.task === null);
     expect(next.vehicle.implement).toBeNull();
     expect(next.header!.task).toBeNull();
+});
+
+test("on its way back with the header a combine goes straight on to another field with it", () => {
+    const { world } = app;
+    // The last test took the fields away. Its neighbour keeps out of this one.
+    large.task = "Being washed";
+    large.engaged = true;
+    fields = [[-75, 45], [15, 45]].map(([x, z]) => {
+        const at = (dx: number, dz: number): Point2 => [origin[0] + x! + dx, origin[1] + z! + dz];
+        return createField(world, [at(0, 0), at(70, 0), at(70, 65), at(0, 65)])!;
+    });
+    const [a, b] = fields as [Field, Field];
+    for (const field of fields) replant(field);
+    expect(startHarvest(world, a.id)).toBe(true);
+    until(() => status(a) === "harvesting");
+    expect(harvestProblem(world, b.id)).toBe("All combines are busy");
+    until(() => status(a) === "returning");
+    expect(medium.header).toBe(grain);
+    expect(startHarvest(world, b.id)).toBe(true);
+    expect(status(a)).toBe("done");
+    expect(status(b)).toBe("travelling");
+    let off = false;
+    until(() => status(b) === "returning", () => (off ||= medium.header === null));
+    expect(off).toBe(false);
+
+    // Called off with the header on, it can be sent out again as well.
+    replant(a);
+    expect(startHarvest(world, a.id)).toBe(true);
+    until(() => status(a) === "harvesting");
+    setCrop(world, a.id, null);
+    world.step(1 / 60);
+    expect(world.resource(Harvest).homebound).toEqual([medium]);
+    replant(b);
+    expect(startHarvest(world, b.id)).toBe(true);
+    expect(world.resource(Harvest).homebound).toEqual([]);
+    until(() => status(b) === "done");
+    stands(medium, bays.medium);
+    stands(grain, bays.grain, Math.PI);
+    large.engaged = false;
+    until(() => large.task === null);
 });
 
 test("a header whose space is given to something else is taken to another", () => {

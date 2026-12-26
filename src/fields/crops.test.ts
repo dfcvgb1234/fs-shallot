@@ -22,6 +22,12 @@ const field = (id: number, points: Point2[], crop: Field["crop"] = "wheat"): Fie
     growth: null,
     sown: 1,
     note: "",
+    previous: null,
+    bareSince: null,
+    rotation: 0,
+    step: 0,
+    sowBy: null,
+    notBefore: null,
 });
 function grid() {
     const { cover } = Ground.create();

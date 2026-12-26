@@ -87,7 +87,9 @@ export function shelve(world: World, { tractor, implement }: Rig): void {
 
 /** Whether a vehicle on its way home can still be given something else to do: until it backs into the bay. */
 export function canTurnBack(vehicle: Vehicle): boolean {
+    // With a header on it drives up to the bay front first: until it swings in front of that.
+    if (vehicle instanceof Carrier && vehicle.implement?.noseIn) return vehicle.target <= vehicle.path.length - 3;
     const backing = vehicle.path.findIndex((point) => point.reverse);
-    // The swing in front of the bay and the run up to the reversing are part of parking.
-    return vehicle.target < backing - 3;
+    // The swing in front of the bay and the run up to the reversing, longer with something in tow, are part of parking.
+    return vehicle.target < backing - (vehicle.towed ? 3 : 2);
 }

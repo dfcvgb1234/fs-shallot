@@ -25,6 +25,9 @@ import { Dock } from "./dock";
 import { confirmRemoval, removalAsked } from "./removal";
 import { Structures } from "./structures";
 import { haulProblem, waitingText } from "./haul";
+import { attention, plansText } from "./fields/automation";
+import { assignRotation, rotationOf, Rotations } from "./fields/rotation";
+import { inUse, rotationPicker, rotationRows, rotationsPage, rotationStatus } from "./ui-rotations";
 import { Harvest, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
@@ -69,53 +72,113 @@ function describe(value: number, labels: [number, string][]): string {
     return labels[labels.length - 1]![1];
 }
 
-/** The dock's Fields panel: every field with its size and what it is up to, and the button that draws a new one. */
+/**
+ * The dock's Fields panel. One page has every field with its size and what it is up to, tick boxes to give many a
+ * rotation at once, and the button that draws a new one; the other has the rotations.
+ */
 export function fieldsPanel(world: World): { node: HTMLElement; update(): void } {
     const state = world.resource(Fields);
+    const rotations = world.resource(Rotations);
     const dock = world.resource(Dock);
     const draw = element("button", { className: "button primary draw-field", title: "Draw a new field on the map (F)" }, "Draw field");
     draw.addEventListener("click", () => setTool(world, "field"));
     const hint = element("div", { className: "hint" }, "No fields yet. Draw one by clicking its corners on the map.");
     const list = element("div", { className: "list-rows field-list" });
+
+    const ticked = new Set<number>();
+    /** the rotation to give the ticked fields */
+    let give: number | null = null;
+    const tickAll = element("input", { type: "checkbox", className: "tick-all", title: "Tick every field" });
+    tickAll.addEventListener("change", () => {
+        ticked.clear();
+        if (tickAll.checked) for (const { id } of state.list) ticked.add(id);
+        tickAll.blur();
+    });
+    const count = element("span", { className: "tick-count" });
+    const choice = element("span", { className: "assign-choice" });
+    const assign = element("button", { className: "button primary assign" }, "Assign");
+    assign.addEventListener("click", () => {
+        if (give === null) return;
+        assignRotation(world, ticked, give);
+        ticked.clear();
+    });
+    const bar = element("div", { className: "assign-bar" }, element("label", { className: "tick-label" }, tickAll, count), choice, assign);
+
+    const page = element("div", { className: "fields-page" }, hint, bar, list);
+    const plans = rotationsPage(world);
+    let tab: "fields" | "rotations" = "fields";
+    const tabs = (["fields", "rotations"] as const).map((name) => {
+        const button = element("button", { className: "button panel-tab" }, name === "fields" ? "Fields" : "Rotations");
+        button.addEventListener("click", () => (tab = name));
+        return { name, button };
+    });
     const node = element(
         "div",
         { className: "sheet list-panel fields-panel", hidden: true },
-        element("div", { className: "card-head" }, element("span", { className: "card-title" }, "Fields"), draw),
-        hint,
-        list,
+        element("div", { className: "card-head" }, element("div", { className: "panel-tabs" }, ...tabs.map((t) => t.button)), draw),
+        page,
+        plans.node,
     );
+
+    const fieldLine = (field: Field, stamps: Stamp[]) => {
+        const swatch = element("span", { className: "swatch" });
+        swatch.style.background = hex(field.color);
+        const tags = stamps.map(({ text, tone, title }) => {
+            const tag = element("span", { className: "tag", title: title ?? "" }, text);
+            tag.dataset.tone = tone;
+            return tag;
+        });
+        const tick = element("input", { type: "checkbox", className: "tick", checked: ticked.has(field.id), ariaLabel: `Tick ${field.name}` });
+        tick.addEventListener("change", () => {
+            if (tick.checked) ticked.add(field.id);
+            else ticked.delete(field.id);
+            tick.blur();
+        });
+        const rotation = rotationOf(world, field);
+        const row = element(
+            "button",
+            { className: `field-row${field.id === state.selected ? " selected" : ""}` },
+            swatch,
+            element("span", { className: "field-name" }, field.name, ...(rotation ? [element("span", { className: "field-rotation" }, rotation.name)] : [])),
+            element("span", { className: "field-tags" }, ...tags),
+            element("span", { className: "field-size" }, formatArea(polygonArea(field.points))),
+        );
+        row.addEventListener("click", () => select(world, field.id === state.selected ? null : { kind: "field", id: field.id }));
+        return element("div", { className: "field-line" }, tick, row);
+    };
     let shown = "";
+    let choiceShown = "";
     return {
         node,
         update() {
             node.hidden = dock.panel !== "fields";
             if (node.hidden) return;
+            for (const { name, button } of tabs) button.classList.toggle("active", name === tab);
+            page.hidden = tab !== "fields";
+            plans.node.hidden = tab !== "rotations";
+            if (tab === "rotations") return plans.update();
+
+            for (const id of ticked) if (!state.list.some((f) => f.id === id)) ticked.delete(id);
+            bar.hidden = state.list.length === 0;
+            tickAll.checked = ticked.size > 0 && ticked.size === state.list.length;
+            tickAll.indeterminate = ticked.size > 0 && ticked.size < state.list.length;
+            count.textContent = ticked.size ? `${ticked.size} ticked` : "Tick fields to give them a rotation";
+            choice.hidden = assign.hidden = ticked.size === 0;
+            const choices = rotations.list.map((r) => `${r.id}${r.name}`).join();
+            if (choices !== choiceShown && !inUse(bar)) {
+                choiceShown = choices;
+                if (give === null || !(give === 0 || rotations.list.some((r) => r.id === give))) give = rotations.list[0]?.id ?? 0;
+                choice.replaceChildren(rotationPicker(world, "assign-pick", give, (id) => (give = id)));
+            }
+
             const tags = state.list.map((field) => fieldTags(world, field));
-            const key = `${state.version}:${tags.flat().map((tag) => tag.text).join()}`;
+            const key = `${state.version}:${rotations.version}:${[...ticked].join()}:${tags.flat().map((tag) => tag.text).join()}`;
             if (key === shown) return;
             shown = key;
             hint.hidden = state.list.length > 0;
-            list.replaceChildren(
-                ...state.list.map((field, i) => {
-                    const swatch = element("span", { className: "swatch" });
-                    swatch.style.background = hex(field.color);
-                    const stamps = tags[i]!.map(({ text, tone }) => {
-                        const tag = element("span", { className: "tag" }, text);
-                        tag.dataset.tone = tone;
-                        return tag;
-                    });
-                    const row = element(
-                        "button",
-                        { className: `field-row${field.id === state.selected ? " selected" : ""}` },
-                        swatch,
-                        element("span", { className: "field-name" }, field.name),
-                        element("span", { className: "field-tags" }, ...stamps),
-                        element("span", { className: "field-size" }, formatArea(polygonArea(field.points))),
-                    );
-                    row.addEventListener("click", () => select(world, field.id === state.selected ? null : { kind: "field", id: field.id }));
-                    return row;
-                }),
-            );
+            const top = list.scrollTop;
+            list.replaceChildren(...state.list.map((field, i) => fieldLine(field, tags[i]!)));
+            list.scrollTop = top;
         },
     };
 }
@@ -124,18 +187,22 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
 interface Stamp {
     text: string;
     tone: "due" | "busy" | "growing" | "idle";
+    title?: string;
 }
 
 /** What the list says about a field: its crop, and whether there is something to do. */
 function fieldTags(world: World, field: Field): Stamp[] {
     const now = today(world);
+    const need = attention(world, field);
+    if (need) return [{ text: need.short, tone: "due", title: need.full }];
     if (sowStatus(world, field.id).state === "waiting") return [{ text: "Waiting to be sown", tone: "busy" }];
+    if (field.rotation && fieldBusy(world, field.id) === null) return [{ text: plansText(world, field), tone: "idle" }];
     if (fieldBusy(world, field.id) === null) return CROPS.some((crop) => sowable(crop, now)) ? [{ text: "Sow now", tone: "due" }] : [{ text: "Bare", tone: "idle" }];
     if (!field.crop || !field.growth) return [];
     const grain: Stamp = { text: CROP_TYPES[field.crop].grain, tone: "growing" };
     if (beingSown(world, field.id)) return [grain, { text: "Sowing", tone: "busy" }];
     if (harvestStatus(world, field.id).state !== "none") return [grain, { text: "Harvest", tone: "busy" }];
-    return [grain, now >= field.growth.ripe ? { text: stageText(field.growth, now), tone: "due" } : { text: "Growing", tone: "growing" }];
+    return [grain, now >= field.growth.ripe ? { text: stageText(field.growth, now), tone: field.rotation ? "busy" : "due" } : { text: "Growing", tone: "growing" }];
 }
 
 const SOWING: Record<Exclude<SowStatus["state"], "none">, string> = {
@@ -196,7 +263,7 @@ function sowRows(world: World, field: Field, stats: FieldStats, again: () => voi
 }
 
 const liters = (v: number) => `${(Math.round(v / 100) * 100).toLocaleString("en")} L`;
-const perHectare = (litersPerMeter: number) => (Math.round(litersPerMeter * 100) * 100).toLocaleString("en");
+export const perHectare = (litersPerMeter: number) => (Math.round(litersPerMeter * 100) * 100).toLocaleString("en");
 
 /** Rows for a crop that is growing: how far it is, and what it will give. */
 function growthRows(world: World, field: Field, stats: FieldStats): HTMLElement[] {
@@ -317,6 +384,8 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
     node.hidden = true;
     let shown = "";
     /** live harvest readout, updated every frame without rebuilding the card */
+    /** id of the field on the card */
+    let cardOf = 0;
     let harvestLine: { node: HTMLElement; id: number } | null = null;
     return {
         node,
@@ -325,15 +394,18 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             // Barns change whether a combine is free to harvest.
             const field = state.list.find((f) => f.id === state.selected);
             // So do the months and the money.
-            const problem = field ? `${Math.floor(today(world))}:${sowProblem(world, field.id, pick(world, field))}` : "";
+            const waits = field && (field.rotation ? (attention(world, field)?.full ?? plansText(world, field)) : sowProblem(world, field.id, pick(world, field)));
+            const problem = `${Math.floor(today(world))}:${waits}:${world.resource(Rotations).version}`;
             const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}:${problem}`;
-            if (key === shown) return;
+            // A list that is open, or a name being typed, stays as long as it is this field's.
+            if (key === shown || (cardOf === state.selected && field && inUse(node))) return;
             shown = key;
+            cardOf = state.selected;
             const stats = field ? statsFor(world, field.id) : null;
             node.hidden = !field || !stats;
             if (!field || !stats) return;
 
-            const name = element("input", { className: "control-input field-title", value: field.name, maxLength: 40 });
+            const name = element("input", { className: "control-input field-title", type: "text", value: field.name, maxLength: 40 });
             name.style.borderColor = hex(field.color);
             name.addEventListener("change", () => renameField(world, field.id, name.value));
             name.addEventListener("keydown", (event) => {
@@ -358,7 +430,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 const bare = fieldBusy(world, id) === null;
                 const sowing = sowStatus(world, id).state;
                 const harvest = harvestStatus(world, id).state;
-                const rows = bare && harvest !== "returning" ? [] : growthRows(world, field, stats);
+                const rows = [...rotationRows(world, field), ...(bare && harvest !== "returning" ? [] : growthRows(world, field, stats))];
                 if (sowing !== "none" || harvest !== "none") {
                     const line = element("div", { className: "harvest-status" }, workText(world, id));
                     if (sowing !== "none" || harvest !== "done") harvestLine = { node: line, id };
@@ -366,13 +438,16 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                     const hold = crop && harvest !== "none" && harvest !== "done" ? haulProblem(world, crop) : null;
                     if (hold) rows.push(element("div", { className: "field-hint muted" }, `${hold}.`));
                 }
-                if (sowing === "waiting") {
+                if (field.rotation) {
+                    rows.push(...rotationStatus(world, field, bare));
+                    if (bare || sowing === "waiting") return rows;
+                } else if (sowing === "waiting") {
                     const cancel = element("button", { className: "button cancel-sowing", title: "Take the field out of the queue and get the seed's price back" }, "Cancel sowing");
                     cancel.addEventListener("click", () => cancelSowing(world, id));
                     return [...rows, cancel];
                 }
                 if (bare) return [...rows, ...sowRows(world, field, stats, () => state.version++)];
-                if (harvest === "none" && !beingSown(world, id) && growth && growth.ripe <= today(world)) {
+                if (!field.rotation && harvest === "none" && !beingSown(world, id) && growth && growth.ripe <= today(world)) {
                     const problem = harvestProblem(world, id);
                     const button = element(
                         "button",
