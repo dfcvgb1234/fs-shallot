@@ -19,7 +19,7 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
         if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/${name}.png` });
     };
     expect(await text(page, ".top-money")).toBe("€400,000");
-    expect(await text(page, ".top-date")).toContain("March, year 1");
+    expect(await text(page, ".top-date")).toContain("February, year 1 · Winter");
     expect(await texts(page, ".build-tab")).toEqual([]);
     expect(await texts(page, ".plan-panel")).toEqual([]);
     await press("Space");
@@ -27,10 +27,10 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
 
     // The first tool taken up opens the plan.
     await press("b");
-    await until(frames, () => text(page, ".build-hint")).toContain("€40,000, 3 months");
+    await until(frames, () => text(page, ".build-hint")).toContain("€40,000, 2 months");
     expect(await page.evaluate(() => document.querySelector<HTMLButtonElement>(".plan-confirm")!.disabled)).toBe(true);
     await clickSpots(page, frames, [[420, 300], [330, 240], [520, 240], [420, 200], [340, 330], [520, 330]], async () => (await texts(page, ".plan-row")).length > 0);
-    await shows(".plan-row", ["Vehicle barn €40,000 × 3 months"]);
+    await shows(".plan-row", ["Vehicle barn €40,000 × 2 months"]);
     expect(await text(page, ".plan-total")).toBe("€40,000");
     expect(await text(page, ".plan-rest")).toBe("€360,000");
     expect(await text(page, ".top-money")).toBe("€400,000");
@@ -45,7 +45,7 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
     await click(page, ".plan-confirm", "Confirm");
     await shows(".top-money", ["€360,000"]);
     expect(await texts(page, ".build-tab")).toEqual([]);
-    expect(await text(page, ".construction .plan-row")).toBe("Vehicle barn × 3 months left");
+    expect(await text(page, ".construction .plan-row")).toBe("Vehicle barn × 2 months left");
     const date = await text(page, ".top-date");
     await click(page, ".speed", "10×");
     await until(frames, () => text(page, ".top-date")).not.toBe(date);

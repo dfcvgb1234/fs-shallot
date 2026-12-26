@@ -12,6 +12,7 @@ import { projectToScreen } from "../src/picking";
 import { Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
+import { startInSummer } from "./dates";
 
 // Draws curved roads through the build menu's input as a player would, and checks them in the frame.
 // Run by path: `bun test ./tests/curved-roads.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -37,6 +38,7 @@ beforeAll(async () => {
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
     app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
+    startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234, lakeCoverage: 0, riverWidth: 0 });
     origin = dryLand(50);
     const camera = app.world.resource(RtsCamera);

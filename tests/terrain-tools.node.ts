@@ -22,6 +22,7 @@ import {
     Terrain,
 } from "../src/terrain";
 import { placeBarnNear } from "./structures-helpers";
+import { startInSummer } from "./dates";
 
 // Shapes the ground through the build menu as a player would: T for the terrain tools, the left button
 // held over the ground, Shift to lower. Checks the edits land in the deformation layer, keep soft edges,
@@ -47,6 +48,7 @@ beforeAll(async () => {
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
     app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
+    startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
     step(10);
 });

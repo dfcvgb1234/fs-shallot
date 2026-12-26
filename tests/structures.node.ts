@@ -16,6 +16,7 @@ import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { SHOP, type Vehicle, Vehicles } from "../src/vehicles";
+import { startInSummer } from "./dates";
 
 // Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle of
 // each kind, draws every road type, and sends the combine along a road to harvest a field.
@@ -40,6 +41,7 @@ beforeAll(async () => {
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
     app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
+    startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     look(0, 0, 140);
     step(10);

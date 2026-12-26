@@ -27,6 +27,7 @@ import {
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTruck, type Tractor, UtilityTractor } from "../src/vehicles";
 import { placeBarnNear } from "./structures-helpers";
+import { startInSummer } from "./dates";
 
 // Grain from the field to the silo, in the full game: the combine fills its tank and waits, the tractor and
 // trailer pull up beside it, take the load, reverse to a silo, tip, and park again.
@@ -56,6 +57,7 @@ beforeAll(async () => {
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
     app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
+    startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });

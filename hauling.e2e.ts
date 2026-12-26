@@ -42,13 +42,19 @@ test("a barn sells a trailer once it has a tractor, a silo shows what it holds, 
     await click(page, ".build-tab", "Markets");
     await click(page, ".build-tool", "Market");
     await frames.run();
-    await place(".market-price", [[420, 380], [350, 400], [560, 380], [590, 330], [400, 200], [560, 200]]);
-    expect((await texts(page, ".market-price"))[0]).toMatch(/^€1,\d{3} per 1,000 L$/);
+    await place(".grain-row", [[420, 380], [350, 400], [560, 380], [590, 330], [400, 200], [560, 200]]);
+    // One price for every grain, and an order for the one picked.
+    const grains = await texts(page, ".grain-row");
+    expect(grains.map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize"]);
+    for (const row of grains) expect(row).toMatch(/^\w+ €(1,\d|\d)\d{2} [▲▼–] 0 L$/);
+    await click(page, ".grain-row", "Barley");
+    await until(frames, () => texts(page, ".grain-row.active .grain-price")).toHaveLength(1);
+    expect((await texts(page, ".decor-card .card-section")).map((s) => s.toLowerCase())).toContain("sell barley");
     await page.evaluate(() => {
         document.querySelector<HTMLInputElement>(".market-amount")!.value = "12000";
         document.querySelector<HTMLElement>(".market-sell")!.click();
     });
-    await until(frames, async () => (await texts(page, ".market-status"))[0]).toMatch(/^12,000 L still to sell · ./);
+    await until(frames, async () => (await texts(page, ".market-status"))[0]).toMatch(/^12,000 L still to sell · There is no barley in the silos$/);
     if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/market-card.png` });
     await click(page, ".market-stop", "Stop");
     await until(frames, () => texts(page, ".market-status")).toEqual([]);

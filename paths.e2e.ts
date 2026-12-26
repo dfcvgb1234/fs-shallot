@@ -1,5 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page, test } from "playwright/test";
+import { until } from "./tests/browser-helpers";
 
 // The path debugging labels and list, in the browser. The lines on the map and every waypoint's reason are
 // checked in tests/hauling.node.ts.
@@ -17,7 +18,7 @@ test("V labels each vehicle's waypoints on the map and lists what they are for",
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 1280, height: 720 });
     const frames = await holdFrames(page, ".build-bar");
-    await page.goto("/");
+    await page.goto("/?sandbox");
     await page.waitForSelector(".build-bar", { timeout: TIMEOUT.browser });
     await expect.poll(async () => { await frames.run(); return page.evaluate(() => document.querySelector(".stats")?.textContent ?? ""); }, { timeout: TIMEOUT.browser }).toContain("%");
     const press = async (key: string) => {
@@ -45,8 +46,14 @@ test("V labels each vehicle's waypoints on the map and lists what they are for",
     await press("f");
     for (const [x, y] of [[560, 220], [760, 220], [760, 320], [560, 320]] as const) await click(x, y);
     await press("Enter");
-    await page.evaluate(() => document.querySelector<HTMLElement>(".field-card .switch-row input")!.click());
-    await frames.run();
+    // Sown from the card: every crop is listed with its months, and the sandbox has it ripe at once.
+    const crops = await texts(page, ".crop-row");
+    expect(crops).toHaveLength(5);
+    expect(crops[0]).toMatch(/^Winter wheat (Suits|Fair on|Poor on) this soil Sow Sep–Oct · harvest Aug–Sep [\d,]+ L\/ha$/);
+    await pick(page, ".crop-row", "Oats");
+    await until(frames, () => texts(page, ".sow")).toEqual(["Sow oats"]);
+    await pick(page, ".sow", "Sow oats");
+    await until(frames, () => texts(page, ".harvest")).toEqual(["Harvest with combine"]);
     await pick(page, ".harvest", "Harvest with combine");
 
     expect(await texts(page, ".path-panel")).toEqual([]);
