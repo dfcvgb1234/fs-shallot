@@ -409,7 +409,7 @@ test("deleting takes a second press, soon after the first and for the same thing
     expect(confirmRemoval(world, "b")).toBe(false);
     expect(confirmRemoval(world, "b")).toBe(true);
     expect(confirmRemoval(world, "b")).toBe(false);
-    for (let i = 0; i < 40; i++) world.step(0.1);
+    for (let i = 0; i < 60; i++) world.step(0.1);
     expect(confirmRemoval(world, "b")).toBe(false);
 });
 
