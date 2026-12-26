@@ -424,8 +424,10 @@ export const TerrainMaterial = materialType({
         if (cover.x > 0) {
             look = lookNear(xz, mapSize);
         }
-        // Freshly drilled ground is dark; then the rows close over it.
-        soil = soil.mul(1 - 0.22 * cropped * (1 - harvested) * (1 - std.smoothstep(0, 0.1, look.y)));
+        // Freshly drilled ground is dark, its furrows leveled to fine rows; then the plants close over it.
+        const rows = std.mix(0.5, std.smoothstep(-0.4, 0.4, std.sin(xz.x * 15.7)), 1 - std.smoothstep(0.05, 0.2, pixel));
+        const drilled = std.mix(d.vec3f(0.040, 0.024, 0.012), d.vec3f(0.068, 0.043, 0.023), rows * 0.6 + clods * 0.4);
+        soil = std.mix(soil, drilled, 0.85 * cropped * (1 - harvested) * (1 - std.smoothstep(0, 0.1, look.y)));
         const closed = cropped * std.smoothstep(0.01, 0.3, look.y);
         const leaves = std.mix(d.vec3f(0.028, 0.075, 0.010), d.vec3f(0.050, 0.120, 0.016), ridge * clods);
         soil = std.mix(soil, leaves, closed * (1 - harvested) * 0.75);
@@ -438,7 +440,9 @@ export const TerrainMaterial = materialType({
         soil = std.mix(soil, stubble, cropped * harvested);
         // Too far off for stalks: the ground takes on the color of the standing crop.
         const away = std.distance(ctx.world, d.vec3f(p.eyeX, p.eyeY, p.eyeZ));
-        const distant = std.smoothstep(p.cropDistance * 0.6, p.cropDistance * 0.9, away);
+        // Tufts get sparser on the way there, so the ground between them starts to turn earlier.
+        const sparse = 0.65 * std.smoothstep(p.cropDistance * 0.15, p.cropDistance * 0.45, away);
+        const distant = std.max(sparse, std.smoothstep(p.cropDistance * 0.6, p.cropDistance * 0.9, away));
         const golden = DISTANT.$[d.i32(look.x)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
         const green = std.mix(d.vec3f(0.052, 0.140, 0.018), d.vec3f(0.078, 0.185, 0.026), coarse * 0.6 + fine * 0.4);
         const standing = std.mix(std.mix(green, golden, look.z), d.vec3f(0.100, 0.080, 0.055), look.w * 0.85);

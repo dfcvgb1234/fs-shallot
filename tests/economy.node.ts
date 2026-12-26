@@ -42,7 +42,7 @@ import {
     VehicleBarn,
 } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, shownMap, Terrain } from "../src/terrain";
-import { CombineHarvester, GrainTrailer, GrainTruck, UtilityTractor, Vehicles } from "../src/vehicles";
+import { CombineHarvester, GrainTrailer, GrainTruck, SeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { clearPlants, Planted, plantAt, Vegetation } from "../src/vegetation";
 
 // Planning, paying, waiting and selling, in the full game with its own clock.
@@ -183,8 +183,9 @@ test("a plan of things that build on each other is paid at once and built in ord
     expect(site!.progress).toBe(0);
     pass(8, () => !planning().projects.includes(earth!));
     expect(real(20, 5)).toBeCloseTo(planned, 2);
-    expect(orderProblem(world, barn, "harvester")).toContain("isn't finished");
-    pass(1.5);
+    // Vehicles can be ordered already.
+    expect(orderProblem(world, barn, "harvester")).toBeNull();
+    pass(STRUCTURE_PRICES["vehicle-barn"].months / 2);
     expect(barn.construction).toBeCloseTo(0.5, 1);
     // Half of it stands; the rest waits out of sight.
     const { y } = world.storage(Transform).translation;
@@ -414,6 +415,29 @@ test("deleting takes a second press, soon after the first and for the same thing
     expect(confirmRemoval(world, "b")).toBe(false);
     for (let i = 0; i < 60; i++) world.step(0.1);
     expect(confirmRemoval(world, "b")).toBe(false);
+});
+
+test("a vehicle ordered while its barn is being built arrives once that stands", () => {
+    const { world } = app;
+    const had = money();
+    world.resource(Money).balance = 1_000_000;
+    const before = new Set(structures(VehicleBarn));
+    level(-160, 160, 40);
+    place("vehicle-barn", -160, 160);
+    expect(confirmPlan(world)).toBe(true);
+    leavePlanning(world);
+    const barn = structures(VehicleBarn).find((b) => !before.has(b))!;
+    expect(orderVehicle(world, barn, SeedDrill)).not.toBeNull();
+    expect(VEHICLE_PRICES.drill.months).toBeLessThan(STRUCTURE_PRICES["vehicle-barn"].months);
+    // The ground is leveled first, then the barn goes up.
+    pass(VEHICLE_PRICES.drill.months + 0.3);
+    expect(barn.construction).not.toBeNull();
+    expect(barn.bays.every((bay) => bay === null)).toBe(true);
+    pass(8, () => barn.construction === null);
+    world.step(1 / 60);
+    expect(barn.bays[0]!.category).toBe("drill");
+    deleteStructure(world, barn.id);
+    world.resource(Money).balance = had;
 });
 
 test("a new seed drops planned earthworks and pays back those under way", () => {
