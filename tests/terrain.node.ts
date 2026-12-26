@@ -84,15 +84,14 @@ test("the Farmland preset is mostly grass", async () => {
 });
 
 test("the map size control scales the world and the camera", async () => {
-    regenerate(app.world, { ...DEFAULT_SETTINGS, size: 1024, seed: 1234 });
+    regenerate(app.world, { ...DEFAULT_SETTINGS, size: 8192, seed: 1234 });
     app.world.step(1 / 60);
     const camera = app.world.resource(RtsCamera);
-    expect(camera.maxDistance).toBeGreaterThan(800);
+    expect(camera.maxDistance).toBeGreaterThan(6500);
     overview();
-    const counts = surfaces((await frame("size-1024")).rgba);
-    console.info("1024 m pixels", counts);
+    const counts = surfaces((await frame("size-8192")).rgba);
+    console.info("8192 m pixels", counts);
     expect(counts.grass + counts.stone).toBeGreaterThan(WIDTH * HEIGHT * 0.15);
-    regenerate(app.world, { size: 256 });
 });
 
 test("a zoomed-in RTS view keeps the ground in frame", async () => {

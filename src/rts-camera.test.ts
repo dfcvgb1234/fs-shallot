@@ -53,9 +53,9 @@ test("panning is clamped to the map", async () => {
     try {
         const state = app.world.resource(RtsCamera);
         pressKey(app.world, "KeyA");
-        for (let i = 0; i < 200; i++) applyInput(app.world, state, 0.1);
-        expect(Math.abs(state.focusX)).toBeLessThanOrEqual(128);
-        expect(Math.abs(state.focusZ)).toBeLessThanOrEqual(128);
+        for (let i = 0; i < 400; i++) applyInput(app.world, state, 0.1);
+        expect(Math.abs(state.focusX)).toBeLessThanOrEqual(2048);
+        expect(Math.abs(state.focusZ)).toBeLessThanOrEqual(2048);
     } finally {
         app.dispose();
     }

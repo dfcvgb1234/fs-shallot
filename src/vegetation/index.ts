@@ -1,0 +1,444 @@
+import {
+    eulerToQuat,
+    type MeshHandle,
+    Meshes,
+    MeshInstance,
+    MeshMaterial,
+    NotShadowCaster,
+    type Plugin,
+    Transform,
+    type World,
+} from "@dylanebert/shallot";
+import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
+import { Areas, AreasPlugin } from "../areas";
+import { Barriers, BarriersPlugin } from "../barriers";
+import { Fields, FieldsPlugin } from "../fields";
+import { Roads, RoadsPlugin } from "../roads";
+import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
+import { Structures, StructuresPlugin } from "../structures";
+import { heightAt, type Heightmap, SEA_LEVEL, Terrain, TerrainPlugin } from "../terrain";
+import {
+    CLEARED_SIZE,
+    ClearedTexture,
+    GRASS_DEFAULTS,
+    GRASS_FAR,
+    GrassMaterial,
+    GrassMaterialPlugin,
+    grassShare,
+    PLANT_DEFAULTS,
+    PlantMaterial,
+    PlantMaterialPlugin,
+} from "./materials";
+import { grassPatch, PATCH_SIZE, plantMesh } from "./meshes";
+import { Obstacles } from "./obstacles";
+import { addPlantedMeshes, syncPlanted, uprootPlanted } from "./planted";
+import {
+    cellsAcross,
+    DEFAULT_VEGETATION,
+    type ForestMask,
+    forestMask,
+    PLANT_CELL,
+    type Plant,
+    placePlants,
+    type Species,
+    spotsWithin,
+    type VegetationSettings,
+} from "./placement";
+
+export * from "./placement";
+export * from "./planted";
+
+/** Plant cells along a side of a tile, the square of ground whose plants are placed and thinned together. */
+const TILE_CELLS = 16;
+const TILE = TILE_CELLS * PLANT_CELL;
+/**
+ * How a tile's plants are drawn by its distance from the camera, in meters: the share of them, and how much
+ * larger those are, so a distant forest still looks like one. This bounds the plants drawn on any map.
+ */
+const LEVELS = [
+    { until: 350, tree: 1, bush: 1, scale: 1 },
+    { until: 700, tree: 0.45, bush: 0.35, scale: 1.25 },
+    { until: 1400, tree: 0.16, bush: 0, scale: 1.7 },
+    { until: Infinity, tree: 0.05, bush: 0, scale: 2.4 },
+] as const;
+
+/** Grass patches per side of the square that follows the camera's focus. */
+export const PATCHES = 28;
+/** Share of the tufts in each grass mesh, densest first; far patches use the sparser ones. */
+const GRASS_SHARES = [1, 0.4, 0.16];
+/** Shapes per species, picked per plant; one more, simpler, is for distant plants. */
+const VARIANTS = 2;
+
+interface Grown extends Plant {
+    entity: number;
+    level: number;
+}
+
+interface Tile {
+    level: number;
+    /** what grows here if nothing is built */
+    plants: Plant[];
+    /** keys of the plants that stand */
+    standing: number[];
+    /** whether something was built near it when last looked at */
+    obstructed: boolean;
+}
+
+export const Vegetation = {
+    create: () => ({
+        /** what the sliders edit, through `setVegetation` */
+        settings: { ...DEFAULT_VEGETATION } as VegetationSettings,
+        /** every tree and bush drawn, by key */
+        plants: new Map<number, Grown>(),
+        tiles: [] as Tile[],
+        mask: null as ForestMask | null,
+        obstacles: null as Obstacles | null,
+        /** keys of the plants cleared by hand, and the map (seed and size) they were cleared on */
+        cleared: new Set<number>(),
+        clearedOn: "",
+        meshes: new Map<Species, MeshHandle[]>(),
+        plantMaterial: null as MaterialHandle | null,
+        grassMaterial: null as MaterialHandle | null,
+        grassMeshes: [] as MeshHandle[],
+        /** one entity per grass patch, and the patch and mesh it shows */
+        patches: [] as { entity: number; i: number; j: number; lod: number }[],
+        /** what the forest mask, plants, obstacles, heights, grass and cleared ground were last updated for */
+        maskFor: "",
+        groundFor: "",
+        obstaclesFor: "",
+        eye: [Infinity, 0, 0] as [number, number, number],
+        /** whether some tiles have to be looked at again though nothing else changed */
+        recheck: false,
+        shape: -1,
+        grassFor: "",
+        clearedFor: "",
+    }),
+};
+
+/** Change how much grows. */
+export function setVegetation(world: World, settings: Partial<VegetationSettings>): void {
+    const state = world.resource(Vegetation);
+    for (const [key, value] of Object.entries(settings) as [keyof VegetationSettings, number][])
+        state.settings[key] = Math.max(0, Math.min(1, value));
+}
+
+/**
+ * Remove every tree and bush within `radius` of a ground point, planted or grown. Nothing grows there again until
+ * `restorePlants`, a new seed or another map size.
+ */
+export function clearPlants(world: World, at: readonly [number, number], radius: number): void {
+    const state = world.resource(Vegetation);
+    const map = world.resource(Terrain).map;
+    if (!map) return;
+    uprootPlanted(world, at, radius);
+    const { seed, size } = map.settings;
+    resetCleared(world, map);
+    const across = Math.ceil(cellsAcross(size) / TILE_CELLS);
+    for (const key of spotsWithin(seed, size, at, radius)) {
+        if (state.cleared.has(key)) continue;
+        state.cleared.add(key);
+        const cell = key >> 1;
+        const i = cell % cellsAcross(size);
+        const tile = state.tiles[Math.floor((cell - i) / cellsAcross(size) / TILE_CELLS) * across + Math.floor(i / TILE_CELLS)];
+        if (tile) tile.level = -1;
+        state.recheck = true;
+    }
+}
+
+/** Let everything cleared by hand grow back; what was planted by hand and cleared is gone. */
+export function restorePlants(world: World): void {
+    const state = world.resource(Vegetation);
+    if (state.cleared.size === 0) return;
+    state.cleared.clear();
+    for (const tile of state.tiles) tile.level = -1;
+    state.recheck = true;
+}
+
+/** Forget what was cleared on another map. */
+function resetCleared(world: World, map: Heightmap): void {
+    const state = world.resource(Vegetation);
+    const on = [map.settings.seed, map.settings.size].join();
+    if (on === state.clearedOn) return;
+    state.clearedOn = on;
+    state.cleared.clear();
+}
+
+function eyeOf(world: World): [number, number, number] {
+    const { camera } = world.resource(RtsCamera);
+    const { x, y, z } = world.storage(Transform).translation;
+    return [x.get(camera), y.get(camera), z.get(camera)];
+}
+
+/** Stand these plants on a tile in place of what it had, keeping the entities of those that stay. */
+function plantTile(world: World, tile: Tile, plants: readonly Plant[]): void {
+    const state = world.resource(Vegetation);
+    const transform = world.storage(Transform);
+    const wanted = new Set(plants.map((p) => p.key));
+    for (const key of tile.standing) {
+        if (wanted.has(key)) continue;
+        world.destroy(state.plants.get(key)!.entity);
+        state.plants.delete(key);
+    }
+    tile.standing = [...wanted];
+    for (const plant of plants) {
+        const meshes = state.meshes.get(plant.species)!;
+        const mesh = meshes[tile.level > 0 ? VARIANTS : plant.key % 4 >> 1]!;
+        const old = state.plants.get(plant.key);
+        const entity = old?.entity ?? world.create();
+        if (!old) {
+            world.add(entity, Transform);
+            world.add(entity, MeshInstance, { mesh });
+            world.add(entity, MeshMaterial, state.plantMaterial!);
+        } else world.storage(MeshInstance).mesh.set(entity, mesh);
+        const scale = plant.scale * LEVELS[tile.level]!.scale;
+        transform.rotation.set(entity, ...eulerToQuat(0, plant.angle, 0));
+        transform.scale.set(entity, scale, scale, scale);
+        transform.translation.set(entity, plant.x, plant.y, plant.z);
+        state.plants.set(plant.key, { ...plant, entity, level: tile.level });
+    }
+}
+
+/** Bring every tile's plants up to date with the ground, what is built, and the camera's distance. */
+function syncPlants(world: World, map: Heightmap): void {
+    const state = world.resource(Vegetation);
+    const terrain = world.resource(Terrain);
+    const { seed, size, beachHeight, rockLine } = map.settings;
+    const { trees, bushes } = state.settings;
+
+    resetCleared(world, map);
+    const maskFor = [seed, size, trees].join();
+    if (maskFor !== state.maskFor) {
+        state.maskFor = maskFor;
+        state.mask = forestMask(seed, size, trees);
+    }
+    const groundFor = [maskFor, bushes, beachHeight, rockLine, terrain.version, terrain.settled].join();
+    const regrow = groundFor !== state.groundFor;
+    state.groundFor = groundFor;
+
+    const structures = world.resource(Structures).list;
+    const fields = world.resource(Fields).list;
+    const graph = world.resource(Roads).graph;
+    const obstaclesFor = [
+        fields.map((f) => f.id).join(),
+        structures.map((s) => `${s.id}@${s.position}/${s.heading}`).join(";"),
+        graph.version,
+        world.resource(Areas).list.map((a) => a.id).join(),
+        world.resource(Barriers).list.map((b) => b.id).join(),
+    ].join("|");
+    const rebuilt = obstaclesFor !== state.obstaclesFor || !state.obstacles;
+    if (rebuilt) {
+        state.obstaclesFor = obstaclesFor;
+        state.obstacles = new Obstacles(fields, graph, structures, world.resource(Areas).list, world.resource(Barriers).list);
+    }
+
+    const eye = eyeOf(world);
+    const moved = Math.hypot(eye[0] - state.eye[0], eye[1] - state.eye[1], eye[2] - state.eye[2]) > 10;
+    if (!regrow && !rebuilt && !moved && !state.recheck) return;
+    state.recheck = false;
+    state.eye = eye;
+
+    const cells = cellsAcross(size);
+    const across = Math.ceil(cells / TILE_CELLS);
+    if (state.tiles.length !== across * across) {
+        // Another map size: start over.
+        for (const plant of state.plants.values()) world.destroy(plant.entity);
+        state.plants.clear();
+        state.tiles = Array.from({ length: across * across }, () => ({ level: -1, plants: [], standing: [], obstructed: false }));
+    }
+    const above = Math.max(0, eye[1] - heightAt(map, eye[0], eye[2]));
+    const corner = (-cells / 2) * PLANT_CELL;
+    for (const [k, tile] of state.tiles.entries()) {
+        const ti = k % across;
+        const tj = Math.floor(k / across);
+        const x0 = corner + ti * TILE;
+        const z0 = corner + tj * TILE;
+        const dx = Math.max(0, x0 - eye[0], eye[0] - x0 - TILE);
+        const dz = Math.max(0, z0 - eye[2], eye[2] - z0 - TILE);
+        const distance = Math.hypot(dx, above, dz);
+        const level = LEVELS.findIndex((l) => distance < l.until);
+        const fresh = regrow || level !== tile.level;
+        if (fresh) {
+            tile.level = level;
+            const range = { i0: ti * TILE_CELLS, j0: tj * TILE_CELLS, i1: (ti + 1) * TILE_CELLS, j1: (tj + 1) * TILE_CELLS };
+            tile.plants = placePlants(map, state.settings, state.mask!, range, LEVELS[level]!);
+            if (state.cleared.size > 0) tile.plants = tile.plants.filter((p) => !state.cleared.has(p.key));
+        } else if (!rebuilt) continue;
+        const blocked = state.obstacles!.within([x0, z0, x0 + TILE, z0 + TILE]);
+        if (fresh || blocked || tile.obstructed)
+            plantTile(world, tile, blocked ? tile.plants.filter((p) => !blocked(p.x, p.z, p.kind)) : tile.plants);
+        tile.obstructed = blocked !== null;
+    }
+}
+
+/** Mid-stroke, plants ride the ground; which of them can stay is decided when the stroke ends. */
+function ridePlants(world: World, map: Heightmap): void {
+    const { translation } = world.storage(Transform);
+    for (const plant of world.resource(Vegetation).plants.values()) {
+        const y = heightAt(map, plant.x, plant.z);
+        if (y === plant.y) continue;
+        plant.y = y;
+        translation.set(plant.entity, plant.x, y, plant.z);
+    }
+}
+
+/** Low corner of the cleared texture's window for the camera's focus: it moves in steps of a grass patch. */
+function clearedCorner(world: World): [number, number] {
+    const { shownX, shownZ } = world.resource(RtsCamera);
+    const at = (v: number) => Math.round(v / PATCH_SIZE) * PATCH_SIZE - CLEARED_SIZE / 2;
+    return [at(shownX), at(shownZ)];
+}
+
+/** Mark the ground under buildings near the camera, where the grass shader grows nothing. */
+function uploadCleared(world: World): void {
+    const state = world.resource(Vegetation);
+    const texture = world.resource(ClearedTexture).texture;
+    const [x0, z0] = clearedCorner(world);
+    const key = `${x0},${z0},${state.obstaclesFor}`;
+    if (!texture || key === state.clearedFor) return;
+    state.clearedFor = key;
+    const cleared = new Float32Array(CLEARED_SIZE * CLEARED_SIZE);
+    for (const s of world.resource(Structures).list) {
+        const reach = Math.hypot(s.width, s.depth) / 2 + 2;
+        const clamp = (v: number) => Math.max(0, Math.min(CLEARED_SIZE, Math.floor(v)));
+        for (let j = clamp(s.position[1] - reach - z0); j < clamp(s.position[1] + reach - z0); j++)
+            for (let i = clamp(s.position[0] - reach - x0); i < clamp(s.position[0] + reach - x0); i++)
+                // Past the walls, for the floor's edge and leaning blades.
+                if (s.contains(x0 + i + 0.5, z0 + j + 0.5, 1)) cleared[j * CLEARED_SIZE + i] = 1;
+    }
+    world.gpu.device.queue.writeTexture(
+        { texture },
+        cleared,
+        { bytesPerRow: CLEARED_SIZE * 4 },
+        [CLEARED_SIZE, CLEARED_SIZE],
+    );
+}
+
+/** Lay the grass patches on a fixed world grid around the camera's focus, and pick each one's mesh. */
+function layGrass(world: World, map: Heightmap): void {
+    const state = world.resource(Vegetation);
+    const camera = world.resource(RtsCamera);
+    const terrain = world.resource(Terrain);
+    const eye = eyeOf(world);
+    const ci = Math.round(camera.shownX / PATCH_SIZE);
+    const cj = Math.round(camera.shownZ / PATCH_SIZE);
+    const on = state.settings.grass > 0;
+    const key = [ci, cj, ...eye.map((v) => Math.round(v / 2)), terrain.shape, terrain.version, on].join();
+    if (key === state.grassFor) return;
+    state.grassFor = key;
+    const transform = world.storage(Transform);
+    const instance = world.storage(MeshInstance);
+    const reach = map.settings.size / 2 + PATCH_SIZE / 2;
+    for (const [k, patch] of state.patches.entries()) {
+        const i = ci - PATCHES / 2 + (k % PATCHES);
+        const j = cj - PATCHES / 2 + Math.floor(k / PATCHES);
+        const x = i * PATCH_SIZE;
+        const z = j * PATCH_SIZE;
+        const y = heightAt(map, x, z);
+        const distance = Math.hypot(x - eye[0], y - eye[1], z - eye[2]) - PATCH_SIZE;
+        const shown = on && Math.abs(x) < reach && Math.abs(z) < reach && distance < GRASS_FAR;
+        // Hidden patches wait far below the map, where they are culled.
+        transform.translation.set(patch.entity, x, shown ? y : -1e4, z);
+        const share = grassShare(distance);
+        let lod = 0;
+        while (lod + 1 < GRASS_SHARES.length && GRASS_SHARES[lod + 1]! >= share) lod++;
+        if (lod !== patch.lod) {
+            patch.lod = lod;
+            instance.mesh.set(patch.entity, state.grassMeshes[lod]!);
+        }
+        if (i !== patch.i || j !== patch.j) {
+            patch.i = i;
+            patch.j = j;
+            // Quarter turns per grid square, so the same patch doesn't show as a repeating pattern.
+            const turn = (((i * 7 + j * 13) ^ (i * j)) & 3) * (Math.PI / 2);
+            transform.rotation.set(patch.entity, ...eulerToQuat(0, turn, 0));
+        }
+    }
+}
+
+export const VegetationPlugin: Plugin = {
+    name: "Vegetation",
+    dependencies: [
+        TerrainPlugin,
+        FieldsPlugin,
+        AreasPlugin,
+        BarriersPlugin,
+        RoadsPlugin,
+        StructuresPlugin,
+        RtsCameraPlugin,
+        PlantMaterialPlugin,
+        GrassMaterialPlugin,
+    ],
+    initialize(world) {
+        const state = world.resource(Vegetation);
+        const meshes = world.resource(Meshes);
+        const cleared = world.gpu.device.createTexture({
+            label: "cleared of grass",
+            size: [CLEARED_SIZE, CLEARED_SIZE],
+            format: "r32float",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        world.own(cleared);
+        world.resource(ClearedTexture).texture = cleared;
+
+        for (const species of ["oak", "birch", "spruce", "bush", "flowering-bush"] as const)
+            state.meshes.set(species, [
+                ...Array.from({ length: VARIANTS }, (_, v) => meshes.add({ name: `${species} ${v}`, ...plantMesh(species, v) })),
+                meshes.add({ name: `${species} far`, ...plantMesh(species, 0, true) }),
+            ]);
+        state.plantMaterial = world.resource(PlantMaterial).add(PLANT_DEFAULTS);
+        addPlantedMeshes(world, state.meshes, state.plantMaterial);
+
+        state.grassMeshes = GRASS_SHARES.map((share) => meshes.add({ name: `grass ${share}`, ...grassPatch(share) }));
+        state.grassMaterial = world.resource(GrassMaterial).add(GRASS_DEFAULTS, { cullMode: "none" });
+        for (let k = 0; k < PATCHES * PATCHES; k++) {
+            const entity = world.create();
+            world.add(entity, Transform, { translation: [0, -1e4, 0] });
+            // The shader puts the blades on the ground, so the sphere allows for slopes across the patch.
+            world.add(entity, MeshInstance, { mesh: state.grassMeshes[0]!, cullBounds: [0, 0, 0, PATCH_SIZE * 1.4] });
+            world.add(entity, MeshMaterial, state.grassMaterial);
+            world.add(entity, NotShadowCaster);
+            state.patches.push({ entity, i: Number.NaN, j: Number.NaN, lod: 0 });
+        }
+    },
+    systems: [
+        {
+            name: "Vegetation/Sync",
+            update(world) {
+                const state = world.resource(Vegetation);
+                const terrain = world.resource(Terrain);
+                const map = terrain.map;
+                if (!map) return;
+                syncPlants(world, map);
+                syncPlanted(world, map, state.obstaclesFor, eyeOf(world));
+                if (state.shape !== terrain.shape) {
+                    state.shape = terrain.shape;
+                    ridePlants(world, map);
+                }
+                uploadCleared(world);
+                layGrass(world, map);
+            },
+        },
+        {
+            name: "Vegetation/Wind",
+            update(world) {
+                const state = world.resource(Vegetation);
+                const map = world.resource(Terrain).map;
+                if (!map || !state.plantMaterial || !state.grassMaterial) return;
+                const time = world.time.elapsed;
+                const eye = eyeOf(world);
+                const [clearedX, clearedZ] = clearedCorner(world);
+                world.resource(PlantMaterial).update(state.plantMaterial, { time, eye });
+                world.resource(GrassMaterial).update(state.grassMaterial, {
+                    time,
+                    eye,
+                    mapSize: map.settings.size,
+                    low: SEA_LEVEL + map.settings.beachHeight,
+                    high: SEA_LEVEL + map.settings.rockLine,
+                    density: state.settings.grass,
+                    clearedX,
+                    clearedZ,
+                });
+            },
+        },
+    ],
+};

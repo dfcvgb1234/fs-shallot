@@ -48,10 +48,10 @@ test("cells inside a field match its area", () => {
     const map = generateHeightmap({ ...DEFAULT_SETTINGS, seed: 3 });
     const cell = map.settings.size / (RESOLUTION - 1);
     const field: Point2[] = [
-        [-40, -30],
-        [35, -25],
-        [30, 40],
-        [-35, 30],
+        [-160, -120],
+        [140, -100],
+        [120, 160],
+        [-140, 120],
     ];
     const count = cellsInside(field, map).length;
     expect((count * cell * cell) / polygonArea(field)).toBeCloseTo(1, 1);

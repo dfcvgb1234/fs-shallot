@@ -7,11 +7,22 @@ import { Roads, RoadsPlugin } from "../roads";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, removeVehicle, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/vehicle";
-import { STRUCTURE_TYPES, VehicleBarn } from "./barn";
-import { prismMesh, type Structure, type StructureKind } from "./structure";
+import { VehicleBarn } from "./barn";
+import { FARM_BUILDINGS } from "./farm";
+import { type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
 
 export * from "./barn";
+export * from "./farm";
 export * from "./structure";
+
+/** Every structure the build menu offers. */
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...FARM_BUILDINGS];
+
+/** What the build menu offers: each kind with its label. */
+export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
+    const { kind, label } = new Type();
+    return { kind, label };
+});
 
 /** Radians a press of R turns the structure being placed. */
 export const ROTATE_STEP = Math.PI / 12;
@@ -33,6 +44,7 @@ export const Structures = {
         /** bumped on any change the UI should show */
         version: 0,
         terrainVersion: -1,
+        terrainShape: -1,
     }),
 };
 
@@ -244,16 +256,20 @@ export const StructuresPlugin: Plugin = {
             for (const s of world.resource(Structures).list) if (s.contains(x, z, 0.4)) return s.floor;
             return null;
         });
-        // Register the materials and the gable mesh now, so their pipelines compile at warm-up rather than
-        // when the first barn or ghost appears.
-        const sample = new VehicleBarn();
-        for (const part of sample.parts()) boxMaterial(world, part.color);
+        // Register the materials and meshes now, so their pipelines compile at warm-up rather than when the
+        // first building or ghost appears.
+        const shapes = new Set<PartShape>(["box"]);
+        for (const Type of STRUCTURE_TYPES)
+            for (const part of new Type().parts()) {
+                boxMaterial(world, part.color, part.opacity);
+                shapes.add(part.shape ?? "box");
+            }
         for (const valid of [true, false]) {
             const material = boxMaterial(world, valid ? [0.35, 0.85, 0.4] : [0.9, 0.25, 0.2], 0.45);
-            for (const mesh of [prismMesh(world), undefined]) {
+            for (const shape of shapes) {
                 const warm = world.create();
                 world.add(warm, Transform, { translation: [0, -1000, 0], scale: [0.01, 0.01, 0.01] });
-                world.add(warm, MeshInstance, mesh ? { mesh } : {});
+                world.add(warm, MeshInstance, partMesh(world, shape));
                 world.add(warm, MeshMaterial, material);
             }
         }
@@ -280,6 +296,13 @@ export const StructuresPlugin: Plugin = {
                 for (const vehicle of world.resource(Vehicles).list)
                     if (vehicle.home && vehicle.task && !vehicle.moving) parkVehicle(world, vehicle);
                 const terrain = world.resource(Terrain);
+                if (state.terrainShape !== terrain.shape) {
+                    // Edited ground: buildings settle onto it, and parked vehicles with them.
+                    state.terrainShape = terrain.shape;
+                    for (const structure of state.list) structure.sync(world);
+                    for (const vehicle of world.resource(Vehicles).list)
+                        if (!vehicle.task && vehicle.home) parkVehicle(world, vehicle);
+                }
                 if (state.terrainVersion === terrain.version) return;
                 state.terrainVersion = terrain.version;
                 // New ground: stand everything on it again, and bring parked vehicles back to their bays.

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { closestOnSegment, OFF_ROAD_SPEED, ROAD_TYPES, RoadGraph, roadDistanceField, roadOutline, route } from ".";
+import { decodeRoad, Ground } from "../terrain/ground";
+import { closestOnSegment, drawRoad, eraseRoad, OFF_ROAD_SPEED, ROAD_TYPES, RoadGraph, roadOutline, route } from ".";
 import type { Point2 } from "../fields/geometry";
 
 test("roads join where their points meet, split where they end on one, and cross at junctions", () => {
@@ -47,16 +48,25 @@ test("the distance field is negative on a road and holds asphalt and dirt apart"
     const graph = new RoadGraph();
     graph.addRoad([[-40, 0], [40, 0]], "asphalt-road");
     graph.addRoad([[0, -40], [0, -10]], "dirt-path");
-    const cells = 128;
-    const size = 128; // 1 m cells
-    const field = roadDistanceField(graph, size, cells);
-    const at = (x: number, z: number, channel: 0 | 1) => field[((z + 64) * (cells + 1) + (x + 64)) * 2 + channel]!;
-    expect(at(0, 0, 0)).toBeCloseTo(-3.5);
-    expect(at(0, 5, 0)).toBeCloseTo(1.5);
+    const { roads: grid } = Ground.create();
+    grid.reset(1024);
+    for (const road of graph.roads.values()) drawRoad(grid, road);
+    const at = (x: number, z: number, channel: 0 | 1) => decodeRoad(grid.get(grid.cell(x), grid.cell(z), channel));
+    // Cell centers are half a meter off the whole meters.
+    expect(at(0, 0, 0)).toBeCloseTo(-3, 1);
+    expect(at(0, 5, 0)).toBeCloseTo(2, 1);
     expect(at(0, 30, 0)).toBe(8); // capped far away
     expect(at(0, 0, 1)).toBeGreaterThan(0); // no dirt there
-    expect(at(0, -20, 1)).toBeCloseTo(-1.5);
-    expect(at(2, -20, 1)).toBeCloseTo(0.5);
+    expect(at(0, -20, 1)).toBeCloseTo(-1, 1);
+    expect(at(2, -20, 1)).toBeCloseTo(1, 1);
+    // Only the ground near roads takes memory.
+    expect(grid.pages.size).toBeLessThanOrEqual(8);
+
+    // Erasing one road leaves the other whole.
+    const path = [...graph.roads.values()].find((r) => r.type === "dirt-path")!;
+    eraseRoad(grid, path, [...graph.roads.values()].filter((r) => r !== path));
+    expect(at(0, -20, 1)).toBe(8);
+    expect(at(0, 0, 0)).toBeCloseTo(-3, 1);
 });
 
 test("routes take roads only when they save time", () => {

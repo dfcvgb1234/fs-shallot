@@ -1,16 +1,29 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
+import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
-import { pickTerrain, projectToScreen, screenRay, type Vec3 } from "../picking";
+import type { Vec3 } from "../picking";
 import { RtsCamera } from "../rts-camera";
-import { heightAt, type Heightmap, RESOLUTION, Terrain, TerrainPlugin } from "../terrain";
-import { TerrainMaterial, TerrainTexture } from "../terrain/material";
+import { Ground, type Heightmap, Terrain, TerrainPlugin } from "../terrain";
+import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
-import { cellsInside, type Point2, pointInPolygon, polygonArea, selfIntersects } from "./geometry";
+import { coverField, regrowField, uncoverField } from "./cover";
+import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
+import {
+    addOutlineCorner,
+    drapedLine,
+    drawDraft,
+    outlineArea,
+    outlineClick,
+    outlineProblem,
+    pickAt,
+    post,
+    postSize,
+} from "./outline";
 import { type FieldStats, fieldStats } from "./stats";
 
 export * from "./geometry";
+export * from "./outline";
 export * from "./stats";
 
 export interface Field {
@@ -31,10 +44,6 @@ export type Crop = "wheat";
 /** Smallest field that can be created, in m². */
 export const MIN_FIELD_AREA = 50;
 const COLORS = [0xf2c14e, 0x5fb3e0, 0xe0785f, 0x9be37a, 0xc792ea, 0x4ecdc4, 0xff9f68, 0xe8e86b];
-/** Pixels: a click this close to the first corner closes the outline. */
-const CLOSE_RADIUS = 14;
-/** Seconds: two clicks this close together count as a double-click. */
-const DOUBLE_CLICK = 0.35;
 
 export const Fields = {
     create: () => ({
@@ -58,12 +67,12 @@ export const Fields = {
         lastClick: { time: -1, x: 0, y: 0 },
         /** Terrain.version the id texture was last rasterized for */
         terrainVersion: -1,
+        terrainSettled: -1,
         rasterDirty: true,
+        /** fields as last written to the ground's cover grid, by id */
+        covered: new Map<number, { points: Point2[]; sown: number }>(),
         noise: null as Perlin | null,
         noiseSeed: -1,
-        /** the last field-id grid sent to the shader (negative ids have a crop), and its revision */
-        ids: null as Float32Array | null,
-        idsVersion: 0,
         /** selectedField value last sent to the shader */
         shaderSelected: -1,
     }),
@@ -100,16 +109,9 @@ export function cancelDrawing(world: World): void {
 export function addCorner(world: World, x: number, z: number): boolean {
     const state = world.resource(Fields);
     if (state.mode !== "drawing") return false;
-    const next = [...state.draft, [x, z] as Point2];
-    if (selfIntersects(next, true)) {
-        state.message = "That corner would make the outline cross itself";
-        changed(state);
-        return false;
-    }
-    state.draft = next;
-    state.message = "";
+    const added = addOutlineCorner(state, x, z);
     changed(state);
-    return true;
+    return added;
 }
 
 export function undoCorner(world: World): void {
@@ -125,11 +127,8 @@ export function finishField(world: World): Field | null {
     const state = world.resource(Fields);
     if (state.mode !== "drawing") return null;
     const points = state.draft;
-    if (points.length < 3) state.message = "A field needs at least 3 corners";
-    else if (selfIntersects(points)) state.message = "The outline crosses itself; move or remove a corner";
-    else if (polygonArea(points) < MIN_FIELD_AREA)
-        state.message = `Too small: a field needs at least ${MIN_FIELD_AREA} m²`;
-    else {
+    state.message = outlineProblem(points, "A field", MIN_FIELD_AREA);
+    if (!state.message) {
         const id = state.nextId++;
         const field: Field = {
             id,
@@ -216,107 +215,45 @@ export function statsFor(world: World, id: number): FieldStats | null {
     return stats;
 }
 
-/** The terrain point under a canvas position (CSS pixels), or null. */
-export function pickAt(world: World, x: number, y: number): Vec3 | null {
-    const map = world.resource(Terrain).map;
-    const camera = world.resource(RtsCamera).camera;
-    if (!map || !camera) return null;
-    const ray = screenRay(world, camera, x, y);
-    return ray ? pickTerrain(map, ray.origin, ray.direction) : null;
-}
-
 /**
  * Handle one left click at a canvas position: while drawing, place a corner or close the outline; else
  * select the field under it. The interaction plugin sends clicks here while the field tool is active.
  */
 export function click(world: World, x: number, y: number): void {
     const state = world.resource(Fields);
-    const now = world.time.realElapsed;
-    const last = state.lastClick;
-    const isDouble = now - last.time < DOUBLE_CLICK && Math.hypot(x - last.x, y - last.y) < 6;
-    state.lastClick = { time: now, x, y };
-
     if (state.mode === "drawing") {
-        if (isDouble && state.draft.length >= 3) {
-            // The first click of the pair already added a corner on this spot.
-            state.draft.pop();
-            finishField(world);
-            return;
-        }
-        if (state.draft.length >= 3 && nearFirstCorner(world, x, y)) {
-            finishField(world);
-            return;
-        }
-        const hit = pickAt(world, x, y);
-        if (hit) addCorner(world, hit[0], hit[2]);
+        const act = outlineClick(world, state, x, y);
+        if (act === "close") finishField(world);
+        else if (act) addCorner(world, act[0], act[1]);
         return;
     }
     const hit = pickAt(world, x, y);
     selectField(world, hit ? (fieldAt(world, hit[0], hit[2])?.id ?? 0) : 0);
 }
 
-/** Whether a canvas position is within CLOSE_RADIUS pixels of the first draft corner on screen. */
-function nearFirstCorner(world: World, x: number, y: number): boolean {
+/** Bring the ground's cover grid up to date with the fields, touching only those that changed. */
+export function syncCover(world: World, map: Heightmap): void {
     const state = world.resource(Fields);
-    const map = world.resource(Terrain).map;
-    const first = state.draft[0];
-    if (!first || !map) return false;
-    const corner: Vec3 = [first[0], Math.max(heightAt(map, first[0], first[1]), 0), first[1]];
-    const screen = projectToScreen(world, world.resource(RtsCamera).camera, corner);
-    return screen !== null && Math.hypot(screen[0] - x, screen[1] - y) <= CLOSE_RADIUS;
-}
-
-/** Write each heightmap sample's field id to the GPU texture the terrain shader tints from. */
-/** The field-id grid the terrain shader reads: one value per heightmap sample. Exported for tests. */
-export function fieldIdGrid(list: readonly Field[], map: Heightmap): Float32Array {
-    const ids = new Float32Array(RESOLUTION * RESOLUTION);
-    for (const field of list) {
-        // Negative ids tell the terrain shader the field has a crop.
-        const value = field.crop ? -field.id : field.id;
-        for (const k of cellsInside(field.points, map)) ids[k] = value;
+    const cover = world.resource(Ground).cover;
+    const current = new Set(state.list.map((f) => f.id));
+    for (const [id, was] of state.covered) {
+        if (current.has(id)) continue;
+        uncoverField(cover, id, was.points);
+        state.covered.delete(id);
+        // Fields it lay over get their ground back, the latest first, as they were drawn.
+        const [x0, z0, x1, z1] = bounds(was.points);
+        for (const field of [...state.list].reverse()) {
+            const [a0, b0, a1, b1] = bounds(field.points);
+            if (a0 < x1 && a1 > x0 && b0 < z1 && b1 > z0) coverField(cover, field, map, "free");
+        }
     }
-    return ids;
-}
-
-function rasterize(world: World, map: Heightmap): void {
-    const state = world.resource(Fields);
-    const ids = fieldIdGrid(state.list, map);
-    state.ids = ids;
-    state.idsVersion++;
-    const texture = world.resource(TerrainTexture).fieldIds;
-    if (texture)
-        world.gpu.device.queue.writeTexture(
-            { texture },
-            ids,
-            { bytesPerRow: RESOLUTION * 4 },
-            [RESOLUTION, RESOLUTION],
-        );
+    for (const field of state.list) {
+        const was = state.covered.get(field.id);
+        if (was?.sown === field.sown) continue;
+        coverField(cover, field, map, was ? "own" : "all");
+        state.covered.set(field.id, { points: field.points, sown: field.sown });
+    }
     state.rasterDirty = false;
-}
-
-/** A line draped over the terrain: sampled about every meter, lifted slightly off the ground. */
-export function drapedLine(world: World, map: Heightmap, a: Point2, b: Point2, color: number, width: number): void {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const steps = Math.max(1, Math.ceil(length / Math.max(1, map.settings.size / 512)));
-    const lift = 0.15;
-    let px = a[0];
-    let pz = a[1];
-    let py = Math.max(heightAt(map, px, pz), 0) + lift;
-    for (let s = 1; s <= steps; s++) {
-        const t = s / steps;
-        const x = a[0] + (b[0] - a[0]) * t;
-        const z = a[1] + (b[1] - a[1]) * t;
-        const y = Math.max(heightAt(map, x, z), 0) + lift;
-        drawLine(world, [px, py, pz], [x, y, z], color, { width, depthBias: -0.02 });
-        px = x;
-        py = y;
-        pz = z;
-    }
-}
-
-export function post(world: World, map: Heightmap, p: Point2, color: number, height: number, width: number): void {
-    const y = Math.max(heightAt(map, p[0], p[1]), 0);
-    drawLine(world, [p[0], y, p[1]], [p[0], y + height, p[1]], color, { width, depthBias: -0.02 });
 }
 
 export const FieldsPlugin: Plugin = {
@@ -357,11 +294,25 @@ export const FieldsPlugin: Plugin = {
                 if (!map) return;
                 if (state.terrainVersion !== terrain.version) {
                     state.terrainVersion = terrain.version;
+                    world.resource(Ground).cover.reset(map.settings.size);
+                    state.covered.clear();
                     state.rasterDirty = true;
                     state.stats.clear();
                     state.version++;
                 }
-                if (state.rasterDirty) rasterize(world, map);
+                if (state.terrainSettled !== terrain.settled) {
+                    // Edited ground: the statistics change and crops grow where they now can; the outlines don't move.
+                    state.terrainSettled = terrain.settled;
+                    if (terrain.reshaped) {
+                        const { cover } = world.resource(Ground);
+                        for (const field of state.list)
+                            if (field.crop && state.covered.has(field.id)) regrowField(cover, field, map, terrain.reshaped);
+                        terrain.reshaped = null;
+                    }
+                    state.stats.clear();
+                    state.version++;
+                }
+                if (state.rasterDirty) syncCover(world, map);
                 const material = terrain.material;
                 if (material && state.shaderSelected !== state.selected) {
                     world.resource(TerrainMaterial).update(material, { selectedField: state.selected });
@@ -375,28 +326,18 @@ export const FieldsPlugin: Plugin = {
                 const state = world.resource(Fields);
                 const map = world.resource(Terrain).map;
                 if (!map) return;
-                const postHeight = Math.max(1.2, map.settings.size / 200);
+                const postHeight = postSize(world);
+                // From high up, thick outlines would hide small fields.
+                const idleWidth = world.resource(RtsCamera).shownDistance > 1200 ? 1 : 2;
                 for (const field of state.list) {
                     const active = field.id === state.selected || field.id === state.hovered;
-                    const width = field.id === state.selected ? 4 : active ? 3 : 2;
+                    const width = field.id === state.selected ? 4 : active ? 3 : idleWidth;
                     const color = active ? field.color : 0xf0e6d6;
                     for (let i = 0; i < field.points.length; i++)
                         drapedLine(world, map, field.points[i]!, field.points[(i + 1) % field.points.length]!, color, width);
                     if (active) for (const p of field.points) post(world, map, p, field.color, postHeight, 2);
                 }
-                if (state.mode === "drawing") {
-                    const draft = state.draft;
-                    for (let i = 0; i + 1 < draft.length; i++)
-                        drapedLine(world, map, draft[i]!, draft[i + 1]!, 0xffffff, 3);
-                    for (const [i, p] of draft.entries()) post(world, map, p, i === 0 ? 0x9be37a : 0xffffff, postHeight, 3);
-                    const cursor = state.cursor;
-                    const last = draft[draft.length - 1];
-                    if (cursor) {
-                        post(world, map, [cursor[0], cursor[2]], 0xf2c14e, postHeight * 0.6, 2);
-                        if (last) drapedLine(world, map, last, [cursor[0], cursor[2]], 0xf2c14e, 2);
-                        if (draft.length >= 2) drapedLine(world, map, [cursor[0], cursor[2]], draft[0]!, 0x8a8170, 1);
-                    }
-                }
+                if (state.mode === "drawing") drawDraft(world, map, state.draft, state.cursor);
             },
         },
     ],
@@ -405,6 +346,5 @@ export const FieldsPlugin: Plugin = {
 /** Area of the draft outline closed through the cursor, for the live readout. */
 export function draftArea(world: World): number {
     const state = world.resource(Fields);
-    const points = state.cursor ? [...state.draft, [state.cursor[0], state.cursor[2]] as Point2] : state.draft;
-    return points.length >= 3 ? polygonArea(points) : 0;
+    return outlineArea(state.draft, state.cursor);
 }

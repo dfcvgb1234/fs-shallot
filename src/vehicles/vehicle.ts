@@ -36,6 +36,8 @@ export interface VehiclePart {
 
 /** Creeping speed near a stop, so a vehicle always reaches the end of its path. */
 const CREEP = 0.4;
+/** m/s² sideways that vehicles take a curve with; tighter curves are driven slower. */
+const CORNERING = 3;
 /** Seconds per movement sub-step, so braking and corners stay smooth at low frame rates. */
 const SUB_STEP = 1 / 60;
 /** Steered wheels' largest angle, radians. */
@@ -203,6 +205,11 @@ export abstract class Vehicle {
                 // Gentle bends keep speed; from about 70° on, the vehicle slows to its turn speed.
                 const sharp = Math.min(1, Math.max(0, (turn - 0.2) / 1));
                 cornerSpeed = Math.min(through, through + (this.turnSpeed - through) * sharp);
+                // A curve is a run of small turns: keep to the speed its radius allows.
+                const [sx, sz] = j > 0 ? [this.path[j - 1]!.x, this.path[j - 1]!.z] : this.pathStart;
+                const stretch = (Math.hypot(point.x - sx, point.z - sz) + Math.hypot(outX, outZ)) / 2;
+                const radius = stretch / Math.max(turn, 1e-6);
+                cornerSpeed = Math.min(cornerSpeed, Math.max(this.turnSpeed, Math.sqrt(CORNERING * radius)));
                 // Changing between forward and reverse needs a stop.
                 if (!!next.reverse !== !!point.reverse) cornerSpeed = 0;
             }

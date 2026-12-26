@@ -42,6 +42,23 @@ export function pointInPolygon(x: number, z: number, points: readonly Point2[]):
     return inside;
 }
 
+/**
+ * Where the line at `z` runs inside a polygon: [from, to] pairs of x, left to right. Agrees with
+ * pointInPolygon, and is the fast way to visit everything in a large field.
+ */
+export function rowSpans(points: readonly Point2[], z: number): [number, number][] {
+    const xs: number[] = [];
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+        const [xi, zi] = points[i]!;
+        const [xj, zj] = points[j]!;
+        if (zi > z !== zj > z) xs.push(((xj - xi) * (z - zi)) / (zj - zi) + xi);
+    }
+    xs.sort((a, b) => a - b);
+    const spans: [number, number][] = [];
+    for (let i = 0; i + 1 < xs.length; i += 2) spans.push([xs[i]!, xs[i + 1]!]);
+    return spans;
+}
+
 function orient(ax: number, az: number, bx: number, bz: number, cx: number, cz: number): number {
     return (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
 }

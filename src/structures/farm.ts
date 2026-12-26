@@ -1,0 +1,291 @@
+import type { Color } from "../boxes";
+import { axisAngle } from "../vehicles/rig";
+import { gableRoof, Structure, type StructurePart } from "./structure";
+
+const BRICK: Color = [0.44, 0.17, 0.11];
+const PLASTER: Color = [0.82, 0.77, 0.65];
+const TILE: Color = [0.36, 0.13, 0.08];
+const SLATE: Color = [0.15, 0.16, 0.19];
+const TIMBER: Color = [0.33, 0.21, 0.12];
+const TRIM: Color = [0.92, 0.9, 0.84];
+const DOOR: Color = [0.16, 0.32, 0.24];
+const PANE: Color = [0.24, 0.33, 0.4];
+const CONCRETE: Color = [0.5, 0.48, 0.44];
+const STEEL: Color = [0.58, 0.61, 0.63];
+const DARK_STEEL: Color = [0.33, 0.36, 0.39];
+const STRAW: Color = [0.8, 0.64, 0.3];
+const SHADE: Color = [0.1, 0.08, 0.07];
+
+/** A floor slab `border` wider than the walls, on a plinth that reaches into the ground. */
+const slab = (width: number, depth: number, border = 0.3): StructurePart => ({
+    offset: [0, -1, 0],
+    size: [width + border, 2, depth + border],
+    color: CONCRETE,
+});
+
+/** A framed window on a wall that faces z (front or back) or x (a side). */
+function window(x: number, y: number, z: number, faces: "x" | "z", w = 1.1, h = 1.25): StructurePart[] {
+    const box = (along: number, up: number, out: number): [number, number, number] =>
+        faces === "z" ? [along, up, out] : [out, up, along];
+    return [
+        { offset: [x, y, z], size: box(w + 0.24, h + 0.24, 0.1), color: TRIM },
+        { offset: [x, y, z], size: box(w, h, 0.16), color: PANE },
+        { offset: [x, y, z], size: box(0.07, h, 0.2), color: TRIM },
+    ];
+}
+
+/** Two-storey farmhouse with a porch and two chimneys. */
+export class Farmhouse extends Structure {
+    readonly kind = "farmhouse" as const;
+    readonly label = "Farmhouse";
+    readonly width = 14;
+    readonly depth = 9;
+
+    parts(): StructurePart[] {
+        const { width: w, depth: d } = this;
+        const h = 5.2;
+        const front = d / 2;
+        const parts: StructurePart[] = [
+            slab(w, d),
+            { offset: [0, h / 2, 0], size: [w, h, d], color: PLASTER },
+            { offset: [0, 0.35, 0], size: [w + 0.12, 0.7, d + 0.12], color: BRICK },
+            ...gableRoof({ width: w, depth: d, y: h, rise: 3.6, wall: PLASTER, roof: TILE, eaves: 0.5 }),
+            // Door, step and porch roof.
+            { offset: [0, 1.15, front], size: [1.45, 2.3, 0.14], color: TRIM },
+            { offset: [0, 1.1, front], size: [1.15, 2.15, 0.2], color: DOOR },
+            { offset: [0, -0.35, front + 0.8], size: [2.6, 0.9, 1.6], color: CONCRETE },
+            { offset: [0, 2.75, front + 0.8], size: [3, 0.14, 1.9], color: TILE, rotation: axisAngle([1, 0, 0], 0.2) },
+        ];
+        for (const x of [-1.25, 1.25]) parts.push({ offset: [x, 1.35, front + 1.45], size: [0.14, 2.6, 0.14], color: TRIM });
+        for (const x of [-4.6, -2.3, 2.3, 4.6])
+            for (const y of [1.65, 4.05]) for (const z of [front, -front]) parts.push(...window(x, y, z, "z"));
+        parts.push(...window(0, 4.05, front, "z"));
+        for (const side of [-1, 1]) {
+            for (const z of [-2, 2]) for (const y of [1.65, 4.05]) parts.push(...window((side * w) / 2, y, z, "x"));
+            parts.push(
+                { offset: [side * (w / 2 - 1.2), h + 3.4, 0], size: [0.8, 2.2, 0.8], color: BRICK },
+                { offset: [side * (w / 2 - 1.2), h + 4.5, 0], size: [1, 0.16, 1], color: CONCRETE },
+            );
+        }
+        return parts;
+    }
+}
+
+/** Long brick-and-timber barn for animals, with big doors at the front and a ridge vent. */
+export class LivestockBarn extends Structure {
+    readonly kind = "livestock-barn" as const;
+    readonly label = "Livestock barn";
+    readonly width = 28;
+    readonly depth = 13;
+
+    parts(): StructurePart[] {
+        const { width: w, depth: d } = this;
+        const h = 4;
+        const rise = 3.4;
+        const front = d / 2;
+        const parts: StructurePart[] = [
+            slab(w, d, 0.8),
+            { offset: [0, 0.75, 0], size: [w + 0.1, 1.5, d + 0.1], color: BRICK },
+            { offset: [0, h / 2 + 0.7, 0], size: [w, h - 1.4, d], color: TIMBER },
+            ...gableRoof({ width: w, depth: d, y: h, rise, wall: TIMBER, roof: SLATE }),
+            { offset: [0, h + rise + 0.35, 0], size: [w * 0.8, 0.5, 1], color: DARK_STEEL },
+        ];
+        // Sliding doors in the middle, on their rail.
+        parts.push({ offset: [0, 1.75, front], size: [4.4, 3.5, 0.2], color: SHADE });
+        for (const side of [-1, 1])
+            parts.push(
+                { offset: [side * 2.3, 1.75, front + 0.16], size: [2.3, 3.5, 0.12], color: [0.5, 0.14, 0.1] },
+                { offset: [side * 2.3, 1.75, front + 0.23], size: [2.6, 0.14, 0.06], color: TRIM, rotation: axisAngle([0, 0, 1], side * 0.95) },
+            );
+        parts.push({ offset: [0, 3.62, front + 0.18], size: [9.6, 0.14, 0.16], color: DARK_STEEL });
+        // A row of low stable windows.
+        for (let i = 0; i < 4; i++)
+            for (const side of [-1, 1]) {
+                const x = side * (5.4 + i * 2.35);
+                parts.push(...window(x, 2.35, front, "z", 1.3, 0.8), ...window(x, 2.35, -front, "z", 1.3, 0.8));
+            }
+        for (const side of [-1, 1]) parts.push(...window((side * w) / 2, h + 1.1, 0, "x", 1.2, 1.1));
+        return parts;
+    }
+}
+
+/** Small timber shed. */
+export class Shed extends Structure {
+    readonly kind = "shed" as const;
+    readonly label = "Shed";
+    readonly width = 5;
+    readonly depth = 4;
+
+    parts(): StructurePart[] {
+        const { width: w, depth: d } = this;
+        const h = 2.4;
+        const parts: StructurePart[] = [
+            slab(w, d),
+            { offset: [0, h / 2, 0], size: [w, h, d], color: TIMBER },
+            ...gableRoof({ width: w, depth: d, y: h, rise: 1.3, wall: TIMBER, roof: SLATE, eaves: 0.35 }, 0.2),
+            { offset: [-0.9, 1.05, d / 2], size: [1.5, 2.1, 0.12], color: TRIM },
+            { offset: [-0.9, 1.03, d / 2], size: [1.3, 1.96, 0.18], color: DOOR },
+            ...window(1.3, 1.45, d / 2, "z", 0.9, 0.8),
+        ];
+        // Corner boards.
+        for (const x of [-w / 2, w / 2])
+            for (const z of [-d / 2, d / 2]) parts.push({ offset: [x, h / 2, z], size: [0.18, h, 0.18], color: TRIM });
+        return parts;
+    }
+}
+
+/** Glass house on a low wall, with rows of plants inside. */
+export class Greenhouse extends Structure {
+    readonly kind = "greenhouse" as const;
+    readonly label = "Greenhouse";
+    readonly width = 16;
+    readonly depth = 7;
+
+    parts(): StructurePart[] {
+        const { width: w, depth: d } = this;
+        const h = 2.6;
+        const rise = 1.7;
+        const glass = { color: [0.72, 0.86, 0.88] as Color, opacity: 0.28 };
+        const parts: StructurePart[] = [slab(w, d)];
+        // Low wall and glass sides.
+        for (const side of [-1, 1]) {
+            parts.push(
+                { offset: [0, 0.3, (side * d) / 2], size: [w, 0.6, 0.18], color: BRICK },
+                { offset: [(side * w) / 2, 0.3, 0], size: [0.18, 0.6, d], color: BRICK },
+                { offset: [0, (h + 0.6) / 2, (side * d) / 2], size: [w, h - 0.6, 0.05], ...glass },
+                { offset: [(side * w) / 2, (h + 0.6) / 2, 0], size: [0.05, h - 0.6, d], ...glass },
+                { offset: [(side * w) / 2, h, 0], size: [0.05, rise, d], shape: "prism", ...glass },
+                { offset: [0, h, (side * d) / 2], size: [w + 0.1, 0.12, 0.12], color: TRIM },
+            );
+        }
+        const pitch = Math.atan2(rise, d / 2);
+        const slope = Math.hypot(rise, d / 2);
+        for (const side of [-1, 1])
+            parts.push({
+                offset: [0, h + rise / 2, (side * d) / 4],
+                size: [w, 0.05, slope],
+                rotation: axisAngle([1, 0, 0], side * pitch),
+                ...glass,
+            });
+        parts.push({ offset: [0, h + rise, 0], size: [w + 0.1, 0.14, 0.14], color: TRIM });
+        // Frames every 2 m.
+        for (let i = 0; i <= 8; i++) {
+            const x = -w / 2 + i * 2;
+            for (const side of [-1, 1])
+                parts.push(
+                    { offset: [x, h / 2, (side * d) / 2], size: [0.09, h, 0.12], color: TRIM },
+                    {
+                        offset: [x, h + rise / 2, (side * d) / 4],
+                        size: [0.09, 0.1, slope],
+                        color: TRIM,
+                        rotation: axisAngle([1, 0, 0], side * pitch),
+                    },
+                );
+        }
+        // Benches of seedlings.
+        for (const z of [-2.1, 0, 2.1])
+            parts.push(
+                { offset: [0, 0.4, z], size: [w - 2, 0.12, 1.1], color: TIMBER },
+                { offset: [0, 0.6, z], size: [w - 2.4, 0.35, 0.8], color: [0.25, 0.47, 0.17] },
+            );
+        return parts;
+    }
+}
+
+/** Corrugated steel grain silo with a cone roof, a ladder and a filling pipe. */
+export class Silo extends Structure {
+    readonly kind = "silo" as const;
+    readonly label = "Grain silo";
+    readonly width = 7;
+    readonly depth = 7;
+
+    parts(): StructurePart[] {
+        const h = 11;
+        const across = 6.4;
+        const parts: StructurePart[] = [
+            { offset: [0, -0.9, 0], size: [7, 2, 7], color: CONCRETE, shape: "cylinder" },
+            { offset: [0, h / 2, 0], size: [across, h, across], color: STEEL, shape: "cylinder" },
+            { offset: [0, h, 0], size: [across + 0.5, 2, across + 0.5], color: DARK_STEEL, shape: "cone" },
+            { offset: [0, h + 1.9, 0], size: [0.9, 0.5, 0.9], color: STEEL, shape: "cylinder" },
+            // Hatch at the foot.
+            { offset: [0, 1.1, across / 2], size: [1, 1.7, 0.16], color: DARK_STEEL },
+        ];
+        // Hoops.
+        for (let y = 1; y < h; y += 1.25)
+            parts.push({ offset: [0, y, 0], size: [across + 0.1, 0.12, across + 0.1], color: DARK_STEEL, shape: "cylinder" });
+        // Ladder, on the side.
+        for (const z of [-0.25, 0.25]) parts.push({ offset: [across / 2 + 0.2, h / 2, z], size: [0.07, h, 0.07], color: DARK_STEEL });
+        for (let y = 0.4; y < h; y += 0.45) parts.push({ offset: [across / 2 + 0.2, y, 0], size: [0.05, 0.05, 0.5], color: DARK_STEEL });
+        // The pipe that fills it from the top.
+        parts.push({ offset: [-across / 2 - 0.2, h / 2 + 0.4, 0], size: [0.24, h + 0.8, 0.24], color: STEEL, shape: "cylinder" });
+        return parts;
+    }
+}
+
+/** Open-sided shelter stacked with bales. */
+export class HayShelter extends Structure {
+    readonly kind = "hay-shelter" as const;
+    readonly label = "Hay shelter";
+    readonly width = 15;
+    readonly depth = 9;
+
+    parts(): StructurePart[] {
+        const { width: w, depth: d } = this;
+        const h = 5;
+        const parts: StructurePart[] = [
+            slab(w, d, 0.6),
+            ...gableRoof({ width: w, depth: d, y: h, rise: 2, wall: TIMBER, roof: [0.17, 0.25, 0.2] }, 0.2),
+        ];
+        for (let i = 0; i <= 3; i++)
+            for (const side of [-1, 1])
+                parts.push({ offset: [-w / 2 + 0.15 + (i * (w - 0.3)) / 3, h / 2, side * (d / 2 - 0.15)], size: [0.3, h, 0.3], color: TIMBER });
+        for (const side of [-1, 1]) parts.push({ offset: [0, h - 0.15, side * (d / 2 - 0.15)], size: [w, 0.3, 0.2], color: TIMBER });
+        // Square bales, 2.4 × 1.2 × 1.2 m, the stack stepping down toward the front.
+        for (let layer = 0; layer < 3; layer++)
+            for (let i = 0; i < 5; i++)
+                for (let k = 0; k < 5 - layer * 2; k++) {
+                    const shade = 0.9 + (((i * 7 + k * 3 + layer * 5) % 4) / 4) * 0.2;
+                    parts.push({
+                        offset: [-5.2 + i * 2.6, 0.62 + layer * 1.24, -3.1 + k * 1.27],
+                        size: [2.45, 1.18, 1.2],
+                        color: STRAW.map((c) => Math.round(Math.min(1, c * shade) * 100) / 100) as Color,
+                    });
+                }
+        return parts;
+    }
+}
+
+/** Round concrete slurry tank under a domed cover. */
+export class SlurryTank extends Structure {
+    readonly kind = "slurry-tank" as const;
+    readonly label = "Slurry tank";
+    readonly width = 14;
+    readonly depth = 14;
+
+    parts(): StructurePart[] {
+        const h = 3.4;
+        const across = 13.2;
+        const parts: StructurePart[] = [
+            { offset: [0, h / 2 - 1, 0], size: [across, h + 2, across], color: CONCRETE, shape: "cylinder" },
+            { offset: [0, h, 0], size: [across - 0.1, 2.6, across - 0.1], color: [0.17, 0.25, 0.2], shape: "dome" },
+            { offset: [0, h, 0], size: [across + 0.25, 0.3, across + 0.25], color: DARK_STEEL, shape: "cylinder" },
+            { offset: [0, h + 2.65, 0], size: [0.7, 0.5, 0.7], color: DARK_STEEL, shape: "cylinder" },
+            // Pump and outlet pipe at the front.
+            { offset: [0, 0.6, across / 2 + 0.2], size: [1, 1.2, 0.8], color: [0.75, 0.52, 0.12] },
+            { offset: [0.75, h / 2, across / 2 + 0.15], size: [0.22, h + 0.6, 0.22], color: DARK_STEEL, shape: "cylinder" },
+        ];
+        for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * Math.PI * 2;
+            parts.push({
+                offset: [(Math.sin(a) * across) / 2, h / 2 - 0.1, (Math.cos(a) * across) / 2],
+                size: [0.3, h, 0.14],
+                color: [0.54, 0.52, 0.48],
+                rotation: axisAngle([0, 1, 0], a),
+            });
+        }
+        return parts;
+    }
+}
+
+/** Buildings and storage with no function of their own yet: they make a farm. */
+export const FARM_BUILDINGS = [Farmhouse, LivestockBarn, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;

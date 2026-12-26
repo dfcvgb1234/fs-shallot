@@ -1,8 +1,10 @@
 import type { World } from "@dylanebert/shallot";
+import { DepthOfField } from "./depth-of-field";
 import { FrameStats } from "./frame-stats";
 import {
     applySurfaces,
     farmableFraction,
+    MAP_SIZES,
     PRESETS,
     randomSeed,
     requestRegenerate,
@@ -11,8 +13,10 @@ import {
     waterFraction,
 } from "./terrain";
 import { buildBar } from "./ui-build";
+import { decorCard } from "./ui-decor";
 import { roadCard, structureCard } from "./ui-structures";
 import { fieldCard, fieldsSection } from "./ui-fields";
+import { vegetationSection } from "./ui-vegetation";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
 
@@ -42,16 +46,16 @@ const GROUPS: Group[] = [
         open: true,
         sliders: [
             { key: "flatness", label: "Flatness", min: 0, max: 1, step: 0.01, hint: "Presses the land layer toward flat plains" },
-            { key: "landHeight", label: "Relief", min: 0, max: 30, step: 0.5, unit: "m" },
-            { key: "landScale", label: "Feature size", min: 60, max: 600, step: 10, unit: "m" },
+            { key: "landHeight", label: "Relief", min: 0, max: 80, step: 1, unit: "m" },
+            { key: "landScale", label: "Feature size", min: 300, max: 4000, step: 50, unit: "m" },
         ],
     },
     {
         title: "Hills",
         hint: "Medium bumps on top of the land",
         sliders: [
-            { key: "hillHeight", label: "Height", min: 0, max: 12, step: 0.1, unit: "m" },
-            { key: "hillScale", label: "Size", min: 15, max: 200, step: 5, unit: "m" },
+            { key: "hillHeight", label: "Height", min: 0, max: 30, step: 0.5, unit: "m" },
+            { key: "hillScale", label: "Size", min: 100, max: 1000, step: 10, unit: "m" },
             { key: "detail", label: "Roughness", min: 0, max: 2, step: 0.05, unit: "m" },
         ],
     },
@@ -61,8 +65,8 @@ const GROUPS: Group[] = [
         open: true,
         sliders: [
             { key: "mountainCoverage", label: "Coverage", min: 0, max: 1, step: 0.01 },
-            { key: "mountainHeight", label: "Height", min: 0, max: 100, step: 1, unit: "m" },
-            { key: "mountainScale", label: "Size", min: 40, max: 400, step: 5, unit: "m" },
+            { key: "mountainHeight", label: "Height", min: 0, max: 600, step: 5, unit: "m" },
+            { key: "mountainScale", label: "Size", min: 300, max: 4000, step: 50, unit: "m" },
             { key: "ridgeSharpness", label: "Ridge sharpness", min: 0, max: 1, step: 0.01 },
         ],
     },
@@ -72,8 +76,8 @@ const GROUPS: Group[] = [
         open: true,
         sliders: [
             { key: "lakeCoverage", label: "Coverage", min: 0, max: 1, step: 0.01 },
-            { key: "lakeDepth", label: "Depth", min: 0, max: 15, step: 0.5, unit: "m" },
-            { key: "lakeScale", label: "Size", min: 20, max: 300, step: 5, unit: "m" },
+            { key: "lakeDepth", label: "Depth", min: 0, max: 40, step: 0.5, unit: "m" },
+            { key: "lakeScale", label: "Size", min: 150, max: 2000, step: 25, unit: "m" },
         ],
     },
     {
@@ -81,8 +85,8 @@ const GROUPS: Group[] = [
         hint: "Winding channels with low banks",
         sliders: [
             { key: "riverWidth", label: "Width", min: 0, max: 1, step: 0.01 },
-            { key: "riverDepth", label: "Depth", min: 0, max: 8, step: 0.25, unit: "m" },
-            { key: "riverScale", label: "Meander size", min: 60, max: 500, step: 10, unit: "m" },
+            { key: "riverDepth", label: "Depth", min: 0, max: 15, step: 0.25, unit: "m" },
+            { key: "riverScale", label: "Meander size", min: 500, max: 4000, step: 50, unit: "m" },
         ],
     },
     {
@@ -95,14 +99,12 @@ const GROUPS: Group[] = [
         hint: "Where sand, grass, rock and snow meet (recolor only)",
         surfaces: true,
         sliders: [
-            { key: "beachHeight", label: "Beach top", min: 0, max: 5, step: 0.1, unit: "m" },
-            { key: "rockLine", label: "Rock line", min: 2, max: 60, step: 0.5, unit: "m" },
-            { key: "snowLine", label: "Snow line", min: 4, max: 100, step: 0.5, unit: "m" },
+            { key: "beachHeight", label: "Beach top", min: 0, max: 10, step: 0.1, unit: "m" },
+            { key: "rockLine", label: "Rock line", min: 20, max: 300, step: 1, unit: "m" },
+            { key: "snowLine", label: "Snow line", min: 40, max: 600, step: 1, unit: "m" },
         ],
     },
 ];
-
-const SIZES = [128, 256, 512, 1024];
 
 function format(value: number, step: number, unit = ""): string {
     const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
@@ -147,6 +149,47 @@ function fpsCounter(world: World): { node: HTMLElement; frame(now: number): void
     };
 }
 
+/** The Graphics section: depth of field on or off, and how strong. */
+function graphicsSection(world: World): HTMLElement {
+    const effect = world.resource(DepthOfField);
+    const enabled = element("input", { type: "checkbox", checked: effect.enabled });
+    const strength = element("input", { type: "range", min: "0", max: "1", step: "0.01" });
+    strength.value = String(effect.strength);
+    const readout = element("span", { className: "value" });
+    const show = () => {
+        readout.textContent = format(effect.strength, 0.01);
+        strength.disabled = !effect.enabled;
+    };
+    enabled.addEventListener("change", () => {
+        effect.enabled = enabled.checked;
+        show();
+    });
+    strength.addEventListener("input", () => {
+        effect.strength = Number(strength.value);
+        show();
+    });
+    show();
+    return element(
+        "details",
+        { className: "section" },
+        element("summary", {}, "Graphics"),
+        element("div", { className: "hint" }, "Blur around the point in focus; fades out as you zoom out"),
+        element(
+            "label",
+            { className: "switch-row" },
+            enabled,
+            element("span", { className: "switch" }),
+            element("span", {}, "Depth of field"),
+        ),
+        element(
+            "label",
+            { className: "slider" },
+            element("span", { className: "slider-head" }, element("span", {}, "Strength"), readout),
+            strength,
+        ),
+    );
+}
+
 /** The HUD: FPS counter, camera help, and the terrain control panel. Mounted through runApp's `ui`. */
 export function hud(container: HTMLElement, world: World): () => void {
     const terrain = world.resource(Terrain);
@@ -162,15 +205,18 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Middle-drag or Q/E: rotate · Wheel or +/−: zoom · R: new seed",
         element("br"),
-        "Left-click: select a field, road or barn · Del: delete selected",
+        "Left-click: select what you built · Del: delete selected",
         element("br"),
-        "Build: F field · B vehicle barn · G roads (again for the next type) · Esc stop",
+        "Build: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
+        element("br"),
+        "Again for the next of a kind · C road shape · Esc stop",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 
     // Map section: size, seed, preset.
     const size = element("select", { className: "control-input" });
-    for (const value of SIZES) size.append(element("option", { value: String(value) }, `${value} × ${value} m`));
+    for (const value of MAP_SIZES)
+        size.append(element("option", { value: String(value) }, `${value / 1024} × ${value / 1024} km`));
     size.addEventListener("change", () => requestRegenerate(world, { size: Number(size.value) }, 0));
     refreshers.push(() => (size.value = String(settings.size)));
 
@@ -253,8 +299,9 @@ export function hud(container: HTMLElement, world: World): () => void {
     const card = fieldCard(world);
     const barnCard = structureCard(world);
     const road = roadCard(world);
+    const decor = decorCard(world);
     const bar = buildBar(world);
-    const body = element("div", { className: "panel-body" }, fields.node, mapSection, ...groups, stats);
+    const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetationSection(world), ...groups, graphicsSection(world), stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
         toggle.textContent = hidden ? "Terrain" : "Hide";
@@ -266,9 +313,16 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    container.append(corner, panel, card.node, barnCard.node, road.node, bar.node);
+    const nodes = [corner, panel, card.node, barnCard.node, road.node, decor.node, bar.node];
+    // Letters typed into a name or the seed are text, not shortcuts: keep them from the game's own key listener.
+    for (const node of nodes)
+        node.addEventListener("keydown", (event) => {
+            const { target } = event;
+            if (target instanceof HTMLInputElement && target.type !== "range" && target.type !== "checkbox") event.stopPropagation();
+        });
+    container.append(...nodes);
 
-    let shownVersion = -1;
+    let shownVersion = "";
     let frame = 0;
     const tick = (now: number) => {
         fps.frame(now);
@@ -276,9 +330,12 @@ export function hud(container: HTMLElement, world: World): () => void {
         card.update(terrain.version);
         barnCard.update();
         road.update();
+        decor.update();
         bar.update();
-        if (terrain.version !== shownVersion) {
-            shownVersion = terrain.version;
+        // A new map, or edits settled: the terrain panel's statistics change.
+        const version = `${terrain.version}.${terrain.settled}`;
+        if (version !== shownVersion) {
+            shownVersion = version;
             for (const refresh of refreshers) refresh();
         }
         frame = requestAnimationFrame(tick);
@@ -289,6 +346,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     card.update(terrain.version);
     barnCard.update();
     road.update();
+    decor.update();
     bar.update();
 
     return () => {
@@ -298,6 +356,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         card.node.remove();
         barnCard.node.remove();
         road.node.remove();
+        decor.node.remove();
         bar.node.remove();
     };
 }
