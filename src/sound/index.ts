@@ -1,0 +1,26 @@
+import { AudioOutput, Listener, type Plugin } from "@dylanebert/shallot";
+import { StandardAudioPlugin } from "@dylanebert/shallot/standard/audio";
+import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
+import { VehiclesPlugin } from "../vehicles";
+import { loadEngineSounds, updateEngines } from "./engines";
+import { startSoundtrack } from "./soundtrack";
+
+/** What is heard: the soundtrack, and the engines of the vehicles that are driving. */
+export const SoundPlugin: Plugin = {
+    name: "FarmSound",
+    dependencies: [StandardAudioPlugin, RtsCameraPlugin, VehiclesPlugin],
+    initialize(world) {
+        world.add(world.resource(RtsCamera).camera, Listener);
+        loadEngineSounds(world);
+        startSoundtrack(world);
+        if (typeof document === "undefined") return;
+        // No frames run in a hidden tab, so nothing would stop the engines there. The audio plugin resumes by itself.
+        const output = world.resource(AudioOutput);
+        const hush = () => {
+            if (document.hidden) void output.context?.suspend();
+        };
+        document.addEventListener("visibilitychange", hush);
+        world.onDispose(() => document.removeEventListener("visibilitychange", hush));
+    },
+    systems: [{ name: "Sound/Engines", update: updateEngines }],
+};

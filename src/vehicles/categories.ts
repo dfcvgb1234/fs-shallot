@@ -23,6 +23,7 @@ export abstract class Harvester extends Vehicle {
     override readonly color: [number, number, number] = [0.62, 0.08, 0.05];
     override readonly fuelCapacity: number = 750;
     override readonly fuelPerKm: number = 6;
+    override readonly engineSound: string | null = "sounds/combine.mp3";
     /** combines steer with their rear wheels */
     override readonly steering: "front" | "rear" = "rear";
 
@@ -114,6 +115,7 @@ export abstract class Tractor extends Vehicle {
     override readonly color: [number, number, number] = [0.12, 0.42, 0.16];
     override readonly fuelCapacity: number = 400;
     override readonly fuelPerKm: number = 3;
+    override readonly engineSound: string | null = "sounds/tractor.mp3";
 
     /** engine power, horsepower */
     readonly power: number = 180;
