@@ -96,10 +96,10 @@ export function waitingText(world: World, combine: Harvester): string {
 }
 
 /** Drive to a point along the roads, first going straight on through `exit`. */
-function travel(world: World, vehicle: Vehicle, exit: Waypoint[], to: Point2): Waypoint[] {
+function travel(world: World, vehicle: Vehicle, exit: Waypoint[], to: Point2, arrive?: string): Waypoint[] {
     const last = exit[exit.length - 1];
     const from: Point2 = last ? [last.x, last.z] : vehicle.position;
-    return [...exit, ...route(world.resource(Roads).graph, from, to, vehicle.topSpeed, { preferRoads: true })];
+    return [...exit, ...route(world.resource(Roads).graph, from, to, vehicle.topSpeed, { preferRoads: true, arrive })];
 }
 
 /** Set off along a path, round any building in the way. */
@@ -113,7 +113,7 @@ function wayOut(world: World, job: HaulJob): Waypoint[] {
     const barn = homeBarn(world, vehicle);
     if (barn?.contains(...vehicle.position)) return barn.leaveBay(vehicle.home!.bay, vehicle.length, vehicle.towed);
     const [x, z] = vehicle.toWorld(0, job.docked ? LEAVE_GRATE : PULL_AWAY);
-    return [{ x, z, maxSpeed: 4 }];
+    return [{ x, z, maxSpeed: 4, why: job.docked ? "Pull away from the silo's grate" : "Pull away from the combine" }];
 }
 
 /** Send a hauler to pull up beside a waiting combine, its bed under the unloading auger. */
@@ -124,7 +124,7 @@ function collect(world: World, job: HaulJob, combine: Harvester): void {
     const [side, , along] = combine.spout;
     const stop = along - bedZ(vehicle);
     const lineUp = combine.toWorld(side, stop - LINE_UP);
-    const path = travel(world, vehicle, exit, lineUp);
+    const path = travel(world, vehicle, exit, lineUp, "Line up behind the combine's unloading auger");
     // Coming from ahead of the combine or from its other side, go round the back of it.
     const before = path[path.length - 2] ?? { x: from[0], z: from[1] };
     const dx = before.x - combine.position[0];
@@ -134,13 +134,13 @@ function collect(world: World, job: HaulJob, combine: Harvester): void {
     if (dx * sin + dz * cos > stop - LINE_UP) {
         const pass = across < 0 ? -12 : 16;
         const [x, z] = combine.toWorld(pass, stop - LINE_UP + 6);
-        path.splice(-1, 0, { x, z, maxSpeed: path[path.length - 1]!.maxSpeed });
+        path.splice(-1, 0, { x, z, maxSpeed: path[path.length - 1]!.maxSpeed, why: "Go round the back of the combine" });
         // Swing wide, so it comes back to the line pointing along it.
         const [bx, bz] = combine.toWorld((pass + side) / 2, stop - LINE_UP - 8);
-        path.splice(-1, 0, { x: bx, z: bz, maxSpeed: 4 });
+        path.splice(-1, 0, { x: bx, z: bz, maxSpeed: 4, why: "Swing wide to line up" });
     }
     const [x, z] = combine.toWorld(side, stop);
-    setOff(world, vehicle, [...path, { x, z, maxSpeed: 4 }]);
+    setOff(world, vehicle, [...path, { x, z, maxSpeed: 4, why: "Stop under the unloading auger" }]);
     job.stage = "collecting";
     job.combine = combine;
     job.silo = null;

@@ -8,6 +8,7 @@ import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fie
 import { setTool } from "../src/build";
 import { GamePlugin } from "../src/game";
 import { Haul, haulProblem, waitingText } from "../src/haul";
+import { drivers, PathDebug, pathSteps } from "../src/path-debug";
 import { RtsCamera } from "../src/rts-camera";
 import {
     buyTrailer,
@@ -86,6 +87,9 @@ function clearOfWalls() {
             }
 }
 
+/** What every waypoint seen so far was for. */
+const reasons = new Set<string>();
+
 /** Run the farm until something is so. */
 function until(done: () => boolean, limit = 1500): number {
     let seconds = 0;
@@ -93,6 +97,7 @@ function until(done: () => boolean, limit = 1500): number {
         if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${JSON.stringify([harvestStatus(app.world, field), job()?.stage])}`);
         advanceHarvest(app.world, 0.5);
         if (tractor?.trailer) clearOfWalls();
+        for (const vehicle of drivers(app.world)) for (const step of pathSteps(vehicle)) reasons.add(step.why);
     }
     return seconds;
 }
@@ -168,6 +173,14 @@ test("the tractor reverses to the silo and tips the load into it, and the combin
     const load = bed.load;
     expect(load).toBeGreaterThan(7000);
     until(() => tractor.travelled > 45);
+    // The path overlay draws the way ahead over the ground.
+    const plain = (await frame("towing", tractor.toWorld(0, -4), 60, tractor.heading + 1.9)).rgba.slice();
+    world.resource(PathDebug).enabled = true;
+    const paths = (await frame("paths", tractor.toWorld(0, -4), 60, tractor.heading + 1.9)).rgba;
+    world.resource(PathDebug).enabled = false;
+    let changed = 0;
+    for (let i = 0; i < plain.length; i += 4) if (Math.abs(plain[i]! - paths[i]!) + Math.abs(plain[i + 2]! - paths[i + 2]!) > 90) changed++;
+    expect(changed).toBeGreaterThan(300);
     await frame("towing", tractor.toWorld(0, -4), 26, tractor.heading + 1.9);
     until(() => job()?.stage === "tipping" && bed.load < load * 0.6);
     expect(harvestStatus(world, field).state).not.toBe("waiting");
@@ -187,6 +200,11 @@ test("all the wheat ends in the silo, and everything is parked again", () => {
     const started = combine.grainTankCapacity - 1500;
     until(() => harvestStatus(world, field).state === "done" && !job(), 3000);
     until(() => silo.heap === 0);
+    console.info("waypoints seen:", [...reasons].join(" | "));
+    expect(reasons).not.toContain("Waypoint");
+    expect(reasons).not.toContain("Arrive");
+    for (const why of ["Drive out of bay 1", "Stop under the unloading auger", "Reverse into place at the silo's grate", "Reverse into place at bay 2"])
+        expect(reasons).toContain(why);
     expect(combine.grain).toBeLessThanOrEqual(1);
     // 70 × 60 m of wheat at a liter a square meter, on top of what was in the tank.
     const harvested = silo.grain + tractor.trailer!.bed.load - started;

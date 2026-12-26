@@ -17,6 +17,8 @@ export interface Waypoint {
     maxSpeed?: number;
     /** drive the segment ending here backwards (into a parking bay) */
     reverse?: boolean;
+    /** what it is for, in a few words, for debugging (see `src/path-debug`) */
+    why?: string;
 }
 
 /** m/s cap while reversing. */
@@ -189,7 +191,7 @@ export abstract class Vehicle {
     }
 
     /** Cruise speed on the segment ending at waypoint i. */
-    private cruise(i: number): number {
+    cruise(i: number): number {
         const point = this.path[i];
         let speed = point?.working ? this.workingSpeed : this.topSpeed;
         if (point?.maxSpeed !== undefined) speed = Math.min(speed, point.maxSpeed);

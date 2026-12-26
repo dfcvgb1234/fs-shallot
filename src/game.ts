@@ -21,6 +21,7 @@ import { HaulPlugin } from "./haul";
 import { FrameStatsPlugin } from "./frame-stats";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } from "./terrain";
+import { PathDebugPlugin } from "./path-debug";
 import { VegetationPlugin } from "./vegetation";
 
 /** The sun entity, and how far from the camera it casts shadows. */
@@ -39,7 +40,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, HaulPlugin, AreasPlugin, BarriersPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin],
+    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, HaulPlugin, AreasPlugin, BarriersPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });

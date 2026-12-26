@@ -240,10 +240,10 @@ export class Silo extends Structure {
         const [lx, lz] = this.toLocal(...from);
         const side = lx < 0 ? -1 : 1;
         const at = this.dockZ(length, towed);
-        const path = this.reverseTo(0, at, at + 10, side * 5, length, towed);
+        const path = this.reverseTo(0, at, at + 10, side * 5, length, towed, "the silo's grate");
         if (lz > at) return path;
         const [x, z] = this.toWorld(side * 10, -4);
-        return [{ x, z }, ...path];
+        return [{ x, z, why: "Go round the silo to its front" }, ...path];
     }
 
     /** z of a docked vehicle's middle: its back end is just short of the grate, so the grain lands on it. */
