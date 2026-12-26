@@ -14,7 +14,7 @@ import {
 } from "./terrain";
 import { buildBar } from "./ui-build";
 import { decorCard } from "./ui-decor";
-import { roadCard, structureCard } from "./ui-structures";
+import { roadCard, structureCard, vehicleCard } from "./ui-structures";
 import { economyBar } from "./ui-economy";
 import { fieldCard, fieldsSection, refreshDeleteButtons } from "./ui-fields";
 import { planPanel } from "./ui-plan";
@@ -208,7 +208,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Middle-drag or Q/E: rotate · Wheel or +/−: zoom · R: new seed",
         element("br"),
-        "Left-click: select what you built · Del twice: delete selected · Space: pause · L: plan",
+        "Left-click: select what you built, or a vehicle for its stats · Del twice: delete selected · Space: pause · L: plan",
         element("br"),
         "Plan: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
         element("br"),
@@ -301,6 +301,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const fields = fieldsSection(world);
     const card = fieldCard(world);
     const barnCard = structureCard(world);
+    const vehicle = vehicleCard(world);
     const road = roadCard(world);
     const decor = decorCard(world);
     const bar = buildBar(world);
@@ -320,7 +321,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    const nodes = [paths.labels, corner, panel, paths.panel, card.node, barnCard.node, road.node, decor.node, bar.node, economy.node, plan.node];
+    const nodes = [paths.labels, corner, panel, paths.panel, card.node, barnCard.node, vehicle.node, road.node, decor.node, bar.node, economy.node, plan.node];
     const cards = [card.node, barnCard.node, road.node, decor.node];
     // A clicked button would take the next Space for itself, which pauses the game.
     for (const node of nodes)
@@ -342,6 +343,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         fields.update();
         card.update(terrain.version);
         barnCard.update();
+        vehicle.update();
         road.update();
         decor.update();
         bar.update();
@@ -364,6 +366,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     fields.update();
     card.update(terrain.version);
     barnCard.update();
+    vehicle.update();
     road.update();
     decor.update();
     bar.update();
@@ -376,6 +379,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         panel.remove();
         card.node.remove();
         barnCard.node.remove();
+        vehicle.node.remove();
         road.node.remove();
         decor.node.remove();
         bar.node.remove();

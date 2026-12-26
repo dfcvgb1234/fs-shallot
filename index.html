@@ -129,6 +129,9 @@
             @media (max-width: 1360px) { .build-title { display: none; } .build-bar { max-width: calc(100% - 600px); } .build-tool { gap: 4px; padding-left: 7px; padding-right: 7px; } }
             .card-title { font-size: 14px; flex: 1; }
             .bay-row { display: grid; grid-template-columns: 14px 10px 1fr auto; gap: 8px; align-items: center; padding: 2px 0; }
+            button.bay-row { padding: 2px 4px; margin: 0 -4px; width: calc(100% + 8px); border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer !important; }
+            button.bay-row:hover { background: rgba(240, 230, 214, 0.08); }
+            button.bay-row > * { cursor: pointer !important; }
             .bay-row.empty { opacity: 0.5; }
             .bay-number { opacity: 0.6; font-variant-numeric: tabular-nums; }
             .bay-status { opacity: 0.75; font-size: 11px; text-align: right; }

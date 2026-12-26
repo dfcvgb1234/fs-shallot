@@ -99,6 +99,8 @@ export abstract class Vehicle {
     readonly fuelPerKm: number = 1;
 
     // State.
+    /** set when the vehicle joins the world; 0 before */
+    id = 0;
     entities: number[] = [];
     position: Point2 = [0, 0];
     /** radians around the vertical; 0 faces +z */

@@ -5,6 +5,7 @@ import { bedOf } from "./haul";
 import {
     deleteProblem,
     deleteStructure,
+    homeBarn,
     orderProblem,
     orderVehicle,
     renameStructure,
@@ -17,15 +18,7 @@ import { Clock, durationText, MONTH } from "./economy/clock";
 import { formatMoney, Money } from "./economy/money";
 import { VEHICLE_PRICES } from "./economy/prices";
 import { deleteButton, element, row } from "./ui-fields";
-import { GrainTrailer, Harvester, SHOP, Tractor, type Vehicle } from "./vehicles";
-
-const CATEGORY: Record<string, string> = {
-    harvester: "Harvester",
-    tractor: "Tractor",
-    truck: "Truck",
-    support: "Support",
-    trailer: "For a tractor",
-};
+import { GrainTrailer, Harvester, SHOP, Tractor, VEHICLE_CATEGORIES, type Vehicle, Vehicles, vehicleStats } from "./vehicles";
 
 /** What a vehicle is and tows. */
 const describe = (vehicle: Vehicle) =>
@@ -40,6 +33,65 @@ function status(vehicle: Vehicle): string {
 
 const hex = ([r, g, b]: readonly number[]) =>
     `rgb(${Math.round(r! * 255)}, ${Math.round(g! * 255)}, ${Math.round(b! * 255)})`;
+
+/** A square in a vehicle's color. */
+function swatch(vehicle: Vehicle): HTMLElement {
+    const node = element("span", { className: "swatch" });
+    node.style.background = hex(vehicle.color);
+    return node;
+}
+
+/** The card for the selected vehicle, picked on the map or in its barn's card: what it is doing, and its stats. */
+export function vehicleCard(world: World): { node: HTMLElement; update(): void } {
+    const vehicles = world.resource(Vehicles);
+    const structures = world.resource(Structures);
+    const node = element("div", { className: "field-card vehicle-card" });
+    node.hidden = true;
+    let shown = "";
+    /** the value cells, rewritten as the vehicle drives without rebuilding the card */
+    let values: HTMLElement[] = [];
+    return {
+        node,
+        update() {
+            const vehicle = vehicles.list.find((v) => v.id === vehicles.selected);
+            const sections = vehicle ? vehicleStats(vehicle) : [];
+            // The barn's name can change.
+            const key = `${vehicle?.id ?? 0}:${structures.version}`;
+            if (key === shown) {
+                const texts = sections.flatMap((section) => section.rows.map(([, value]) => value));
+                for (const [i, text] of texts.entries()) if (values[i]!.textContent !== text) values[i]!.textContent = text;
+                return;
+            }
+            shown = key;
+            node.hidden = !vehicle;
+            values = [];
+            if (!vehicle) return;
+
+            const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
+            close.addEventListener("click", () => select(world, null));
+            const rows = sections.flatMap(({ title, rows }) => [
+                element("div", { className: "card-section" }, title),
+                ...rows.map(([label, text]) => {
+                    const value = element("span", {}, text);
+                    values.push(value);
+                    return row(label, value);
+                }),
+            ]);
+            const barn = homeBarn(world, vehicle);
+            const home: HTMLElement[] = [];
+            if (barn) {
+                const open = element("button", { className: "button", title: "Show the barn this vehicle is kept in" }, barn.name);
+                open.addEventListener("click", () => select(world, { kind: "structure", id: barn.id }));
+                home.push(element("div", { className: "card-section" }, "Kept in"), open);
+            }
+            node.replaceChildren(
+                element("div", { className: "card-head" }, swatch(vehicle), element("span", { className: "card-title" }, vehicle.model), close),
+                ...rows,
+                ...home,
+            );
+        },
+    };
+}
 
 /** The card for the selected barn: its bays and the vehicles it sells. */
 export function structureCard(world: World): { node: HTMLElement; update(): void } {
@@ -103,16 +155,16 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
             statusLines = bayTexts(barn).map((text) => element("span", { className: "bay-status" }, text));
             const bays = barn.bays.map((vehicle, i) => {
                 const order = barn.orders[i];
-                const swatch = element("span", { className: "swatch" });
-                if (vehicle) swatch.style.background = hex(vehicle.color);
-                return element(
-                    "div",
-                    { className: `bay-row${vehicle ? "" : barn.orders[i] ? " ordered" : " empty"}` },
+                const cells = [
                     element("span", { className: "bay-number" }, String(i + 1)),
-                    swatch,
+                    vehicle ? swatch(vehicle) : element("span", { className: "swatch" }),
                     element("span", { className: "bay-name" }, vehicle ? describe(vehicle) : order ? new order.Model().model : "Empty"),
                     statusLines[i]!,
-                );
+                ];
+                if (!vehicle) return element("div", { className: `bay-row ${order ? "ordered" : "empty"}` }, ...cells);
+                const button = element("button", { className: "bay-row", title: "Show this vehicle's stats" }, ...cells);
+                button.addEventListener("click", () => select(world, { kind: "vehicle", id: vehicle.id }));
+                return button;
             });
 
             const trailers = barn.trailerOrders.map((order, i) =>
@@ -135,7 +187,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
                     { className: "button shop-item", disabled: why !== null, title: why ?? `Buy a ${model.toLowerCase()}${free ? "" : `. It is delivered in ${durationText(months)}`}` },
                     element("span", { className: "shop-model" }, model),
                     element("span", { className: "shop-price" }, free ? "Free" : formatMoney(cost)),
-                    element("span", { className: "shop-category" }, `${CATEGORY[category] ?? category}${free ? "" : ` · ${durationText(months)}`}`),
+                    element("span", { className: "shop-category" }, `${category === "trailer" ? "For a tractor" : VEHICLE_CATEGORIES[category]}${free ? "" : ` · ${durationText(months)}`}`),
                 );
                 button.addEventListener("click", () => orderVehicle(world, barn, Model));
                 return button;

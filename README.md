@@ -66,7 +66,8 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
 - **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
 - Decorations last for the session, like fields and roads, and vehicles don't steer around them, except buildings: off the roads they go round those.
-- **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay, and order vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser). Each parks in the next empty bay, and a grain trailer shares its tractor's; the fuel bowser is still a coloured box, the rest have models. Deleting a barn removes its vehicles, and is refused while one is out working.
+- **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay (click a vehicle for its stats), and order vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser). Each parks in the next empty bay, and a grain trailer shares its tractor's; the fuel bowser is still a coloured box, the rest have models. Deleting a barn removes its vehicles, and is refused while one is out working.
+- **Vehicle stats**: click a vehicle, on the map or in its barn's card, for its card: what it is doing, its speed and fuel as they change, its driving values and size, and the values of its kind (a combine's cutting width and grain tank, for example). **Esc** closes it.
 - **Roads and paths**: four types, drawn into the terrain shader. Dirt path (3 m, 55% of a vehicle's top speed), dirt road (6 m, 70%, with wheel ruts), asphalt path (3 m, 80%) and asphalt road (7 m, 100%, with edge lines). Off-road driving is 45%. While drawing, the road's full outline follows the cursor (green where it will join a road, red where it would cross water, which is refused). Left-click to add points; double-click or **Enter** ends the road and keeps the tool for the next one, **Backspace** undoes a point and **Esc** drops the draft. Points join a nearby road end or road, and crossings become junctions. Click a road to see its outline, length, width and speed, and to delete it. Wheat isn't planted on roads.
 - **Curved roads**: with a road tool out, the **Shape** row (or **C**) sets how the next stretch is drawn, and one road can mix them:
   - *Straight*: a straight line to each point.
@@ -154,6 +155,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/vehicles/categories.ts` | `Harvester`, `Tractor`, `Trailer`, `Truck`, `Support`: category classes with their standard values, and how a trailer follows |
 | `src/vehicles/bed.ts` | `TippingBed`: the grain in a truck's or trailer's bed, and tipping it |
 | `src/vehicles/models.ts` | concrete models (`CombineHarvester`, `CompactCombine`, `UtilityTractor`, `GrainTruck`, `GrainTrailer`, `FuelBowser`) and `VEHICLE_MODELS` |
+| `src/vehicles/stats.ts` | what a vehicle's card says about it |
 | `src/vehicles/index.ts` | `VehiclesPlugin`: loads the vehicle models, the vehicle list, `addVehicle` / `removeVehicle`, and the system that drives them |
 | `src/build.ts` | `BuildPlugin`: the build tool, its keys and clicks, the terrain and clearing brushes, and the selection |
 | `src/boxes.ts` | cached box materials for box-drawn vehicles, buildings and ghosts |
@@ -187,7 +189,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui-fields.ts` | the Fields panel section and the selected field's card |
 | `src/ui-build.ts` | the build menu's tabs, the brush controls and the hint line |
 | `src/ui-vegetation.ts` | the Vegetation panel section |
-| `src/ui-structures.ts` | the barn card (bays and shop) and the road card |
+| `src/ui-structures.ts` | the barn card (bays and shop), the vehicle card and the road card |
 | `src/ui-economy.ts` | the bar at the top: date, speed, money and the plan button |
 | `src/ui-plan.ts` | the plan and what is under construction |
 | `src/ui-market.ts` | a market's card |

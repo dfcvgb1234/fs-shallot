@@ -1,6 +1,7 @@
 import { Meshes, type MeshHandle, MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color, setMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
+import { rayBox } from "../picking";
 import { heightAt, shownMap } from "../terrain";
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
 import type { Waypoint } from "../vehicles/vehicle";
@@ -179,15 +180,41 @@ export abstract class Structure {
             setMaterial(world, this.entities[i]!, this.material(world, parts[i]!));
     }
 
-    /** Stand on the ground and write every part's pose. */
-    sync(world: World): void {
-        const samples = this.groundSamples(world);
-        this.floor = Math.max(0, samples.reduce((a, b) => a + b, 0) / samples.length) + 0.15;
-        const root: Pose = {
+    /** The structure's frame in the world, on its floor. */
+    private pose(): Pose {
+        return {
             translation: [this.position[0], this.floor, this.position[1]],
             rotation: axisAngle([0, 1, 0], this.heading),
             scale: 1,
         };
+    }
+
+    /**
+     * How far along a ray it first meets the building's solid parts, or null. Parts that aren't boxes count
+     * as the box around them; translucent ones are seen through.
+     */
+    rayDistance(origin: Vec3, direction: Vec3): number | null {
+        const root = this.pose();
+        let nearest: number | null = null;
+        const parts = this.parts();
+        const standing = this.standing(parts);
+        for (const [i, part] of parts.entries()) {
+            if (!standing.has(i) || (part.opacity ?? 1) < 1) continue;
+            // Prisms, cones and domes stand on their offset; boxes and cylinders are centered on it.
+            const upright = part.shape === "prism" || part.shape === "cone" || part.shape === "dome";
+            const local: Pose = { translation: part.offset, rotation: part.rotation ?? IDENTITY, scale: 1 };
+            const middle: Pose = { translation: [0, upright ? part.size[1] / 2 : 0, 0], rotation: IDENTITY, scale: 1 };
+            const distance = rayBox(origin, direction, compose(root, compose(local, middle)), part.size);
+            if (distance !== null && distance < (nearest ?? Infinity)) nearest = distance;
+        }
+        return nearest;
+    }
+
+    /** Stand on the ground and write every part's pose. */
+    sync(world: World): void {
+        const samples = this.groundSamples(world);
+        this.floor = Math.max(0, samples.reduce((a, b) => a + b, 0) / samples.length) + 0.15;
+        const root = this.pose();
         const transform = world.storage(Transform);
         const parts = this.parts();
         const standing = this.standing(parts);
