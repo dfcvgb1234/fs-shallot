@@ -3,6 +3,7 @@ import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
 import type { Vec3 } from "../picking";
 import { planned } from "../planning/intake";
+import { confirmRemoval } from "../removal";
 import { RtsCamera } from "../rts-camera";
 import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
@@ -283,7 +284,9 @@ export const FieldsPlugin: Plugin = {
                     if (keys.pressed.has("Backspace")) undoCorner(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishField(world);
                 } else if (state.selected && (keys.pressed.has("Delete") || keys.pressed.has("Escape"))) {
-                    if (keys.pressed.has("Delete")) deleteField(world, state.selected);
+                    if (keys.pressed.has("Delete")) {
+                        if (confirmRemoval(world, `field ${state.selected}`)) deleteField(world, state.selected);
+                    }
                     else selectField(world, 0);
                 }
 

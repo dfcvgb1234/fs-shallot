@@ -5,6 +5,7 @@ import { drapedLine, post, postSize } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
 import { Intake, planned } from "../planning/intake";
+import { confirmRemoval } from "../removal";
 import { Ground, type Heightmap, heightAt, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import { arcTo, bendVia, type Curve, directionTo, type RoadShape, straight } from "./curve";
 import { drawRoad, eraseRoad, ROAD_TYPES, type Road, RoadGraph, type RoadType, roadOutline } from "./graph";
@@ -255,10 +256,18 @@ export function finishRoad(world: World): number {
     // What joins up can come to nothing, which only building it shows.
     const problem = planGraph(world).clone().addRoad(points, type, curve) ? "" : "That road is too short";
     const direct = !problem && !planned(world, { kind: "road", type, points, curve });
-    const id = direct ? state.graph.addRoad(points, type, curve) : 0;
+    const id = direct ? addRoad(world, type, points, curve) : 0;
     state.draft = [];
     state.bend = null;
     state.message = problem;
+    changed(state);
+    return id;
+}
+
+/** Build a road now. Returns its id, or 0 when nothing of it is left once it joins the others. */
+export function addRoad(world: World, type: RoadType, points: readonly Point2[], curve: ReadonlySet<number>): number {
+    const state = world.resource(Roads);
+    const id = state.graph.addRoad(points, type, curve);
     changed(state);
     return id;
 }
@@ -337,7 +346,9 @@ export const RoadsPlugin: Plugin = {
                 if (state.drafting) {
                     if (keys.pressed.has("Backspace")) undoRoadPoint(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishRoad(world);
-                } else if (state.selected && keys.pressed.has("Delete")) deleteRoad(world, state.selected);
+                } else if (state.selected && keys.pressed.has("Delete")) {
+                    if (confirmRemoval(world, `road ${state.selected}`)) deleteRoad(world, state.selected);
+                }
                 else if (state.selected && keys.pressed.has("Escape")) selectRoad(world, 0);
             },
         },

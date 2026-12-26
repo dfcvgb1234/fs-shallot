@@ -9,6 +9,7 @@ import { addCorner, Fields, finishField, setCrop } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
 import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { GamePlugin } from "../src/game";
+import { Intake } from "../src/planning/intake";
 import { projectToScreen } from "../src/picking";
 import { closestOnPolygon, crossesWater, deleteRoad, ROAD_TYPE_LIST, ROAD_TYPES, type RoadType, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
@@ -36,6 +37,8 @@ beforeAll(async () => {
             },
         ],
     });
+    // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
+    app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     look(0, 0, 140);

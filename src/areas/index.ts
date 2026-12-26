@@ -17,6 +17,7 @@ import {
 } from "../fields/outline";
 import type { Vec3 } from "../picking";
 import { Intake, planned } from "../planning/intake";
+import { confirmRemoval } from "../removal";
 import { Ground, shownMap, type Surface, Terrain, TerrainPlugin } from "../terrain";
 import { type Box, drawAreas } from "./surface";
 
@@ -208,7 +209,9 @@ export const AreasPlugin: Plugin = {
                     if (keys.pressed.has("Escape")) cancelArea(world);
                     if (keys.pressed.has("Backspace")) undoAreaCorner(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishArea(world);
-                } else if (state.selected && keys.pressed.has("Delete")) deleteArea(world, state.selected);
+                } else if (state.selected && keys.pressed.has("Delete")) {
+                    if (confirmRemoval(world, `area ${state.selected}`)) deleteArea(world, state.selected);
+                }
                 else if (state.selected && keys.pressed.has("Escape")) selectArea(world, 0);
                 state.cursor = null;
                 const hit = state.drawing && pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;

@@ -15,7 +15,9 @@ import {
 import { buildBar } from "./ui-build";
 import { decorCard } from "./ui-decor";
 import { roadCard, structureCard } from "./ui-structures";
-import { fieldCard, fieldsSection } from "./ui-fields";
+import { economyBar } from "./ui-economy";
+import { fieldCard, fieldsSection, refreshDeleteButtons } from "./ui-fields";
+import { planPanel } from "./ui-plan";
 import { vegetationSection } from "./ui-vegetation";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
@@ -205,9 +207,9 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Middle-drag or Q/E: rotate · Wheel or +/−: zoom · R: new seed",
         element("br"),
-        "Left-click: select what you built · Del: delete selected",
+        "Left-click: select what you built · Del twice: delete selected · Space: pause · L: plan",
         element("br"),
-        "Build: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
+        "Plan: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
         element("br"),
         "Again for the next of a kind · C road shape · Esc stop",
     );
@@ -301,6 +303,8 @@ export function hud(container: HTMLElement, world: World): () => void {
     const road = roadCard(world);
     const decor = decorCard(world);
     const bar = buildBar(world);
+    const economy = economyBar(world);
+    const plan = planPanel(world);
     const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetationSection(world), ...groups, graphicsSection(world), stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
@@ -313,7 +317,13 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    const nodes = [corner, panel, card.node, barnCard.node, road.node, decor.node, bar.node];
+    const nodes = [corner, panel, card.node, barnCard.node, road.node, decor.node, bar.node, economy.node, plan.node];
+    const cards = [card.node, barnCard.node, road.node, decor.node];
+    // A clicked button would take the next Space for itself, which pauses the game.
+    for (const node of nodes)
+        node.addEventListener("click", ({ target }) => {
+            if (target instanceof Element) target.closest("button")?.blur();
+        });
     // Letters typed into a name or the seed are text, not shortcuts: keep them from the game's own key listener.
     for (const node of nodes)
         node.addEventListener("keydown", (event) => {
@@ -332,6 +342,9 @@ export function hud(container: HTMLElement, world: World): () => void {
         road.update();
         decor.update();
         bar.update();
+        economy.update();
+        plan.update();
+        refreshDeleteButtons(world, cards);
         // A new map, or edits settled: the terrain panel's statistics change.
         const version = `${terrain.version}.${terrain.settled}`;
         if (version !== shownVersion) {
@@ -348,6 +361,8 @@ export function hud(container: HTMLElement, world: World): () => void {
     road.update();
     decor.update();
     bar.update();
+    economy.update();
+    plan.update();
 
     return () => {
         cancelAnimationFrame(frame);
@@ -358,5 +373,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         road.node.remove();
         decor.node.remove();
         bar.node.remove();
+        economy.node.remove();
+        plan.node.remove();
     };
 }

@@ -129,26 +129,45 @@ export function setVegetation(world: World, settings: Partial<VegetationSettings
  * `restorePlants`, a new seed or another map size.
  */
 export function clearPlants(world: World, at: readonly [number, number], radius: number): void {
-    const state = world.resource(Vegetation);
     const map = world.resource(Terrain).map;
     if (!map) return;
     if (world.resource(Intake).take) {
         // Only what stands and isn't in the plan yet.
         const { cleared } = world.resource(Intake);
         const plants = new Map(plantsWithin(world, map, at, radius).filter(([key]) => !cleared.has(key)));
-        if (plants.size > 0) planned(world, { kind: "clear", at: [at[0], at[1]], radius, plants });
+        if (plants.size > 0) planned(world, { kind: "clear", plants });
         return;
     }
-    uprootPlanted(world, at, radius);
-    const { seed, size } = map.settings;
+    uprootPlanted(world, (p) => Math.hypot(p.x - at[0], p.z - at[1]) <= radius);
+    clearSpots(world, map, spotsWithin(map.settings.seed, map.settings.size, at, radius));
+}
+
+/** Remove exactly these plants, by the keys a "clear" spec has them under. */
+export function clearPlanned(world: World, plants: Iterable<string>): void {
+    const { map } = world.resource(Terrain);
+    if (!map) return;
+    const wild: number[] = [];
+    const planted = new Set<number>();
+    for (const key of plants) {
+        const [kind, id] = key.split(" ");
+        if (kind === "wild") wild.push(Number(id));
+        else planted.add(Number(id));
+    }
+    uprootPlanted(world, (p) => planted.has(p.id));
+    clearSpots(world, map, wild);
+}
+
+function clearSpots(world: World, map: Heightmap, keys: readonly number[]): void {
+    const state = world.resource(Vegetation);
     resetCleared(world, map);
-    const across = Math.ceil(cellsAcross(size) / TILE_CELLS);
-    for (const key of spotsWithin(seed, size, at, radius)) {
+    const cells = cellsAcross(map.settings.size);
+    const across = Math.ceil(cells / TILE_CELLS);
+    for (const key of keys) {
         if (state.cleared.has(key)) continue;
         state.cleared.add(key);
         const cell = key >> 1;
-        const i = cell % cellsAcross(size);
-        const tile = state.tiles[Math.floor((cell - i) / cellsAcross(size) / TILE_CELLS) * across + Math.floor(i / TILE_CELLS)];
+        const i = cell % cells;
+        const tile = state.tiles[Math.floor((cell - i) / cells / TILE_CELLS) * across + Math.floor(i / TILE_CELLS)];
         if (tile) tile.level = -1;
         state.recheck = true;
     }

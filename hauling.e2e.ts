@@ -22,7 +22,7 @@ test("a barn sells a trailer once it has a tractor, and a silo shows what it hol
     test.setTimeout(TIMEOUT.browser * 2);
     await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".build-bar");
-    await page.goto("/");
+    await page.goto("/?sandbox");
     await page.waitForSelector(".build-bar", { timeout: TIMEOUT.browser });
     await expect.poll(async () => { await frames.run(); return page.evaluate(() => document.querySelector(".stats")?.textContent ?? ""); }, { timeout: TIMEOUT.browser }).toContain("%");
     const press = async (key: string) => {

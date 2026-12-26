@@ -8,6 +8,7 @@ import type { Point2 } from "../fields/geometry";
 import { DOUBLE_CLICK, drapedLine, nearestCorner, post, postSize } from "../fields/outline";
 import type { Vec3 } from "../picking";
 import { Intake, planned } from "../planning/intake";
+import { confirmRemoval } from "../removal";
 import { Roads, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { Structures, StructuresPlugin } from "../structures";
@@ -367,7 +368,9 @@ export const BarriersPlugin: Plugin = {
                 if (state.drawing) {
                     if (keys.pressed.has("Backspace")) undoBarrierPoint(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishBarrier(world);
-                } else if (state.selected && keys.pressed.has("Delete")) deleteSelectedBarrier(world);
+                } else if (state.selected && keys.pressed.has("Delete")) {
+                    if (confirmRemoval(world, `barrier ${state.selectedGate || state.selected}`)) deleteSelectedBarrier(world);
+                }
                 else if (state.selected && keys.pressed.has("Escape")) selectBarrier(world, 0);
             },
         },

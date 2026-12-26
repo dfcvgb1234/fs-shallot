@@ -13,6 +13,7 @@ import { buyVehicle, deleteStructure, placeBarnNear } from "./structures-helpers
 import { CombineHarvester, VehicleAssets, Vehicles } from "../src/vehicles";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
+import { Intake } from "../src/planning/intake";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { CROP, CUT, Ground } from "../src/terrain/ground";
@@ -37,6 +38,8 @@ beforeAll(async () => {
         ],
     });
     // Screen coordinates for clicks match the captured frame.
+    // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
+    app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     const camera = app.world.resource(RtsCamera);

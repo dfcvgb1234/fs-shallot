@@ -154,7 +154,8 @@ export function showPlannedPlants(world: World, spots: readonly PlantSpot[]): vo
     state.planned = spots.map((spot) => rooted(world, spot));
 }
 
-function uproot(world: World, gone: (plant: PlantedPlant) => boolean): void {
+/** Remove the planted plants that match. */
+export function uprootPlanted(world: World, gone: (plant: PlantedPlant) => boolean): void {
     const state = world.resource(Planted);
     const kept: PlantedPlant[] = [];
     for (const plant of state.list) {
@@ -169,12 +170,9 @@ function uproot(world: World, gone: (plant: PlantedPlant) => boolean): void {
 /** Take back the last plant planted. */
 export function undoPlant(world: World): void {
     const last = world.resource(Planted).list.at(-1);
-    if (last) uproot(world, (p) => p === last);
+    if (last) uprootPlanted(world, (p) => p === last);
 }
 
-export function uprootPlanted(world: World, [x, z]: readonly [number, number], radius: number): void {
-    uproot(world, (p) => Math.hypot(p.x - x, p.z - z) <= radius);
-}
 
 /** Stand the plants on the ground, hide those something was built over, and show the one under the cursor. */
 export function syncPlanted(world: World, map: Heightmap, builtFor: string, eye: [number, number, number]): void {

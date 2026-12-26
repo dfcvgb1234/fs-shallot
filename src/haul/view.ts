@@ -1,7 +1,8 @@
 import { MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color } from "../boxes";
-import { type PartShape, partMesh, Silo, Structures } from "../structures";
+import { GrainDock, type PartShape, partMesh, Silo, Structures } from "../structures";
 import { Harvester, Trailer, Truck, Vehicles } from "../vehicles";
+import { Haul } from ".";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, rotate, type Vec3 } from "../vehicles/rig";
 
 const GRAIN: Color = [0.86, 0.64, 0.26];
@@ -71,7 +72,8 @@ export function syncGrain(world: World): void {
     const pieces: Piece[] = [];
     const vehicles = world.resource(Vehicles).list;
     const beds = vehicles.filter((v): v is Truck | Trailer => v instanceof Truck || v instanceof Trailer);
-    const silos = world.resource(Structures).list.filter((s): s is Silo => s instanceof Silo);
+    const docks = world.resource(Structures).list.filter((s) => s instanceof GrainDock);
+    const { jobs } = world.resource(Haul);
     /** the top of the grain in the middle of each bed */
     const tops: Vec3[] = [];
     for (const vehicle of beds) {
@@ -105,7 +107,14 @@ export function syncGrain(world: World): void {
         const under = tops.find((t) => Math.hypot(t[0] - from[0], t[2] - from[2]) < 2.5);
         pieces.push(stream(from, [from[0], under ? under[1] : root.translation[1], from[2]], 0.3, 0.3, 0));
     }
-    for (const silo of silos) {
+    for (const { stage, dock, bed, amount } of jobs) {
+        if (stage !== "filling" || !(dock instanceof Silo) || bed.load >= amount) continue;
+        const [x, z] = dock.toWorld(dock.spout[0], dock.spout[2]);
+        const mouth = dock.floor + dock.spout[1] - 0.3;
+        const under = tops.find((t) => Math.hypot(t[0] - x, t[2] - z) < 4);
+        pieces.push(stream([x, mouth, z], [x, under ? under[1] : dock.floor, z], 0.32, 0.32, 0));
+    }
+    for (const silo of docks) {
         if (silo.heap < 1) continue;
         // A low cone of loose grain: as wide as it takes to hold the heap.
         const tall = Math.min(0.9, Math.cbrt(silo.heap / 1000) * 0.55);

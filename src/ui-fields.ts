@@ -14,6 +14,7 @@ import {
     undoCorner,
 } from "./fields";
 import { setTool } from "./build";
+import { confirmRemoval, removalAsked } from "./removal";
 import { Structures } from "./structures";
 import { haulProblem, waitingText } from "./haul";
 import { Harvest, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
@@ -26,6 +27,24 @@ export function element<K extends keyof HTMLElementTagNameMap>(
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children);
     return node;
+}
+
+/** A Delete button that has to be pressed twice. `refreshDeleteButtons` keeps what it says current. */
+export function deleteButton(world: World, subject: string, title: string, remove: () => void): HTMLButtonElement {
+    const button = element("button", { className: "button danger delete", title: `${title} (Del). Nothing is paid back` }, "Delete");
+    button.dataset.subject = subject;
+    button.addEventListener("click", () => {
+        if (confirmRemoval(world, subject)) remove();
+    });
+    return button;
+}
+
+export function refreshDeleteButtons(world: World, within: readonly HTMLElement[]): void {
+    for (const node of within)
+        for (const button of node.querySelectorAll<HTMLElement>(".delete")) {
+            const text = removalAsked(world, button.dataset.subject!) ? "Sure?" : "Delete";
+            if (button.textContent !== text) button.textContent = text;
+        }
 }
 
 /** "1.24 ha" for large areas, "830 m²" for small ones. */
@@ -95,7 +114,7 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
                 shownArea = "";
                 hint.textContent =
                     state.list.length === 0
-                        ? "Outline a field by clicking points on the terrain (or press F)."
+                        ? "Plan a field by clicking points on the terrain (or press F)."
                         : "Click a field on the map or in the list to see its details.";
             }
             message.textContent = state.message;
@@ -243,8 +262,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             name.addEventListener("keydown", (event) => {
                 if (event.key === "Enter") name.blur();
             });
-            const remove = element("button", { className: "button danger", title: "Delete this field" }, "Delete");
-            remove.addEventListener("click", () => deleteField(world, field.id));
+            const remove = deleteButton(world, `field ${field.id}`, "Delete this field", () => deleteField(world, field.id));
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
             close.addEventListener("click", () => selectField(world, 0));
 

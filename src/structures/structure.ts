@@ -14,7 +14,8 @@ export type StructureKind =
     | "greenhouse"
     | "silo"
     | "hay-shelter"
-    | "slurry-tank";
+    | "slurry-tank"
+    | "market";
 
 /**
  * Unit shapes, 1 m along each axis. A box and a cylinder (upright) are centered on their offset; a prism
@@ -38,7 +39,8 @@ const GHOST_OK: Color = [0.35, 0.85, 0.4];
 /** Part of the plan, waiting for it to be confirmed. */
 const GHOST_PLANNED: Color = [0.3, 0.6, 0.95];
 const GHOST_BAD: Color = [0.9, 0.25, 0.2];
-const GHOST_OPACITY = 0.45;
+export const GHOST_COLORS = [GHOST_OK, GHOST_PLANNED, GHOST_BAD];
+export const GHOST_OPACITY = 0.45;
 
 /**
  * Base class for anything built on the map. Subclasses give the footprint (`width` across, `depth` front

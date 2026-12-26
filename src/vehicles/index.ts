@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { ClockPlugin, gameDelta } from "../economy/clock";
 import { TerrainPlugin } from "../terrain";
 import { loadGltfScene } from "@dylanebert/shallot/gltf";
 import { Tractor } from "./categories";
@@ -64,13 +65,14 @@ export function advanceVehicles(world: World, seconds: number): void {
 
 export const VehiclesPlugin: Plugin = {
     name: "Vehicles",
-    dependencies: [TerrainPlugin],
+    dependencies: [TerrainPlugin, ClockPlugin],
     initialize: loadVehicleAssets,
     systems: [
         {
             name: "Vehicles/Drive",
             update(world) {
-                advanceVehicles(world, Math.min(world.time.deltaTime, 0.1));
+                // On game time, in short steps so that a fast clock drives as well as a slow one.
+                for (let left = gameDelta(world); left > 1e-9; left -= 0.1) advanceVehicles(world, Math.min(left, 0.1));
             },
         },
     ],

@@ -17,7 +17,7 @@ test("a shortcut opens its tab, an area gets a card, and typing its name presses
     test.setTimeout(TIMEOUT.browser * 2);
     await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".build-bar");
-    await page.goto("/");
+    await page.goto("/?sandbox");
     await page.waitForSelector(".build-bar", { timeout: TIMEOUT.browser });
     // The game takes keys once its map stands.
     await expect.poll(async () => { await frames.run(); return page.evaluate(() => document.querySelector(".stats")?.textContent ?? ""); }, { timeout: TIMEOUT.browser }).toContain("%");

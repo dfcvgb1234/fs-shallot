@@ -9,6 +9,14 @@ const TRIM: Color = [0.92, 0.9, 0.84];
 const ROOF: Color = [0.2, 0.21, 0.23];
 const FLOOR: Color = [0.62, 0.6, 0.56];
 
+/** A vehicle bought and paid for, on its way. */
+export interface VehicleOrder {
+    Model: new () => Vehicle;
+    cost: number;
+    /** game time it is delivered at, seconds */
+    arrives: number;
+}
+
 /**
  * An open-front machine shed with a row of bays. Bought vehicles park in a bay facing out, and leave and
  * come back through the apron in front of it.
@@ -29,6 +37,10 @@ export class VehicleBarn extends Structure {
 
     /** the vehicle parked in (or belonging to) each bay */
     bays: (Vehicle | null)[] = Array.from({ length: this.bayCount }, () => null);
+    /** the vehicle on order for each bay */
+    orders: (VehicleOrder | null)[] = Array.from({ length: this.bayCount }, () => null);
+    /** trailers on order; each goes to a tractor here that has none */
+    trailerOrders: VehicleOrder[] = [];
 
     parts(): StructurePart[] {
         const w = this.width;
@@ -67,9 +79,9 @@ export class VehicleBarn extends Structure {
         return parts;
     }
 
-    /** Index of the first empty bay, or −1. */
+    /** Index of the first bay that is empty and not kept for a vehicle on order, or −1. */
     freeBay(): number {
-        return this.bays.findIndex((v) => v === null);
+        return this.bays.findIndex((v, i) => v === null && this.orders[i] === null);
     }
 
     /**

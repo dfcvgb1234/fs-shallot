@@ -79,6 +79,7 @@ import {
     Terrain,
     type TerrainTool,
 } from "./terrain";
+import { Intake, keepStroke, Planning, PlanningPlugin, setPlanning, undoPlan } from "./planning";
 import {
     aimPlant,
     clearPlants,
@@ -176,12 +177,19 @@ export function setBrush(world: World, brush: Partial<{ radius: number; strength
     build.version++;
 }
 
-/** End the terrain stroke in progress, if any, and let the rest of the game catch up with the new ground. */
+/** End the terrain stroke in progress, if any: it goes into the plan, or the rest of the game catches up with the new ground. */
 export function endStroke(world: World): void {
     const build = world.resource(Build);
     if (!build.stroke) return;
     build.stroke = null;
+    keepStroke(world);
     settleTerrain(world);
+}
+
+/** Close the plan, putting away the tool in hand. What is planned stays for the next time. */
+export function leavePlanning(world: World): void {
+    setTool(world, null);
+    setPlanning(world, false);
 }
 
 /**
@@ -199,11 +207,15 @@ export function brushStroke(world: World, at: [number, number], dt: number, lowe
     deformTerrain(world, at, build.brush, build.stroke, dt);
 }
 
-/** Switch the build tool, ending whatever the previous one was doing. Choosing the active tool turns it off. */
+/**
+ * Switch the build tool, ending whatever the previous one was doing. Choosing the active tool turns it off. Building
+ * is planned first, so taking up a tool opens the plan.
+ */
 export function setTool(world: World, tool: Tool): void {
     const build = world.resource(Build);
     const next = tool === build.tool ? null : tool;
     endStroke(world);
+    if (next !== null && !world.resource(Intake).sandbox) setPlanning(world, true);
     build.brushAt = null;
     build.clearing = false;
     if (next !== "field" && world.resource(Fields).mode === "drawing") cancelDrawing(world);
@@ -280,7 +292,8 @@ export function buildClick(world: World, x: number, y: number): void {
         return;
     }
     if (isStructureTool(tool)) {
-        if (placeStructure(world)) setTool(world, null);
+        placeStructure(world);
+        if (!world.resource(Structures).ghost) setTool(world, null);
         return;
     }
     const hit = pickAt(world, x, y);
@@ -288,7 +301,8 @@ export function buildClick(world: World, x: number, y: number): void {
         if (!hit) return;
         const roads = world.resource(Roads);
         // A curve's bend isn't on the road, so it can be anywhere.
-        if (!choosingBend(world) && structureAt(world, hit[0], hit[2])) {
+        const { structures } = world.resource(Intake);
+        if (!choosingBend(world) && (structureAt(world, hit[0], hit[2]) || structures.some((s) => s.contains(hit[0], hit[2])))) {
             roads.message = "Roads can't go through buildings";
             roads.version++;
             return;
@@ -314,7 +328,7 @@ export function buildClick(world: World, x: number, y: number): void {
 
 export const BuildPlugin: Plugin = {
     name: "Build",
-    dependencies: [FieldsPlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin, LinesPlugin],
+    dependencies: [FieldsPlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin, PlanningPlugin, LinesPlugin],
     systems: [
         {
             name: "Build/Input",
@@ -354,7 +368,17 @@ export const BuildPlugin: Plugin = {
                     else if (isBarrierTool(build.tool) && barriers.draft.length > 0) clearBarrierDraft(world);
                     else if (build.tool !== null) setTool(world, null);
                 }
-                if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) undoPlant(world);
+                if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) {
+                    const { active, items } = world.resource(Planning);
+                    if (!active) undoPlant(world);
+                    else if (items.at(-1)?.spec.kind === "plant") undoPlan(world);
+                }
+                if (keys.pressed.has("KeyL")) {
+                    if (world.resource(Planning).active) leavePlanning(world);
+                    else setPlanning(world, true);
+                }
+
+                if (pointer.buttonEvents.some((e) => e.button === "left" && e.pressed)) world.resource(Intake).gesture++;
 
                 // What is under the cursor: the road being drawn follows it, and roads and buildings light up.
                 const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;

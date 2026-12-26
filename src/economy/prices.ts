@@ -2,6 +2,7 @@ import type { BarrierType } from "../barriers/pieces";
 import type { RoadType } from "../roads/graph";
 import type { StructureKind } from "../structures/structure";
 import type { Surface } from "../terrain/ground";
+import type { VehicleCategory } from "../vehicles/vehicle";
 import type { Species } from "../vegetation/placement";
 
 /** Every price and building time in the game. Money is in euros, times in months. */
@@ -22,7 +23,21 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     silo: { cost: 25_000, months: 2 },
     "hay-shelter": { cost: 10_000, months: 1 },
     "slurry-tank": { cost: 20_000, months: 2 },
+    // Not the player's own building: it only has to be put somewhere.
+    market: { cost: 0, months: 0 },
 };
+
+/** What each kind of vehicle costs, and how long until it is delivered. */
+export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
+    harvester: { cost: 120_000, months: 3 },
+    tractor: { cost: 45_000, months: 2 },
+    truck: { cost: 60_000, months: 2 },
+    trailer: { cost: 15_000, months: 1 },
+    support: { cost: 25_000, months: 1 },
+};
+
+/** What 1,000 liters of wheat sell for on average. */
+export const WHEAT_PRICE = 1500;
 
 const ROAD_COST: Record<RoadType, number> = { "dirt-path": 8, "dirt-road": 20, "asphalt-path": 35, "asphalt-road": 80 };
 /** A road of `length` m. */

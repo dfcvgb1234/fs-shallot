@@ -1,0 +1,69 @@
+import type { Color } from "../boxes";
+import type { Point2 } from "../fields/geometry";
+import type { Waypoint } from "../vehicles/vehicle";
+import { Structure, type StructurePart } from "./structure";
+
+const CONCRETE: Color = [0.5, 0.48, 0.44];
+const SHADE: Color = [0.1, 0.08, 0.07];
+const DARK_STEEL: Color = [0.33, 0.36, 0.39];
+
+/** A building with a grate in front of it that vehicles reverse up to, one at a time, and tip grain onto. */
+export abstract class GrainDock extends Structure {
+    /** room for a trailer to line up and reverse to the grate */
+    override readonly yard: number = 24;
+    /** liters per second the grate takes */
+    readonly drainRate: number = 300;
+
+    /** liters lying on the grate */
+    heap = 0;
+
+    /** Liters it can still take. */
+    abstract get room(): number;
+
+    /** Take in grain that ran through the grate. */
+    protected abstract take(liters: number): void;
+
+    /** the middle of the grate */
+    get grateZ(): number {
+        return this.depth / 2 + 1.2;
+    }
+
+    /** Let grain on the grate drain away. */
+    drain(seconds: number): void {
+        // A small heap runs off slower, so it dwindles rather than vanishing.
+        const down = Math.min(this.heap, Math.max(5, Math.min(this.drainRate, this.heap)) * seconds);
+        this.heap -= down;
+        if (down > 0) this.take(down);
+    }
+
+    /** Where a vehicle is clear of the grate, in line with it: its approach starts and its way out ends here. */
+    apron(length: number, towed: number): Point2 {
+        return this.toWorld(0, this.dockZ(length, towed) + 10);
+    }
+
+    /** Waypoints to reverse up to the grate, coming in from `from`'s side and around the building if it is behind. */
+    dock(from: Point2, length: number, towed: number): Waypoint[] {
+        const [lx, lz] = this.toLocal(...from);
+        const side = lx < 0 ? -1 : 1;
+        const at = this.dockZ(length, towed);
+        const path = this.reverseTo(0, at, at + 10, side * 5, length, towed);
+        if (lz > at) return path;
+        const [x, z] = this.toWorld(side * (this.width / 2 + 6.5), -4);
+        return [{ x, z }, ...path];
+    }
+
+    /** z of a docked vehicle's middle: its back end is just short of the grate, so the grain lands on it. */
+    private dockZ(length: number, towed: number): number {
+        return this.grateZ + 0.7 + length / 2 + towed;
+    }
+
+    /** The grate, in a concrete apron. */
+    protected grate(): StructurePart[] {
+        const parts: StructurePart[] = [
+            { offset: [0, -1.06, this.grateZ - 0.5], size: [3.6, 2, 2.7], color: CONCRETE },
+            { offset: [0, -0.05, this.grateZ], size: [3, 0.06, 1.7], color: SHADE },
+        ];
+        for (let x = -1.4; x < 1.5; x += 0.2) parts.push({ offset: [x, -0.02, this.grateZ], size: [0.05, 0.06, 1.7], color: DARK_STEEL });
+        return parts;
+    }
+}

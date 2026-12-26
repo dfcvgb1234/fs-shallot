@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { rotate } from "../vehicles/rig";
-import { STRUCTURE_LIST, STRUCTURE_TYPES } from ".";
+import { Silo, STRUCTURE_LIST, STRUCTURE_TYPES } from ".";
 import { turned } from "./structure";
 
 test("every building has its own kind and label, and stands within its footprint", () => {
@@ -9,13 +9,15 @@ test("every building has its own kind and label, and stands within its footprint
     for (const Type of STRUCTURE_TYPES) {
         const structure = new Type();
         for (const { offset, size, rotation } of structure.parts()) {
+            // The silo's spout hangs over the vehicle it loads, well above it.
+            const over = structure instanceof Silo && offset[1] > 5 ? 2 : 0;
             expect(Math.min(...size)).toBeGreaterThan(0);
             for (const sx of [-0.5, 0.5])
                 for (const sz of [-0.5, 0.5]) {
                     const corner = rotate(rotation ?? [0, 0, 0, 1], [size[0] * sx, 0, size[2] * sz]);
                     // Eaves, steps and frames may stick out a little.
                     expect(Math.abs(offset[0] + corner[0])).toBeLessThan(structure.width / 2 + 1);
-                    expect(Math.abs(offset[2] + corner[2])).toBeLessThan(structure.depth / 2 + 2.1);
+                    expect(Math.abs(offset[2] + corner[2])).toBeLessThan(structure.depth / 2 + 2.1 + over);
                 }
         }
     }

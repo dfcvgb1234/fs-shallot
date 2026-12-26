@@ -122,6 +122,40 @@
             .shop-item { display: grid; text-align: left; gap: 0; padding: 4px 8px; }
             .shop-category { font-size: 11px; opacity: 0.6; }
             .harvest-hint { color: #f3c969; }
+            .top-bar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 6px 12px; border-radius: 8px; background: rgba(20, 18, 16, 0.84); color: #f0e6d6; font: 400 13px/18px 'IBM Plex Sans', system-ui, sans-serif; white-space: nowrap; pointer-events: auto; }
+            .top-date { min-width: 142px; }
+            .top-money { min-width: 70px; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; color: #f3d08a; }
+            .speeds { display: flex; gap: 2px; }
+            .speed { min-width: 32px; background: transparent; border-color: transparent; }
+            .speed.active { background: rgba(240, 230, 214, 0.14); border-color: rgba(240, 230, 214, 0.35); }
+            .plan-toggle kbd { font: 10px/14px ui-monospace, monospace; padding: 0 4px; margin-left: 2px; border-radius: 3px; background: rgba(240, 230, 214, 0.14); }
+            .plan-toggle.active { background: #2c5378; border-color: #5fb0ff; }
+            .plan-side { position: absolute; top: 58px; right: 296px; width: 256px; max-height: calc(100% - 210px); display: flex; flex-direction: column; gap: 8px; color: #f0e6d6; font: 400 12px/17px 'IBM Plex Sans', system-ui, sans-serif; pointer-events: none; }
+            .plan-panel { display: flex; flex-direction: column; gap: 5px; min-height: 90px; padding: 10px 12px; border-radius: 8px; background: rgba(20, 18, 16, 0.84); pointer-events: auto; }
+            .plan-panel[hidden], .plan-panel [hidden], .build-bar[hidden], .top-bar [hidden] { display: none; }
+            .plan-title { font-size: 13px; }
+            .plan-panel .hint { opacity: 0.6; }
+            .plan-list { display: grid; gap: 5px; overflow-y: auto; }
+            .plan-row { display: grid; grid-template-columns: 1fr auto auto; column-gap: 8px; align-items: center; }
+            .plan-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .plan-cost, .plan-total, .plan-rest { font-variant-numeric: tabular-nums; }
+            .plan-total { font-size: 14px; color: #f3d08a; }
+            .plan-remove { padding: 0 6px; }
+            .plan-note { grid-column: 1 / -1; font-size: 11px; opacity: 0.65; }
+            .plan-row.wrong .plan-note, .plan-rest.short, .plan-problem { color: #f07a6a; opacity: 1; }
+            .plan-actions { display: flex; gap: 6px; }
+            .plan-confirm { margin-left: auto; }
+            .progress { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(240, 230, 214, 0.14); overflow: hidden; }
+            .progress span { display: block; height: 100%; background: #f2a541; }
+            .bay-row.ordered { opacity: 0.75; }
+            .shop-price { font-variant-numeric: tabular-nums; color: #f3d08a; }
+            .market-price { font-size: 14px; color: #f3d08a; }
+            .market-order { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+            .market-order .active { background: #6b5526; border-color: #e0b75a; }
+            .market-amount { width: 74px; flex: 1; cursor: text !important; user-select: text !important; -webkit-user-select: text !important; }
+            .market-status[hidden] { display: none; }
+            .market-status { color: #f3c969; }
+            .delete { min-width: 50px; }
         </style>
     </head>
     <body>

@@ -1,24 +1,31 @@
 import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { boxMaterial } from "../boxes";
+import { Clock, ClockPlugin, MONTH } from "../economy/clock";
+import { canAfford, earn, formatMoney, spend } from "../economy/money";
+import { VEHICLE_PRICES } from "../economy/prices";
 import { fieldAt, FieldsPlugin, pickAt } from "../fields";
 import { type Point2, pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
+import { confirmRemoval } from "../removal";
 import { planGraph, RoadsPlugin } from "../roads";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, GrainTrailer, removeVehicle, Tractor, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/vehicle";
-import { VehicleBarn } from "./barn";
+import { VehicleBarn, type VehicleOrder } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
-import { type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
+import { Market } from "./market";
+import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
 
 export * from "./avoid";
 export * from "./barn";
+export * from "./dock";
 export * from "./farm";
+export * from "./market";
 export * from "./structure";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...FARM_BUILDINGS];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...FARM_BUILDINGS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
@@ -210,6 +217,9 @@ export function deleteStructure(world: World, id: number): boolean {
     const structure = state.list.find((s) => s.id === id);
     if (!structure || deleteProblem(world, id)) return false;
     if (structure instanceof VehicleBarn) for (const vehicle of structure.bays) if (vehicle) removeVehicle(world, vehicle);
+    // What was on its way is sent back.
+    if (structure instanceof VehicleBarn)
+        for (const order of [...structure.orders, ...structure.trailerOrders]) if (order) earn(world, order.cost);
     structure.despawn(world);
     state.list = state.list.filter((s) => s !== structure);
     if (state.selected === id) state.selected = 0;
@@ -232,10 +242,16 @@ export function parkVehicle(world: World, vehicle: Vehicle): void {
     changed(world);
 }
 
-/** Buy a vehicle into the first free bay of a barn (free for now). Returns it, or null when the barn is full. */
+/**
+ * Put a new vehicle in the first free bay of a barn, at once and for free (see `orderVehicle` for buying one).
+ * Returns it, or null when the barn is full.
+ */
 export function buyVehicle(world: World, barn: VehicleBarn, Model: new () => Vehicle): Vehicle | null {
     const bay = barn.freeBay();
-    if (bay < 0) return null;
+    return bay < 0 ? null : fillBay(world, barn, bay, Model);
+}
+
+function fillBay(world: World, barn: VehicleBarn, bay: number, Model: new () => Vehicle): Vehicle {
     const vehicle = new Model();
     vehicle.home = { barn: barn.id, bay };
     barn.bays[bay] = vehicle;
@@ -255,7 +271,7 @@ export function trailerProblem(barn: VehicleBarn): string | null {
     return null;
 }
 
-/** Buy a grain trailer (free for now), coupled to a parked tractor in the barn. */
+/** Couple a new grain trailer to a parked tractor in the barn, at once and for free. */
 export function buyTrailer(world: World, barn: VehicleBarn): GrainTrailer | null {
     if (trailerProblem(barn)) return null;
     const tractor = barn.bays.find((v): v is Tractor => v instanceof Tractor && !v.trailer && !v.task)!;
@@ -264,6 +280,49 @@ export function buyTrailer(world: World, barn: VehicleBarn): GrainTrailer | null
     addVehicle(world, trailer);
     parkVehicle(world, tractor);
     return trailer;
+}
+
+const short = (world: World, cost: number) => (canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`);
+
+/** Why a vehicle can't be ordered for a barn now, or null. */
+export function orderProblem(world: World, barn: VehicleBarn, category: VehicleCategory): string | null {
+    if (barn.construction !== null) return "The barn isn't finished yet";
+    if (category === "trailer") {
+        const tractors = [...barn.bays, ...barn.orders.map((order) => order && new order.Model())].filter((v) => v instanceof Tractor);
+        if (!tractors.length) return "Buy a tractor to pull it first";
+        if (tractors.filter((v) => !v.trailer).length <= barn.trailerOrders.length) return "Every tractor here has a trailer";
+    } else if (barn.freeBay() < 0) return "Every bay is taken";
+    return world.resource(Intake).sandbox ? null : short(world, VEHICLE_PRICES[category].cost);
+}
+
+/** Buy a vehicle for a barn: it is paid now, keeps a bay (a trailer goes to a tractor), and is delivered later. */
+export function orderVehicle(world: World, barn: VehicleBarn, Model: new () => Vehicle): VehicleOrder | null {
+    const { category } = new Model();
+    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : VEHICLE_PRICES[category];
+    if (orderProblem(world, barn, category) || !spend(world, cost)) return null;
+    const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH };
+    if (category === "trailer") barn.trailerOrders.push(order);
+    else barn.orders[barn.freeBay()] = order;
+    changed(world);
+    return order;
+}
+
+/** Bring the vehicles that are due. A trailer waits until a tractor for it is in the barn. */
+export function deliverVehicles(world: World): void {
+    const now = world.resource(Clock).elapsed;
+    for (const barn of world.resource(Structures).list) {
+        if (!(barn instanceof VehicleBarn)) continue;
+        for (const [bay, order] of barn.orders.entries()) {
+            if (!order || order.arrives > now) continue;
+            barn.orders[bay] = null;
+            fillBay(world, barn, bay, order.Model);
+        }
+        const due = barn.trailerOrders.find((order) => order.arrives <= now);
+        if (due && buyTrailer(world, barn)) {
+            barn.trailerOrders = barn.trailerOrders.filter((order) => order !== due);
+            changed(world);
+        }
+    }
 }
 
 /** A parked vehicle of a category, from the barn nearest `near`; null if there is none. */
@@ -295,7 +354,7 @@ export function homeBarn(world: World, vehicle: Vehicle): VehicleBarn | null {
 
 export const StructuresPlugin: Plugin = {
     name: "Structures",
-    dependencies: [TerrainPlugin, FieldsPlugin, RoadsPlugin, VehiclesPlugin],
+    dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, RoadsPlugin, VehiclesPlugin],
     initialize(world) {
         // Vehicles stand on structure floors.
         world.resource(Floors).push((x, z) => {
@@ -310,8 +369,8 @@ export const StructuresPlugin: Plugin = {
                 boxMaterial(world, part.color, part.opacity);
                 shapes.add(part.shape ?? "box");
             }
-        for (const valid of [true, false]) {
-            const material = boxMaterial(world, valid ? [0.35, 0.85, 0.4] : [0.9, 0.25, 0.2], 0.45);
+        for (const color of GHOST_COLORS) {
+            const material = boxMaterial(world, color, GHOST_OPACITY);
             for (const shape of shapes) {
                 const warm = world.create();
                 world.add(warm, Transform, { translation: [0, -1000, 0], scale: [0.01, 0.01, 0.01] });
@@ -321,6 +380,7 @@ export const StructuresPlugin: Plugin = {
         }
     },
     systems: [
+        { name: "Structures/Deliver", update: deliverVehicles },
         {
             name: "Structures/Input",
             update(world) {
@@ -330,8 +390,9 @@ export const StructuresPlugin: Plugin = {
                     if (keys.pressed.has("KeyR")) rotatePlacing(world, keys.held.has("ShiftLeft") || keys.held.has("ShiftRight") ? -1 : 1);
                     const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
                     moveGhost(world, cursor ? [cursor[0], cursor[2]] : null);
-                } else if (state.selected && keys.pressed.has("Delete")) deleteStructure(world, state.selected);
-                else if (state.selected && keys.pressed.has("Escape")) selectStructure(world, 0);
+                } else if (state.selected && keys.pressed.has("Delete")) {
+                    if (confirmRemoval(world, `structure ${state.selected}`)) deleteStructure(world, state.selected);
+                } else if (state.selected && keys.pressed.has("Escape")) selectStructure(world, 0);
             },
         },
         {

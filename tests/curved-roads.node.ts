@@ -6,6 +6,7 @@ import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Build, setTool } from "../src/build";
 import type { Point2 } from "../src/fields/geometry";
+import { Intake } from "../src/planning/intake";
 import { GamePlugin } from "../src/game";
 import { projectToScreen } from "../src/picking";
 import { Roads } from "../src/roads";
@@ -33,6 +34,8 @@ beforeAll(async () => {
             },
         ],
     });
+    // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
+    app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234, lakeCoverage: 0, riverWidth: 0 });
     origin = dryLand(50);
