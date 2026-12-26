@@ -15,7 +15,8 @@ import {
 } from "./fields";
 import { setTool } from "./build";
 import { Structures } from "./structures";
-import { type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
+import { haulProblem, waitingText } from "./haul";
+import { Harvest, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -197,8 +198,10 @@ function soilRows(stats: FieldStats): HTMLElement[] {
     ];
 }
 
-function harvestText(status: Exclude<HarvestStatus, { state: "none" }>): string {
+function harvestText(world: World, id: number, status: Exclude<HarvestStatus, { state: "none" }>): string {
     switch (status.state) {
+        case "waiting":
+            return waitingText(world, world.resource(Harvest).harvesters.get(id)!.vehicle);
         case "travelling":
             return "Combine driving to the field…";
         case "harvesting":
@@ -223,7 +226,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
         update(terrainVersion) {
             if (harvestLine) {
                 const status = harvestStatus(world, harvestLine.id);
-                if (status.state !== "none") harvestLine.node.textContent = harvestText(status);
+                if (status.state !== "none") harvestLine.node.textContent = harvestText(world, harvestLine.id, status);
             }
             // Barns change whether a combine is free to harvest.
             const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}`;
@@ -286,9 +289,11 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                     return [button, element("div", { className: "field-hint harvest-hint" }, problem)];
                 }
                 const line = element("div", { className: "harvest-status" });
-                line.textContent = harvestText(status);
-                if (status.state !== "done") harvestLine = { node: line, id };
-                return [line];
+                line.textContent = harvestText(world, id, status);
+                if (status.state === "done") return [line];
+                harvestLine = { node: line, id };
+                const problem = haulProblem(world);
+                return problem ? [line, element("div", { className: "field-hint muted" }, `${problem}.`)] : [line];
             };
 
             node.replaceChildren(

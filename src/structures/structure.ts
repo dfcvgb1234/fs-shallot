@@ -3,6 +3,7 @@ import { boxMaterial, type Color, setMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { heightAt, shownMap } from "../terrain";
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
+import type { Waypoint } from "../vehicles/vehicle";
 
 /** The kinds of structure; each has a class (see `./barn` and `./farm`). */
 export type StructureKind =
@@ -75,6 +76,34 @@ export abstract class Structure {
         const sin = Math.sin(this.heading);
         const cos = Math.cos(this.heading);
         return [this.position[0] + x * cos + z * sin, this.position[1] - x * sin + z * cos];
+    }
+
+    /** A world point in the structure's frame. */
+    toLocal(x: number, z: number): Point2 {
+        const dx = x - this.position[0];
+        const dz = z - this.position[1];
+        const sin = Math.sin(this.heading);
+        const cos = Math.cos(this.heading);
+        return [dx * cos - dz * sin, dx * sin + dz * cos];
+    }
+
+    /**
+     * Waypoints for a vehicle of `length` (towing `towed` meters more) to swing out in front of the building
+     * and reverse straight back to (x, z), facing out. `out` is the z where it is clear of the building, and
+     * `swing` how far to the side it comes from. A trailer needs a straight run to come into line first.
+     */
+    protected reverseTo(x: number, z: number, out: number, swing: number, length: number, towed: number): Waypoint[] {
+        const at = (lx: number, lz: number) => {
+            const [wx, wz] = this.toWorld(lx, lz);
+            return { x: wx, z: wz };
+        };
+        const run = towed ? [at(x, out + length), at(x, out + length + towed * 2)] : [at(x, out + length * 0.8)];
+        return [
+            { ...at(x + swing, out - length * 0.3), maxSpeed: 3 },
+            ...run.map((point) => ({ ...point, maxSpeed: 3 })),
+            { ...at(x, out), reverse: true },
+            { ...at(x, z), reverse: true },
+        ];
     }
 
     /** The footprint's corners in the world, counter-clockwise from the back right. */

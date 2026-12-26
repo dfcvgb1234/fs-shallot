@@ -1,9 +1,11 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { TerrainPlugin } from "../terrain";
 import { loadGltfScene } from "@dylanebert/shallot/gltf";
+import { Tractor } from "./categories";
 import { VEHICLE_MODELS } from "./models";
 import { type Vehicle, VehicleAssets } from "./vehicle";
 
+export * from "./bed";
 export * from "./categories";
 export * from "./models";
 export * from "./vehicle";
@@ -20,8 +22,9 @@ export function addVehicle<V extends Vehicle>(world: World, vehicle: V): V {
     return vehicle;
 }
 
-/** Remove a vehicle and its entities. */
+/** Remove a vehicle and its entities, and the trailer it tows. */
 export function removeVehicle(world: World, vehicle: Vehicle): void {
+    if (vehicle instanceof Tractor && vehicle.trailer) removeVehicle(world, vehicle.trailer);
     const vehicles = world.resource(Vehicles);
     vehicles.list = vehicles.list.filter((v) => v !== vehicle);
     vehicle.despawn(world);
@@ -45,12 +48,18 @@ export async function loadVehicleAssets(world: World): Promise<void> {
     );
 }
 
-/** Drive every vehicle forward by `seconds` and update its entities. */
+/** Jobs that direct vehicles, run after each stretch of driving with the seconds it took. */
+export const VehicleJobs = {
+    create: () => [] as ((world: World, seconds: number) => void)[],
+};
+
+/** Drive every vehicle forward by `seconds`, update its entities, and let the jobs decide what comes next. */
 export function advanceVehicles(world: World, seconds: number): void {
     for (const vehicle of world.resource(Vehicles).list) {
         vehicle.advance(seconds);
         vehicle.sync(world);
     }
+    for (const job of world.resource(VehicleJobs)) job(world, seconds);
 }
 
 export const VehiclesPlugin: Plugin = {

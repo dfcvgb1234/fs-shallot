@@ -3,7 +3,7 @@ import { CROP, CUT, FIELD_ID, Ground, PAGE, Terrain } from "../terrain";
 import { Fields, FieldsPlugin } from ".";
 import { center, type Point2 } from "./geometry";
 import { closestOnSegment, Roads, route } from "../roads";
-import { homeBarn, idleVehicle, parkVehicle, StructuresPlugin } from "../structures";
+import { avoidBuildings, homeBarn, idleVehicle, parkVehicle, Structures, StructuresPlugin } from "../structures";
 import { advanceVehicles, type Harvester, VehiclesPlugin, type Waypoint } from "../vehicles";
 
 /** Lanes overlap a little so no strip of wheat is left between passes. */
@@ -128,6 +128,9 @@ interface HarvestJob {
     sown: number;
 }
 
+/** Liters of wheat a square meter yields: about 8 tonnes a hectare. */
+export const WHEAT_YIELD = 1;
+
 /** One harvester per field being harvested. What is cut is marked in the ground's cover grid (CUT). */
 export const Harvest = {
     create: () => ({
@@ -139,7 +142,7 @@ export const Harvest = {
 
 export type HarvestStatus =
     | { state: "none" }
-    | { state: "travelling" | "harvesting" | "returning" | "done"; progress: number };
+    | { state: "travelling" | "harvesting" | "waiting" | "returning" | "done"; progress: number };
 
 /** Whether a field is being or has been harvested, what its combine is doing, and how far along the work is. */
 export function harvestStatus(world: World, id: number): HarvestStatus {
@@ -149,7 +152,9 @@ export function harvestStatus(world: World, id: number): HarvestStatus {
     const target = job.vehicle.target;
     const state = job.done
         ? "done"
-        : target < job.workFrom
+        : job.vehicle.holding
+          ? "waiting"
+          : target < job.workFrom
           ? "travelling"
           : target < job.workTo
             ? "harvesting"
@@ -209,11 +214,13 @@ export function startHarvest(world: World, id: number): boolean {
         z,
         working: i % 2 === 1,
     }));
-    const out = [...barn.leaveBay(bay, length), ...approach];
+    const buildings = world.resource(Structures).list;
+    const out = avoidBuildings(buildings, vehicle.position, [...barn.leaveBay(bay, length), ...approach]);
     const end = lanes[lanes.length - 1] ?? { x: entry[0], z: entry[1] };
-    const back = [
+    const back = avoidBuildings(buildings, [end.x, end.z], [
         ...route(graph, [end.x, end.z], apron, vehicle.topSpeed, { preferRoads: true }),
-        ...barn.enterBay(bay, length)];
+        ...barn.enterBay(bay, length),
+    ]);
     vehicle.drive([...out, ...lanes, ...back]);
     vehicle.task = `Harvesting ${field.name}`;
     const job: HarvestJob = {
@@ -229,7 +236,8 @@ export function startHarvest(world: World, id: number): boolean {
         // Only field work cuts; the trips there and back don't.
         if (vehicle.target < job.workFrom || vehicle.target >= job.workTo) return;
         job.worked += Math.hypot(to[0] - from[0], to[1] - from[1]);
-        cutSwath(world, id, from, to, heading, vehicle);
+        const cut = cutSwath(world, id, from, to, heading, vehicle);
+        vehicle.grain = Math.min(vehicle.grainTankCapacity, vehicle.grain + cut * WHEAT_YIELD);
     };
     harvest.harvesters.set(id, job);
     world.resource(Fields).version++;
@@ -247,8 +255,8 @@ function pathLength(from: Point2, path: readonly Waypoint[]): number {
     return total;
 }
 
-/** Mark the cells of field `id` under a harvester's footprint, moving from a to b, as cut. */
-export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading: number, cutter: Cutter): void {
+/** Mark the cells of field `id` under a harvester's footprint, moving from a to b, as cut. Returns the m² cut. */
+export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading: number, cutter: Cutter): number {
     const cover = world.resource(Ground).cover;
     const hx = Math.sin(heading);
     const hz = Math.cos(heading);
@@ -258,6 +266,7 @@ export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading
     const halfWidth = cutter.harvestWidth / 2;
     const reach = Math.hypot(halfLength, halfWidth);
     const last = cover.size - 1;
+    let cut = 0;
     const i0 = Math.max(0, cover.cell(cx - reach));
     const i1 = Math.min(last, cover.cell(cx + reach));
     const j0 = Math.max(0, cover.cell(cz - reach));
@@ -275,8 +284,20 @@ export function cutSwath(world: World, id: number, a: Point2, b: Point2, heading
             if ((value & FIELD_ID) !== id || (value & (CROP | CUT)) !== CROP) continue;
             page.data[z * PAGE + x] = value | CUT;
             cover.touch(page, x, z, x, z);
+            cut++;
         }
     }
+    return cut;
+}
+
+/** Whether a crop stands uncut at a ground point. */
+export function cropStands(world: World, x: number, z: number): boolean {
+    const cover = world.resource(Ground).cover;
+    const i = cover.cell(x);
+    const j = cover.cell(z);
+    if (i < 0 || j < 0 || i >= cover.size || j >= cover.size) return false;
+    const value = cover.pageAt(i >> 6, j >> 6)?.data[(j & (PAGE - 1)) * PAGE + (i & (PAGE - 1))] ?? 0;
+    return (value & (CROP | CUT)) === CROP;
 }
 
 /** Mark harvests whose combine is back in its bay as done, and park it. */
@@ -315,10 +336,11 @@ function remove(world: World, id: number, home = false): void {
     }
     const apron = barn.apron(vehicle.home.bay, vehicle.length);
     const graph = world.resource(Roads).graph;
-    vehicle.drive([
+    const back = [
         ...route(graph, vehicle.position, apron, vehicle.topSpeed, { preferRoads: true }),
         ...barn.enterBay(vehicle.home.bay, vehicle.length),
-    ]);
+    ];
+    vehicle.drive(avoidBuildings(world.resource(Structures).list, vehicle.position, back));
     vehicle.task = "Returning to barn";
 }
 

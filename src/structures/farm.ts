@@ -1,5 +1,7 @@
 import type { Color } from "../boxes";
+import type { Point2 } from "../fields/geometry";
 import { axisAngle } from "../vehicles/rig";
+import type { Waypoint } from "../vehicles/vehicle";
 import { gableRoof, Structure, type StructurePart } from "./structure";
 
 const BRICK: Color = [0.44, 0.17, 0.11];
@@ -192,12 +194,62 @@ export class Greenhouse extends Structure {
     }
 }
 
-/** Corrugated steel grain silo with a cone roof, a ladder and a filling pipe. */
+/**
+ * Corrugated steel grain silo with a cone roof, a ladder and a filling pipe. Grain is tipped onto the grate in
+ * front of it, and drains into the store.
+ */
 export class Silo extends Structure {
     readonly kind = "silo" as const;
     readonly label = "Grain silo";
     readonly width = 7;
     readonly depth = 7;
+    /** room for a trailer to line up and reverse to the grate */
+    override readonly yard = 24;
+    /** liters it holds */
+    readonly capacity = 300_000;
+    /** liters per second the grate takes */
+    readonly drainRate = 300;
+    /** the middle of the grate */
+    readonly grateZ = 4.7;
+
+    /** liters in store */
+    grain = 0;
+    /** liters lying on the grate */
+    heap = 0;
+
+    /** Liters it can still take. */
+    get room(): number {
+        return Math.max(0, this.capacity - this.grain - this.heap);
+    }
+
+    /** Let grain on the grate drain into the store. */
+    drain(seconds: number): void {
+        // A small heap runs off slower, so it dwindles rather than vanishing.
+        const down = Math.min(this.heap, Math.max(5, Math.min(this.drainRate, this.heap)) * seconds);
+        this.heap -= down;
+        this.grain += down;
+    }
+
+    /** Where a vehicle is clear of the grate, in line with it: its approach starts and its way out ends here. */
+    apron(length: number, towed: number): Point2 {
+        return this.toWorld(0, this.dockZ(length, towed) + 10);
+    }
+
+    /** Waypoints to reverse up to the grate, coming in from `from`'s side and around the silo if it is behind. */
+    dock(from: Point2, length: number, towed: number): Waypoint[] {
+        const [lx, lz] = this.toLocal(...from);
+        const side = lx < 0 ? -1 : 1;
+        const at = this.dockZ(length, towed);
+        const path = this.reverseTo(0, at, at + 10, side * 5, length, towed);
+        if (lz > at) return path;
+        const [x, z] = this.toWorld(side * 10, -4);
+        return [{ x, z }, ...path];
+    }
+
+    /** z of a docked vehicle's middle: its back end is just short of the grate, so the grain lands on it. */
+    private dockZ(length: number, towed: number): number {
+        return this.grateZ + 0.7 + length / 2 + towed;
+    }
 
     parts(): StructurePart[] {
         const h = 11;
@@ -207,12 +259,17 @@ export class Silo extends Structure {
             { offset: [0, h / 2, 0], size: [across, h, across], color: STEEL, shape: "cylinder" },
             { offset: [0, h, 0], size: [across + 0.5, 2, across + 0.5], color: DARK_STEEL, shape: "cone" },
             { offset: [0, h + 1.9, 0], size: [0.9, 0.5, 0.9], color: STEEL, shape: "cylinder" },
+            // The grate the grain is tipped onto, in a concrete apron.
+            { offset: [0, -1.06, this.grateZ - 0.5], size: [3.6, 2, 2.7], color: CONCRETE },
+            { offset: [0, -0.05, this.grateZ], size: [3, 0.06, 1.7], color: SHADE },
             // Hatch at the foot.
             { offset: [0, 1.1, across / 2], size: [1, 1.7, 0.16], color: DARK_STEEL },
         ];
         // Hoops.
         for (let y = 1; y < h; y += 1.25)
             parts.push({ offset: [0, y, 0], size: [across + 0.1, 0.12, across + 0.1], color: DARK_STEEL, shape: "cylinder" });
+        for (let x = -1.4; x < 1.5; x += 0.2)
+            parts.push({ offset: [x, -0.02, this.grateZ], size: [0.05, 0.06, 1.7], color: DARK_STEEL });
         // Ladder, on the side.
         for (const z of [-0.25, 0.25]) parts.push({ offset: [across / 2 + 0.2, h / 2, z], size: [0.07, h, 0.07], color: DARK_STEEL });
         for (let y = 0.4; y < h; y += 0.45) parts.push({ offset: [across / 2 + 0.2, y, 0], size: [0.05, 0.05, 0.5], color: DARK_STEEL });
@@ -287,5 +344,5 @@ export class SlurryTank extends Structure {
     }
 }
 
-/** Buildings and storage with no function of their own yet: they make a farm. */
+/** Buildings and storage. Only the grain silo has a function so far; the rest make a farm. */
 export const FARM_BUILDINGS = [Farmhouse, LivestockBarn, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;
