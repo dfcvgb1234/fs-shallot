@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page, test } from "playwright/test";
-import { clickSpots, open, texts, until } from "./tests/browser-helpers";
+import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 
 // Buying a trailer and reading a silo's store on their cards, in the browser. The hauling itself is checked in
 // tests/hauling.node.ts.
@@ -14,7 +14,7 @@ const shopItem = (page: Page, text: string) =>
 const buy = (page: Page, text: string) =>
     page.evaluate((t) => [...document.querySelectorAll<HTMLButtonElement>(".shop-item")].find((n) => n.textContent!.includes(t))!.click(), text);
 
-test("a barn sells a trailer once it has a tractor, and a silo shows what it holds", async ({ page }) => {
+test("a barn sells a trailer once it has a tractor, a silo shows what it holds, and a market takes an order", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".build-bar");
@@ -37,4 +37,19 @@ test("a barn sells a trailer once it has a tractor, and a silo shows what it hol
     await frames.run();
     await place(".decor-card", [[600, 180], [620, 300], [420, 120], [560, 120], [600, 380], [340, 120]]);
     expect(await texts(page, ".silo-level")).toEqual(["0 of 300,000 L"]);
+
+    // A market says what it pays, and takes an order.
+    await click(page, ".build-tab", "Markets");
+    await click(page, ".build-tool", "Market");
+    await frames.run();
+    await place(".market-price", [[420, 380], [350, 400], [560, 380], [590, 330], [400, 200], [560, 200]]);
+    expect((await texts(page, ".market-price"))[0]).toMatch(/^€1,\d{3} per 1,000 L$/);
+    await page.evaluate(() => {
+        document.querySelector<HTMLInputElement>(".market-amount")!.value = "12000";
+        document.querySelector<HTMLElement>(".market-sell")!.click();
+    });
+    await until(frames, async () => (await texts(page, ".market-status"))[0]).toMatch(/^12,000 L still to sell · ./);
+    if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/market-card.png` });
+    await click(page, ".market-stop", "Stop");
+    await until(frames, () => texts(page, ".market-status")).toEqual([]);
 });
