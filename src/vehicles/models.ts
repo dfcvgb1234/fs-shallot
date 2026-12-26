@@ -1,4 +1,5 @@
-import { Harvester, Support, Tractor, Truck } from "./categories";
+import type { Vec3 } from "./rig";
+import { Harvester, Support, Tractor, Trailer, Truck } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -15,6 +16,7 @@ export class CombineHarvester extends Harvester {
     override readonly modelScale = 1.5;
     /** the header is 3.36 model units wide */
     override readonly harvestWidth = 5;
+    override readonly spout: Vec3 = [6.17, 3.09, 0.375];
     override readonly width = 3.7;
     override readonly length = 11.4;
     override readonly height = 4.5;
@@ -55,6 +57,18 @@ export class GrainTruck extends Truck {
     override readonly height = 3.1;
 }
 
+/**
+ * A tandem-axle tipping trailer (`public/models/trailer.glb`, in meters). Its `Hitch` node is the drawbar eye,
+ * and `Bed` and `Tailgate` hinge as the truck's do.
+ */
+export class GrainTrailer extends Trailer {
+    readonly model = "Grain trailer";
+    override readonly asset = "models/trailer.glb";
+    override readonly width = 2.64;
+    override readonly length = 5.2;
+    override readonly height = 2.32;
+}
+
 /** Brings diesel to machines working in the field. */
 export class FuelBowser extends Support {
     readonly model = "Fuel bowser";
@@ -62,7 +76,7 @@ export class FuelBowser extends Support {
 }
 
 /** Every vehicle model, for menus and lookups. */
-export const VEHICLE_MODELS = [CombineHarvester, CompactCombine, UtilityTractor, GrainTruck, FuelBowser] as const;
+export const VEHICLE_MODELS = [CombineHarvester, CompactCombine, UtilityTractor, GrainTruck, GrainTrailer, FuelBowser] as const;
 
-/** What a vehicle barn sells: one model per category. */
+/** What a vehicle barn sells for its bays: one model per category. Trailers are bought for a parked tractor. */
 export const SHOP = [CombineHarvester, UtilityTractor, GrainTruck, FuelBowser] as const;

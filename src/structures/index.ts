@@ -5,12 +5,13 @@ import { fieldAt, FieldsPlugin, pickAt } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import { Roads, RoadsPlugin } from "../roads";
 import { Terrain, TerrainPlugin } from "../terrain";
-import { addVehicle, removeVehicle, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
+import { addVehicle, GrainTrailer, removeVehicle, Tractor, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/vehicle";
 import { VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
 import { type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
 
+export * from "./avoid";
 export * from "./barn";
 export * from "./farm";
 export * from "./structure";
@@ -197,10 +198,11 @@ export function parkVehicle(world: World, vehicle: Vehicle): void {
     const home = vehicle.home;
     const barn = home && world.resource(Structures).list.find((s) => s.id === home.barn);
     if (!(barn instanceof VehicleBarn) || !home) return;
-    const { at, heading } = barn.bayPose(home.bay);
+    const { at, heading } = barn.bayPose(home.bay, vehicle.towed);
     vehicle.place(at, heading);
     vehicle.drive([]);
     vehicle.task = null;
+    vehicle.engaged = false;
     vehicle.onMove = null;
     vehicle.sync(world);
     changed(world);
@@ -218,6 +220,26 @@ export function buyVehicle(world: World, barn: VehicleBarn, Model: new () => Veh
     addVehicle(world, vehicle);
     changed(world);
     return vehicle;
+}
+
+/** Why a barn can't take a trailer now, or null. A trailer shares the bay of the tractor it is coupled to. */
+export function trailerProblem(barn: VehicleBarn): string | null {
+    const tractors = barn.bays.filter((v) => v instanceof Tractor);
+    if (!tractors.length) return "Buy a tractor to pull it first";
+    if (tractors.every((v) => v.trailer)) return "Every tractor here has a trailer";
+    if (!tractors.some((v) => !v.trailer && !v.task)) return "The tractor is out working";
+    return null;
+}
+
+/** Buy a grain trailer (free for now), coupled to a parked tractor in the barn. */
+export function buyTrailer(world: World, barn: VehicleBarn): GrainTrailer | null {
+    if (trailerProblem(barn)) return null;
+    const tractor = barn.bays.find((v): v is Tractor => v instanceof Tractor && !v.trailer && !v.task)!;
+    const trailer = new GrainTrailer();
+    if (!tractor.couple(trailer)) return null;
+    addVehicle(world, trailer);
+    parkVehicle(world, tractor);
+    return trailer;
 }
 
 /** A parked vehicle of a category, from the barn nearest `near`; null if there is none. */
@@ -294,7 +316,7 @@ export const StructuresPlugin: Plugin = {
                 const state = world.resource(Structures);
                 // Vehicles back from a trip go back in their bays.
                 for (const vehicle of world.resource(Vehicles).list)
-                    if (vehicle.home && vehicle.task && !vehicle.moving) parkVehicle(world, vehicle);
+                    if (vehicle.home && vehicle.task && !vehicle.moving && !vehicle.engaged) parkVehicle(world, vehicle);
                 const terrain = world.resource(Terrain);
                 if (state.terrainShape !== terrain.shape) {
                     // Edited ground: buildings settle onto it, and parked vehicles with them.

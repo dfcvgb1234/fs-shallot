@@ -72,19 +72,22 @@ export class VehicleBarn extends Structure {
         return this.bays.findIndex((v) => v === null);
     }
 
-    /** Where a vehicle parks in bay i: its center, and the heading facing out. */
-    bayPose(i: number): { at: Point2; heading: number } {
-        return { at: this.toWorld(this.bayX(i), 0), heading: this.heading };
+    /**
+     * Where a vehicle parks in bay i: its center, and the heading facing out. One towing a trailer `towed`
+     * meters long stands further forward, so both are inside.
+     */
+    bayPose(i: number, towed = 0): { at: Point2; heading: number } {
+        return { at: this.toWorld(this.bayX(i), towed / 2), heading: this.heading };
     }
 
     /** The point in front of bay i, lined up with it, where trips start and end. */
-    apron(i: number, length = 12): Point2 {
-        return this.toWorld(this.bayX(i), this.depth / 2 + length * 0.6 + 2);
+    apron(i: number, length = 12, towed = 0): Point2 {
+        return this.toWorld(this.bayX(i), this.outside(length, towed));
     }
 
     /** Waypoints out of bay i to its apron, for a vehicle of `length`. */
-    leaveBay(i: number, length: number): Waypoint[] {
-        const [x, z] = this.apron(i, length);
+    leaveBay(i: number, length: number, towed = 0): Waypoint[] {
+        const [x, z] = this.apron(i, length, towed);
         return [{ x, z, maxSpeed: 3 }];
     }
 
@@ -92,18 +95,13 @@ export class VehicleBarn extends Structure {
      * Waypoints from anywhere near the apron back into bay i, facing out: swing out past the apron, then
      * reverse straight in.
      */
-    enterBay(i: number, length: number): Waypoint[] {
-        const out = this.depth / 2 + length * 0.6 + 2;
-        const [sx, sz] = this.toWorld(this.bayX(i) + this.bayWidth * 0.6, out - length * 0.3);
-        const [tx, tz] = this.toWorld(this.bayX(i), out + length * 0.8);
-        const [ax, az] = this.apron(i, length);
-        const [bx, bz] = this.bayPose(i).at;
-        return [
-            { x: sx, z: sz, maxSpeed: 3 },
-            { x: tx, z: tz, maxSpeed: 3 },
-            { x: ax, z: az, reverse: true },
-            { x: bx, z: bz, reverse: true },
-        ];
+    enterBay(i: number, length: number, towed = 0): Waypoint[] {
+        return this.reverseTo(this.bayX(i), towed / 2, this.outside(length, towed), this.bayWidth * 0.6, length, towed);
+    }
+
+    /** How far out a vehicle is clear of the barn. */
+    private outside(length: number, towed: number): number {
+        return this.depth / 2 + length * 0.6 + 2 + towed;
     }
 
     private bayX(i: number): number {

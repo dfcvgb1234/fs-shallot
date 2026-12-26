@@ -6,7 +6,7 @@ import { heightAt, Terrain } from "../terrain";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
-export type VehicleCategory = "harvester" | "tractor" | "truck" | "support";
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "support" | "trailer";
 
 /** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
 export interface Waypoint {
@@ -114,6 +114,12 @@ export abstract class Vehicle {
     home: { barn: number; bay: number } | null = null;
     /** what it is doing, for display; null when parked */
     task: string | null = null;
+    /** a job is running the vehicle, so it is not parked when it stops at the end of a path */
+    engaged = false;
+    /** brakes to a stop where it is and stays there, keeping its path, until this is cleared */
+    holding = false;
+    /** path index to stop at: on reaching that many waypoints the vehicle starts `holding` */
+    stopAt: number | null = null;
     /** meters driven in total (less reversing), which turns the wheels */
     odometer = 0;
     /** heading the body is drawn at, easing toward `heading` through corners */
@@ -122,12 +128,19 @@ export abstract class Vehicle {
     steer = 0;
     /** the loaded model's node tree, when the vehicle is drawn from its asset */
     rig: Rig | null = null;
+    /** where each rig node was last drawn */
+    private nodePoses: Pose[] = [];
     /** called for each stretch the vehicle moves over */
     onMove: ((from: Point2, to: Point2, heading: number) => void) | null = null;
 
     /** Whether the vehicle has a path and has not reached its end. */
     get moving(): boolean {
         return this.target < this.path.length;
+    }
+
+    /** Meters of trailer behind the vehicle's own back end. */
+    get towed(): number {
+        return 0;
     }
 
     /** Length of the remaining path plus what has been driven: the whole job, in meters. */
@@ -156,15 +169,19 @@ export abstract class Vehicle {
         this.steer = 0;
         this.speed = 0;
         this.fuel = this.fuelCapacity;
+        this.holding = false;
+        this.stopAt = null;
         return this;
     }
 
-    /** Start driving along waypoints from the current position. */
+    /** Start driving along waypoints from the current position. Clears any stop or hold of the old path. */
     drive(path: readonly Waypoint[]): void {
         this.path = path.map((p) => ({ ...p }));
         this.pathStart = [this.position[0], this.position[1]];
         this.target = 0;
         this.travelled = 0;
+        this.holding = false;
+        this.stopAt = null;
         const first = this.path[0];
         if (first && this.speed === 0)
             this.heading = this.shownHeading =
@@ -213,6 +230,7 @@ export abstract class Vehicle {
                 // Changing between forward and reverse needs a stop.
                 if (!!next.reverse !== !!point.reverse) cornerSpeed = 0;
             }
+            if (this.stopAt === j + 1) cornerSpeed = 0;
             // Measured from where this step will end, so braking starts in time.
             const room = Math.max(0, distance - this.speed * SUB_STEP);
             limit = Math.min(limit, Math.sqrt(cornerSpeed * cornerSpeed + 2 * this.braking * room));
@@ -233,12 +251,13 @@ export abstract class Vehicle {
             const step = Math.min(SUB_STEP, left);
             this.tick(step);
             if (!this.moving || this.fuel <= 0) continue;
-            const desired = Math.max(this.speedLimit(), CREEP);
+            const creep = this.holding ? 0 : CREEP;
+            const desired = this.holding ? 0 : Math.max(this.speedLimit(), CREEP);
             this.speed =
                 this.speed < desired
                     ? Math.min(desired, this.speed + this.acceleration * step)
                     : Math.max(desired, this.speed - this.braking * step);
-            let budget = Math.max(this.speed, CREEP) * step;
+            let budget = Math.max(this.speed, creep) * step;
             while (budget > 1e-9 && this.moving) {
                 const point = this.path[this.target]!;
                 const dx = point.x - this.position[0];
@@ -255,7 +274,12 @@ export abstract class Vehicle {
                 budget -= move;
                 moved += move;
                 rolled += point.reverse ? -move : move;
-                if (move >= distance) this.target++;
+                if (move < distance) continue;
+                this.target++;
+                if (this.target !== this.stopAt) continue;
+                this.stopAt = null;
+                this.holding = true;
+                this.speed = budget = 0;
             }
         }
         if (!this.moving) this.speed = 0;
@@ -329,18 +353,10 @@ export abstract class Vehicle {
      * its drawn heading, and pitched and rolled to the ground under its corners.
      */
     groundPose(world: World): Pose {
-        const map = world.resource(Terrain).map;
         const [x, z] = this.position;
         const sin = Math.sin(this.shownHeading);
         const cos = Math.cos(this.shownHeading);
-        const floors = world.resource(Floors);
-        const ground = (ox: number, oz: number) => {
-            const px = x + ox * cos + oz * sin;
-            const pz = z - ox * sin + oz * cos;
-            let h = map ? Math.max(heightAt(map, px, pz), 0) : 0;
-            for (const floor of floors) h = Math.max(h, floor(px, pz) ?? -Infinity);
-            return h;
-        };
+        const ground = (ox: number, oz: number) => standingHeight(world, x + ox * cos + oz * sin, z - ox * sin + oz * cos);
         const halfLength = this.length * 0.35;
         const halfWidth = this.width * 0.45;
         const front = ground(0, halfLength);
@@ -377,6 +393,7 @@ export abstract class Vehicle {
                 };
                 globals.push(compose(node.parent < 0 ? model : globals[node.parent]!, local));
             }
+            this.nodePoses = globals;
             for (let i = 0; i < this.entities.length; i++) {
                 const pose = globals[this.rig.primitiveNodes[i]!]!;
                 write(this.entities[i]!, pose, [pose.scale, pose.scale, pose.scale]);
@@ -388,6 +405,19 @@ export abstract class Vehicle {
             const part = parts[i]!;
             write(this.entities[i]!, compose(root, { translation: part.offset, rotation: IDENTITY, scale: 1 }), part.size);
         }
+    }
+
+    /** Where a node of the model was last drawn, or null (no such node, or drawn as boxes). */
+    nodePose(name: string): Pose | null {
+        const i = this.rig?.nodes.findIndex((node) => node.name === name) ?? -1;
+        return this.nodePoses[i] ?? null;
+    }
+
+    /** A point of the vehicle's frame (x left, z forward) on the ground plane, by its drawn heading. */
+    toWorld(x: number, z: number): Point2 {
+        const sin = Math.sin(this.shownHeading);
+        const cos = Math.cos(this.shownHeading);
+        return [this.position[0] + x * cos + z * sin, this.position[1] - x * sin + z * cos];
     }
 
     /** Remove the vehicle's entities. */
@@ -405,6 +435,14 @@ export abstract class Vehicle {
 export const Floors = {
     create: () => [] as ((x: number, z: number) => number | null)[],
 };
+
+/** Height vehicles stand at: the ground, the water surface or a built floor, whichever is highest. */
+export function standingHeight(world: World, x: number, z: number): number {
+    const map = world.resource(Terrain).map;
+    let h = map ? Math.max(heightAt(map, x, z), 0) : 0;
+    for (const floor of world.resource(Floors)) h = Math.max(h, floor(x, z) ?? -Infinity);
+    return h;
+}
 
 /** One node of a vehicle's glTF model, at rest, in the model's own units. */
 export interface RigNode {
