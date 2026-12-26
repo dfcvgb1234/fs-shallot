@@ -15,11 +15,11 @@ import { RtsCamera } from "../rts-camera";
 import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, shownMap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { FieldsPlugin } from ".";
-import { WHEAT_WIND, WheatMaterial, WheatMaterialPlugin } from "./wheat-material";
+import { CROP_WIND, GrainMaterial, GrainMaterialPlugin } from "./grain-material";
 
 /**
- * Wheat is drawn from a few shared square tiles of tufts, laid over the planted ground near the camera. The
- * wheat shader stands each tuft on the terrain and drops those whose spot has no standing crop, so a field
+ * Crops are drawn from a few shared square tiles of tufts, laid over the planted ground near the camera. The
+ * grain shader stands each tuft on the terrain and drops those whose spot has no standing crop, so a field
  * costs no geometry of its own, however large it is and however many there are. Tiles further off are bigger
  * and sparser; past CROP_DISTANCE the terrain shader colors the ground like the crop.
  */
@@ -31,7 +31,7 @@ export const TILE_TUFTS = 32;
 /** Meters from the camera within which each finer level is used. */
 const LEVEL_DISTANCE = [72, 144] as const;
 /** How far above and below its center a tile's culling bounds reach: farmable slopes across the largest tile. */
-const TILE_RELIEF = 10;
+const TILE_RELIEF = 12;
 
 /** Width of one tuft card for a tuft spacing. */
 export function cardWidth(spacing: number): number {
@@ -40,7 +40,8 @@ export function cardWidth(spacing: number): number {
 
 /**
  * A tile of jittered tufts, centered on the origin: two crossed vertical cards each, in the 8-float vertex
- * layout (px py pz u nx ny nz v). y is the height above the ground at the tuft's root, and `root` leads from a
+ * layout (px py pz u nx ny nz v). y is the height above the ground at the tuft's root, for a
+ * crop 1 m tall, and `root` leads from a
  * vertex to that root on the ground plane. v runs up the card and uv1.x carries the tuft's seed.
  */
 export function tuftTile(level: number): {
@@ -104,8 +105,8 @@ function standing(page: Page<Uint16Array>): boolean {
     return false;
 }
 
-/** The wheat tiles to draw for a camera at `eye`: fine ones near it, coarser ones out to CROP_DISTANCE. */
-export function wheatTiles(world: World, eye: readonly [number, number, number]): Tile[] {
+/** The crop tiles to draw for a camera at `eye`: fine ones near it, coarser ones out to CROP_DISTANCE. */
+export function cropTiles(world: World, eye: readonly [number, number, number]): Tile[] {
     const map = shownMap(world);
     const cover = world.resource(Ground).cover;
     const tiles: Tile[] = [];
@@ -187,7 +188,7 @@ function layTiles(world: World): void {
     )
         return;
     if (crops.terrainVersion !== terrain.version)
-        world.resource(WheatMaterial).update(crops.material!, { mapSize: map.settings.size });
+        world.resource(GrainMaterial).update(crops.material!, { mapSize: map.settings.size });
     crops.eye = eye;
     crops.coverVersion = cover.version;
     crops.terrainVersion = terrain.version;
@@ -196,7 +197,7 @@ function layTiles(world: World): void {
 
     const before = crops.used;
     crops.used = TILE_SIZES.map(() => 0);
-    for (const { level, x, z } of wheatTiles(world, eye)) {
+    for (const { level, x, z } of cropTiles(world, eye)) {
         const entity = crops.pool[level]![crops.used[level]!++] ?? tileEntity(world, level);
         at.set(entity, x, heightAt(map, x, z), z);
     }
@@ -206,20 +207,20 @@ function layTiles(world: World): void {
 
 export const CropsPlugin: Plugin = {
     name: "Crops",
-    dependencies: [FieldsPlugin, RoadsPlugin, WheatMaterialPlugin],
+    dependencies: [FieldsPlugin, RoadsPlugin, GrainMaterialPlugin],
     initialize(world) {
         const crops = world.resource(Crops);
         // Added before the renderer warms up, with one tile each, so its masked, double-sided pipelines compile
         // with the rest rather than with a hitch when the first field is planted.
-        crops.material = world.resource(WheatMaterial).add(
-            { time: 0, wind: WHEAT_WIND, mapSize: 4096 },
+        crops.material = world.resource(GrainMaterial).add(
+            { time: 0, wind: CROP_WIND, mapSize: 4096 },
             { alphaMode: AlphaMode.Mask(0.5), cullMode: "none" },
         );
         for (let level = 0; level < TILE_SIZES.length; level++) {
             const { root, ...mesh } = tuftTile(level);
             crops.meshes.push(
                 world.resource(Meshes).add({
-                    name: `wheat ${TILE_SIZES[level]} m`,
+                    name: `crop ${TILE_SIZES[level]} m`,
                     ...mesh,
                     attributes: { root: { element: d.vec2f, data: root } },
                 }),
@@ -233,7 +234,7 @@ export const CropsPlugin: Plugin = {
             name: "Crops/Wind",
             update(world) {
                 const material = world.resource(Crops).material;
-                if (material) world.resource(WheatMaterial).update(material, { time: world.time.elapsed });
+                if (material) world.resource(GrainMaterial).update(material, { time: world.time.elapsed });
             },
         },
     ],

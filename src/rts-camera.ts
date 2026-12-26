@@ -1,3 +1,5 @@
+import { today } from "./economy/clock";
+import { seasonAt } from "./seasons";
 import {
     Camera,
     lookAtRotation,
@@ -162,7 +164,8 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     transform.rotation.set(state.camera, qx, qy, qz, qw);
     updateChunks(world, [ex, ey, ez]);
     const ground = world.resource(Terrain).material;
-    if (ground) world.resource(TerrainMaterial).update(ground, { eyeX: ex, eyeY: ey, eyeZ: ez });
+    const { snow, dull, fresh } = seasonAt(today(world));
+    if (ground) world.resource(TerrainMaterial).update(ground, { eyeX: ex, eyeY: ey, eyeZ: ez, snow, dull, fresh });
 }
 
 /** Look at the farmable ground nearest the middle of the map, from the starting distance. */

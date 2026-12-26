@@ -9,7 +9,8 @@ import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { DEFAULT_SETTINGS, RESOLUTION, SEA_LEVEL, type TerrainSettings } from "./generate";
-import { ATLAS_PAGES, CROP, CROP_DISTANCE, CUT, Ground, PAGE, ROAD_DEEP, ROAD_FAR, TABLE } from "./ground";
+import { CROP_TYPES, CROPS } from "../fields/crop-types";
+import { ATLAS_PAGES, CROP, CROP_DISTANCE, CUT, FIELD_ID, Ground, LOOKS, PAGE, ROAD_DEEP, ROAD_FAR, TABLE } from "./ground";
 
 /** GPU-side copy of the heightmap; written by the Terrain plugin. */
 export const TerrainTexture = {
@@ -27,16 +28,21 @@ const layout = materialLayout(
         cellSize: d.f32,
         /** id of the selected field, highlighted; 0 = none */
         selectedField: d.f32,
-        /** the camera, and how far from it wheat is drawn as stalks; the ground looks like the crop beyond */
+        /** the camera, and how far from it crops are drawn as stalks; the ground looks like the crop beyond */
         eyeX: d.f32,
         eyeY: d.f32,
         eyeZ: d.f32,
         cropDistance: d.f32,
+        /** the time of year (see ../seasons), each 0 to 1 */
+        snow: d.f32,
+        dull: d.f32,
+        fresh: d.f32,
     }),
     {
         heights: { type: "texture", filterable: false },
         coverPages: { type: "texture", sampleType: "uint", visibility: ["fragment"] },
         cover: { type: "texture", sampleType: "uint", visibility: ["fragment"] },
+        looks: { type: "texture", filterable: false, visibility: ["fragment"] },
         roadPages: { type: "texture", sampleType: "uint", visibility: ["fragment"] },
         roads: { type: "texture", filterable: false, visibility: ["fragment"] },
         areaPages: { type: "texture", sampleType: "uint", visibility: ["fragment"] },
@@ -160,6 +166,37 @@ const coverAt = tgpu.fn(
     return std.mix(std.mix(a, b, t.x), std.mix(c, e, t.x), t.y);
 });
 
+/** Id of the field on a cell, or 0. */
+const fieldCell = tgpu.fn(
+    [d.vec2i],
+    d.i32,
+)((cell) => {
+    "use gpu";
+    const entry = std.textureLoad(layout.$.coverPages, pageOf(cell), 0).r;
+    if (entry === d.u32(0)) {
+        return 0;
+    }
+    return d.i32(std.textureLoad(layout.$.cover, atlasTexel(entry, cell), 0).r & d.u32(FIELD_ID));
+});
+
+/** What grows on the field around a ground point: the crop's number, how grown, how ripe and how far gone. */
+const lookNear = tgpu.fn(
+    [d.vec2f, d.f32],
+    d.vec4f,
+)((xz, mapSize) => {
+    "use gpu";
+    const i = d.vec2i(std.floor(xz.add(d.vec2f(mapSize * 0.5 - 0.5))));
+    // Any of the four cells `coverAt` blends that is in a field: at its edge some are not.
+    const low = std.max(fieldCell(i), fieldCell(i.add(d.vec2i(1, 0))));
+    const high = std.max(fieldCell(i.add(d.vec2i(0, 1))), fieldCell(i.add(d.vec2i(1, 1))));
+    const id = std.max(low, high);
+    const look = std.textureLoad(layout.$.looks, d.vec2i(id % LOOKS, d.i32(std.floor(d.f32(id) / LOOKS))), 0);
+    return d.vec4f(std.round(look.x * 255), look.yzw);
+});
+
+/** Each ripe crop from afar, by its number. */
+const DISTANT = tgpu.const(d.arrayOf(d.vec3f, CROPS.length), CROPS.map((crop) => d.vec3f(...CROP_TYPES[crop].distant)));
+
 /** Linear base color of the water. */
 export const WATER = [0.06, 0.22, 0.34] as const;
 
@@ -246,6 +283,9 @@ export const TERRAIN_DEFAULTS = {
     eyeY: 0,
     eyeZ: 0,
     cropDistance: CROP_DISTANCE,
+    snow: 0,
+    dull: 0,
+    fresh: 0,
 };
 
 export const TerrainMaterial = materialType({
@@ -253,11 +293,12 @@ export const TerrainMaterial = materialType({
     layout,
     defaults: TERRAIN_DEFAULTS,
     bindings: (world: World) => {
-        const { cover, roads, areas } = world.resource(Ground);
+        const { cover, looks, roads, areas } = world.resource(Ground);
         return {
             heights: world.resource(TerrainTexture).heights!,
             coverPages: cover.table!,
             cover: cover.atlas!,
+            looks: looks.texture!,
             roadPages: roads.table!,
             roads: roads.atlas!,
             areaPages: areas.table!,
@@ -303,11 +344,15 @@ export const TerrainMaterial = materialType({
         const streak = valueNoise(d.vec2f(xz.x * 0.15, y * 1.7));
 
         const sand = std.mix(d.vec3f(0.547, 0.428, 0.190), d.vec3f(0.718, 0.595, 0.302), fine);
-        const grass = std.mix(
+        const meadow = std.mix(
             std.mix(d.vec3f(0.020, 0.087, 0.005), d.vec3f(0.071, 0.148, 0.011), coarse),
             d.vec3f(0.009, 0.047, 0.003),
             fine * 0.6,
         ).mul(d.vec3f(0.75 + broad * 0.6, 0.8 + broad * 0.4, 0.8 + broad * 0.3));
+        // Lighter with the new growth of spring; pale and brownish over winter.
+        const spring = meadow.mul(d.vec3f(1.25, 1.35, 1.1));
+        const faded = std.mix(d.vec3f(0.052, 0.050, 0.018), d.vec3f(0.125, 0.105, 0.045), coarse * 0.6 + fine * 0.4);
+        const grass = std.mix(std.mix(meadow, spring, p.fresh), faded, p.dull * 0.75);
         const stone = std.mix(d.vec3f(0.106, 0.093, 0.082), d.vec3f(0.218, 0.199, 0.173), streak * 0.7 + fine * 0.3);
         const snow = std.mix(d.vec3f(0.718, 0.774, 0.852), d.vec3f(0.935, 0.957, 1.000), fine);
 
@@ -375,9 +420,18 @@ export const TerrainMaterial = materialType({
         const ridgeColor = std.mix(d.vec3f(0.150, 0.098, 0.052), d.vec3f(0.115, 0.075, 0.040), damp);
         let soil = std.mix(loam, ridgeColor, ridge * (0.7 + clods * 0.3));
         soil = soil.mul(1 - groove * 0.35).mul(0.85 + clods * 0.3);
-        // Under a crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
+        let look = d.vec4f(0);
+        if (cover.x > 0) {
+            look = lookNear(xz, mapSize);
+        }
+        // Freshly drilled ground is dark; then the rows close over it.
+        soil = soil.mul(1 - 0.22 * cropped * (1 - harvested) * (1 - std.smoothstep(0, 0.1, look.y)));
+        const closed = cropped * std.smoothstep(0.01, 0.3, look.y);
+        const leaves = std.mix(d.vec3f(0.028, 0.075, 0.010), d.vec3f(0.050, 0.120, 0.016), ridge * clods);
+        soil = std.mix(soil, leaves, closed * (1 - harvested) * 0.75);
+        // Under a tall crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
         const straw = std.mix(d.vec3f(0.060, 0.042, 0.014), d.vec3f(0.120, 0.085, 0.030), ridge * clods);
-        soil = std.mix(soil, straw, cropped);
+        soil = std.mix(soil, straw, cropped * std.max(look.z, harvested));
         // Harvested ground: pale cut stubble with scattered chaff.
         const chaff = std.mix(0.5, detail(xz.mul(6.3)), near);
         const stubble = std.mix(d.vec3f(0.15, 0.12, 0.065), d.vec3f(0.30, 0.25, 0.13), chaff * (0.6 + ridge * 0.4));
@@ -385,10 +439,11 @@ export const TerrainMaterial = materialType({
         // Too far off for stalks: the ground takes on the color of the standing crop.
         const away = std.distance(ctx.world, d.vec3f(p.eyeX, p.eyeY, p.eyeZ));
         const distant = std.smoothstep(p.cropDistance * 0.6, p.cropDistance * 0.9, away);
-        const wheat = std.mix(d.vec3f(0.40, 0.215, 0.030), d.vec3f(0.50, 0.275, 0.042), coarse * 0.6 + fine * 0.4);
-        soil = std.mix(soil, wheat, cropped * (1 - harvested) * distant);
+        const golden = DISTANT.$[d.i32(look.x)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
+        const green = std.mix(d.vec3f(0.052, 0.140, 0.018), d.vec3f(0.078, 0.185, 0.026), coarse * 0.6 + fine * 0.4);
+        const standing = std.mix(std.mix(green, golden, look.z), d.vec3f(0.100, 0.080, 0.055), look.w * 0.85);
+        soil = std.mix(soil, standing, closed * (1 - harvested) * distant);
         color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
-        color = std.mix(color, color.mul(d.vec3f(1.6, 1.35, 0.7)), selected * 0.35);
 
         // Roads: distances to the nearest asphalt and dirt road edges, negative on the road.
         // Edges are at least about a pixel soft.
@@ -412,6 +467,18 @@ export const TerrainMaterial = materialType({
         const edgeLine = std.smoothstep(-0.7, -0.6, road.x) * (1 - std.smoothstep(-0.45, -0.35, road.x));
         asphalt = std.mix(asphalt, d.vec3f(0.42, 0.42, 0.40), edgeLine * 0.55 * near);
         color = std.mix(color, asphalt, asphaltOn);
+
+        // Winter: snow comes and goes in patches, lies thinner where there is traffic, and slides off steep slopes.
+        if (p.snow > 0) {
+            const patches = std.saturate(coarse * 0.55 + fine * 0.3 + broad * 0.15);
+            const lies = std.smoothstep(patches, patches + 0.25, p.snow * 1.25) * (1 - std.smoothstep(0.45, 0.65, slope));
+            const hard = std.max(std.max(dirtOn, asphaltOn), std.min(areaOn.x + areaOn.y + areaOn.z, 1));
+            // Tracks and lumps show through on hard ground, and the furrows on a field.
+            const thin = hard * (0.45 + 0.3 * std.max(rut * dirtOn, wear)) + inField * (1 - hard) * 0.35 * (1 - ridge);
+            const ashore = std.smoothstep(p.seaLevel + 0.1, p.seaLevel + 0.7, y);
+            color = std.mix(color, snow.mul(0.9 + 0.1 * coarse), lies * (1 - thin) * ashore);
+        }
+        color = std.mix(color, color.mul(d.vec3f(1.6, 1.35, 0.7)), selected * 0.35 * (1 - std.max(dirtOn, asphaltOn)));
 
         // Water a coarse chunk rises out of: paint it on, facing up like the water's surface.
         const flooded = std.step(y, p.seaLevel - 0.05) * std.step(p.seaLevel, ctx.world.y);

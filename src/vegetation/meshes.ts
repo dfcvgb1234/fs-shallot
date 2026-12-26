@@ -64,10 +64,13 @@ const BALL = (() => {
     return { points, faces, coarse };
 })();
 
-/** Collects faceted triangles. A vertex's uv.y is how much it sways: 0 at the ground, 1 at `height`. */
+/** Collects faceted triangles. A vertex's uv.y is how much it sways: 0 at the ground, 1 at `height`;
+ * uv.x is 1 on leaves that fall. */
 export class Builder {
     private vertices: number[] = [];
     private colors: number[] = [];
+    /** 1 while adding leaves that fall */
+    private falls = 0;
 
     private readonly height: number;
     private readonly far: boolean;
@@ -88,7 +91,7 @@ export class Builder {
                 flat[2] + (out[2] - flat[2]) * round,
             ]);
             const sway = Math.max(0, Math.min(1, p[1] / this.height)) ** 2;
-            this.vertices.push(...p, 0, ...n, sway);
+            this.vertices.push(...p, this.falls, ...n, sway);
             this.colors.push(...colors[k]!, 1);
         });
     }
@@ -116,11 +119,13 @@ export class Builder {
             const r = 1 - lumps / 2 + random() * lumps;
             return [center[0] + p[0] * radii[0] * r, center[1] + p[1] * radii[1] * r, center[2] + p[2] * radii[2] * r];
         });
+        this.falls = 1;
         for (const [a, b, c] of this.far ? BALL.coarse : BALL.faces) {
             const tone = (random() - 0.5) * 0.25;
             const shade = (k: number) => mix(dark, light, Math.max(0, Math.min(1, 0.5 + BALL.points[k]![1] * 0.55 + tone)));
             this.triangle([points[a]!, points[b]!, points[c]!], [shade(a), shade(b), shade(c)], center, 0.55);
         }
+        this.falls = 0;
     }
 
     /** One skirt of a conifer: a cone with a ragged hem, and its underside. */

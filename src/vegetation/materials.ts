@@ -24,16 +24,24 @@ export const CLEARED_SIZE = 256;
 /** 1 where a building keeps grass away, in a window around the camera; written by the Vegetation plugin. */
 export const ClearedTexture = { create: () => ({ texture: null as GPUTexture | null }) };
 
-export const PLANT_DEFAULTS = { time: 0, eye: d.vec3f(0, 1e4, 0) };
-export const GRASS_DEFAULTS = { time: 0, eye: d.vec3f(0), mapSize: 4096, low: 2.5, high: 110, density: 0.7, clearedX: 0, clearedZ: 0 };
+/** The time of year, see ../seasons. */
+const SEASON = { snow: 0, autumn: 0, bare: 0, dull: 0, fresh: 0 };
+export const PLANT_DEFAULTS = { time: 0, eye: d.vec3f(0, 1e4, 0), ...SEASON };
+export const GRASS_DEFAULTS = { time: 0, eye: d.vec3f(0), mapSize: 4096, low: 2.5, high: 110, density: 0.7, clearedX: 0, clearedZ: 0, snow: 0, dull: 0, fresh: 0 };
 
-/** Trees and bushes: vertex colors, a tint per plant, and wind. uv.y is how far a vertex sways, 0 to 1. */
+/**
+ * Trees and bushes: vertex colors, a tint per plant, and wind. uv.y is how far a vertex sways, 0 to 1; uv.x is 1 on
+ * leaves that turn in autumn and fall.
+ */
 export const PlantMaterial = materialType({
     name: "Plant",
-    layout: materialLayout(d.struct({ time: d.f32, eye: d.vec3f }), {}),
+    layout: materialLayout(
+        d.struct({ time: d.f32, eye: d.vec3f, snow: d.f32, autumn: d.f32, bare: d.f32, dull: d.f32, fresh: d.f32 }),
+        {},
+    ),
     defaults: PLANT_DEFAULTS,
     fragmentInputs: { color: true },
-    varyings: { tint: d.f32 },
+    varyings: { tint: d.f32, leaf: d.f32, at: d.vec3f },
     vertex: (input) => {
         "use gpu";
         const root = input.xform.pos;
@@ -48,12 +56,33 @@ export const PlantMaterial = materialType({
             world: d.vec4f(world, 1),
             worldNormal: input.worldNormal,
             tint: hash2(std.floor(root.xz.mul(7))),
+            leaf: input.uv.x,
+            at: input.localPos,
         };
     },
     fragment: (ctx) => {
         "use gpu";
         const tint = std.mix(d.vec3f(0.78, 0.86, 0.8), d.vec3f(1.3, 1.12, 0.95), ctx.tint);
-        return d.vec4f(lit(ctx.color.xyz.mul(tint), ctx.worldNormal), 1);
+        const p = ctx.parameters;
+        // Bare crowns are open: only twigs are left of them.
+        const fallen = ctx.leaf * std.saturate(p.bare * 1.6 - std.fract(ctx.tint * 7.3) * 0.6);
+        const twig = std.floor(ctx.at.mul(d.vec3f(9, 2.6, 9)));
+        if (hash2(d.vec2f(twig.x + twig.y * 7.1, twig.z - twig.y * 3.7)) < fallen * 0.62) {
+            std.discard();
+        }
+        let color = ctx.color.xyz.mul(tint);
+        // Every plant turns at its own time and to its own shade, keeping its lights and darks.
+        const light = 0.45 + 5 * std.dot(ctx.color.xyz, d.vec3f(0.3, 0.6, 0.1));
+        const own = std.fract(ctx.tint * 7.3);
+        const turned = std.mix(d.vec3f(0.330, 0.215, 0.018), d.vec3f(0.290, 0.075, 0.012), own).mul(light);
+        const twigs = d.vec3f(0.095, 0.060, 0.036).mul(0.5 + light * 0.5);
+        color = std.mix(color, color.mul(d.vec3f(1.5, 1.45, 1.1)), ctx.leaf * p.fresh);
+        color = std.mix(color, turned, ctx.leaf * std.saturate(p.autumn * 1.6 - ctx.tint * 0.6));
+        color = std.mix(color, twigs, fallen);
+        // Snow on what faces up, less of it on bare twigs.
+        const up = std.smoothstep(0.2, 0.75, ctx.worldNormal.y + (ctx.tint - 0.5) * 0.2);
+        color = std.mix(color, d.vec3f(0.78, 0.82, 0.89), up * p.snow * (0.85 - 0.4 * ctx.leaf));
+        return d.vec4f(lit(color, ctx.worldNormal), 1);
     },
 });
 
@@ -72,6 +101,10 @@ const layout = materialLayout(
         /** low corner of the cleared texture, meters */
         clearedX: d.f32,
         clearedZ: d.f32,
+        /** the time of year */
+        snow: d.f32,
+        dull: d.f32,
+        fresh: d.f32,
     }),
     {
         heights: { type: "texture", filterable: false, visibility: ["vertex"] },
@@ -192,7 +225,7 @@ export const GrassMaterial = materialType({
         const h1 = hash2(root.mul(3.7));
         const h2 = hash2(root.mul(5.3).add(d.vec2f(11.7, 3.1)));
         const angle = h1 * 6.2832;
-        const height = (0.28 + 0.42 * h2) * (0.6 + 0.8 * meadow) * size;
+        const height = (0.28 + 0.42 * h2) * (0.6 + 0.8 * meadow) * size * (1 - 0.3 * p.dull) * (1 - 0.7 * p.snow);
         const halfWidth = 0.028 * (1 + eyeDistance / 28) * std.sqrt(size) * std.step(0.02, size);
         const side = d.vec2f(std.cos(angle), std.sin(angle));
         const lean = d.vec2f(-side.y, side.x).mul(0.45 * height * (h2 - 0.2));
@@ -204,10 +237,13 @@ export const GrassMaterial = materialType({
         // Roots the color of the ground, tips lighter, drier where the grass is long.
         const base = std.mix(d.vec3f(0.018, 0.070, 0.005), d.vec3f(0.045, 0.110, 0.009), meadow);
         const tip = std.mix(d.vec3f(0.070, 0.170, 0.016), d.vec3f(0.185, 0.230, 0.045), meadow * h1);
+        const grown = std.mix(base, tip, t);
+        const lively = std.mix(grown, grown.mul(d.vec3f(1.2, 1.3, 1.05)), p.fresh);
+        const pale = std.mix(d.vec3f(0.060, 0.056, 0.022), d.vec3f(0.215, 0.180, 0.085), t * (0.5 + 0.5 * h1));
         return {
             world: d.vec4f(xz.x, ground - 0.04 + height * t, xz.y, 1),
             worldNormal: normal,
-            shade: std.mix(base, tip, t),
+            shade: std.mix(std.mix(lively, pale, p.dull * 0.75), d.vec3f(0.62, 0.66, 0.72), std.smoothstep(0.55, 1, p.snow) * 0.65),
         };
     },
     fragment: (ctx) => {
