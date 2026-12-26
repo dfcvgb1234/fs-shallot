@@ -9,7 +9,7 @@ import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../ter
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
-import { ClockPlugin, today } from "../economy/clock";
+import { type Calendar, ClockPlugin, today } from "../economy/clock";
 import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, shareLeft, standingRipe } from "./crop-types";
 import { coverField, regrowField, uncoverField } from "./cover";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
@@ -24,6 +24,7 @@ import {
     post,
     postSize,
 } from "./outline";
+import { goToStep, nextStep } from "./rotation";
 import { type FieldStats, fieldStats } from "./stats";
 
 export * from "./crop-types";
@@ -46,6 +47,15 @@ export interface Field {
     sown: number;
     /** what became of the last crop, when it was lost */
     note: string;
+    /** the last crop that was harvested or lost, and when the field was left bare; null while a crop stands */
+    previous: Crop | null;
+    bareSince: Calendar | null;
+    /** id of the rotation it follows (see ./rotation), or 0 when it is worked by hand, and the step that comes next */
+    rotation: number;
+    step: number;
+    /** when the next crop's sowing months are over, once it waits for them, and how long it is to wait in any case */
+    sowBy: Calendar | null;
+    notBefore: Calendar | null;
 }
 
 /** Smallest field that can be created, in m². */
@@ -144,6 +154,12 @@ export function createField(world: World, points: readonly Point2[]): Field {
         growth: null,
         sown: 0,
         note: "",
+        previous: null,
+        bareSince: today(world),
+        rotation: 0,
+        step: 0,
+        sowBy: null,
+        notBefore: null,
     };
     state.list.push(field);
     changed(state, true);
@@ -191,6 +207,11 @@ export function plant(world: World, id: number, crop: Crop | null, growth: Growt
     const field = state.list.find((f) => f.id === id);
     if (!field) return;
     Object.assign(field, { crop, growth, note: "" });
+    if (crop) {
+        // Its rotation goes on to what comes after this.
+        if (nextStep(world, field) === crop) goToStep(world, field, field.step + 1);
+        field.bareSince = null;
+    } else field.bareSince ??= today(world);
     field.sown++;
     state.rasterDirty = true;
     changed(state);
@@ -213,6 +234,13 @@ export function ripenCrop(world: World, id: number): void {
     changed(state);
 }
 
+/** Note that a field's crop has been cut: the ground is bare from now on. */
+export function harvested(world: World, field: Field): void {
+    field.previous = field.crop;
+    field.bareSince = today(world);
+    changed(world.resource(Fields));
+}
+
 /** Bring what the crops look like up to the date, and clear those left standing too long. */
 export function growCrops(world: World): void {
     const state = world.resource(Fields);
@@ -223,6 +251,7 @@ export function growCrops(world: World): void {
         if (!crop || !growth) continue;
         if (shareLeft(growth, now) <= 0) {
             setCrop(world, id, null);
+            field.previous = crop;
             field.note = `The ${CROP_TYPES[crop].grain} was left standing too long and is lost`;
             continue;
         }
@@ -360,7 +389,11 @@ export const FieldsPlugin: Plugin = {
                     world.resource(Ground).cover.reset(map.settings.size);
                     state.covered.clear();
                     // Another map: what was sown is gone.
-                    for (const field of state.list) if (field.growth?.drilled) setCrop(world, field.id, null);
+                    for (const field of state.list) {
+                        if (field.growth?.drilled) setCrop(world, field.id, null);
+                        // The rest stands again, cut or not.
+                        else if (field.crop) field.bareSince = null;
+                    }
                     state.rasterDirty = true;
                     state.stats.clear();
                     state.version++;

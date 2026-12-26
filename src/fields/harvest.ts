@@ -1,9 +1,10 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { monthText, today } from "../economy/clock";
-import { homeParking, idleVehicle, parkVehicle, StructuresPlugin } from "../structures";
+import { berthOf, canTurnBack, isIdle, nearest } from "../hitching";
+import { homeParking, parkVehicle, StructuresPlugin } from "../structures";
 import { CROP, CUT, Ground, PAGE, Terrain } from "../terrain";
-import { advanceVehicles, type Harvester, VehiclesPlugin } from "../vehicles";
-import { type Crop, Fields, FieldsPlugin, shareLeft } from ".";
+import { advanceVehicles, Harvester, Vehicles, VehiclesPlugin } from "../vehicles";
+import { type Crop, Fields, FieldsPlugin, harvested, shareLeft } from ".";
 import { type Cutter, markSwath, planFieldTrip, wayHome } from "./field-work";
 import { center } from "./geometry";
 import { beingSown } from "./sowing";
@@ -18,6 +19,8 @@ interface HarvestJob {
     total: number;
     worked: number;
     done: boolean;
+    /** whether the last lane is behind it */
+    cleared: boolean;
     crop: Crop;
     /** Field.sown when the harvest began */
     sown: number;
@@ -27,6 +30,8 @@ interface HarvestJob {
 export const Harvest = {
     create: () => ({
         harvesters: new Map<number, HarvestJob>(),
+        /** combines on their way home from a field that was sown again or is gone */
+        homebound: [] as Harvester[],
         fieldsVersion: -1,
         terrainVersion: -1,
     }),
@@ -54,6 +59,15 @@ export function harvestStatus(world: World, id: number): HarvestStatus {
     return { state, progress };
 }
 
+/** Combines that can take on a field: parked ones, and ones on their way home that can still turn back. */
+export function freeCombines(world: World): Harvester[] {
+    const { harvesters, homebound } = world.resource(Harvest);
+    const passing = [...homebound];
+    for (const [id, job] of harvesters) if (harvestStatus(world, id).state === "returning") passing.push(job.vehicle);
+    const idle = world.resource(Vehicles).list.filter((v): v is Harvester => v instanceof Harvester && isIdle(v));
+    return [...idle, ...passing.filter(canTurnBack)].filter((v) => berthOf(world, v) !== null);
+}
+
 /** Why a field can't be harvested now, or null. */
 export function harvestProblem(world: World, id: number): string | null {
     const field = world.resource(Fields).list.find((f) => f.id === id);
@@ -62,23 +76,29 @@ export function harvestProblem(world: World, id: number): string | null {
     if (beingSown(world, id)) return "Still being sown";
     const now = today(world);
     if (field.growth!.ripe > now) return `Ripe in ${monthText(field.growth!.ripe, now)}`;
-    if (!idleVehicle(world, "harvester", center(field.points))) return "Buy a combine in the shop";
-    return null;
+    if (!world.resource(Vehicles).list.some((v) => v instanceof Harvester)) return "Buy a combine in the shop";
+    return freeCombines(world).length ? null : "All combines are busy";
 }
 
 /**
- * Send the nearest parked combine to harvest a planted field. It drives out of its bay, along the roads (when
- * they are quicker) to the point of the field nearest its bay, works lanes over the whole field cutting what
- * it drives over, and drives back and reverses into its bay. Returns false when no combine is free.
+ * Send the nearest free combine to harvest a planted field. It drives out of its bay, or straight on from the
+ * field it has just done, along the roads (when they are quicker) to the point of the field nearest to it, works
+ * lanes over the whole field cutting what it drives over, and drives back and reverses into its bay. Returns
+ * false when no combine is free.
  */
 export function startHarvest(world: World, id: number): boolean {
     const harvest = world.resource(Harvest);
     const field = world.resource(Fields).list.find((f) => f.id === id);
     if (!field || harvestProblem(world, id)) return false;
-    const found = idleVehicle(world, "harvester", center(field.points))!;
-    const vehicle = found.vehicle as Harvester;
+    const vehicle = nearest(freeCombines(world), center(field.points))!;
+    const berth = berthOf(world, vehicle)!;
+    const passing = !isIdle(vehicle);
+    if (passing) {
+        harvest.homebound = harvest.homebound.filter((v) => v !== vehicle);
+        for (const job of harvest.harvesters.values()) if (job.vehicle === vehicle) complete(job);
+    }
     const cutter: Cutter = { workWidth: vehicle.harvestWidth, reach: vehicle.reach };
-    const { path, workFrom, workTo, total } = planFieldTrip(world, field, vehicle, cutter, found, "Cut");
+    const { path, workFrom, workTo, total } = planFieldTrip(world, field, vehicle, cutter, berth, "Cut", passing ? { from: vehicle.position, exit: [] } : undefined);
     vehicle.drive(path);
     vehicle.task = `Harvesting ${field.name}`;
     const { crop, growth } = { crop: field.crop!, growth: field.growth! };
@@ -92,6 +112,7 @@ export function startHarvest(world: World, id: number): boolean {
         total,
         worked: 0,
         done: false,
+        cleared: false,
         crop,
         sown: field.sown,
     };
@@ -118,15 +139,33 @@ export function cropStands(world: World, x: number, z: number): boolean {
     return (value & (CROP | CUT)) === CROP;
 }
 
-/** Mark harvests whose combine is back in its bay as done, and park it. */
+/** A harvest its combine has nothing more to do with. */
+function complete(job: HarvestJob): void {
+    job.done = true;
+    job.worked = job.total;
+}
+
+/** Note the fields that are cut, mark harvests whose combine is back in its bay as done, and park it. */
 function finish(world: World): void {
-    for (const job of world.resource(Harvest).harvesters.values()) {
-        if (job.done || job.vehicle.moving) continue;
-        job.done = true;
-        job.worked = job.total;
+    const harvest = world.resource(Harvest);
+    const fields = world.resource(Fields);
+    for (const [id, job] of harvest.harvesters) {
+        if (job.done) continue;
+        if (!job.cleared && job.vehicle.target >= job.workTo) {
+            job.cleared = true;
+            const field = fields.list.find((f) => f.id === id);
+            if (field?.sown === job.sown) harvested(world, field);
+        }
+        if (job.vehicle.moving) continue;
+        complete(job);
         parkVehicle(world, job.vehicle);
-        world.resource(Fields).version++;
+        fields.version++;
     }
+    harvest.homebound = harvest.homebound.filter((vehicle) => {
+        if (vehicle.moving) return true;
+        parkVehicle(world, vehicle);
+        return false;
+    });
 }
 
 /** Run every vehicle forward by `seconds` without rendering, in short steps (tests, fast-forward). */
@@ -143,15 +182,19 @@ function remove(world: World, id: number, home = false): void {
     const harvest = world.resource(Harvest);
     const job = harvest.harvesters.get(id);
     if (!job) return;
+    const returning = harvestStatus(world, id).state === "returning";
     harvest.harvesters.delete(id);
+    // Its combine may be at work on another field by now.
+    if (job.done) return;
     const vehicle = job.vehicle;
     vehicle.onMove = null;
-    if (job.done) return;
     const parking = homeParking(world, vehicle);
     if (home || !parking || !vehicle.home) {
         parkVehicle(world, vehicle);
         return;
     }
+    harvest.homebound.push(vehicle);
+    if (returning) return;
     vehicle.drive(wayHome(world, vehicle, vehicle.position, { parking, bay: vehicle.home.bay }));
     vehicle.task = "Returning to its space";
 }
@@ -179,6 +222,8 @@ export const HarvestPlugin: Plugin = {
                     // A new heightmap is a new farm: every field stands again.
                     harvest.terrainVersion = terrain.version;
                     for (const id of [...harvest.harvesters.keys()]) remove(world, id, true);
+                    for (const vehicle of harvest.homebound) parkVehicle(world, vehicle);
+                    harvest.homebound = [];
                 }
                 if (harvest.fieldsVersion !== fields.version) {
                     harvest.fieldsVersion = fields.version;
