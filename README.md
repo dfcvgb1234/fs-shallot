@@ -2,9 +2,9 @@
 
 An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/shallot) WebGPU engine.
 
-| A field's card and the build tools | The menu under Esc |
-| --- | --- |
-| ![screen](docs/screen.png) | ![menu](docs/menu.png) |
+| Main menu | A field's card and the build tools | The menu under Esc |
+| --- | --- | --- |
+| ![main menu](docs/main-menu.png) | ![screen](docs/screen.png) | ![menu](docs/menu.png) |
 
 | Farmland preset | Highlands preset | 300 fields | Wheat | Harvesting |
 | --- | --- | --- | --- | --- |
@@ -39,10 +39,12 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
 
 - **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Shop** (**V**) and **Plan**. The first three open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
+- **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
   - **Graphics**: depth of field, how thick the grass is, and the FPS counter (off to begin with). These are kept for the next visit.
   - **Controls**: every shortcut.
   - **New map**: size, preset, seed, trees, bushes and all the terrain sliders. Nothing changes until you press **Create map**, twice. Buildings and fields keep their places on the new land, and growing crops are lost. Not while a plan is open.
+  - **Main menu**, pressed twice, leaves the farm. There is no saving yet, so it is lost.
 - **Economy**: you start with €400,000 in February of year 1. Plan and build a farm, sow and harvest grain, store it in silos and sell it to markets. The bar at the top shows the date, the season and your money.
   - **Time**: a month lasts 15 minutes. **Space** pauses; the buttons run it at 1×, 3×, 10× or 30×, for vehicles, crops, construction, deliveries and prices alike. It keeps running while you plan.
   - **Planning** (**L**, or any build shortcut): everything you build is drawn into a plan first, buildings as blue ghosts and the rest as blue outlines. The panel lists what each thing costs and how long it takes; take items out with **×**, or **Undo** the last one. **Confirm** pays for all of it and starts the work. It is refused, with the reason, when you can't afford the plan or something in it no longer fits. Closing the plan keeps it for later.
@@ -263,6 +265,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/dock.ts`, `src/ui-dock.ts` | `DockPlugin`: which panel is open above the dock, and the dock's buttons |
 | `src/ui-machines.ts` | the Machines panel |
 | `src/settings.ts`, `src/ui-settings.ts` | `SettingsPlugin`: the menu under Esc, the map being drafted, and the graphics choices kept between visits |
+| `src/main-menu.ts`, `src/ui-main-menu.ts` | `MainMenuPlugin`: the menu before a game, the view going around behind it, and starting the game |
 | `src/ui-structures.ts` | the parking card (bays and their filters), the vehicle card and the road card |
 | `src/ui-shop.ts` | the shop's window |
 | `src/ui-economy.ts` | the bar at the top: date, speed and money |

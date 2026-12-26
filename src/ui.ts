@@ -10,6 +10,7 @@ import { economyBar } from "./ui-economy";
 import { element, fieldCard, fieldsPanel, refreshDeleteButtons } from "./ui-fields";
 import { icon } from "./ui-icons";
 import { machinesPanel } from "./ui-machines";
+import { mainMenu } from "./ui-main-menu";
 import { pathOverlay } from "./ui-paths";
 import { planPanel } from "./ui-plan";
 import { settingsWindow } from "./ui-settings";
@@ -60,6 +61,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const commands = consolePanel(world);
     const settings = settingsWindow(world);
     const economy = economyBar(world);
+    const title = mainMenu(world, container);
     const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), dockBar(world)];
     const menu = element("button", { className: "button menu-button", title: "Menu: graphics, controls and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
     menu.addEventListener("click", () => openSettings(world));
@@ -78,6 +80,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         plan.node,
         element("div", { className: "foot" }, ...foot.map((part) => part.node)),
         shop.node,
+        title.node,
         settings.node,
         commands.node,
     ];
@@ -95,7 +98,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         });
     container.append(...nodes);
 
-    const parts = [barnCard, vehicle, road, decor, economy, plan, ...foot, shop, paths, commands, settings];
+    const parts = [barnCard, vehicle, road, decor, economy, plan, ...foot, shop, paths, commands, title, settings];
     const update = () => {
         card.update(terrain.version);
         for (const part of parts) part.update();

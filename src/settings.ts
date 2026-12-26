@@ -37,6 +37,8 @@ export const Settings = {
         version: 0,
         /** whether the game was paused before the menu paused it */
         paused: false,
+        /** whether the game heard keys and mouse before the menu */
+        heard: true,
         /** whether something was in hand, selected or open over the map at the last look: Esc is for that first */
         busy: false,
         /** the graphics choices as last stored */
@@ -57,6 +59,7 @@ export function openSettings(world: World): void {
     const clock = world.resource(Clock);
     state.open = true;
     state.paused = clock.paused;
+    state.heard = world.resource(Devices).enabled;
     state.draft = currentMap(world);
     state.version++;
     clock.paused = true;
@@ -69,7 +72,7 @@ export function closeSettings(world: World): void {
     if (!state.open) return;
     state.open = false;
     world.resource(Clock).paused = state.paused;
-    setInputEnabled(world, true);
+    setInputEnabled(world, state.heard);
 }
 
 /** Change the map being thought up. */
@@ -82,16 +85,22 @@ export function draftMap(world: World, change: Partial<MapDraft>): void {
 /** Why the drafted map can't be created now, or null. */
 export const createProblem = (world: World): string | null => (world.resource(Planning).active ? "Close the plan first: a new map would lose it" : null);
 
-/** Create the drafted map. It has to be asked for twice; returns whether it was. */
-export function createMap(world: World): boolean {
-    const { draft } = world.resource(Settings);
-    if (createProblem(world) || !confirmRemoval(world, "map")) return false;
-    const { trees, bushes, ...terrain } = draft;
-    const moved = terrain.seed !== world.resource(Terrain).settings.seed;
+/** Make the drafted map, unless it is the one there is. */
+export function applyDraft(world: World): void {
+    const { trees, bushes, ...terrain } = world.resource(Settings).draft;
+    const { settings } = world.resource(Terrain);
+    const moved = terrain.seed !== settings.seed;
     setVegetation(world, { trees, bushes });
+    if (Object.entries(terrain).every(([key, value]) => settings[key as keyof TerrainSettings] === value)) return;
     requestRegenerate(world, terrain, 0);
     // Somewhere else: look at where it starts.
     if (moved) newWorld(world, terrain.seed);
+}
+
+/** Create the drafted map. It has to be asked for twice; returns whether it was. */
+export function createMap(world: World): boolean {
+    if (createProblem(world) || !confirmRemoval(world, "map")) return false;
+    applyDraft(world);
     closeSettings(world);
     return true;
 }

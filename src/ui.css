@@ -224,7 +224,8 @@ button.bay-row > * { cursor: pointer !important; }
 .settings-nav .settings-title { padding: 0 8px 10px; font-size: 22px; }
 .settings-tab { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-color: transparent; background: transparent; text-align: left; }
 .settings-tab.active { font-weight: 600; }
-.settings-tab:last-child { margin-top: auto; }
+.settings-tab.quit { margin-top: auto; color: var(--red); }
+.settings-tab.quit[hidden] + .resume { margin-top: auto; }
 .settings-page { min-width: 0; overflow-y: auto; padding: 16px 20px 18px; display: grid; gap: 8px; align-content: start; }
 .settings-page > .settings-title { padding-bottom: 5px; border-bottom: 3px double var(--rule-strong); }
 .seed-row { display: flex; gap: 6px; }
@@ -247,6 +248,14 @@ button.bay-row > * { cursor: pointer !important; }
 .controls-keys { color: var(--ink-soft); }
 .create-map { position: sticky; bottom: -18px; display: grid; gap: 6px; margin: 4px -20px -18px; padding: 10px 20px 14px; border-top: 1px solid var(--rule-strong); background: #f0e4c9; }
 .create-map .button { justify-self: end; min-width: 150px; }
+
+/* The main menu, over the land */
+.at-main-menu > :not(.main-menu, .settings, .console, .fps) { display: none !important; }
+.main-menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 16px 16px 8vh; background: radial-gradient(ellipse at 50% 42%, rgba(35, 24, 12, 0.12), rgba(35, 24, 12, 0.5)); pointer-events: auto; }
+.main-menu-title { margin: 0; color: var(--paper-light); font: 600 clamp(44px, 9vmin, 96px)/1.1 "Vollkorn", "IBM Plex Sans", Georgia, serif; text-align: center; text-shadow: 0 2px 0 #3b2a1c, 0 4px 22px rgba(30, 18, 8, 0.75); }
+.main-menu-buttons { display: grid; gap: 8px; width: min(300px, 100%); padding: 14px; }
+.main-menu-button { padding: 9px 12px; font-size: 16px; }
+.main-menu-wait { padding: 12px 22px; font: var(--title); }
 
 /* The console, and the debug view of vehicle paths */
 .console { position: absolute; inset: 0 0 auto 0; height: 40%; min-height: 160px; display: grid; grid-template-rows: 1fr auto; border-width: 0 0 1px; border-radius: 0; font: 400 13px/19px ui-monospace, monospace; }

@@ -2,7 +2,8 @@ import type { World } from "@dylanebert/shallot";
 import { Console } from "./console";
 import { DepthOfField } from "./depth-of-field";
 import { FrameStats } from "./frame-stats";
-import { removalAsked } from "./removal";
+import { MainMenu, startGame } from "./main-menu";
+import { confirmRemoval, removalAsked } from "./removal";
 import { applyGraphics, closeSettings, createMap, createProblem, draftMap, type MapDraft, Settings, type SettingsPage } from "./settings";
 import { farmableFraction, MAP_SIZES, PRESETS, randomSeed, Terrain, type TerrainSettings, waterFraction } from "./terrain";
 import { element } from "./ui-fields";
@@ -279,7 +280,8 @@ function mapPage(world: World): Page {
     const stats = element("div", { className: "hint stats" });
     const note = element("div", { className: "hint create-note" });
     const create = element("button", { className: "button primary create" }, "Create map");
-    create.addEventListener("click", () => createMap(world));
+    const menu = world.resource(MainMenu);
+    create.addEventListener("click", () => (menu.open ? startGame(world) : createMap(world)));
     const node = pageNode(
         "New map",
         stats,
@@ -292,6 +294,7 @@ function mapPage(world: World): Page {
         element("div", {}, ...groups),
         element("div", { className: "create-map" }, note, create),
     );
+    const title = node.querySelector(".settings-title")!;
     let shownDraft = -1;
     let shownMap = "";
     let shownCreate = "";
@@ -299,19 +302,20 @@ function mapPage(world: World): Page {
         node,
         update() {
             const { map } = terrain;
-            const version = `${terrain.version}.${terrain.settled}`;
+            const version = `${terrain.version}.${terrain.settled}.${menu.open}`;
             if (map && version !== shownMap) {
                 shownMap = version;
-                stats.textContent = `The map you are on: ${(farmableFraction(map) * 100).toFixed(0)}% can be farmed, ${(waterFraction(map) * 100).toFixed(0)}% is water.`;
+                stats.textContent = `${menu.open ? "The land behind the menu" : "The map you are on"}: ${(farmableFraction(map) * 100).toFixed(0)}% can be farmed, ${(waterFraction(map) * 100).toFixed(0)}% is water.`;
             }
             const problem = createProblem(world);
+            title.textContent = menu.open ? "Your land" : "New map";
             const asked = removalAsked(world, "map");
-            const key = `${problem}:${asked}`;
+            const key = `${problem}:${asked}:${menu.open}`;
             if (key !== shownCreate) {
                 shownCreate = key;
                 create.disabled = problem !== null;
-                create.textContent = asked ? "Sure? Create it" : "Create map";
-                note.textContent = problem ? `${problem}.` : "Your buildings and fields stay where they are, on the new land. Crops that are growing are lost.";
+                create.textContent = menu.open ? "Start farming" : asked ? "Sure? Create it" : "Create map";
+                note.textContent = menu.open ? "Start on the land you saw, or change it first." : problem ? `${problem}.` : "Your buildings and fields stay where they are, on the new land. Crops that are growing are lost.";
             }
             if (state.version === shownDraft) return;
             shownDraft = state.version;
@@ -331,7 +335,7 @@ const PAGES: { page: SettingsPage; title: string; icon: IconName }[] = [
     { page: "map", title: "New map", icon: "map" },
 ];
 
-/** The menu under Esc: graphics, the shortcuts, and making a new map. */
+/** The menu under Esc: graphics, the shortcuts, and making a new map. The main menu opens it too, for its settings or for the land of a new game. */
 export function settingsWindow(world: World): { node: HTMLElement; update(): void; dispose(): void } {
     const state = world.resource(Settings);
     const pages: Record<SettingsPage, Page> = { graphics: graphicsPage(world), controls: controlsPage(), map: mapPage(world) };
@@ -340,12 +344,21 @@ export function settingsWindow(world: World): { node: HTMLElement; update(): voi
         button.addEventListener("click", () => (state.page = page));
         return { page, button };
     });
-    const resume = element("button", { className: "button settings-tab resume", title: "Back to the farm (Esc)" }, icon("resume"), "Resume");
+    const resume = element("button", { className: "button settings-tab resume", title: "Close the menu (Esc)" }, icon("resume"));
+    const resumeText = document.createTextNode("Resume");
+    resume.append(resumeText);
     resume.addEventListener("click", () => closeSettings(world));
+    const menu = world.resource(MainMenu);
+    const quit = element("button", { className: "button settings-tab quit" }, "Main menu");
+    // Nothing is saved, so the farm is gone: a fresh page is a fresh game.
+    quit.addEventListener("click", () => {
+        if (confirmRemoval(world, "farm")) location.assign(location.pathname);
+    });
+    const heading = element("div", { className: "settings-title" }, "Paused");
     const box = element(
         "div",
         { className: "settings-window sheet", role: "dialog", ariaModal: "true", ariaLabel: "Menu", tabIndex: -1 },
-        element("div", { className: "settings-nav" }, element("div", { className: "settings-title" }, "Paused"), ...tabs.map((t) => t.button), resume),
+        element("div", { className: "settings-nav" }, heading, ...tabs.map((t) => t.button), quit, resume),
         ...Object.values(pages).map(({ node }) => node),
     );
     const node = element("div", { className: "settings", hidden: true }, box);
@@ -372,7 +385,13 @@ export function settingsWindow(world: World): { node: HTMLElement; update(): voi
             pages.map.update();
             if (!state.open) return;
             pages.graphics.update();
+            const starting = menu.open && state.page === "map";
+            heading.textContent = starting ? "New game" : menu.open ? "Settings" : "Paused";
+            resumeText.data = menu.open ? "Back" : "Resume";
+            quit.hidden = menu.open;
+            quit.textContent = removalAsked(world, "farm") ? "Sure? The farm is lost" : "Main menu";
             for (const { page, button } of tabs) {
+                button.hidden = menu.open && (starting || page === "map");
                 button.classList.toggle("active", page === state.page);
                 pages[page].node.hidden = page !== state.page;
             }

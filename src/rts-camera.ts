@@ -1,5 +1,4 @@
-import { today } from "./economy/clock";
-import { seasonAt } from "./seasons";
+import { seasonShown } from "./seasons";
 import {
     Camera,
     lookAtRotation,
@@ -41,6 +40,8 @@ export const RtsCamera = {
         /** pitch at min and max distance, radians: tilt toward the horizon when zoomed in */
         nearPitch: (32 * Math.PI) / 180,
         farPitch: (62 * Math.PI) / 180,
+        /** a pitch to keep to at any distance, or null */
+        pitch: null as number | null,
         /** pan speed in screen-heights per second at the current distance */
         panSpeed: 0.9,
         rotateSpeed: 1.8,
@@ -152,7 +153,7 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     state.shownYaw += (state.yaw - state.shownYaw) * t;
     state.shownDistance += (state.distance - state.shownDistance) * t;
 
-    const pitch = pitchFor(state, state.shownDistance);
+    const pitch = state.pitch ?? pitchFor(state, state.shownDistance);
     const cp = Math.cos(pitch);
     const ex = state.shownX + state.shownDistance * cp * Math.sin(state.shownYaw);
     let ey = state.shownY + state.shownDistance * Math.sin(pitch);
@@ -166,7 +167,7 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     transform.rotation.set(state.camera, qx, qy, qz, qw);
     updateChunks(world, [ex, ey, ez]);
     const ground = world.resource(Terrain).material;
-    const { snow, dull, fresh } = seasonAt(today(world));
+    const { snow, dull, fresh } = seasonShown(world);
     if (ground) world.resource(TerrainMaterial).update(ground, { eyeX: ex, eyeY: ey, eyeZ: ez, snow, dull, fresh });
 }
 

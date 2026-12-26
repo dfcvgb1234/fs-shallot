@@ -1,4 +1,4 @@
-import { pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
+import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page, test } from "playwright/test";
 
 const entry = "**/assets/index-*.js";
@@ -153,6 +153,8 @@ test("the screenshot witness rejects a blank bootstrap control", async ({ page }
 test("releasing the entry hands off to the loading screen and starts the scene", async ({
     page,
 }) => {
+    // Freely running frames leave a slow adapter no time for a screenshot.
+    const frames = await holdFrames(page, ".dock");
     const release = await holdEntry(page);
     await expectPaintedLabel(page);
     release();
@@ -165,7 +167,9 @@ test("releasing the entry hands off to the loading screen and starts the scene",
     await expect
         .poll(
             async () => {
-                const screenshot = await canvas.screenshot();
+                await frames.run();
+                // The scene alone, without what lies over it.
+                const screenshot = await canvas.screenshot({ style: "canvas ~ div { visibility: hidden !important; }" });
                 return page.evaluate(async (base64) => {
                     const image = await createImageBitmap(
                         new Blob([Uint8Array.from(atob(base64), (value) => value.charCodeAt(0))]),
