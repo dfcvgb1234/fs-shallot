@@ -1,0 +1,90 @@
+import type { World } from "@dylanebert/shallot";
+import { type Berth, type Departure, leaving, wayHome } from "./fields/field-work";
+import type { Point2 } from "./fields/geometry";
+import { homeParking, parkVehicle } from "./structures";
+import { Implement, Tractor, type Vehicle, Vehicles } from "./vehicles";
+
+/** Tractors picking up implements where they are kept, and bringing them back. */
+
+/** A tractor, and an implement for it to pull. */
+export interface Rig<I extends Implement = Implement> {
+    tractor: Tractor;
+    implement: I;
+}
+
+export const distance = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** The one nearest a point, or null of none. */
+export const nearest = <T extends { position: Point2 }>(list: readonly T[], to: Point2): T | null =>
+    list.reduce<T | null>((best, item) => (!best || distance(item.position, to) < distance(best.position, to) ? item : best), null);
+
+/** Whether a machine is in its bay with nothing to do. */
+export const isIdle = (vehicle: Vehicle): boolean => vehicle.home !== null && vehicle.task === null;
+
+/**
+ * The parked tractor nearest a job that can pull one of the implements asked for, with the nearest such implement
+ * to it that is free. Null when no tractor or no implement is.
+ */
+export function findRig<I extends Implement>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I): Rig<I> | null {
+    const idle = world.resource(Vehicles).list.filter(isIdle);
+    const implements_ = idle.filter(match);
+    if (!implements_.length) return null;
+    const tractors = idle.filter((v): v is Tractor => v instanceof Tractor && implements_.some((i) => v.canTow(i)));
+    const tractor = nearest(tractors, near);
+    if (!tractor) return null;
+    return { tractor, implement: nearest(implements_.filter((i) => tractor.canTow(i)), tractor.position)! };
+}
+
+/** Where a vehicle is kept; for an implement, where a tractor stands to couple or leave it there. */
+export function berthOf(world: World, vehicle: Vehicle, tractor?: Tractor): Berth | null {
+    const parking = homeParking(world, vehicle);
+    if (!parking || !vehicle.home) return null;
+    return { parking, bay: vehicle.home.bay, forward: tractor && vehicle instanceof Implement ? tractor.reachTo(vehicle) : 0 };
+}
+
+/** Send a parked tractor to back up to a parked implement. Both are taken until `unhitch` and `parkVehicle`. */
+export function fetchImplement(world: World, { tractor, implement }: Rig, task: string): void {
+    const home = berthOf(world, tractor)!;
+    tractor.engaged = implement.engaged = true;
+    tractor.task = `Fetching the ${implement.model.toLowerCase()}`;
+    implement.task = task;
+    const { from, exit } = leaving(tractor, home);
+    tractor.drive([...exit, ...wayHome(world, tractor, from, berthOf(world, implement, tractor)!)]);
+}
+
+/** Send a tractor to back its implement into the bay that is kept in. */
+export function returnImplement(world: World, { tractor, implement }: Rig, { from, exit }: Departure): void {
+    tractor.task = "Returning to its space";
+    tractor.onMove = null;
+    const shelf = berthOf(world, implement, tractor);
+    tractor.drive(shelf ? [...exit, ...wayHome(world, tractor, from, shelf)] : []);
+}
+
+/** Leave the implement in its bay, where the tractor has backed it into, and send the tractor to its own. */
+export function unhitch(world: World, { tractor, implement }: Rig): void {
+    const shelf = berthOf(world, implement, tractor);
+    const home = berthOf(world, tractor);
+    const towed = tractor.towedWith(implement);
+    tractor.uncouple();
+    tractor.onMove = null;
+    parkVehicle(world, implement);
+    tractor.task = "Returning to its space";
+    if (!shelf || !home) return parkVehicle(world, tractor);
+    // As far out as with the implement still on, to turn away clear of it.
+    const { from, exit } = leaving(tractor, shelf, towed);
+    tractor.drive([...exit, ...wayHome(world, tractor, from, home)]);
+}
+
+/** Put a tractor and its implement in their bays at once. */
+export function shelve(world: World, { tractor, implement }: Rig): void {
+    if (tractor.implement === implement) tractor.uncouple();
+    parkVehicle(world, implement);
+    parkVehicle(world, tractor);
+}
+
+/** Whether a vehicle on its way home can still be given something else to do: until it backs into the bay. */
+export function canTurnBack(vehicle: Vehicle): boolean {
+    const backing = vehicle.path.findIndex((point) => point.reverse);
+    // The swing in front of the bay and the run up to the reversing are part of parking.
+    return vehicle.target < backing - 3;
+}

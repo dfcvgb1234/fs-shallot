@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import type { Point2 } from "../src/fields/geometry";
-import { moveGhost, placeStructure, rotatePlacing, startPlacing, Structures, VehicleBarn } from "../src/structures";
+import { moveGhost, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, VehicleBarn } from "../src/structures";
 
 export { buyVehicle, deleteStructure } from "../src/structures";
 
@@ -27,4 +27,24 @@ export function placeBarnNear(world: World, near: Point2, from = 45): VehicleBar
             }
         }
     throw new Error("no place for a barn");
+}
+
+/** Place a silo or market around a field, with room in front of it to line up and reverse in. */
+export function placeNear(world: World, kind: "silo" | "market", near: Point2, barn: VehicleBarn, keepOff = 60): Structure {
+    startPlacing(world, kind);
+    const state = world.resource(Structures);
+    for (let radius = keepOff; radius < keepOff + 140; radius += 8)
+        for (let a = 0; a < 16; a++) {
+            const angle = (a / 16) * Math.PI * 2;
+            state.heading = 0;
+            rotatePlacing(world, a * 1.5);
+            moveGhost(world, [near[0] + Math.sin(angle) * radius, near[1] + Math.cos(angle) * radius]);
+            if (state.problem) continue;
+            const ghost = state.ghost!;
+            const strip = Array.from({ length: 12 }, (_, i) => ghost.toWorld(0, i * 4));
+            if (strip.some((p) => barn.contains(...p, 6) || Math.max(Math.abs(p[0] - near[0]), Math.abs(p[1] - near[1])) < keepOff - 5)) continue;
+            const placed = placeStructure(world);
+            if (placed) return placed;
+        }
+    throw new Error(`no place for a ${kind}`);
 }

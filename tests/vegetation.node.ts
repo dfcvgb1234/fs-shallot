@@ -20,6 +20,7 @@ import {
 } from "../src/terrain";
 import { DEFAULT_VEGETATION, setVegetation, Vegetation } from "../src/vegetation";
 import { placeBarnNear } from "./structures-helpers";
+import { setMonth, startInSummer } from "./dates";
 
 // Trees, bushes and grass in the full renderer: that they show, make way for fields, roads and buildings,
 // and follow terrain edits. Run by path: `bun test ./tests/vegetation.node.ts`.
@@ -42,6 +43,7 @@ beforeAll(async () => {
         ],
     });
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
+    startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });
@@ -126,6 +128,25 @@ test("trees, bushes and grass each show in the frame", async () => {
     // Back as it was: the same plants grow again.
     look(spot[0], spot[1], 55);
     expect(difference(all, await frame("vegetation-again"))).toBeLessThan(0.01);
+});
+
+test("the forest turns in autumn, stands in snow in winter, and is green again in summer", async () => {
+    const spot = forest(20);
+    look(spot[0], spot[1], 55);
+    const mean = (rgba: Uint8ClampedArray) => [0, 1, 2].map((c) => rgba.reduce((sum, v, i) => (i % 4 === c ? sum + v : sum), 0) / (WIDTH * HEIGHT));
+    const at = async (month: number, name: string) => {
+        setMonth(app.world, month);
+        return (await frame(`season-${name}`)).slice();
+    };
+    const summer = await at(5, "summer");
+    const [sr, sg, sb] = mean(summer);
+    const [ar, ag] = mean(await at(9, "autumn"));
+    const [wr, wg, wb] = mean(await at(0, "winter"));
+    console.info("summer", sr, sg, "autumn", ar, ag, "winter", wr, wg, wb);
+    expect(sg!).toBeGreaterThan(sr! * 1.2);
+    expect(ar! / ag!).toBeGreaterThan((sr! / sg!) * 1.15);
+    expect(wr! + wg! + wb!).toBeGreaterThan((sr! + sg! + sb!) * 1.4);
+    expect(difference(summer, await at(5, "summer-again"))).toBeLessThan(0.01);
 });
 
 test("a field and a road clear the plants in their way, and they grow back", async () => {

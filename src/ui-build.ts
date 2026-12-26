@@ -15,7 +15,8 @@ import {
     setTool,
     type Tool,
 } from "./build";
-import { Fields } from "./fields";
+import { Dock } from "./dock";
+import { draftArea, Fields } from "./fields";
 import {
     choosingBend,
     draftLength,
@@ -26,9 +27,14 @@ import {
     Roads,
     setRoadShape,
 } from "./roads";
-import { STRUCTURE_LIST, Structures } from "./structures";
-import { resetTerrainEdits, SURFACES, Terrain } from "./terrain";
+import { durationText } from "./economy/clock";
+import { formatMoney } from "./economy/money";
+import { areaPrice, barrierPrice, CLEAR_COST, earthworksPrice, fieldPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
+import { Intake, plannedVolume, Planning, removeItems } from "./planning";
+import { PARKING_KINDS, STRUCTURE_LIST, Structures } from "./structures";
+import { SURFACES, Terrain } from "./terrain";
 import { element, formatArea } from "./ui-fields";
+import { icon, type IconName, TOOL_ICONS } from "./ui-icons";
 import { Planted, restorePlants, SPECIES, SPECIES_LIST, Vegetation } from "./vegetation";
 
 interface ToolButton {
@@ -41,9 +47,10 @@ interface ToolButton {
 const SURFACE_SWATCHES = { asphalt: "#3d3e41", gravel: "#9a958c", dirt: "#8a6a44", grass: "#5f8a34" };
 
 /** The menu's tabs and their tools. A key on the first of a kind steps through that kind. */
-const TABS: { title: string; tools: ToolButton[] }[] = [
+const TABS: { title: string; icon: IconName; tools: ToolButton[] }[] = [
     {
         title: "Ground",
+        icon: "ground",
         tools: [
             { tool: "field", label: "Field", key: "F" },
             ...SURFACES.map((surface, i) => ({
@@ -56,6 +63,7 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
     },
     {
         title: "Roads",
+        icon: "road",
         tools: ROAD_TYPE_LIST.map((type, i) => ({
             tool: type,
             label: ROAD_TYPES[type].label,
@@ -64,11 +72,19 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
         })),
     },
     {
-        title: "Buildings",
-        tools: STRUCTURE_LIST.map(({ kind, label }) => ({ tool: kind, label, key: kind === "vehicle-barn" ? "B" : undefined })),
+        title: "Parking",
+        icon: "parking",
+        tools: STRUCTURE_LIST.filter(({ kind }) => PARKING_KINDS.includes(kind)).map(({ kind, label }) => ({ tool: kind, label, key: kind === "vehicle-barn" ? "B" : undefined })),
     },
     {
+        title: "Buildings",
+        icon: "buildings",
+        tools: STRUCTURE_LIST.filter(({ kind }) => kind !== "market" && !PARKING_KINDS.includes(kind)).map(({ kind, label }) => ({ tool: kind, label })),
+    },
+    { title: "Markets", icon: "market", tools: [{ tool: "market", label: "Market" }] },
+    {
         title: "Fences",
+        icon: "fence",
         tools: [
             ...BARRIER_TYPE_LIST.map((type, i) => ({ tool: type, label: BARRIER_TYPES[type].label, key: i === 0 ? "H" : undefined })),
             { tool: "gate", label: "Gate" },
@@ -76,6 +92,7 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
     },
     {
         title: "Plants",
+        icon: "plants",
         tools: [
             ...SPECIES_LIST.map((species, i) => ({ tool: species, label: SPECIES[species].label, key: i === 0 ? "N" : undefined })),
             { tool: "clear-plants", label: "Clear plants", key: "X" },
@@ -83,6 +100,7 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
     },
     {
         title: "Terrain",
+        icon: "terrain",
         tools: [
             { tool: "flatten", label: "Flatten", key: "T" },
             { tool: "raise", label: "Raise / lower" },
@@ -114,6 +132,21 @@ const TERRAIN_HINTS = {
     smooth: "Hold left mouse to smooth bumps and steps",
 };
 
+/** What is being drawn costs, for the hint line: per piece for what is placed one by one. */
+function draftPrice(tool: Tool, { length, area, volume }: { length: number; area: number; volume: number }): string {
+    const say = ({ cost, months }: Price) => (cost > 0 ? `${formatMoney(cost)}, ${durationText(months)}` : "Free");
+    if (isStructureTool(tool)) return say(STRUCTURE_PRICES[tool]);
+    if (tool === "gate") return say(GATE_PRICE);
+    if (isPlantTool(tool)) return `${formatMoney(plantCost(tool))} each`;
+    if (tool === "clear-plants") return `${formatMoney(CLEAR_COST)} per plant`;
+    if (isRoadTool(tool) && length > 0) return say(roadPrice(tool, length));
+    if (isBarrierTool(tool) && length > 0) return say(barrierPrice(tool, length));
+    if (isAreaTool(tool) && area > 0) return say(areaPrice(tool, area));
+    if (tool === "field" && area > 0) return say(fieldPrice(area));
+    if (isTerrainTool(tool) && volume > 0) return `Earthworks so far: ${volume.toLocaleString("en")} m³, ${say(earthworksPrice(volume))}`;
+    return "";
+}
+
 /** The build menu along the bottom: a tab per kind of tool, the open tab's tools, and a hint line for the active one. */
 export function buildBar(world: World): { node: HTMLElement; update(): void } {
     const build = world.resource(Build);
@@ -121,7 +154,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
         const button = element(
             "button",
             { className: "button build-tool", title: key ? `${label} (${key})` : label },
-            ...(swatch ? [element("span", { className: "road-swatch" })] : []),
+            ...(swatch ? [element("span", { className: "road-swatch" })] : TOOL_ICONS[tool] ? [icon(TOOL_ICONS[tool])] : []),
             label,
             ...(key ? [element("kbd", {}, key)] : []),
         );
@@ -132,9 +165,9 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
     };
     let open = 0;
     let lastTool: Tool = null;
-    const tabs = TABS.map(({ title, tools }, i) => {
+    const tabs = TABS.map(({ title, icon: drawing, tools }, i) => {
         const buttons = tools.map(makeButton);
-        const tab = element("button", { className: "button build-tab" }, title);
+        const tab = element("button", { className: "button build-tab" }, icon(drawing), title);
         tab.addEventListener("click", () => {
             // Looking elsewhere puts the tool in hand away; the open tab closes.
             setTool(world, null);
@@ -170,8 +203,10 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
     strength.addEventListener("input", () => setBrush(world, { strength: Number(strength.value) / 100 }));
     const sizeLabel = element("span", { className: "brush-value" });
     const strengthLabel = element("span", { className: "brush-value" });
-    const reset = element("button", { className: "button reset-edits", title: "Undo every terrain edit" }, "Reset edits");
-    reset.addEventListener("click", () => resetTerrainEdits(world));
+    const planning = world.resource(Planning);
+    const strokes = () => planning.items.filter(({ spec }) => spec.kind === "stroke");
+    const reset = element("button", { className: "button reset-edits", title: "Take every terrain stroke out of the plan" }, "Reset planned earthworks");
+    reset.addEventListener("click", () => removeItems(world, strokes()));
     const restore = element("button", { className: "button restore-plants", title: "Let what you cleared grow back" }, "Restore natural plants");
     restore.addEventListener("click", () => {
         restorePlants(world);
@@ -194,12 +229,18 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
         brushControls,
         shapeRow,
         ...tabs.map((t) => t.row),
-        element("div", { className: "build-tabs" }, element("span", { className: "build-title" }, "Build"), ...tabs.map((t) => t.tab)),
+        element("div", { className: "build-tabs" }, ...tabs.map((t) => t.tab)),
     );
     let shown = "";
+    const intake = world.resource(Intake);
+    const dock = world.resource(Dock);
+    /** m³ the plan moves, as last added up */
+    let measured = { shape: -1, at: 0, volume: 0 };
     return {
         node,
         update() {
+            node.hidden = dock.panel !== "build";
+            if (node.hidden) return;
             const tool = build.tool;
             const fields = world.resource(Fields);
             const roads = world.resource(Roads);
@@ -214,11 +255,17 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                   ? Math.round(barrierDraftLength(world))
                   : 0;
             const area = isAreaTool(tool) ? formatArea(draftSurface(world)) : "";
+            const field = tool === "field" ? Math.round(draftArea(world)) : 0;
             const terrain = world.resource(Terrain);
-            const key = `${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}`;
+            // Adding up a million samples is not for every frame.
+            const now = performance.now();
+            if (isTerrainTool(tool) && terrain.shape !== measured.shape && now - measured.at > 150)
+                measured = { shape: terrain.shape, at: now, volume: Math.round(plannedVolume(world)) };
+            const volume = isTerrainTool(tool) ? measured.volume : 0;
+            const key = `${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}`;
             if (key === shown) return;
             shown = key;
-            // A tool picked up any other way (a key, the side panel) opens its tab.
+            // A tool picked up any other way (a key, the Fields panel) opens its tab.
             if (tool !== lastTool && tool) open = tabs.findIndex((t) => t.buttons.some((b) => b.tool === tool));
             lastTool = tool;
             for (const [i, { tab, row, buttons }] of tabs.entries()) {
@@ -231,7 +278,9 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             let text = "";
             let problem = "";
             if (tool === "field") {
-                text = "Click to place corners · click the first corner, double-click or Enter to close · Backspace undo · Esc cancel";
+                text =
+                    "Click to place corners · click the first corner, double-click or Enter to close · Backspace undo · Esc cancel" +
+                    (field > 0 ? ` · ${formatArea(field)}` : "");
                 problem = fields.message;
             } else if (isAreaTool(tool)) {
                 text =
@@ -240,7 +289,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 problem = areas.message;
             } else if (isBarrierTool(tool)) {
                 text =
-                    `${BARRIER_TYPES[tool].label} · click to add points · double-click or Enter builds it · ` +
+                    `${BARRIER_TYPES[tool].label} · click to add points · double-click or Enter ends it · ` +
                     `Backspace undo · Esc stop${length > 0 ? ` · ${length} m` : ""}`;
                 problem = barriers.message;
             } else if (tool === "gate") {
@@ -252,7 +301,10 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             } else if (tool === "clear-plants") {
                 text = "Hold left mouse to clear trees and bushes · [ ] brush size · Esc stop";
             } else if (isStructureTool(tool)) {
-                text = "Click to place · R / Shift+R rotate · Esc cancel";
+                text =
+                    tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)
+                        ? "Click to place, one after another; next to a space it joins the row · Ctrl+wheel or R / Shift+R rotate · Esc stop"
+                        : "Click to place · Ctrl+wheel or R / Shift+R rotate · Esc cancel";
                 problem = structures.problem;
             } else if (isTerrainTool(tool)) {
                 text = `${TERRAIN_HINTS[tool]} · [ ] brush size · Esc stop`;
@@ -260,10 +312,12 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 const spec = ROAD_TYPES[tool];
                 text =
                     `${spec.label}, ${spec.width} m wide · ${roadStep(world)} · ` +
-                    `double-click or Enter builds it · Backspace undo · Esc stop` +
+                    `double-click or Enter ends it · Backspace undo · Esc stop` +
                     (length > 0 ? ` · ${length} m` : "");
                 problem = roads.message;
             }
+            const price = intake.sandbox ? "" : draftPrice(tool, { length, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
+            if (price) text = `${price} · ${text}`;
             message.textContent = problem;
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));
             hint.hidden = !tool;
@@ -277,7 +331,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             sizeLabel.textContent = `${Math.round(brushRadius(world))} m`;
             strength.value = String(Math.round(build.brush.strength * 100));
             strengthLabel.textContent = `${Math.round(build.brush.strength * 100)}%`;
-            reset.disabled = !terrain.edited;
+            reset.disabled = strokes().length === 0;
         },
     };
 }

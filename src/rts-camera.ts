@@ -1,3 +1,4 @@
+import { seasonShown } from "./seasons";
 import {
     Camera,
     lookAtRotation,
@@ -8,7 +9,7 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { heightAt, startPoint, Terrain, updateChunks } from "./terrain";
+import { heightAt, shownMap, startPoint, Terrain, updateChunks } from "./terrain";
 import { TerrainMaterial } from "./terrain/material";
 
 /** Meters from the ground a new game starts at: a couple of fields across. */
@@ -39,6 +40,8 @@ export const RtsCamera = {
         /** pitch at min and max distance, radians: tilt toward the horizon when zoomed in */
         nearPitch: (32 * Math.PI) / 180,
         farPitch: (62 * Math.PI) / 180,
+        /** a pitch to keep to at any distance, or null */
+        pitch: null as number | null,
         /** pan speed in screen-heights per second at the current distance */
         panSpeed: 0.9,
         rotateSpeed: 1.8,
@@ -46,6 +49,8 @@ export const RtsCamera = {
         edgeBand: 12,
         /** per-frame easing factor at 60 fps */
         smoothing: 0.18,
+        /** tools that may take the wheel: it doesn't zoom while any of these returns true */
+        wheelClaims: [] as ((world: World) => boolean)[],
         /** the Terrain version fitToMap last saw */
         mapVersion: -1,
     }),
@@ -77,11 +82,13 @@ function anyHeld(held: ReadonlySet<string>, codes: string[]): boolean {
 
 /** Apply this frame's input to the camera targets. Exported for tests. */
 export function applyInput(world: World, state: RtsCameraState, dt: number): void {
-    const { keys, pointer } = world.resource(Devices);
+    const { keys, pointer, enabled } = world.resource(Devices);
+    // Behind the menu the view stands still, also with the mouse left at the screen's edge.
+    if (!enabled) return;
     const viewport = world.resource(Viewports).get(0);
 
     // Zoom: scroll changes distance multiplicatively so every notch feels the same.
-    if (pointer.scroll !== 0) {
+    if (pointer.scroll !== 0 && !state.wheelClaims.some((claimed) => claimed(world))) {
         state.distance *= Math.exp(pointer.scroll * 0.002);
         state.distance = Math.max(state.minDistance, Math.min(state.maxDistance, state.distance));
     }
@@ -138,7 +145,7 @@ export function applyInput(world: World, state: RtsCameraState, dt: number): voi
 /** Ease the shown pose toward the targets and write the camera transform. */
 export function updatePose(world: World, state: RtsCameraState, dt: number): void {
     const t = 1 - (1 - state.smoothing) ** (dt * 60);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     const height = map ? heightAt(map, state.focusX, state.focusZ) : 0;
     state.shownX += (state.focusX - state.shownX) * t;
     state.shownZ += (state.focusZ - state.shownZ) * t;
@@ -146,7 +153,7 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     state.shownYaw += (state.yaw - state.shownYaw) * t;
     state.shownDistance += (state.distance - state.shownDistance) * t;
 
-    const pitch = pitchFor(state, state.shownDistance);
+    const pitch = state.pitch ?? pitchFor(state, state.shownDistance);
     const cp = Math.cos(pitch);
     const ex = state.shownX + state.shownDistance * cp * Math.sin(state.shownYaw);
     let ey = state.shownY + state.shownDistance * Math.sin(pitch);
@@ -160,13 +167,14 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     transform.rotation.set(state.camera, qx, qy, qz, qw);
     updateChunks(world, [ex, ey, ez]);
     const ground = world.resource(Terrain).material;
-    if (ground) world.resource(TerrainMaterial).update(ground, { eyeX: ex, eyeY: ey, eyeZ: ez });
+    const { snow, dull, fresh } = seasonShown(world);
+    if (ground) world.resource(TerrainMaterial).update(ground, { eyeX: ex, eyeY: ey, eyeZ: ez, snow, dull, fresh });
 }
 
 /** Look at the farmable ground nearest the middle of the map, from the starting distance. */
 export function lookAtStart(world: World): void {
     const state = world.resource(RtsCamera);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     [state.focusX, state.focusZ] = map ? startPoint(map) : [0, 0];
     state.distance = START_DISTANCE;
     snapPose(world);
@@ -191,7 +199,7 @@ export function snapPose(world: World): void {
     state.shownZ = state.focusZ;
     state.shownYaw = state.yaw;
     state.shownDistance = state.distance;
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     state.shownY = map ? heightAt(map, state.focusX, state.focusZ) : 0;
 }
 

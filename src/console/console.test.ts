@@ -1,0 +1,176 @@
+import { expect, test } from "bun:test";
+import { createApp, type World } from "@dylanebert/shallot";
+import { DepthOfField } from "../depth-of-field";
+import { Clock, MONTH, today } from "../economy/clock";
+import { Money } from "../economy/money";
+import { createField, Fields, plant, sowing } from "../fields";
+import { FrameStats } from "../frame-stats";
+import { MapDebug } from "../map-debug";
+import { PathDebug } from "../path-debug";
+import { Planning } from "../planning";
+import { RtsCamera } from "../rts-camera";
+import { Silo, Structures } from "../structures";
+import { Terrain } from "../terrain";
+import { CombineHarvester, Vehicles } from "../vehicles";
+import { complete, Console, execute, MOST_LINES } from ".";
+import { registerCommands } from "./commands";
+
+async function withConsole(check: (world: World, run: (line: string) => string) => void) {
+    const app = await createApp({ defaults: false, plugins: [] });
+    try {
+        registerCommands(app.world);
+        const { lines } = app.world.resource(Console);
+        check(app.world, (line) => {
+            execute(app.world, line);
+            const last = lines[lines.length - 1];
+            return last ? `${last.kind}: ${last.text}` : "";
+        });
+    } finally {
+        app.dispose();
+    }
+}
+
+test("on/off commands set what is said, and flip when nothing is", () =>
+    withConsole((world, run) => {
+        for (const [name, read] of [
+            ["paths", () => world.resource(PathDebug).enabled],
+            ["roads", () => world.resource(MapDebug).roads],
+            ["bounds", () => world.resource(MapDebug).bounds],
+            ["dof", () => world.resource(DepthOfField).enabled],
+            ["fps", () => world.resource(FrameStats).shown],
+            ["pause", () => world.resource(Clock).paused],
+        ] as const) {
+            run(`${name} on`);
+            expect(read()).toBe(true);
+            run(`  ${name.toUpperCase()}   OFF `);
+            expect(read()).toBe(false);
+            expect(run(name)).toEndWith(": on");
+            expect(read()).toBe(true);
+            expect(run(`${name} maybe`)).toBe(`error: Say on or off. Usage: ${name} [on|off]`);
+            expect(read()).toBe(true);
+        }
+    }));
+
+test("money and speed change by what is given, and not by nonsense", () =>
+    withConsole((world, run) => {
+        const money = world.resource(Money);
+        const clock = world.resource(Clock);
+        money.balance = 1000;
+        expect(run("money 500")).toBe("output: Balance: €1,500");
+        run("money -200");
+        expect(money.balance).toBe(1300);
+        for (const bad of ["money", "money lots", "money 1.5", "money 1 2"]) expect(run(bad)).toStartWith("error:");
+        expect(money.balance).toBe(1300);
+        run("money -99999");
+        expect(money.balance).toBe(0);
+
+        clock.paused = true;
+        run("speed 10");
+        expect([clock.speed, clock.paused]).toEqual([10, false]);
+        for (const bad of ["speed", "speed 7", "speed 3 3"]) expect(run(bad)).toStartWith("error:");
+        expect(clock.speed).toBe(10);
+    }));
+
+test("newmap takes a seed as the panel shows it, and leaves a plan alone", () =>
+    withConsole((world, run) => {
+        const { settings } = world.resource(Terrain);
+        expect(run("newmap 00ff")).toBe("output: Building map 000000ff");
+        expect(settings.seed).toBe(0xff);
+        expect(run("newmap xyz")).toStartWith("error:");
+        expect(run("newmap 123456789")).toStartWith("error:");
+        world.resource(Planning).active = true;
+        expect(run("newmap 1")).toContain("Leave the plan first");
+        expect(settings.seed).toBe(0xff);
+        world.resource(Planning).active = false;
+        run("newmap");
+        expect(settings.seed).not.toBe(0xff);
+    }));
+
+test("help lists every command, clear empties, and unknown names are told", () =>
+    withConsole((world, run) => {
+        const { lines, commands, history } = world.resource(Console);
+        run("help");
+        for (const name of commands.keys()) expect(lines.some((line) => line.text.startsWith(name))).toBe(true);
+        expect(run("help speed")).toContain("speed <1|3|10|30>");
+        expect(run("fly")).toBe('error: Unknown command "fly". Type help for a list.');
+        expect(run("clear")).toBe("");
+        run("   ");
+        expect(lines).toHaveLength(0);
+        expect(history).toEqual(["help", "help speed", "fly", "clear"]);
+        expect(complete(world, "p")).toEqual(["paths", "pause"]);
+        expect(complete(world, "MO")).toEqual(["money"]);
+        for (let i = 0; i < MOST_LINES; i++) run("speed 1");
+        expect(lines).toHaveLength(MOST_LINES);
+    }));
+
+test("skip and step hand the clock time to go through", () =>
+    withConsole((world, run) => {
+        const clock = world.resource(Clock);
+        expect(run("skip 2")).toBe("output: Going ahead to 1 April, year 1");
+        expect(clock.ahead).toBe(2 * MONTH);
+        expect(clock.paused).toBe(false);
+        for (const bad of ["skip", "skip 0", "skip -1", "skip 25", "skip soon", "step 0", "step 1.5", "step 601"]) expect(run(bad)).toStartWith("error:");
+        expect(clock.ahead).toBe(2 * MONTH);
+        clock.ahead = 0;
+        run("step");
+        expect(clock.ahead).toBeCloseTo(1 / 60);
+        run("step 59");
+        expect(clock.ahead).toBeCloseTo(1);
+        expect(clock.paused).toBe(true);
+    }));
+
+test("ripen works on the selected field, growing or bare", () =>
+    withConsole((world, run) => {
+        expect(run("ripen")).toContain("Select a field first");
+        const field = createField(world, [[0, 0], [100, 0], [100, 100], [0, 100]]);
+        world.resource(Fields).selected = field.id;
+        expect(run("ripen")).toContain("Nothing grows on Field 1");
+        expect(run("ripen rice")).toStartWith("error: Crops are wheat");
+        expect(field.crop).toBeNull();
+
+        const now = today(world);
+        plant(world, field.id, "oats", { ...sowing("oats", now, 0.7) });
+        const { sown } = field;
+        expect(field.growth!.ripe).toBeGreaterThan(now);
+        expect(run("ripen")).toBe("output: Field 1: ripe oats");
+        // The same crop as was sown, only further on.
+        expect(field.growth).toMatchObject({ ripe: now, yield: 0.7, drilled: true });
+        expect(field.sown).toBe(sown);
+        run("ripen maize");
+        expect(field.crop).toBe("maize");
+        expect(field.growth!.ripe).toBeLessThanOrEqual(now);
+    }));
+
+test("fill works on the selected silo, and keeps grains apart on its grate", () =>
+    withConsole((world, run) => {
+        expect(run("fill")).toContain("Select a grain silo first");
+        const silo = Object.assign(new Silo(), { id: 3, name: "Grain silo 1" });
+        const state = world.resource(Structures);
+        state.list.push(silo);
+        state.selected = 3;
+        expect(run("fill rye")).toBe("output: Grain silo 1: 300,000 L. Rye");
+        expect([silo.holds, silo.room]).toEqual(["rye", 0]);
+        silo.grain = 10;
+        run("fill");
+        expect([silo.holds, silo.grain]).toEqual(["rye", 300_000]);
+        silo.grain = 0;
+        silo.receive(500, "oats");
+        expect(run("fill wheat")).toContain("There is still oats on its grate");
+        expect(silo.grain).toBe(0);
+    }));
+
+test("goto moves the camera within the map; vehicles and stats tell what there is", () =>
+    withConsole((world, run) => {
+        const camera = world.resource(RtsCamera);
+        run("goto -120 300.5");
+        expect([camera.focusX, camera.focusZ, camera.shownX]).toEqual([-120, 300.5, -120]);
+        for (const bad of ["goto", "goto 5", "goto here there", "goto 99999 0"]) expect(run(bad)).toStartWith("error:");
+        expect(camera.focusX).toBe(-120);
+
+        expect(run("vehicles")).toBe("output: No vehicles");
+        const combine = Object.assign(new CombineHarvester().place([10, 20]), { id: 7, grain: 4200, crop: "rye" });
+        world.resource(Vehicles).list.push(combine);
+        expect(run("vehicles")).toBe(`output: #7 ${combine.model} · Parked · 0 km/h · fuel 100% · rye 4,200 L · at 10 20`);
+        run("stats");
+        expect(world.resource(Console).lines.map((l) => l.text).at(-1)).toBe("Vehicles: 1, 0 at work · hauling jobs: 0");
+    }));

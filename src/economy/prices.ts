@@ -1,0 +1,64 @@
+import type { BarrierType } from "../barriers/pieces";
+import type { RoadType } from "../roads/graph";
+import type { StructureKind } from "../structures/structure";
+import type { Surface } from "../terrain/ground";
+import type { VehicleCategory } from "../vehicles/vehicle";
+import type { Species } from "../vegetation/placement";
+
+/** Every price and building time in the game. Money is in euros, times in months. */
+
+export const STARTING_MONEY = 400_000;
+
+export interface Price {
+    cost: number;
+    months: number;
+}
+
+export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
+    "vehicle-barn": { cost: 40_000, months: 2 },
+    "parking-small": { cost: 1_500, months: 0.5 },
+    "parking-large": { cost: 2_500, months: 0.5 },
+    "carport-small": { cost: 6_000, months: 1 },
+    "carport-large": { cost: 11_000, months: 1 },
+    farmhouse: { cost: 80_000, months: 5 },
+    "livestock-barn": { cost: 60_000, months: 4 },
+    shed: { cost: 12_000, months: 1 },
+    greenhouse: { cost: 18_000, months: 1.5 },
+    silo: { cost: 25_000, months: 2 },
+    "hay-shelter": { cost: 10_000, months: 1 },
+    "slurry-tank": { cost: 20_000, months: 2 },
+    // Not the player's own building: it only has to be put somewhere.
+    market: { cost: 0, months: 0 },
+};
+
+/** What each kind of vehicle costs, and how long until it is delivered. */
+export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
+    harvester: { cost: 120_000, months: 3 },
+    tractor: { cost: 45_000, months: 2 },
+    truck: { cost: 60_000, months: 2 },
+    trailer: { cost: 15_000, months: 1 },
+    drill: { cost: 25_000, months: 1 },
+    support: { cost: 25_000, months: 1 },
+};
+
+const ROAD_COST: Record<RoadType, number> = { "dirt-path": 8, "dirt-road": 20, "asphalt-path": 35, "asphalt-road": 80 };
+/** A road of `length` m. */
+export const roadPrice = (type: RoadType, length: number): Price => ({ cost: Math.round(ROAD_COST[type] * length), months: 0.5 + length / 200 });
+
+const EARTH_COST = 4;
+/** Moving `volume` m³ of earth: what is dug off plus what is filled in. */
+export const earthworksPrice = (volume: number): Price => ({ cost: Math.round(EARTH_COST * volume), months: Math.min(6, 0.5 + volume / 3000) });
+
+/** Breaking `area` m² of ground into a field. */
+export const fieldPrice = (area: number): Price => ({ cost: Math.round(area * 0.2), months: 0.5 });
+
+const SURFACE_COST: Record<Surface, number> = { asphalt: 20, gravel: 8, dirt: 3, grass: 2 };
+export const areaPrice = (surface: Surface, area: number): Price => ({ cost: Math.round(SURFACE_COST[surface] * area), months: 0.5 });
+
+const BARRIER_COST: Record<BarrierType, number> = { hedge: 15, "wood-fence": 12, "wire-fence": 6 };
+export const barrierPrice = (type: BarrierType, length: number): Price => ({ cost: Math.round(BARRIER_COST[type] * length), months: 0.5 });
+export const GATE_PRICE: Price = { cost: 300, months: 0.5 };
+
+export const plantCost = (species: Species) => (species === "bush" || species === "flowering-bush" ? 30 : 80);
+export const CLEAR_COST = 20;
+export const PLANT_MONTHS = 0.25;

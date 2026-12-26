@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Camera, createApp, lookAtRotation, resizeViewport, Transform } from "@dylanebert/shallot";
-import { pickTerrain, projectToScreen, screenRay } from "./picking";
+import { pickTerrain, projectToScreen, rayBox, screenRay } from "./picking";
 import { DEFAULT_SETTINGS, generateHeightmap, heightAt } from "./terrain/generate";
 
 // Gentle terrain, so no hill blocks the line of sight in these poses.
@@ -61,4 +61,13 @@ test("a ray pointing at the sky misses", async () => {
     } finally {
         app.dispose();
     }
+});
+
+test("a ray meets a turned box at its near face, and misses beside it", () => {
+    const turned = { translation: [10, 0, 0] as [number, number, number], rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2] };
+    // 2 wide and 8 long, turned a quarter: the length lies along x.
+    expect(rayBox([0, 0, 0], [1, 0, 0], turned, [2, 2, 8])).toBeCloseTo(6);
+    expect(rayBox([0, 0, 1.5], [1, 0, 0], turned, [2, 2, 8])).toBeNull();
+    expect(rayBox([20, 0, 0], [1, 0, 0], turned, [2, 2, 8])).toBeNull(); // behind
+    expect(rayBox([10, 0, 0], [1, 0, 0], turned, [2, 2, 8])).toBe(0); // inside
 });

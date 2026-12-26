@@ -65,6 +65,17 @@ export class RoadGraph {
     /** bumped on any change */
     version = 0;
 
+    /** A copy to try things on. */
+    clone(): RoadGraph {
+        const copy = new RoadGraph();
+        copy.nodes = new Map([...this.nodes].map(([id, node]) => [id, { ...node }]));
+        copy.edges = new Map([...this.edges].map(([id, edge]) => [id, { ...edge }]));
+        copy.roads = new Map(this.roads);
+        copy.nextId = this.nextId;
+        copy.version = this.version;
+        return copy;
+    }
+
     node(id: number): RoadNode {
         return this.nodes.get(id)!;
     }

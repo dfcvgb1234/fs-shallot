@@ -1,0 +1,210 @@
+import type { World } from "@dylanebert/shallot";
+import { Devices } from "@dylanebert/shallot/input";
+import { areaAt, Areas, SURFACE_LABELS } from "../areas";
+import { Barriers } from "../barriers";
+import { Clock, dateText, MONTH, today } from "../economy/clock";
+import { type Crop, CROP_TYPES, CROPS, Fields, grainName, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
+import { harvestStatus } from "../fields/harvest";
+import { beingSown, expectedYield } from "../fields/sowing";
+import { Haul } from "../haul";
+import { MapDebug, roadNetworks } from "../map-debug";
+import { RtsCamera, snapPose } from "../rts-camera";
+import { ROAD_TYPES, Roads } from "../roads";
+import { Silo, Structures } from "../structures";
+import { fertility, slopeAt, soilAt, soilNoise, textureClass } from "../terrain/soil";
+import { heightAt, RESOLUTION, Terrain } from "../terrain";
+import { Harvester, Implement, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
+import { type Command, CommandError, toggleCommand } from ".";
+
+/** Game frames `step` counts in. */
+const FRAME = 1 / 60;
+const MOST_STEPS = 600;
+const MOST_MONTHS = 24;
+
+const whole = (value: number) => Math.round(value).toLocaleString("en-US");
+const nothingExpected = (args: readonly string[]) => {
+    if (args.length) throw new CommandError("It takes nothing after it.");
+};
+
+/** A crop by name, or a complaint. */
+function cropNamed(name: string): Crop {
+    const crop = CROPS.find((c) => c === name.toLowerCase());
+    if (!crop) throw new CommandError(`Crops are ${CROPS.join(", ")}.`);
+    return crop;
+}
+
+/** What is in a vehicle that carries grain, e.g. "wheat 4,200 L"; nothing for the others. */
+function loadText(vehicle: Vehicle): string[] {
+    const { liters, crop } =
+        vehicle instanceof Harvester
+            ? { liters: vehicle.grain, crop: vehicle.crop }
+            : vehicle instanceof Truck || vehicle instanceof Trailer
+              ? { liters: vehicle.bed.load, crop: vehicle.bed.crop }
+              : { liters: null, crop: null };
+    return liters === null ? [] : [liters >= 1 ? `${crop} ${whole(liters)} L` : "empty"];
+}
+
+export const DEBUG_COMMANDS: Command[] = [
+    toggleCommand(
+        "roads",
+        "Road network, a color for each that is joined up",
+        (world) => world.resource(MapDebug).roads,
+        (world, on) => (world.resource(MapDebug).roads = on),
+    ),
+    toggleCommand(
+        "bounds",
+        "Building footprints and what vehicles keep clear of",
+        (world) => world.resource(MapDebug).bounds,
+        (world, on) => (world.resource(MapDebug).bounds = on),
+    ),
+    {
+        name: "vehicles",
+        usage: "",
+        help: "Lists every vehicle: job, speed, fuel, load and place",
+        run(world, args) {
+            nothingExpected(args);
+            const { list } = world.resource(Vehicles);
+            if (!list.length) return "No vehicles";
+            return list
+                .map((v) => {
+                    const driving = v instanceof Implement ? [] : [`${whole(v.speed * 3.6)} km/h${v.holding ? " (holding)" : ""}`, `fuel ${whole((v.fuel / v.fuelCapacity) * 100)}%`];
+                    return [`#${v.id} ${v.model}`, vehicleActivity(v), ...driving, ...loadText(v), `at ${v.position.map(Math.round).join(" ")}`].join(" · ");
+                })
+                .join("\n");
+        },
+    },
+    {
+        name: "where",
+        usage: "",
+        help: "Tells about the ground under the mouse, or in the middle of the view",
+        run(world, args) {
+            nothingExpected(args);
+            const { map } = world.resource(Terrain);
+            if (!map) return "There is no map yet";
+            const { pointer } = world.resource(Devices);
+            const hit = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
+            const { focusX, focusZ } = world.resource(RtsCamera);
+            const [x, z] = hit ? [hit[0], hit[2]] : [focusX, focusZ];
+            const { size } = map.settings;
+            const cell = (at: number) => Math.max(0, Math.min(RESOLUTION - 1, Math.round((at / size + 0.5) * (RESOLUTION - 1))));
+            const k = cell(z) * RESOLUTION + cell(x);
+            const soil = soilAt(map, soilNoise(map.settings.seed), k);
+            const height = heightAt(map, x, z);
+            const edge = world.resource(Roads).graph.edgeAt(x, z);
+            const field = world.resource(Fields).list.findLast((f) => pointInPolygon(x, z, f.points));
+            const area = areaAt(world, x, z);
+            const building = world.resource(Structures).list.find((s) => s.contains(x, z));
+            const here = [
+                building && (building.name || building.label),
+                edge && `${ROAD_TYPES[edge.type].label} #${edge.road}`,
+                area && `${area.name} (${SURFACE_LABELS[area.surface]})`,
+                field && `${field.name}${field.crop ? `, ${CROP_TYPES[field.crop].grain}, ${stageText(field.growth!, today(world)).toLowerCase()}` : ", bare"}`,
+            ].filter(Boolean);
+            return [
+                `${hit ? "Under the mouse" : "Middle of the view"}: ${Math.round(x)} ${Math.round(z)}`,
+                `Height ${height.toFixed(1)} m${height < 0 ? " (under water)" : ""} · slope ${((Math.atan(slopeAt(map, k)) * 180) / Math.PI).toFixed(1)}° · water ${whole(map.waterDistance[k]!)} m away`,
+                `Soil: ${textureClass(soil)} · pH ${soil.ph.toFixed(1)} · moisture ${whole(soil.moisture * 100)}% · fertility ${whole(fertility(soil))}`,
+                `Here: ${here.join(" · ") || "open ground"}`,
+            ].join("\n");
+        },
+    },
+    {
+        name: "stats",
+        usage: "",
+        help: "Counts what is on the map",
+        run(world, args) {
+            nothingExpected(args);
+            const { graph } = world.resource(Roads);
+            const fields = world.resource(Fields).list;
+            const { list: vehicles } = world.resource(Vehicles);
+            const meters = [...graph.edges.values()].reduce((sum, edge) => sum + graph.edgeLength(edge), 0);
+            const hectares = fields.reduce((sum, f) => sum + polygonArea(f.points), 0) / 10_000;
+            return [
+                `Fields: ${fields.length}, ${hectares.toFixed(1)} ha, ${fields.filter((f) => f.crop).length} with a crop`,
+                `Buildings: ${world.resource(Structures).list.length} · ground areas: ${world.resource(Areas).list.length} · fences and hedges: ${world.resource(Barriers).list.length}`,
+                `Roads: ${graph.roads.size}, ${(meters / 1000).toFixed(2)} km, ${graph.nodes.size} points, ${graph.edges.size} links, ${roadNetworks(graph).count} separate networks`,
+                `Vehicles: ${vehicles.length}, ${vehicles.filter((v) => v.task).length} at work · hauling jobs: ${world.resource(Haul).jobs.length}`,
+            ].join("\n");
+        },
+    },
+    {
+        name: "skip",
+        usage: "<months>",
+        help: "Goes ahead in time, working through it at speed",
+        run(world, args) {
+            const months = Number(args[0]);
+            if (args.length !== 1 || !(months > 0 && months <= MOST_MONTHS)) throw new CommandError(`Give a number of months, up to ${MOST_MONTHS}; part of one is fine.`);
+            const clock = world.resource(Clock);
+            clock.ahead += months * MONTH;
+            return `Going ahead to ${dateText(clock.elapsed + clock.ahead)}`;
+        },
+    },
+    {
+        name: "step",
+        usage: "[frames]",
+        help: "Pauses, and lets one frame of the game pass, or some",
+        run(world, args) {
+            const frames = args.length ? Number(args[0]) : 1;
+            if (args.length > 1 || !Number.isInteger(frames) || frames < 1 || frames > MOST_STEPS) throw new CommandError(`Give a whole number of frames, up to ${MOST_STEPS}.`);
+            const clock = world.resource(Clock);
+            clock.paused = true;
+            clock.ahead += frames * FRAME;
+            return `Paused, ${frames} frame${frames === 1 ? "" : "s"} on`;
+        },
+    },
+    {
+        name: "ripen",
+        usage: `[${CROPS.join("|")}]`,
+        help: "Makes the selected field's crop ripe, or puts another there",
+        run(world, args) {
+            if (args.length > 1) throw new CommandError("Name one crop.");
+            const named = args[0] === undefined ? null : cropNamed(args[0]);
+            const { list, selected } = world.resource(Fields);
+            const field = list.find((f) => f.id === selected);
+            if (!field) return "Select a field first";
+            if (beingSown(world, field.id)) return `${field.name} is still being sown`;
+            const { state } = harvestStatus(world, field.id);
+            const cut = state === "done" || state === "returning";
+            if (state !== "none" && !cut) return `${field.name} is being harvested`;
+            const crop = named ?? field.crop;
+            if (!crop) return `Nothing grows on ${field.name}: name a crop to put there`;
+            // What is growing keeps its yield, and the shape it was sown in.
+            if (crop === field.crop && !cut) ripenCrop(world, field.id);
+            else plant(world, field.id, crop, { ...standingRipe(crop, today(world)), yield: expectedYield(world, field.id, crop) });
+            return `${field.name}: ripe ${CROP_TYPES[crop].grain}`;
+        },
+    },
+    {
+        name: "fill",
+        usage: `[${CROPS.join("|")}]`,
+        help: "Fills the selected grain silo, in place of what is in it",
+        run(world, args) {
+            if (args.length > 1) throw new CommandError("Name one crop.");
+            const named = args[0] === undefined ? null : cropNamed(args[0]);
+            const state = world.resource(Structures);
+            const silo = state.list.find((s) => s.id === state.selected);
+            if (!(silo instanceof Silo)) return "Select a grain silo first";
+            if (silo.construction !== null) return "The silo is still being built";
+            const crop = named ?? silo.holds ?? "wheat";
+            if (!silo.clearFor(crop)) return `There is still ${CROP_TYPES[silo.heapCrop].grain} on its grate`;
+            silo.crop = crop;
+            silo.grain = silo.capacity - silo.heap;
+            state.version++;
+            return `${silo.name || silo.label}: ${whole(silo.grain)} L. ${grainName(crop)}`;
+        },
+    },
+    {
+        name: "goto",
+        usage: "<x> <z>",
+        help: "Looks at a place, in meters from the middle of the map",
+        run(world, args) {
+            const [x, z] = args.map(Number);
+            if (args.length !== 2 || !Number.isFinite(x) || !Number.isFinite(z)) throw new CommandError("Give two numbers, as where tells them.");
+            const half = (world.resource(Terrain).map?.settings.size ?? 4096) / 2;
+            if (Math.max(Math.abs(x!), Math.abs(z!)) > half) throw new CommandError(`The map goes from ${-half} to ${half}.`);
+            Object.assign(world.resource(RtsCamera), { focusX: x, focusZ: z });
+            snapPose(world);
+            return `At ${x} ${z}`;
+        },
+    },
+];

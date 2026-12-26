@@ -106,6 +106,38 @@ export function pickTerrain(map: Heightmap, origin: Vec3, direction: Vec3): Vec3
     return null;
 }
 
+/**
+ * How far along a ray it first meets a box of `size` centered on a pose and turned with it, or null if it
+ * misses. 0 when the ray starts inside.
+ */
+export function rayBox(
+    origin: Vec3,
+    direction: Vec3,
+    pose: { translation: Vec3; rotation: readonly number[] },
+    size: readonly number[],
+): number | null {
+    // Into the box's frame: the inverse of a unit quaternion is its conjugate.
+    const [qx, qy, qz, qw] = pose.rotation as [number, number, number, number];
+    const inverse = [-qx, -qy, -qz, qw];
+    const [cx, cy, cz] = pose.translation;
+    const o = rotate(inverse, [origin[0] - cx, origin[1] - cy, origin[2] - cz]);
+    const d = rotate(inverse, direction);
+    let near = 0;
+    let far = Infinity;
+    for (let axis = 0; axis < 3; axis++) {
+        const half = size[axis]! / 2;
+        if (Math.abs(d[axis]!) < 1e-9) {
+            if (Math.abs(o[axis]!) > half) return null;
+            continue;
+        }
+        const a = (-half - o[axis]!) / d[axis]!;
+        const b = (half - o[axis]!) / d[axis]!;
+        near = Math.max(near, Math.min(a, b));
+        far = Math.min(far, Math.max(a, b));
+    }
+    return near <= far ? near : null;
+}
+
 /** Canvas position (CSS pixels) of a world point, or null when it is behind the camera. */
 export function projectToScreen(world: World, camera: number, point: Vec3): [number, number] | null {
     const viewport = world.resource(Viewports).get(0);

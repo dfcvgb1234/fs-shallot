@@ -19,7 +19,9 @@ const field = (id: number, points: Point2[], crop: Field["crop"] = "wheat"): Fie
     points,
     color: 0,
     crop,
+    growth: null,
     sown: 1,
+    note: "",
 });
 function grid() {
     const { cover } = Ground.create();

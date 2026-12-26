@@ -1,0 +1,42 @@
+import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
+import { expect, test } from "playwright/test";
+import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
+
+// Reading a silo's store and ordering at a market on their cards, in the browser. The shop is in parking.e2e.ts. The hauling itself is checked in
+// tests/hauling.node.ts.
+test.use(pipelineWarnings);
+
+test("a silo shows what it holds, and a market takes an order", async ({ page }) => {
+    test.setTimeout(TIMEOUT.browser * 3);
+    await page.setViewportSize({ width: 900, height: 540 });
+    const frames = await holdFrames(page, ".build-bar");
+    await open(page, frames, "/?sandbox");
+    /** Put the building in hand down at the first of a few spots that takes it. */
+    const place = (card: string, spots: readonly (readonly [number, number])[]) => clickSpots(page, frames, spots, async () => (await texts(page, card)).length > 0);
+    await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".build-tab")].find((n) => n.textContent!.includes("Buildings"))!.click());
+    await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".build-tool")].find((n) => n.textContent!.includes("Grain silo"))!.click());
+    await frames.run();
+    await place(".decor-card", [[600, 180], [620, 300], [420, 120], [560, 120], [600, 380], [340, 120]]);
+    expect(await texts(page, ".silo-level")).toEqual(["0 of 300,000 L"]);
+
+    // A market says what it pays, and takes an order.
+    await click(page, ".build-tab", "Markets");
+    await click(page, ".build-tool", "Market");
+    await frames.run();
+    await place(".grain-row", [[420, 380], [350, 400], [560, 380], [590, 330], [400, 200], [560, 200]]);
+    // One price for every grain, and an order for the one picked.
+    const grains = await texts(page, ".grain-row");
+    expect(grains.map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize"]);
+    for (const row of grains) expect(row).toMatch(/^\w+ €(1,\d|\d)\d{2} [▲▼–] 0 L$/);
+    await click(page, ".grain-row", "Barley");
+    await until(frames, () => texts(page, ".grain-row.active .grain-price")).toHaveLength(1);
+    expect((await texts(page, ".decor-card .card-section")).map((s) => s.toLowerCase())).toContain("sell barley");
+    await page.evaluate(() => {
+        document.querySelector<HTMLInputElement>(".market-amount")!.value = "12000";
+        document.querySelector<HTMLElement>(".market-sell")!.click();
+    });
+    await until(frames, async () => (await texts(page, ".market-status"))[0]).toMatch(/^12,000 L still to sell · Buy a truck, or a grain trailer, to haul the grain$/);
+    if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/market-card.png` });
+    await click(page, ".market-stop", "Stop");
+    await until(frames, () => texts(page, ".market-status")).toEqual([]);
+});

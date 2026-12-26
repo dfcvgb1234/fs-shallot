@@ -30,7 +30,7 @@ test("a barn's bays sit side by side inside it, with aprons out in front", () =>
 });
 
 test("the shop sells one model per category", () => {
-    expect(new Set(SHOP.map((M) => new M().category))).toEqual(new Set(["harvester", "tractor", "truck", "support"]));
+    expect(new Set(SHOP.map((M) => new M().category))).toEqual(new Set(["harvester", "tractor", "truck", "trailer", "drill", "support"]));
 });
 
 test("vehicles leave a bay forwards and reverse back into it, ending parked facing out", () => {

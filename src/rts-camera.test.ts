@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createApp, resizeViewport } from "@dylanebert/shallot";
-import { pointerWheel, pressKey, releaseKey } from "@dylanebert/shallot/input";
+import { Devices, pointerWheel, pressKey, releaseKey } from "@dylanebert/shallot/input";
 import { applyInput, pitchFor, RtsCamera } from "./rts-camera";
+import { Structures, turnWithWheel, VehicleBarn, wheelTurnsStructure } from "./structures";
 
 async function world() {
     const app = await createApp({ defaults: false, plugins: [] });
@@ -43,6 +44,50 @@ test("scrolling zooms within limits, and pitch steepens as you zoom out", async 
         applyInput(app.world, state, 1 / 60);
         expect(state.distance).toBe(state.maxDistance);
         expect(pitchFor(state, state.maxDistance)).toBeGreaterThan(pitchFor(state, state.minDistance));
+    } finally {
+        app.dispose();
+    }
+});
+
+test("Ctrl+wheel turns the building being placed, smoothly, instead of zooming", async () => {
+    const app = await world();
+    try {
+        const camera = app.world.resource(RtsCamera);
+        const state = app.world.resource(Structures);
+        camera.wheelClaims.push(wheelTurnsStructure);
+        const distance = camera.distance;
+        const wheel = (delta: number) => {
+            app.world.resource(Devices).pointer.scroll = delta;
+            applyInput(app.world, camera, 1 / 60);
+            turnWithWheel(app.world, 1 / 60);
+        };
+        pressKey(app.world, "ControlLeft");
+        // Nothing to turn: the wheel still zooms.
+        wheel(-100);
+        expect(camera.distance).toBeLessThan(distance);
+        expect(state.heading).toBe(0);
+
+        state.ghost = new VehicleBarn();
+        const zoomed = camera.distance;
+        wheel(-100);
+        expect(camera.distance).toBe(zoomed);
+        // The notch is spread over frames, then stops at 5°.
+        const first = state.heading;
+        expect(first).toBeGreaterThan(0);
+        expect(first).toBeLessThan(Math.PI / 36);
+        releaseKey(app.world, "ControlLeft");
+        for (let i = 0; i < 60; i++) wheel(0);
+        expect(state.heading).toBeCloseTo(Math.PI / 36, 6);
+        expect(state.turning).toBe(0);
+
+        // Without Ctrl it zooms; with it, scrolling down turns back.
+        wheel(-100);
+        expect(camera.distance).toBeLessThan(zoomed);
+        expect(state.heading).toBeCloseTo(Math.PI / 36, 6);
+        pressKey(app.world, "ControlRight");
+        wheel(100);
+        for (let i = 0; i < 60; i++) wheel(0);
+        expect(state.heading).toBeCloseTo(0, 6);
     } finally {
         app.dispose();
     }

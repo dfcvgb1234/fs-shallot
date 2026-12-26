@@ -5,6 +5,7 @@ import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { GamePlugin, newWorld } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, PRESETS, regenerate, requestRegenerate, Terrain } from "../src/terrain";
+import { startInSummer } from "./dates";
 
 // A full-renderer capture of the generated island. Run by path: `bun test ./tests/terrain.node.ts`.
 // Set SHALLOT_CAPTURE_DIR to also write the frames as PPM images.
@@ -66,6 +67,7 @@ function overview(distance = 0.85) {
 }
 
 test("the Highlands overview shows sand, grass, stone, snow and water", async () => {
+    startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Highlands, seed: 1234 });
     overview();
     const counts = surfaces((await frame("highlands")).rgba);

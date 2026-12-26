@@ -4,7 +4,8 @@ import { pointerMove, pressButton, releaseButton } from "@dylanebert/shallot/inp
 import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Fields, polygonArea, setCrop, statsFor } from "../src/fields";
+import { today } from "../src/economy/clock";
+import { type Crop, CROPS, Fields, plant, polygonArea, setCrop, standingRipe, statsFor } from "../src/fields";
 import { countCells } from "../src/fields/cover";
 import { Crops } from "../src/fields/crops";
 import { advanceHarvest, Harvest, harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
@@ -13,9 +14,11 @@ import { buyVehicle, deleteStructure, placeBarnNear } from "./structures-helpers
 import { CombineHarvester, VehicleAssets, Vehicles } from "../src/vehicles";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
+import { Intake } from "../src/planning/intake";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { CROP, CUT, Ground } from "../src/terrain/ground";
+import { startInSummer } from "./dates";
 
 // Draws a field through real pointer input on the rendered terrain, then checks the tint, the selection
 // and the stats. Run by path: `bun test ./tests/fields.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -37,7 +40,10 @@ beforeAll(async () => {
         ],
     });
     // Screen coordinates for clicks match the captured frame.
+    // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
+    app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
+    startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     const camera = app.world.resource(RtsCamera);
     camera.focusX = camera.shownX = 0;
@@ -198,6 +204,29 @@ test("planting wheat grows a golden crop, and clearing it returns the soil", asy
     expect(Math.abs(back[0]! - soil[0]!) + Math.abs(back[1]! - soil[1]!)).toBeLessThan(12);
 }, TIMEOUT.node * 3);
 
+test("every crop is green while it grows, and ripens to a color of its own", async () => {
+    const { world } = app;
+    const { id } = world.resource(Fields).list[0]!;
+    const now = today(world);
+    const [cx, cy] = fieldCenterOnScreen();
+    const shown = async (crop: Crop, ripe: number) => {
+        plant(world, id, crop, { ...standingRipe(crop, now), sown: ripe - 5, ripe });
+        return meanColor((await frame(`crop-${crop}-${ripe > now ? "green" : "ripe"}`)).rgba, cx, cy, 8);
+    };
+    const ripe: number[][] = [];
+    for (const crop of CROPS) {
+        const [red, green] = await shown(crop, now + 1.5);
+        expect(green!).toBeGreaterThan(red! * 1.1);
+        const color = await shown(crop, now);
+        expect(color[0]!).toBeGreaterThan(color[1]!);
+        for (const other of ripe) expect(Math.hypot(...color.map((v, i) => v - other[i]!))).toBeGreaterThan(8);
+        ripe.push(color);
+    }
+    console.info("ripe", CROPS.map((crop, i) => `${crop} ${ripe[i]!.map(Math.round)}`).join(", "));
+    setCrop(world, id, null);
+    step();
+}, TIMEOUT.node * 4);
+
 test("a harvester covers the field and cuts the wheat it drives over", async () => {
     const { world } = app;
     const id = world.resource(Fields).list[0]!.id;
@@ -208,7 +237,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     const harvest = world.resource(Harvest);
 
     // Harvesting needs a combine parked in a barn.
-    expect(harvestProblem(world, id)).toBe("Buy a combine in a vehicle barn");
+    expect(harvestProblem(world, id)).toBe("Buy a combine in the shop");
     expect(startHarvest(world, id)).toBe(false);
     const barn = placeBarnNear(world, [0, 0]);
     const bought = buyVehicle(world, barn, CombineHarvester)!;
