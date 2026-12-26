@@ -1,5 +1,15 @@
 import type { World } from "@dylanebert/shallot";
+import { monthNames, monthText, today } from "./economy/clock";
+import { formatMoney } from "./economy/money";
+import { beingSown, cancelSowing, expectedYield, fieldBusy, seedCost, sowProblem, type SowStatus, sowStatus, startSowing } from "./fields/sowing";
 import {
+    type Crop,
+    CROP_TYPES,
+    CROPS,
+    type Field,
+    shareLeft,
+    sowable,
+    stageText,
     deleteField,
     draftArea,
     Fields,
@@ -13,9 +23,11 @@ import {
     statsFor,
     undoCorner,
 } from "./fields";
-import { setTool } from "./build";
+import { select, setTool } from "./build";
+import { confirmRemoval, removalAsked } from "./removal";
 import { Structures } from "./structures";
-import { type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
+import { haulProblem, waitingText } from "./haul";
+import { Harvest, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -25,6 +37,25 @@ export function element<K extends keyof HTMLElementTagNameMap>(
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children);
     return node;
+}
+
+/** A Delete button that has to be pressed twice. `refreshDeleteButtons` keeps what it says current. */
+export function deleteButton(world: World, subject: string, title: string, remove: () => void, label = "Delete"): HTMLButtonElement {
+    const button = element("button", { className: "button danger delete", title: `${title}${label === "Delete" ? " (Del)" : ""}. Nothing is paid back` }, label);
+    button.dataset.subject = subject;
+    button.dataset.label = label;
+    button.addEventListener("click", () => {
+        if (confirmRemoval(world, subject)) remove();
+    });
+    return button;
+}
+
+export function refreshDeleteButtons(world: World, within: readonly HTMLElement[]): void {
+    for (const node of within)
+        for (const button of node.querySelectorAll<HTMLElement>(".delete")) {
+            const text = removalAsked(world, button.dataset.subject!) ? "Sure?" : button.dataset.label!;
+            if (button.textContent !== text) button.textContent = text;
+        }
 }
 
 /** "1.24 ha" for large areas, "830 m²" for small ones. */
@@ -64,7 +95,7 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
         list,
     );
 
-    let shownVersion = -1;
+    let shownVersion = "";
     let shownArea = "";
     return {
         node,
@@ -83,8 +114,10 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
                         "double-click or press Enter to finish. Backspace: undo · Esc: cancel.";
                 }
             }
-            if (state.version === shownVersion) return;
-            shownVersion = state.version;
+            // The months decide what can be sown.
+            const version = `${state.version}:${Math.floor(today(world))}`;
+            if (version === shownVersion) return;
+            shownVersion = version;
             draw.textContent = drawing ? "Cancel" : "Draw field";
             finish.hidden = !drawing;
             undo.hidden = !drawing;
@@ -94,7 +127,7 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
                 shownArea = "";
                 hint.textContent =
                     state.list.length === 0
-                        ? "Outline a field by clicking points on the terrain (or press F)."
+                        ? "Plan a field by clicking points on the terrain (or press F)."
                         : "Click a field on the map or in the list to see its details.";
             }
             message.textContent = state.message;
@@ -110,19 +143,105 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
                             "span",
                             { className: "field-name" },
                             field.name,
-                            ...(field.crop ? [element("span", { className: "tag" }, field.crop)] : []),
+                            ...fieldTags(world, field).map((tag) => element("span", { className: "tag" }, tag)),
                         ),
                         element("span", { className: "field-size" }, formatArea(polygonArea(field.points))),
                     );
                     (row.firstChild as HTMLElement).style.background = hex(field.color);
                     row.addEventListener("click", () =>
-                        selectField(world, field.id === state.selected ? 0 : field.id),
+                        select(world, field.id === state.selected ? null : { kind: "field", id: field.id }),
                     );
                     return row;
                 }),
             );
         },
     };
+}
+
+/** What the list says about a field: its crop, and whether there is something to do. */
+function fieldTags(world: World, field: Field): string[] {
+    const now = today(world);
+    if (sowStatus(world, field.id).state === "waiting") return ["waiting to be sown"];
+    if (fieldBusy(world, field.id) === null) return CROPS.some((crop) => sowable(crop, now)) ? ["sow now"] : [];
+    if (!field.crop || !field.growth) return [];
+    const { grain } = CROP_TYPES[field.crop];
+    const stage = now >= field.growth.ripe && !beingSown(world, field.id) ? stageText(field.growth, now).toLowerCase() : null;
+    return stage ? [grain, stage] : [grain];
+}
+
+const SOWING: Record<Exclude<SowStatus["state"], "none">, string> = {
+    waiting: "Waiting for a free tractor and seed drill…",
+    fetching: "Tractor fetching the seed drill…",
+    travelling: "Tractor driving to the field…",
+    sowing: "Sowing…",
+    returning: "Sown · tractor returning to its space",
+};
+
+/** What was last picked to sow, by field. */
+const picked = new WeakMap<Field, Crop>();
+
+/** The crop to sow: as picked, else the one that would give the most of those that can be sown now. */
+function pick(world: World, field: Field): Crop {
+    const worth = (crop: Crop) => (sowable(crop, today(world)) ? 1e6 : 0) + expectedYield(world, field.id, crop) * CROP_TYPES[crop].price;
+    return picked.get(field) ?? CROPS.reduce((best, crop) => (worth(crop) > worth(best) ? crop : best));
+}
+
+/** Rows for sowing a bare field: every crop with its months, yield and seed, and the button. */
+function sowRows(world: World, field: Field, stats: FieldStats, again: () => void): HTMLElement[] {
+    const now = today(world);
+    const chosen = pick(world, field);
+    const rows = CROPS.map((crop) => {
+        const { name, soil } = CROP_TYPES[crop];
+        const suits = stats.suitability[soil] ?? 0;
+        const [fit, label] = suits > 0.75 ? ["good", "Suits this soil"] : suits > 0.4 ? ["fair", "Fair on this soil"] : ["poor", "Poor on this soil"];
+        const button = element(
+            "button",
+            { className: `crop-row${crop === chosen ? " active" : ""}${sowable(crop, now) ? "" : " off-season"}`, title: `Pick ${name.toLowerCase()}` },
+            element("span", { className: "crop-name" }, name),
+            element("span", { className: `fit ${fit}` }, label),
+            element("span", { className: "crop-months" }, `Sow ${monthNames(CROP_TYPES[crop].sow, "–", true)} · harvest ${monthNames(CROP_TYPES[crop].harvest, "–", true)}`),
+            element("span", { className: "crop-yield" }, `${perHectare(expectedYield(world, field.id, crop))} L/ha`),
+        );
+        button.addEventListener("click", () => {
+            picked.set(field, crop);
+            again();
+        });
+        return button;
+    });
+    const problem = sowProblem(world, field.id, chosen);
+    const cost = seedCost(world, field.id, chosen);
+    const sow = element(
+        "button",
+        { className: "button primary sow", disabled: problem !== null, title: problem ?? "A tractor fetches the seed drill and sows the field" },
+        `Sow ${CROP_TYPES[chosen].name.toLowerCase()}${cost > 0 ? ` · ${formatMoney(cost)}` : ""}`,
+    );
+    sow.addEventListener("click", () => startSowing(world, field.id, chosen));
+    const crop = expectedYield(world, field.id, chosen) * stats.area * stats.farmable;
+    return [
+        ...(field.note ? [element("div", { className: "field-hint harvest-hint" }, `${field.note}.`)] : []),
+        ...rows,
+        sow,
+        ...(problem ? [element("div", { className: "field-hint harvest-hint" }, `${problem}.`)] : []),
+        element("div", { className: "field-hint muted" }, `About ${liters(crop)}, worth ${formatMoney((crop / 1000) * CROP_TYPES[chosen].price)} at usual prices.`),
+    ];
+}
+
+const liters = (v: number) => `${(Math.round(v / 100) * 100).toLocaleString("en")} L`;
+const perHectare = (litersPerMeter: number) => (Math.round(litersPerMeter * 100) * 100).toLocaleString("en");
+
+/** Rows for a crop that is growing: how far it is, and what it will give. */
+function growthRows(world: World, field: Field, stats: FieldStats): HTMLElement[] {
+    const { crop, growth, id } = field;
+    if (!crop || !growth) return [];
+    const now = today(world);
+    const left = shareLeft(growth, now);
+    const rows = [row("Growing", CROP_TYPES[crop].name)];
+    if (harvestStatus(world, id).state !== "none") return rows;
+    rows.push(row("Stage", stageText(growth, now)));
+    if (Number.isFinite(growth.spoils))
+        rows.push(row("Harvest", `${monthText(growth.ripe, now)} to ${monthText(growth.spoils - 0.5, now)}`, "Left standing longer, it gives less and less, and is lost after two months"));
+    rows.push(row("Expected", `${liters(growth.yield * left * stats.area * stats.farmable)}${left < 1 ? ` · ${pct(1 - left)} lost` : ""}`));
+    return rows;
 }
 
 function bar(parts: { value: number; color: string; label: string }[]): HTMLElement {
@@ -197,20 +316,30 @@ function soilRows(stats: FieldStats): HTMLElement[] {
     ];
 }
 
-function harvestText(status: Exclude<HarvestStatus, { state: "none" }>): string {
+/** What the machines on a field are doing. */
+function workText(world: World, id: number): string {
+    const sowing = sowStatus(world, id);
+    if (sowing.state !== "none") return `${SOWING[sowing.state]}${sowing.state === "sowing" ? ` ${Math.floor(sowing.progress * 100)}%` : ""}`;
+    const harvest = harvestStatus(world, id);
+    return harvest.state === "none" ? "" : harvestText(world, id, harvest);
+}
+
+function harvestText(world: World, id: number, status: Exclude<HarvestStatus, { state: "none" }>): string {
     switch (status.state) {
+        case "waiting":
+            return waitingText(world, world.resource(Harvest).harvesters.get(id)!.vehicle);
         case "travelling":
             return "Combine driving to the field…";
         case "harvesting":
             return `Harvesting… ${Math.floor(status.progress * 100)}%`;
         case "returning":
-            return "Harvested · combine returning to its barn";
+            return "Harvested · combine returning to its space";
         case "done":
             return "Harvested";
     }
 }
 
-/** The card for the selected field: name, size, terrain, soil, fertility, crops, warnings. */
+/** The card for the selected field: name, crop, size, terrain, soil, fertility, warnings. */
 export function fieldCard(world: World): { node: HTMLElement; update(terrainVersion: number): void } {
     const state = world.resource(Fields);
     const node = element("div", { className: "field-card" });
@@ -221,15 +350,14 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
     return {
         node,
         update(terrainVersion) {
-            if (harvestLine) {
-                const status = harvestStatus(world, harvestLine.id);
-                if (status.state !== "none") harvestLine.node.textContent = harvestText(status);
-            }
+            if (harvestLine) harvestLine.node.textContent = workText(world, harvestLine.id);
             // Barns change whether a combine is free to harvest.
-            const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}`;
+            const field = state.list.find((f) => f.id === state.selected);
+            // So do the months and the money.
+            const problem = field ? `${Math.floor(today(world))}:${sowProblem(world, field.id, pick(world, field))}` : "";
+            const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}:${problem}`;
             if (key === shown) return;
             shown = key;
-            const field = state.list.find((f) => f.id === state.selected);
             const stats = field ? statsFor(world, field.id) : null;
             node.hidden = !field || !stats;
             if (!field || !stats) return;
@@ -240,8 +368,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             name.addEventListener("keydown", (event) => {
                 if (event.key === "Enter") name.blur();
             });
-            const remove = element("button", { className: "button danger", title: "Delete this field" }, "Delete");
-            remove.addEventListener("click", () => deleteField(world, field.id));
+            const remove = deleteButton(world, `field ${field.id}`, "Delete this field", () => deleteField(world, field.id));
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
             close.addEventListener("click", () => selectField(world, 0));
 
@@ -254,27 +381,27 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 },
             ]);
 
-            const wheat = element("input", { type: "checkbox", checked: field.crop === "wheat" });
-            wheat.addEventListener("change", () => setCrop(world, field.id, wheat.checked ? "wheat" : null));
-            const fit = stats.crops.some((crop) => crop.name === "Wheat");
-            const cropRow = element(
-                "label",
-                { className: "switch-row", title: "Grow wheat on this field" },
-                wheat,
-                element("span", { className: "switch" }),
-                element("span", {}, "Wheat"),
-                element(
-                    "span",
-                    { className: `fit ${fit ? "good" : "poor"}` },
-                    fit ? "Suggested for this soil" : "Poor fit for this soil",
-                ),
-            );
-
-            const harvestRows = (id: number, crop: string | null): HTMLElement[] => {
+            const cropRows = (): HTMLElement[] => {
                 harvestLine = null;
-                if (crop !== "wheat") return [];
-                const status = harvestStatus(world, id);
-                if (status.state === "none") {
+                const { id, crop, growth } = field;
+                const bare = fieldBusy(world, id) === null;
+                const sowing = sowStatus(world, id).state;
+                const harvest = harvestStatus(world, id).state;
+                const rows = bare && harvest !== "returning" ? [] : growthRows(world, field, stats);
+                if (sowing !== "none" || harvest !== "none") {
+                    const line = element("div", { className: "harvest-status" }, workText(world, id));
+                    if (sowing !== "none" || harvest !== "done") harvestLine = { node: line, id };
+                    rows.push(line);
+                    const hold = crop && harvest !== "none" && harvest !== "done" ? haulProblem(world, crop) : null;
+                    if (hold) rows.push(element("div", { className: "field-hint muted" }, `${hold}.`));
+                }
+                if (sowing === "waiting") {
+                    const cancel = element("button", { className: "button cancel-sowing", title: "Take the field out of the queue and get the seed's price back" }, "Cancel sowing");
+                    cancel.addEventListener("click", () => cancelSowing(world, id));
+                    return [...rows, cancel];
+                }
+                if (bare) return [...rows, ...sowRows(world, field, stats, () => state.version++)];
+                if (harvest === "none" && !beingSown(world, id) && growth && growth.ripe <= today(world)) {
                     const problem = harvestProblem(world, id);
                     const button = element(
                         "button",
@@ -282,20 +409,17 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                         "Harvest with combine",
                     );
                     button.addEventListener("click", () => startHarvest(world, id));
-                    if (!problem) return [button];
-                    return [button, element("div", { className: "field-hint harvest-hint" }, problem)];
+                    rows.push(button);
+                    if (problem) rows.push(element("div", { className: "field-hint harvest-hint" }, `${problem}.`));
                 }
-                const line = element("div", { className: "harvest-status" });
-                line.textContent = harvestText(status);
-                if (status.state !== "done") harvestLine = { node: line, id };
-                return [line];
+                rows.push(deleteButton(world, `crop on field ${id}`, "Clear the crop off this field", () => setCrop(world, id, null), "Plough under"));
+                return rows;
             };
 
             node.replaceChildren(
                 element("div", { className: "card-head" }, name, remove, close),
                 element("div", { className: "card-section" }, "Crop"),
-                cropRow,
-                ...harvestRows(field.id, field.crop),
+                ...cropRows(),
                 element("div", { className: "card-section" }, "Size"),
                 row("Area", formatArea(stats.area), `${Math.round(stats.area).toLocaleString()} m² on the map`),
                 row("Surface area", formatArea(stats.surfaceArea), "Following the ground's slope"),
@@ -316,20 +440,6 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 ...soilRows(stats),
                 element("div", { className: "card-section" }, "Fertility"),
                 element("div", { className: "fertility" }, fertilityBar, element("span", {}, `${fertility} / 100`)),
-                element("div", { className: "card-section" }, "Suggested crops"),
-                element(
-                    "div",
-                    { className: "crops" },
-                    ...(stats.crops.length
-                        ? stats.crops.map((crop) =>
-                              element(
-                                  "span",
-                                  { className: "crop", title: `Suitability ${pct(crop.suitability)}` },
-                                  crop.name,
-                              ),
-                          )
-                        : [element("span", { className: "muted" }, "Nothing grows well here")]),
-                ),
                 ...(stats.warnings.length
                     ? [
                           element(

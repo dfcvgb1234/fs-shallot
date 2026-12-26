@@ -1,6 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { LinesPlugin } from "@dylanebert/shallot/extras";
+import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
 import {
     areaAt,
     areaClick,
@@ -36,6 +36,7 @@ import {
     selectField,
     startDrawing,
 } from "./fields";
+import { screenRay } from "./picking";
 import {
     cancelRoad,
     choosingBend,
@@ -52,8 +53,10 @@ import {
     setRoadShape,
     startRoad,
 } from "./roads";
+import { RtsCamera } from "./rts-camera";
 import {
     cancelPlacing,
+    PARKING_KINDS,
     placeStructure,
     selectStructure,
     startPlacing,
@@ -70,6 +73,7 @@ import {
     deformTerrain,
     heightAt,
     settleTerrain,
+    shownMap,
     type Stroke,
     startStroke,
     SURFACES,
@@ -78,6 +82,7 @@ import {
     Terrain,
     type TerrainTool,
 } from "./terrain";
+import { Intake, keepStroke, Planning, PlanningPlugin, setPlanning, undoPlan } from "./planning";
 import {
     aimPlant,
     clearPlants,
@@ -89,6 +94,9 @@ import {
     undoPlant,
     VegetationPlugin,
 } from "./vegetation";
+import { selectVehicle, type Vehicle, vehicleOnRay, Vehicles } from "./vehicles";
+import { compose, IDENTITY, type Vec3 } from "./vehicles/rig";
+
 
 /**
  * What the build menu has active: drawing a field, an area of a surface, a road of a type, a hedge or a fence;
@@ -175,12 +183,19 @@ export function setBrush(world: World, brush: Partial<{ radius: number; strength
     build.version++;
 }
 
-/** End the terrain stroke in progress, if any, and let the rest of the game catch up with the new ground. */
+/** End the terrain stroke in progress, if any: it goes into the plan, or the rest of the game catches up with the new ground. */
 export function endStroke(world: World): void {
     const build = world.resource(Build);
     if (!build.stroke) return;
     build.stroke = null;
+    keepStroke(world);
     settleTerrain(world);
+}
+
+/** Close the plan, putting away the tool in hand. What is planned stays for the next time. */
+export function leavePlanning(world: World): void {
+    setTool(world, null);
+    setPlanning(world, false);
 }
 
 /**
@@ -189,7 +204,7 @@ export function endStroke(world: World): void {
  */
 export function brushStroke(world: World, at: [number, number], dt: number, lower = false): void {
     const build = world.resource(Build);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     if (!isTerrainTool(build.tool) || !map) return;
     // Flatten levels to the ground height where the stroke began.
     build.stroke ??= startStroke(map.heights, build.tool, heightAt(map, at[0], at[1]));
@@ -198,11 +213,15 @@ export function brushStroke(world: World, at: [number, number], dt: number, lowe
     deformTerrain(world, at, build.brush, build.stroke, dt);
 }
 
-/** Switch the build tool, ending whatever the previous one was doing. Choosing the active tool turns it off. */
+/**
+ * Switch the build tool, ending whatever the previous one was doing. Choosing the active tool turns it off. Building
+ * is planned first, so taking up a tool opens the plan.
+ */
 export function setTool(world: World, tool: Tool): void {
     const build = world.resource(Build);
     const next = tool === build.tool ? null : tool;
     endStroke(world);
+    if (next !== null && !world.resource(Intake).sandbox) setPlanning(world, true);
     build.brushAt = null;
     build.clearing = false;
     if (next !== "field" && world.resource(Fields).mode === "drawing") cancelDrawing(world);
@@ -230,7 +249,7 @@ export function setTool(world: World, tool: Tool): void {
 
 /** Something on the map that can be selected; a barrier with the id of one of its gates, or 0. */
 export type Target =
-    | { kind: "field" | "road" | "structure" | "area"; id: number }
+    | { kind: "field" | "road" | "structure" | "area" | "vehicle"; id: number }
     | { kind: "barrier"; id: number; gate: number };
 
 /** Select one thing on the map (or nothing), and clear every other selection. */
@@ -239,6 +258,7 @@ export function select(world: World, target: Target | null): void {
     selectRoad(world, target?.kind === "road" ? target.id : 0);
     selectStructure(world, target?.kind === "structure" ? target.id : 0);
     selectArea(world, target?.kind === "area" ? target.id : 0);
+    selectVehicle(world, target?.kind === "vehicle" ? target.id : 0);
     if (target?.kind === "barrier") selectBarrier(world, target.id, target.gate);
     else selectBarrier(world, 0);
 }
@@ -262,6 +282,33 @@ export function selectAt(world: World, x: number, z: number): void {
     select(world, targetAt(world, x, z));
 }
 
+/** The vehicle seen at a canvas position, or null: one behind a building or a hill can't be picked. */
+export function vehicleAt(world: World, x: number, y: number): Vehicle | null {
+    const { camera } = world.resource(RtsCamera);
+    const ray = camera ? screenRay(world, camera, x, y) : null;
+    const hit = ray && vehicleOnRay(world, ray.origin, ray.direction);
+    if (!hit) return null;
+    for (const structure of world.resource(Structures).list) {
+        const distance = structure.rayDistance(ray.origin, ray.direction);
+        if (distance !== null && distance < hit.distance) return null;
+    }
+    const ground = pickAt(world, x, y);
+    if (ground) {
+        const [ox, oy, oz] = ray.origin;
+        // A little leeway for wheels that sink into a bump.
+        if (Math.hypot(ground[0] - ox, ground[1] - oy, ground[2] - oz) < hit.distance - 0.5) return null;
+    }
+    return hit.vehicle;
+}
+
+/** What is under a canvas position: a vehicle first, then what is at the ground point there. */
+export function pickTarget(world: World, x: number, y: number): Target | null {
+    const vehicle = vehicleAt(world, x, y);
+    if (vehicle) return { kind: "vehicle", id: vehicle.id };
+    const hit = pickAt(world, x, y);
+    return hit ? targetAt(world, hit[0], hit[2]) : null;
+}
+
 /** The tool a shortcut key switches to: the first of a list, then each next one, then none. */
 function cycle<T extends Tool>(list: readonly T[], tool: Tool): Tool {
     return list[list.indexOf(tool as T) + 1] ?? null;
@@ -279,7 +326,11 @@ export function buildClick(world: World, x: number, y: number): void {
         return;
     }
     if (isStructureTool(tool)) {
-        if (placeStructure(world)) setTool(world, null);
+        placeStructure(world);
+        if (world.resource(Structures).ghost) return;
+        // Parking spaces are built in rows: the next one is in hand at once.
+        if (tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)) startPlacing(world, tool);
+        else setTool(world, null);
         return;
     }
     const hit = pickAt(world, x, y);
@@ -287,7 +338,8 @@ export function buildClick(world: World, x: number, y: number): void {
         if (!hit) return;
         const roads = world.resource(Roads);
         // A curve's bend isn't on the road, so it can be anywhere.
-        if (!choosingBend(world) && structureAt(world, hit[0], hit[2])) {
+        const { structures } = world.resource(Intake);
+        if (!choosingBend(world) && (structureAt(world, hit[0], hit[2]) || structures.some((s) => s.contains(hit[0], hit[2])))) {
             roads.message = "Roads can't go through buildings";
             roads.version++;
             return;
@@ -307,13 +359,12 @@ export function buildClick(world: World, x: number, y: number): void {
         if (hit) plantAt(world, hit[0], hit[2]);
         return;
     }
-    if (hit) selectAt(world, hit[0], hit[2]);
-    else select(world, null);
+    select(world, pickTarget(world, x, y));
 }
 
 export const BuildPlugin: Plugin = {
     name: "Build",
-    dependencies: [FieldsPlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin, LinesPlugin],
+    dependencies: [FieldsPlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin, PlanningPlugin, LinesPlugin],
     systems: [
         {
             name: "Build/Input",
@@ -326,8 +377,8 @@ export const BuildPlugin: Plugin = {
                 if (isAreaTool(build.tool) && !world.resource(Areas).drawing) setTool(world, null);
 
                 if (keys.pressed.has("KeyF")) setTool(world, "field");
-                if (keys.pressed.has("KeyB")) setTool(world, "vehicle-barn");
                 // These step through a kind of tool, then put it away.
+                if (keys.pressed.has("KeyB")) setTool(world, cycle(PARKING_KINDS, build.tool));
                 if (keys.pressed.has("KeyG")) setTool(world, cycle(ROAD_TYPE_LIST, build.tool));
                 if (keys.pressed.has("KeyT")) setTool(world, cycle(TERRAIN_TOOLS, build.tool));
                 if (keys.pressed.has("KeyP")) setTool(world, cycle(SURFACES, build.tool));
@@ -352,8 +403,19 @@ export const BuildPlugin: Plugin = {
                     if (isRoadTool(build.tool) && roads.draft.length > 0) clearDraft(world);
                     else if (isBarrierTool(build.tool) && barriers.draft.length > 0) clearBarrierDraft(world);
                     else if (build.tool !== null) setTool(world, null);
+                    else selectVehicle(world, 0);
                 }
-                if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) undoPlant(world);
+                if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) {
+                    const { active, items } = world.resource(Planning);
+                    if (!active) undoPlant(world);
+                    else if (items.at(-1)?.spec.kind === "plant") undoPlan(world);
+                }
+                if (keys.pressed.has("KeyL")) {
+                    if (world.resource(Planning).active) leavePlanning(world);
+                    else setPlanning(world, true);
+                }
+
+                if (pointer.buttonEvents.some((e) => e.button === "left" && e.pressed)) world.resource(Intake).gesture++;
 
                 // What is under the cursor: the road being drawn follows it, and roads and buildings light up.
                 const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
@@ -381,8 +443,9 @@ export const BuildPlugin: Plugin = {
                 const barriers = world.resource(Barriers);
                 barriers.cursor = isBarrierTool(build.tool) || build.tool === "gate" ? cursor : null;
                 if (isPlantTool(build.tool)) aimPlant(world, cursor ? [cursor[0], cursor[2]] : null);
-                const target = build.tool === null && cursor ? targetAt(world, cursor[0], cursor[2]) : null;
+                const target = build.tool === null && pointer.hover ? pickTarget(world, pointer.x, pointer.y) : null;
                 const hovered = (kind: Target["kind"]) => (target?.kind === kind ? target.id : 0);
+                world.resource(Vehicles).hovered = hovered("vehicle");
                 world.resource(Structures).hovered = hovered("structure");
                 barriers.hovered = hovered("barrier");
                 roads.hovered = hovered("road");
@@ -390,10 +453,19 @@ export const BuildPlugin: Plugin = {
             },
         },
         {
+            name: "Build/Vehicles",
+            update(world) {
+                const { list, selected, hovered } = world.resource(Vehicles);
+                for (const vehicle of list)
+                    if (vehicle.id === selected || vehicle.id === hovered)
+                        outlineVehicle(world, vehicle, vehicle.id === selected ? 4 : 2);
+            },
+        },
+        {
             name: "Build/Brush",
             update(world) {
                 const build = world.resource(Build);
-                const map = world.resource(Terrain).map;
+                const map = shownMap(world);
                 if (!build.brushAt || !map) return;
                 if (build.tool === "clear-plants") {
                     ring(world, build.brushAt, build.clearRadius, BRUSH_COLORS.clear, 2);
@@ -412,11 +484,27 @@ export const BuildPlugin: Plugin = {
     ],
 };
 
+const VEHICLE_OUTLINE = 0xf2c14e;
 const BRUSH_COLORS = { flatten: 0xffffff, raise: 0xf2c14e, lower: 0x6fb7ff, smooth: 0x9be37a, clear: 0xe5533d };
+
+/** A line around a vehicle's wheels, turned and tilted with it. */
+function outlineVehicle(world: World, vehicle: Vehicle, width: number): void {
+    const margin = 0.3;
+    const parts = vehicle.parts();
+    const reach = (axis: 0 | 2, side: 1 | -1) =>
+        Math.max(...parts.map((p) => side * p.offset[axis] + p.size[axis] / 2)) + margin;
+    const [left, right, front, back] = [reach(0, 1), -reach(0, -1), reach(2, 1), -reach(2, -1)];
+    const root = vehicle.groundPose(world);
+    const corners = ([[left, front], [right, front], [right, back], [left, back]] as const).map(
+        ([x, z]): Vec3 => compose(root, { translation: [x, 0.2, z], rotation: IDENTITY, scale: 1 }).translation,
+    );
+    for (let i = 0; i < 4; i++)
+        drawLine(world, corners[i]!, corners[(i + 1) % 4]!, VEHICLE_OUTLINE, { width, depthBias: -0.02 });
+}
 
 /** A circle draped over the terrain. */
 function ring(world: World, at: readonly [number, number], radius: number, color: number, width: number): void {
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     if (!map || radius <= 0) return;
     const steps = Math.max(16, Math.ceil(radius * 2));
     let previous: [number, number] = [at[0] + radius, at[1]];

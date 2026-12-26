@@ -10,13 +10,17 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
+import { today } from "../economy/clock";
+import { seasonAt } from "../seasons";
 import { Areas, AreasPlugin } from "../areas";
 import { Barriers, BarriersPlugin } from "../barriers";
 import { Fields, FieldsPlugin } from "../fields";
+import type { Point2 } from "../fields/geometry";
+import { Intake, planned } from "../planning/intake";
 import { Roads, RoadsPlugin } from "../roads";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { Structures, StructuresPlugin } from "../structures";
-import { heightAt, type Heightmap, SEA_LEVEL, Terrain, TerrainPlugin } from "../terrain";
+import { heightAt, type Heightmap, SEA_LEVEL, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import {
     CLEARED_SIZE,
     ClearedTexture,
@@ -31,7 +35,7 @@ import {
 } from "./materials";
 import { grassPatch, PATCH_SIZE, plantMesh } from "./meshes";
 import { Obstacles } from "./obstacles";
-import { addPlantedMeshes, syncPlanted, uprootPlanted } from "./planted";
+import { addPlantedMeshes, Planted, syncPlanted, uprootPlanted } from "./planted";
 import {
     cellsAcross,
     DEFAULT_VEGETATION,
@@ -127,22 +131,67 @@ export function setVegetation(world: World, settings: Partial<VegetationSettings
  * `restorePlants`, a new seed or another map size.
  */
 export function clearPlants(world: World, at: readonly [number, number], radius: number): void {
-    const state = world.resource(Vegetation);
     const map = world.resource(Terrain).map;
     if (!map) return;
-    uprootPlanted(world, at, radius);
-    const { seed, size } = map.settings;
+    if (world.resource(Intake).take) {
+        // Only what stands and isn't in the plan yet.
+        const { cleared } = world.resource(Intake);
+        const plants = new Map(plantsWithin(world, map, at, radius).filter(([key]) => !cleared.has(key)));
+        if (plants.size > 0) planned(world, { kind: "clear", plants });
+        return;
+    }
+    uprootPlanted(world, (p) => Math.hypot(p.x - at[0], p.z - at[1]) <= radius);
+    clearSpots(world, map, spotsWithin(map.settings.seed, map.settings.size, at, radius));
+}
+
+/** Remove exactly these plants, by the keys a "clear" spec has them under. */
+export function clearPlanned(world: World, plants: Iterable<string>): void {
+    const { map } = world.resource(Terrain);
+    if (!map) return;
+    const wild: number[] = [];
+    const planted = new Set<number>();
+    for (const key of plants) {
+        const [kind, id] = key.split(" ");
+        if (kind === "wild") wild.push(Number(id));
+        else planted.add(Number(id));
+    }
+    uprootPlanted(world, (p) => planted.has(p.id));
+    clearSpots(world, map, wild);
+}
+
+function clearSpots(world: World, map: Heightmap, keys: readonly number[]): void {
+    const state = world.resource(Vegetation);
     resetCleared(world, map);
-    const across = Math.ceil(cellsAcross(size) / TILE_CELLS);
-    for (const key of spotsWithin(seed, size, at, radius)) {
+    const cells = cellsAcross(map.settings.size);
+    const across = Math.ceil(cells / TILE_CELLS);
+    for (const key of keys) {
         if (state.cleared.has(key)) continue;
         state.cleared.add(key);
         const cell = key >> 1;
-        const i = cell % cellsAcross(size);
-        const tile = state.tiles[Math.floor((cell - i) / cellsAcross(size) / TILE_CELLS) * across + Math.floor(i / TILE_CELLS)];
+        const i = cell % cells;
+        const tile = state.tiles[Math.floor((cell - i) / cells / TILE_CELLS) * across + Math.floor(i / TILE_CELLS)];
         if (tile) tile.level = -1;
         state.recheck = true;
     }
+}
+
+/** Every tree and bush that stands within `radius` of a ground point, however few of them are drawn from here. */
+function plantsWithin(world: World, map: Heightmap, [x, z]: readonly [number, number], radius: number): [string, Point2][] {
+    const state = world.resource(Vegetation);
+    const near = (p: { x: number; z: number }) => Math.hypot(p.x - x, p.z - z) <= radius;
+    const cells = cellsAcross(map.settings.size);
+    const cell = (v: number) => Math.max(0, Math.min(cells, Math.floor(v / PLANT_CELL + cells / 2)));
+    const range = { i0: cell(x - radius), j0: cell(z - radius), i1: cell(x + radius) + 1, j1: cell(z + radius) + 1 };
+    range.i1 = Math.min(cells, range.i1);
+    range.j1 = Math.min(cells, range.j1);
+    const blocked = state.obstacles?.within([x - radius, z - radius, x + radius, z + radius]);
+    const wild = state.mask ? placePlants(map, state.settings, state.mask, range) : [];
+    return [
+        ...wild
+            .filter((p) => near(p) && !state.cleared.has(p.key) && !blocked?.(p.x, p.z, p.kind))
+            .map((p): [string, Point2] => [`wild ${p.key}`, [p.x, p.z]]),
+        ...world.resource(Planted).list.filter((p) => near(p) && !p.covered).map((p): [string, Point2] => [`planted ${p.id}`, [p.x, p.z]]),
+    ];
 }
 
 /** Let everything cleared by hand grow back; what was planted by hand and cleared is gone. */
@@ -173,6 +222,7 @@ function eyeOf(world: World): [number, number, number] {
 function plantTile(world: World, tile: Tile, plants: readonly Plant[]): void {
     const state = world.resource(Vegetation);
     const transform = world.storage(Transform);
+    const ground = shownMap(world)!;
     const wanted = new Set(plants.map((p) => p.key));
     for (const key of tile.standing) {
         if (wanted.has(key)) continue;
@@ -193,8 +243,9 @@ function plantTile(world: World, tile: Tile, plants: readonly Plant[]): void {
         const scale = plant.scale * LEVELS[tile.level]!.scale;
         transform.rotation.set(entity, ...eulerToQuat(0, plant.angle, 0));
         transform.scale.set(entity, scale, scale, scale);
-        transform.translation.set(entity, plant.x, plant.y, plant.z);
-        state.plants.set(plant.key, { ...plant, entity, level: tile.level });
+        const y = heightAt(ground, plant.x, plant.z);
+        transform.translation.set(entity, plant.x, y, plant.z);
+        state.plants.set(plant.key, { ...plant, y, entity, level: tile.level });
     }
 }
 
@@ -409,13 +460,14 @@ export const VegetationPlugin: Plugin = {
                 const map = terrain.map;
                 if (!map) return;
                 syncPlants(world, map);
-                syncPlanted(world, map, state.obstaclesFor, eyeOf(world));
+                const ground = shownMap(world)!;
+                syncPlanted(world, ground, state.obstaclesFor, eyeOf(world));
                 if (state.shape !== terrain.shape) {
                     state.shape = terrain.shape;
-                    ridePlants(world, map);
+                    ridePlants(world, ground);
                 }
                 uploadCleared(world);
-                layGrass(world, map);
+                layGrass(world, ground);
             },
         },
         {
@@ -427,7 +479,9 @@ export const VegetationPlugin: Plugin = {
                 const time = world.time.elapsed;
                 const eye = eyeOf(world);
                 const [clearedX, clearedZ] = clearedCorner(world);
-                world.resource(PlantMaterial).update(state.plantMaterial, { time, eye });
+                const season = seasonAt(today(world));
+                const { snow, dull, fresh } = season;
+                world.resource(PlantMaterial).update(state.plantMaterial, { time, eye, ...season });
                 world.resource(GrassMaterial).update(state.grassMaterial, {
                     time,
                     eye,
@@ -437,6 +491,9 @@ export const VegetationPlugin: Plugin = {
                     density: state.settings.grass,
                     clearedX,
                     clearedZ,
+                    snow,
+                    dull,
+                    fresh,
                 });
             },
         },

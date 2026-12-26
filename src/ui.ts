@@ -13,9 +13,14 @@ import {
     waterFraction,
 } from "./terrain";
 import { buildBar } from "./ui-build";
+import { consolePanel } from "./ui-console";
 import { decorCard } from "./ui-decor";
-import { roadCard, structureCard } from "./ui-structures";
-import { fieldCard, fieldsSection } from "./ui-fields";
+import { roadCard, structureCard, vehicleCard } from "./ui-structures";
+import { economyBar } from "./ui-economy";
+import { fieldCard, fieldsSection, refreshDeleteButtons } from "./ui-fields";
+import { planPanel } from "./ui-plan";
+import { pathOverlay } from "./ui-paths";
+import { shopWindow } from "./ui-shop";
 import { vegetationSection } from "./ui-vegetation";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
@@ -132,6 +137,7 @@ function fpsCounter(world: World): { node: HTMLElement; frame(now: number): void
     return {
         node,
         frame(now) {
+            node.hidden = !stats.shown;
             const elapsed = now - windowStart;
             if (elapsed < 500) return;
             const frames = stats.frames - framesAtStart;
@@ -150,7 +156,7 @@ function fpsCounter(world: World): { node: HTMLElement; frame(now: number): void
 }
 
 /** The Graphics section: depth of field on or off, and how strong. */
-function graphicsSection(world: World): HTMLElement {
+function graphicsSection(world: World): { node: HTMLElement; update(): void } {
     const effect = world.resource(DepthOfField);
     const enabled = element("input", { type: "checkbox", checked: effect.enabled });
     const strength = element("input", { type: "range", min: "0", max: "1", step: "0.01" });
@@ -169,7 +175,7 @@ function graphicsSection(world: World): HTMLElement {
         show();
     });
     show();
-    return element(
+    const node = element(
         "details",
         { className: "section" },
         element("summary", {}, "Graphics"),
@@ -188,6 +194,15 @@ function graphicsSection(world: World): HTMLElement {
             strength,
         ),
     );
+    return {
+        node,
+        // The console turns it on and off too.
+        update() {
+            if (enabled.checked === effect.enabled) return;
+            enabled.checked = effect.enabled;
+            show();
+        },
+    };
 }
 
 /** The HUD: FPS counter, camera help, and the terrain control panel. Mounted through runApp's `ui`. */
@@ -205,11 +220,11 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Middle-drag or Q/E: rotate · Wheel or +/−: zoom · R: new seed",
         element("br"),
-        "Left-click: select what you built · Del: delete selected",
+        "Left-click: select what you built, or a vehicle for its stats · Del twice: delete selected · Space: pause · L: plan",
         element("br"),
-        "Build: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
+        "Plan: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
         element("br"),
-        "Again for the next of a kind · C road shape · Esc stop",
+        "Again for the next of a kind · C road shape · V shop · Esc stop · Key left of 1, or F2: console",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 
@@ -298,10 +313,17 @@ export function hud(container: HTMLElement, world: World): () => void {
     const fields = fieldsSection(world);
     const card = fieldCard(world);
     const barnCard = structureCard(world);
+    const vehicle = vehicleCard(world);
     const road = roadCard(world);
     const decor = decorCard(world);
     const bar = buildBar(world);
-    const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetationSection(world), ...groups, graphicsSection(world), stats);
+    const economy = economyBar(world);
+    const plan = planPanel(world);
+    const paths = pathOverlay(world);
+    const shop = shopWindow(world);
+    const commands = consolePanel(world);
+    const graphics = graphicsSection(world);
+    const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetationSection(world), ...groups, graphics.node, stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
         toggle.textContent = hidden ? "Terrain" : "Hide";
@@ -313,7 +335,13 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    const nodes = [corner, panel, card.node, barnCard.node, road.node, decor.node, bar.node];
+    const nodes = [paths.labels, corner, panel, paths.panel, card.node, barnCard.node, vehicle.node, road.node, decor.node, bar.node, economy.node, plan.node, shop.node, commands.node];
+    const cards = [card.node, barnCard.node, road.node, decor.node];
+    // A clicked button would take the next Space for itself, which pauses the game.
+    for (const node of nodes)
+        node.addEventListener("click", ({ target }) => {
+            if (target instanceof Element) target.closest("button")?.blur();
+        });
     // Letters typed into a name or the seed are text, not shortcuts: keep them from the game's own key listener.
     for (const node of nodes)
         node.addEventListener("keydown", (event) => {
@@ -329,9 +357,18 @@ export function hud(container: HTMLElement, world: World): () => void {
         fields.update();
         card.update(terrain.version);
         barnCard.update();
+        vehicle.update();
         road.update();
         decor.update();
         bar.update();
+        economy.update();
+        plan.update();
+        shop.update();
+        refreshDeleteButtons(world, cards);
+        paths.update();
+        commands.update();
+        graphics.update();
+        help.hidden = !paths.panel.hidden;
         // A new map, or edits settled: the terrain panel's statistics change.
         const version = `${terrain.version}.${terrain.settled}`;
         if (version !== shownVersion) {
@@ -345,9 +382,13 @@ export function hud(container: HTMLElement, world: World): () => void {
     fields.update();
     card.update(terrain.version);
     barnCard.update();
+    vehicle.update();
     road.update();
     decor.update();
     bar.update();
+    economy.update();
+    plan.update();
+    shop.update();
 
     return () => {
         cancelAnimationFrame(frame);
@@ -355,8 +396,15 @@ export function hud(container: HTMLElement, world: World): () => void {
         panel.remove();
         card.node.remove();
         barnCard.node.remove();
+        vehicle.node.remove();
         road.node.remove();
         decor.node.remove();
         bar.node.remove();
+        economy.node.remove();
+        plan.node.remove();
+        shop.node.remove();
+        paths.labels.remove();
+        paths.panel.remove();
+        commands.dispose();
     };
 }

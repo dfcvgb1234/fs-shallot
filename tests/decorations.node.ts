@@ -10,12 +10,14 @@ import { Build, select, selectAt, setTool, type Tool } from "../src/build";
 import { Fields } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
 import { GamePlugin, Sun } from "../src/game";
+import { Intake } from "../src/planning/intake";
 import { projectToScreen } from "../src/picking";
 import { addRoadPoint, deleteRoad, finishRoad, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
 import { deleteStructure, moveGhost, placeStructure, type StructureKind, Structures } from "../src/structures";
 import { DEFAULT_SETTINGS, Ground, heightAt, PRESETS, regenerate, type Surface, Terrain } from "../src/terrain";
 import { Planted, restorePlants, setVegetation, Vegetation } from "../src/vegetation";
+import { startInSummer } from "./dates";
 
 // Builds a farmyard as a player would, with clicks and keys: ground areas, farm buildings, a hedge, fences, a
 // gate, trees and bushes; then clears plants and takes everything away again.
@@ -42,7 +44,10 @@ beforeAll(async () => {
             },
         ],
     });
+    // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
+    app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
+    startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
     // Shadows are nearly half the cost of a frame on a software GPU, and no check here is about them.
     if (!process.env.SHALLOT_CAPTURE_DIR)

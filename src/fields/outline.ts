@@ -2,7 +2,7 @@ import { Transform, type World } from "@dylanebert/shallot";
 import { drawLine } from "@dylanebert/shallot/extras";
 import { pickTerrain, projectToScreen, screenRay, type Vec3 } from "../picking";
 import { RtsCamera } from "../rts-camera";
-import { heightAt, type Heightmap, RESOLUTION, Terrain } from "../terrain";
+import { heightAt, type Heightmap, RESOLUTION, shownMap } from "../terrain";
 import { type Point2, polygonArea, selfIntersects } from "./geometry";
 
 /**
@@ -65,7 +65,7 @@ export function outlineArea(draft: readonly Point2[], cursor: Vec3 | null): numb
 
 /** The terrain point under a canvas position (CSS pixels), or null. */
 export function pickAt(world: World, x: number, y: number): Vec3 | null {
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     const camera = world.resource(RtsCamera).camera;
     if (!map || !camera) return null;
     const ray = screenRay(world, camera, x, y);
@@ -74,7 +74,7 @@ export function pickAt(world: World, x: number, y: number): Vec3 | null {
 
 /** Whether a canvas position is within CLOSE_RADIUS pixels of the first draft corner on screen. */
 function nearFirstCorner(world: World, draft: readonly Point2[], x: number, y: number): boolean {
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     const first = draft[0];
     if (!first || !map) return false;
     const corner: Vec3 = [first[0], Math.max(heightAt(map, first[0], first[1]), 0), first[1]];

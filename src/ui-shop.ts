@@ -1,0 +1,141 @@
+import type { World } from "@dylanebert/shallot";
+import { durationText } from "./economy/clock";
+import { formatMoney, Money } from "./economy/money";
+import { VEHICLE_PRICES } from "./economy/prices";
+import { Intake } from "./planning/intake";
+import { closeShop, Shop } from "./shop";
+import { Preview } from "./shop-preview";
+import { type BayRef, filterText, type Model, openBays, orderProblem, orderVehicle, Structures } from "./structures";
+import { element, row } from "./ui-fields";
+import { SHOP, VEHICLE_CATEGORIES, vehicleStats } from "./vehicles";
+
+/** What the choice of a bay calls it. */
+function bayName({ parking, bay }: BayRef): string {
+    const name = parking.bayCount > 1 ? `${parking.name}, bay ${bay + 1}` : parking.name;
+    const filter = parking.filters[bay]!;
+    return `${name}${filter ? ` · for ${filterText(filter).toLowerCase()}` : ""}${parking.construction !== null ? " · being built" : ""}`;
+}
+
+/** The shop's window: what is for sale, the one looked at turning in a picture with its stats, and where to keep it. */
+export function shopWindow(world: World): { node: HTMLElement; update(): void } {
+    const shop = world.resource(Shop);
+    const { sandbox } = world.resource(Intake);
+
+    const canvas = element("canvas", { className: "shop-canvas" });
+    world.resource(Preview).canvas = canvas;
+
+    const entries = SHOP.map((Model) => {
+        const vehicle = new Model();
+        const price = VEHICLE_PRICES[vehicle.category].cost;
+        const button = element(
+            "button",
+            { className: "button shop-item" },
+            element("span", {}, vehicle.model),
+            element("span", { className: "shop-category" }, VEHICLE_CATEGORIES[vehicle.category]),
+            ...(sandbox ? [] : [element("span", { className: "shop-price" }, formatMoney(price))]),
+        );
+        button.addEventListener("click", () => {
+            shop.Model = Model;
+            shop.version++;
+        });
+        return { Model, button };
+    });
+
+    const title = element("div", { className: "card-title" });
+    const stats = element("div", { className: "shop-stats" });
+    const place = element("select", { className: "control-input shop-bay", title: "Where it is kept" });
+    const problemLine = element("div", { className: "field-hint harvest-hint shop-problem" });
+    const buy = element("button", { className: "button primary shop-buy" });
+    const close = element("button", { className: "button shop-close", title: "Close (V or Esc)" }, "×");
+    close.addEventListener("click", () => closeShop(world));
+    /** the bays in the list, after "any" */
+    let bays: BayRef[] = [];
+    place.addEventListener("change", () => {
+        shop.bay = bays[Number(place.value) - 1] ?? null;
+        shop.version++;
+        place.blur();
+    });
+    /** what was last bought, and where it goes */
+    let bought = "";
+    buy.addEventListener("click", () => {
+        const { model, category } = new shop.Model();
+        const ref = orderVehicle(world, shop.Model, shop.bay);
+        if (!ref) return;
+        const { months } = VEHICLE_PRICES[category];
+        const name = ref.parking.bayCount > 1 ? `bay ${ref.bay + 1} of ${ref.parking.name}` : ref.parking.name;
+        bought = `${model} ${sandbox || months === 0 ? "delivered to" : "ordered for"} ${name}.`;
+        // That bay is taken now: the next one goes wherever it suits.
+        shop.bay = null;
+        shop.version++;
+    });
+    const thanks = element("div", { className: "field-hint shop-bought" });
+
+    const node = element(
+        "div",
+        { className: "shop-window" },
+        element("div", { className: "card-head" }, element("span", { className: "card-title" }, "Shop"), close),
+        element("div", { className: "shop-list" }, ...entries.map((e) => e.button)),
+        element("div", { className: "shop-view" }, canvas, title, stats),
+        element(
+            "div",
+            { className: "shop-order" },
+            element("label", { className: "row shop-place" }, element("span", {}, "Keep it in"), place),
+            problemLine,
+            thanks,
+            buy,
+        ),
+    );
+    node.hidden = true;
+
+    let shown = "";
+    let shownModel: Model | null = null;
+    return {
+        node,
+        update() {
+            if (node.hidden === shop.open) node.hidden = !shop.open;
+            if (!shop.open) {
+                shown = bought = "";
+                return;
+            }
+            const problem = orderProblem(world, shop.Model, shop.bay);
+            // Bays free up as machines drive out of them.
+            const vehicle = new shop.Model();
+            const open = openBays(world, vehicle);
+            const ids = open.map(({ parking, bay }) => `${parking.id}.${bay}`).join(",");
+            const key = [shop.version, world.resource(Structures).version, Math.round(world.resource(Money).balance), problem, ids].join("|");
+            if (key === shown) return;
+            shown = key;
+
+            for (const { Model, button } of entries) button.classList.toggle("active", Model === shop.Model);
+            if (shownModel !== shop.Model) {
+                shownModel = shop.Model;
+                bought = "";
+                title.textContent = vehicle.model;
+                // What it is doing means nothing before it is bought.
+                stats.replaceChildren(
+                    ...vehicleStats(vehicle)
+                        .filter((section) => section.title !== "Now")
+                        .flatMap((section) => section.rows.map(([label, value]) => row(label, value))),
+                );
+            }
+            // A bay it was opened for stays in the list even where it won't do, with the reason below.
+            const { bay } = shop;
+            const same = (a: BayRef, b: BayRef) => a.parking === b.parking && a.bay === b.bay;
+            bays = bay && !open.some((ref) => same(ref, bay)) ? [bay, ...open] : open;
+            place.replaceChildren(
+                element("option", { value: "0" }, "Any matching space"),
+                ...bays.map((ref, i) => element("option", { value: String(i + 1) }, bayName(ref))),
+            );
+            place.value = String(bay ? bays.findIndex((ref) => same(ref, bay)) + 1 : 0);
+
+            problemLine.textContent = problem ? `${problem}.` : "";
+            problemLine.hidden = !problem;
+            thanks.textContent = bought;
+            thanks.hidden = !bought;
+            const { cost, months } = VEHICLE_PRICES[vehicle.category];
+            buy.textContent = sandbox ? "Get it" : `Buy · ${formatMoney(cost)} · ${months > 0 ? `arrives in ${durationText(months)}` : "arrives at once"}`;
+            buy.disabled = problem !== null;
+            buy.title = problem ?? "";
+        },
+    };
+}

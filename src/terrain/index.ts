@@ -86,8 +86,80 @@ export const Terrain = {
          * clears it once it has grown the crops there again.
          */
         reshaped: null as [number, number, number, number] | null,
+        /**
+         * The ground as planned, shown in place of the real one while planning: what is seen, pointed at and stood
+         * on. Crops, soil and statistics keep to `map`. Null when the real ground shows.
+         */
+        shown: null as Heightmap | null,
+        /** meters the planned ground is above the real one: shown = map + planned */
+        planned: new Float32Array(0),
     }),
 };
+
+/** The ground to draw, point at and stand things on: the planned one while planning, else the real one. */
+export function shownMap(world: World): Heightmap | null {
+    const { shown, map } = world.resource(Terrain);
+    return shown ?? map;
+}
+
+/** Show the ground `planned` meters above the real one at each sample, or the real ground again with null. */
+export function previewTerrain(world: World, planned: Float32Array | null): void {
+    const state = world.resource(Terrain);
+    if (!state.map || (!planned && !state.shown)) return;
+    state.shown = null;
+    if (planned) {
+        state.planned = planned.slice();
+        state.shown = raised(state.map, state.planned);
+    }
+    const map = shownMap(world)!;
+    uploadHeights(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
+    applySize(world, map);
+    state.shape++;
+}
+
+function raised(map: Heightmap, by: Float32Array): Heightmap {
+    const heights = map.heights.map((h, k) => h + by[k]!);
+    const [min, max] = heightRange(heights);
+    return { ...map, heights, min, max };
+}
+
+/** Height changes at some of the heightmap's samples. */
+export interface Earthwork {
+    index: Uint32Array;
+    /** meters, per sample */
+    change: Float32Array;
+}
+
+/**
+ * Move the real ground by `share` of an earthwork's changes. A planned ground on show stays as it is: that much
+ * less is left to do. Call `settleTerrain` when the work is done.
+ */
+export function moveEarth(world: World, { index, change }: Earthwork, share: number): void {
+    const state = world.resource(Terrain);
+    const { map, base, offsets, shown, planned } = state;
+    if (!map || !base || index.length === 0) return;
+    const rect: SampleRect = [RESOLUTION, RESOLUTION, 0, 0];
+    for (let n = 0; n < index.length; n++) {
+        const k = index[n]!;
+        const by = change[n]! * share;
+        map.heights[k] = map.heights[k]! + by;
+        offsets[k] = map.heights[k]! - base[k]!;
+        if (shown) planned[k] = planned[k]! - by;
+        const i = k % RESOLUTION;
+        const j = (k - i) / RESOLUTION;
+        rect[0] = Math.min(rect[0], i);
+        rect[1] = Math.min(rect[1], j);
+        rect[2] = Math.max(rect[2], i);
+        rect[3] = Math.max(rect[3], j);
+    }
+    noteReshaped(world, map, rect);
+    state.edited = true;
+    state.unsettled = true;
+    if (shown) return;
+    widenBounds(world, map, rect);
+    uploadHeights(world, map, rect);
+    state.shape++;
+}
 
 export function randomSeed(): number {
     return Math.floor(Math.random() * 0xffffffff) >>> 0;
@@ -115,6 +187,7 @@ function applyMap(world: World, generated: Heightmap, ms: number): void {
     if (!state.editsFor || state.editsFor.seed !== seed || state.editsFor.size !== size) {
         state.offsets.fill(0);
         state.edited = false;
+        state.planned.fill(0);
         state.editsFor = { seed, size };
     }
     let map = generated;
@@ -131,8 +204,9 @@ function applyMap(world: World, generated: Heightmap, ms: number): void {
     state.unsettled = false;
     state.reshaped = null;
     state.version++;
-    uploadHeights(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
-    applySize(world, map);
+    if (state.shown) state.shown = raised(map, state.planned);
+    uploadHeights(world, state.shown ?? map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
+    applySize(world, state.shown ?? map);
 }
 
 /** Copy a rectangle of the heightmap to the GPU texture. */
@@ -157,12 +231,22 @@ function uploadHeights(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRec
 
 /**
  * Apply a terrain tool at ground point `at` for `dt` seconds: edit the heights, record the change in the
- * deformation layer, and update the GPU texture. Returns whether anything changed.
+ * deformation layer, and update the GPU texture. While the planned ground shows, that is shaped instead.
+ * Returns whether anything changed.
  */
 export function deformTerrain(world: World, at: readonly [number, number], brush: Brush, stroke: Stroke, dt: number): boolean {
     const state = world.resource(Terrain);
     const map = state.map;
     if (!map || !state.base) return false;
+    if (state.shown) {
+        const { shown } = state;
+        const rect = applyBrush(shown.heights, map.heights, state.planned, map.settings.size, at, brush, stroke, dt);
+        if (!rect) return false;
+        widenBounds(world, shown, rect);
+        uploadHeights(world, shown, rect);
+        state.shape++;
+        return true;
+    }
     const rect = applyBrush(map.heights, state.base, state.offsets, map.settings.size, at, brush, stroke, dt);
     if (!rect) return false;
     widenBounds(world, map, rect);
@@ -224,7 +308,7 @@ export function settleTerrain(world: World): void {
     state.unsettled = false;
     map.waterDistance = waterDistanceField(map.heights, map.settings.size);
     [map.min, map.max] = heightRange(map.heights);
-    applySize(world, map);
+    applySize(world, state.shown ?? map);
     state.settled++;
 }
 
@@ -352,6 +436,7 @@ export const TerrainPlugin: Plugin = {
         world.resource(TerrainTexture).heights = texture;
         const ground = world.resource(Ground);
         ground.cover.initialize(world);
+        ground.looks.initialize(world);
         ground.roads.initialize(world);
         ground.areas.initialize(world);
 
@@ -393,6 +478,7 @@ export const TerrainPlugin: Plugin = {
             update(world) {
                 const ground = world.resource(Ground);
                 ground.cover.upload(world);
+                ground.looks.upload(world);
                 ground.roads.upload(world);
                 ground.areas.upload(world);
             },

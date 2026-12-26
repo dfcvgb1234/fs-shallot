@@ -1,22 +1,36 @@
 import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { boxMaterial } from "../boxes";
+import { Clock, ClockPlugin, MONTH } from "../economy/clock";
+import { canAfford, earn, formatMoney, spend } from "../economy/money";
+import { VEHICLE_PRICES } from "../economy/prices";
 import { fieldAt, FieldsPlugin, pickAt } from "../fields";
-import type { Point2 } from "../fields/geometry";
-import { Roads, RoadsPlugin } from "../roads";
+import { type Point2, pointInPolygon } from "../fields/geometry";
+import { Intake, planned } from "../planning/intake";
+import { confirmRemoval } from "../removal";
+import { planGraph, RoadsPlugin } from "../roads";
+import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, removeVehicle, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/vehicle";
 import { VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
-import { type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
+import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
+import { Market } from "./market";
+import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
+import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
 
+export * from "./avoid";
 export * from "./barn";
+export * from "./dock";
 export * from "./farm";
+export * from "./filter";
+export * from "./market";
+export * from "./parking";
 export * from "./structure";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...FARM_BUILDINGS];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
@@ -24,8 +38,16 @@ export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
     return { kind, label };
 });
 
+/** The kinds that machines are kept in, in the order B steps through them. */
+export const PARKING_KINDS: readonly StructureKind[] = [VehicleBarn, ...PARKING_SPACES].map((Type) => new Type().kind);
+
 /** Radians a press of R turns the structure being placed. */
 export const ROTATE_STEP = Math.PI / 12;
+
+/** Radians a pixel of Ctrl+wheel turns the structure being placed: about 5° a notch. */
+const WHEEL_TURN = Math.PI / 36 / 100;
+/** Share of the wheel's remaining turn made each frame at 60 fps. */
+const TURN_SMOOTHING = 0.25;
 
 export const Structures = {
     create: () => ({
@@ -39,6 +61,8 @@ export const Structures = {
         ghost: null as Structure | null,
         /** heading the next structure is placed at */
         heading: 0,
+        /** radians the wheel has still to turn the ghost, eased into `heading` */
+        turning: 0,
         /** why the ghost can't be placed where it is, or "" */
         problem: "",
         /** bumped on any change the UI should show */
@@ -52,7 +76,8 @@ function changed(world: World): void {
     world.resource(Structures).version++;
 }
 
-function create(kind: StructureKind): Structure {
+/** A structure of a kind, not on the map yet. */
+export function makeStructure(kind: StructureKind): Structure {
     const Type = STRUCTURE_TYPES.find((T) => new T().kind === kind)!;
     return new Type();
 }
@@ -61,7 +86,7 @@ function create(kind: StructureKind): Structure {
 export function startPlacing(world: World, kind: StructureKind): void {
     cancelPlacing(world);
     const state = world.resource(Structures);
-    const ghost = create(kind);
+    const ghost = makeStructure(kind);
     ghost.ghost = { valid: true };
     ghost.heading = state.heading;
     ghost.position = [0, -1e4];
@@ -76,6 +101,7 @@ export function cancelPlacing(world: World): void {
     if (!state.ghost) return;
     state.ghost.despawn(world);
     state.ghost = null;
+    state.turning = 0;
     state.problem = "";
     changed(world);
 }
@@ -90,8 +116,11 @@ export function placementProblem(world: World, structure: Structure): string | n
     const heights = structure.groundSamples(world);
     if (Math.min(...heights) < 0.1) return "Can't build in water";
     if (Math.max(...heights) - Math.min(...heights) > structure.maxSlope) return "The ground is too steep";
-    const roads = world.resource(Roads).graph;
-    const others = world.resource(Structures).list.filter((s) => s !== structure);
+    const roads = planGraph(world);
+    const plan = world.resource(Intake);
+    const others = [...world.resource(Structures).list, ...plan.structures].filter((s) => s !== structure);
+    // Parking spaces stand side by side; everything else keeps a meter apart.
+    const gap = (other: Structure) => (structure instanceof ParkingSpace && other instanceof ParkingSpace ? -0.1 : 1);
     // Sample the footprint every couple of meters.
     const steps = (length: number) => Math.max(2, Math.ceil(length / 2));
     const nu = steps(structure.width);
@@ -99,20 +128,41 @@ export function placementProblem(world: World, structure: Structure): string | n
     for (let i = 0; i <= nu; i++)
         for (let j = 0; j <= nv; j++) {
             const [x, z] = structure.toWorld((i / nu - 0.5) * structure.width, (j / nv - 0.5) * structure.depth);
-            if (fieldAt(world, x, z)) return "Overlaps a field";
+            if (fieldAt(world, x, z) || plan.fields.some((f) => pointInPolygon(x, z, f.points))) return "Overlaps a field";
             if (roads.surfaceDistance(x, z) < 0) return "Overlaps a road";
-            if (others.some((s) => s.contains(x, z, 1))) return "Overlaps another building";
+            if (others.some((s) => s.contains(x, z, gap(s)))) return "Overlaps another building";
         }
     return null;
 }
 
-/** Move the ghost to a ground point and check it. */
+/** Meters from its place in a row at which a parking space being placed jumps into it. */
+const SNAP = 3.5;
+
+/** Where a parking space near `at` would stand in line with one that is there already, or null. */
+function besideSpace(world: World, space: ParkingSpace, at: Point2): { position: Point2; heading: number } | null {
+    const spaces = [...world.resource(Structures).list, ...world.resource(Intake).structures].filter((s) => s instanceof ParkingSpace);
+    let best: { position: Point2; heading: number } | null = null;
+    let nearest = SNAP;
+    for (const other of spaces)
+        for (const side of [-1, 1]) {
+            // Fronts in line, whatever their depths.
+            const position = other.toWorld((side * (other.width + space.width)) / 2, (other.depth - space.depth) / 2);
+            const distance = Math.hypot(position[0] - at[0], position[1] - at[1]);
+            if (distance >= nearest || spaces.some((s) => s.contains(...position))) continue;
+            nearest = distance;
+            best = { position, heading: other.heading };
+        }
+    return best;
+}
+
+/** Move the ghost to a ground point and check it. A parking space joins the row it is next to. */
 export function moveGhost(world: World, at: Point2 | null): void {
     const state = world.resource(Structures);
     const ghost = state.ghost;
     if (!ghost) return;
-    ghost.heading = state.heading;
-    ghost.position = at ?? [0, -1e4];
+    const row = at && ghost instanceof ParkingSpace ? besideSpace(world, ghost, at) : null;
+    ghost.heading = row?.heading ?? state.heading;
+    ghost.position = row?.position ?? at ?? [0, -1e4];
     const problem = at ? placementProblem(world, ghost) : "Point at the ground";
     ghost.setGhostValid(world, problem === null);
     ghost.sync(world);
@@ -122,7 +172,32 @@ export function moveGhost(world: World, at: Point2 | null): void {
     }
 }
 
-/** Build the ghost where it stands. Returns the new structure, or null (see `problem`). Placing ends. */
+/** Put a structure on the map: finished, or with `construction` a building site. */
+export function addStructure(world: World, kind: StructureKind, position: Point2, heading: number, construction: number | null = null): Structure {
+    const state = world.resource(Structures);
+    const structure = makeStructure(kind);
+    structure.id = state.nextId++;
+    structure.name = `${structure.label} ${structure.id}`;
+    structure.position = [...position];
+    structure.heading = heading;
+    structure.construction = construction;
+    structure.spawn(world);
+    state.list.push(structure);
+    changed(world);
+    return structure;
+}
+
+/** Show how far a building site has come; null finishes it. */
+export function setConstruction(world: World, structure: Structure, construction: number | null): void {
+    structure.construction = construction;
+    structure.sync(world);
+    if (construction === null) changed(world);
+}
+
+/**
+ * Build the ghost where it stands. Returns the new structure, or null (see `problem`), also when it went into the
+ * plan. Placing ends.
+ */
 export function placeStructure(world: World): Structure | null {
     const state = world.resource(Structures);
     const ghost = state.ghost;
@@ -133,14 +208,10 @@ export function placeStructure(world: World): Structure | null {
         changed(world);
         return null;
     }
-    const structure = create(ghost.kind);
-    structure.id = state.nextId++;
-    structure.name = `${structure.label} ${structure.id}`;
-    structure.position = [...ghost.position];
-    structure.heading = ghost.heading;
-    structure.spawn(world);
-    state.list.push(structure);
+    const { kind, position, heading } = ghost;
     cancelPlacing(world);
+    if (planned(world, { kind: "structure", structure: kind, position, heading })) return null;
+    const structure = addStructure(world, kind, position, heading);
     state.selected = structure.id;
     changed(world);
     return structure;
@@ -150,6 +221,23 @@ export function rotatePlacing(world: World, steps = 1): void {
     const state = world.resource(Structures);
     state.heading = (state.heading + steps * ROTATE_STEP) % (Math.PI * 2);
     if (state.ghost) moveGhost(world, state.ghost.position[1] < -1e3 ? null : state.ghost.position);
+}
+
+/** Whether the wheel turns the structure being placed (Ctrl held) rather than zooming the camera. */
+export function wheelTurnsStructure(world: World): boolean {
+    const { held } = world.resource(Devices).keys;
+    return world.resource(Structures).ghost !== null && (held.has("ControlLeft") || held.has("ControlRight"));
+}
+
+/** Take this frame's Ctrl+wheel and ease the heading by it. Scrolling up turns the way R does. */
+export function turnWithWheel(world: World, dt: number): void {
+    const state = world.resource(Structures);
+    if (wheelTurnsStructure(world)) state.turning -= world.resource(Devices).pointer.scroll * WHEEL_TURN;
+    if (state.turning === 0) return;
+    const left = state.turning * (1 - TURN_SMOOTHING) ** (dt * 60);
+    const rest = Math.abs(left) < 1e-4 ? 0 : left;
+    state.heading = (state.heading + state.turning - rest) % (Math.PI * 2);
+    state.turning = rest;
 }
 
 export function structureAt(world: World, x: number, z: number): Structure | null {
@@ -174,8 +262,8 @@ export function renameStructure(world: World, id: number, name: string): void {
 /** Why a structure can't be removed now, or null. */
 export function deleteProblem(world: World, id: number): string | null {
     const structure = world.resource(Structures).list.find((s) => s.id === id);
-    if (structure instanceof VehicleBarn && structure.bays.some((v) => v?.task))
-        return "A vehicle from this barn is out working";
+    if (structure instanceof Parking && structure.bays.some((v) => v?.task))
+        return structure.bayCount > 1 ? "A machine kept here is out working" : "The machine kept here is out working";
     return null;
 }
 
@@ -184,7 +272,11 @@ export function deleteStructure(world: World, id: number): boolean {
     const state = world.resource(Structures);
     const structure = state.list.find((s) => s.id === id);
     if (!structure || deleteProblem(world, id)) return false;
-    if (structure instanceof VehicleBarn) for (const vehicle of structure.bays) if (vehicle) removeVehicle(world, vehicle);
+    if (structure instanceof Parking) {
+        for (const vehicle of structure.bays) if (vehicle) removeVehicle(world, vehicle);
+        // What was on its way is sent back.
+        for (const order of structure.orders) if (order) earn(world, order.cost);
+    }
     structure.despawn(world);
     state.list = state.list.filter((s) => s !== structure);
     if (state.selected === id) state.selected = 0;
@@ -192,70 +284,177 @@ export function deleteStructure(world: World, id: number): boolean {
     return true;
 }
 
-/** Put a vehicle back in its bay, parked facing out. */
+/** Put a vehicle or implement back in its bay, parked facing out. */
 export function parkVehicle(world: World, vehicle: Vehicle): void {
-    const home = vehicle.home;
-    const barn = home && world.resource(Structures).list.find((s) => s.id === home.barn);
-    if (!(barn instanceof VehicleBarn) || !home) return;
-    const { at, heading } = barn.bayPose(home.bay);
+    const parking = homeParking(world, vehicle);
+    if (!parking || !vehicle.home) return;
+    const { at, heading } = parking.bayPose(vehicle.home.bay);
     vehicle.place(at, heading);
     vehicle.drive([]);
     vehicle.task = null;
+    vehicle.engaged = false;
     vehicle.onMove = null;
     vehicle.sync(world);
     changed(world);
 }
 
-/** Buy a vehicle into the first free bay of a barn (free for now). Returns it, or null when the barn is full. */
-export function buyVehicle(world: World, barn: VehicleBarn, Model: new () => Vehicle): Vehicle | null {
-    const bay = barn.freeBay();
-    if (bay < 0) return null;
+/** One bay of a parking. */
+export interface BayRef {
+    parking: Parking;
+    bay: number;
+}
+
+/** Everything machines can be kept in, building sites included. */
+export const parkings = (world: World): Parking[] => world.resource(Structures).list.filter((s): s is Parking => s instanceof Parking);
+
+/** Whether nothing belongs in a bay, is on order for it, or still stands in it on its way out. */
+export function bayFree(world: World, { parking, bay }: BayRef): boolean {
+    if (parking.bays[bay] !== null || parking.orders[bay] !== null) return false;
+    return !world.resource(Vehicles).list.some((v) => parking.bayAt(...v.position) === bay);
+}
+
+/** Whether a bay can be given to a kind of machine: free, big enough, and meant for it. */
+const takes = (world: World, ref: BayRef, vehicle: Vehicle): boolean =>
+    accepts(ref.parking.filters[ref.bay]!, vehicle.model) && fitsIn(ref.parking, vehicle) && bayFree(world, ref);
+
+/** Every bay a kind of machine could be given now. */
+export function openBays(world: World, vehicle: Vehicle): BayRef[] {
+    return parkings(world).flatMap((parking) => parking.bays.map((_, bay) => ({ parking, bay })).filter((ref) => takes(world, ref, vehicle)));
+}
+
+/**
+ * A bay for a new machine: at random among those with the narrowest filter that lets it in, so that bays meant
+ * for tractors fill up before ones meant for anything. Bays that are finished go before ones being built.
+ */
+export function pickBay(world: World, vehicle: Vehicle, random = Math.random): BayRef | null {
+    const rank = ({ parking, bay }: BayRef) => (parking.construction === null ? 0 : 1000) + breadth(parking, bay);
+    const open = openBays(world, vehicle).map((ref) => ({ ref, rank: rank(ref) }));
+    const best = Math.min(...open.map((o) => o.rank));
+    const choice = open.filter((o) => o.rank === best);
+    return choice[Math.floor(random() * choice.length)]?.ref ?? null;
+}
+
+/** Say what may be kept in a bay. Something on order that no longer may goes to another bay if one is free. */
+export function setFilter(world: World, { parking, bay }: BayRef, filter: BayFilter): void {
+    parking.filters[bay] = filter;
+    const order = parking.orders[bay];
+    if (order) {
+        const vehicle = new order.Model();
+        const other = accepts(filter, vehicle.model) ? null : pickBay(world, vehicle);
+        if (other) {
+            parking.orders[bay] = null;
+            other.parking.orders[other.bay] = order;
+        }
+    }
+    changed(world);
+}
+
+/** Make a bay a machine's own, giving up the one it had. */
+export function assignBay(world: World, vehicle: Vehicle, { parking, bay }: BayRef): void {
+    const old = homeParking(world, vehicle);
+    if (old && old.bays[vehicle.home!.bay] === vehicle) old.bays[vehicle.home!.bay] = null;
+    vehicle.home = { parking: parking.id, bay };
+    parking.bays[bay] = vehicle;
+    changed(world);
+}
+
+/**
+ * Put a new machine in the first free bay of a parking that takes it, at once and for free (see `orderVehicle`
+ * for buying one). Returns it, or null when there is none.
+ */
+export function buyVehicle(world: World, parking: Parking, Model: Model): Vehicle | null {
     const vehicle = new Model();
-    vehicle.home = { barn: barn.id, bay };
-    barn.bays[bay] = vehicle;
-    const { at, heading } = barn.bayPose(bay);
+    const bay = parking.bays.findIndex((_, i) => takes(world, { parking, bay: i }, vehicle));
+    return bay < 0 ? null : fillBay(world, { parking, bay }, vehicle);
+}
+
+function fillBay(world: World, ref: BayRef, vehicle: Vehicle): Vehicle {
+    assignBay(world, vehicle, ref);
+    const { at, heading } = ref.parking.bayPose(ref.bay);
     vehicle.place(at, heading);
     addVehicle(world, vehicle);
-    changed(world);
     return vehicle;
 }
 
-/** A parked vehicle of a category, from the barn nearest `near`; null if there is none. */
-export function idleVehicle(
-    world: World,
-    category: VehicleCategory,
-    near: Point2,
-): { vehicle: Vehicle; barn: VehicleBarn; bay: number } | null {
-    let best: { vehicle: Vehicle; barn: VehicleBarn; bay: number } | null = null;
+/** Why a machine can't be ordered now, for a bay or for whichever takes it, or null. */
+export function orderProblem(world: World, Model: Model, bay: BayRef | null = null): string | null {
+    const vehicle = new Model();
+    if (bay) {
+        const { parking } = bay;
+        if (!parkings(world).includes(parking)) return "That space is gone";
+        if (!fitsIn(parking, vehicle)) return "It is too big for that space";
+        if (!accepts(parking.filters[bay.bay]!, vehicle.model)) return "That space is set to other machines";
+        if (!bayFree(world, bay)) return "That space is taken";
+    } else if (!openBays(world, vehicle).length) {
+        const all = parkings(world).flatMap((parking) => parking.filters.map((filter) => ({ parking, filter })));
+        if (!all.length) return "Build a parking space or a vehicle barn first";
+        const big = all.filter(({ parking }) => fitsIn(parking, vehicle));
+        if (!big.length) return "No space is big enough: build a large one";
+        return big.some(({ filter }) => accepts(filter, vehicle.model)) ? "Every space for it is taken" : "No space is set to take it";
+    }
+    const { cost } = VEHICLE_PRICES[vehicle.category];
+    return world.resource(Intake).sandbox || canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`;
+}
+
+/** Buy a machine: it is paid now, a bay is kept for it (see `pickBay`), and it is delivered there later. */
+export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, random = Math.random): BayRef | null {
+    const vehicle = new Model();
+    if (orderProblem(world, Model, bay)) return null;
+    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : VEHICLE_PRICES[vehicle.category];
+    const ref = bay ?? pickBay(world, vehicle, random);
+    if (!ref || !spend(world, cost)) return null;
+    const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH };
+    ref.parking.orders[ref.bay] = order;
+    changed(world);
+    return ref;
+}
+
+/** Bring the machines that are due. */
+export function deliverVehicles(world: World): void {
+    const now = world.resource(Clock).elapsed;
+    // What comes before the building is finished waits for it.
+    for (const parking of parkings(world)) {
+        if (parking.construction !== null) continue;
+        for (const [bay, order] of parking.orders.entries()) {
+            if (!order || order.arrives > now) continue;
+            parking.orders[bay] = null;
+            fillBay(world, { parking, bay }, new order.Model());
+        }
+    }
+}
+
+/** A parked vehicle of a category, from the parking nearest `near`; null if there is none. */
+export function idleVehicle(world: World, category: VehicleCategory, near: Point2): (BayRef & { vehicle: Vehicle }) | null {
+    let best: (BayRef & { vehicle: Vehicle }) | null = null;
     let bestDistance = Infinity;
-    for (const structure of world.resource(Structures).list) {
-        if (!(structure instanceof VehicleBarn)) continue;
-        const distance = Math.hypot(structure.position[0] - near[0], structure.position[1] - near[1]);
+    for (const parking of parkings(world)) {
+        const distance = Math.hypot(parking.position[0] - near[0], parking.position[1] - near[1]);
         if (distance >= bestDistance) continue;
-        const bay = structure.bays.findIndex((v) => v?.category === category && !v.task);
+        const bay = parking.bays.findIndex((v) => v?.category === category && !v.task);
         if (bay < 0) continue;
-        best = { vehicle: structure.bays[bay]!, barn: structure, bay };
+        best = { vehicle: parking.bays[bay]!, parking, bay };
         bestDistance = distance;
     }
     return best;
 }
 
-/** The barn a vehicle belongs to. */
-export function homeBarn(world: World, vehicle: Vehicle): VehicleBarn | null {
-    const home = vehicle.home;
-    const barn = home && world.resource(Structures).list.find((s) => s.id === home.barn);
-    return barn instanceof VehicleBarn ? barn : null;
+/** What a machine is kept in. */
+export function homeParking(world: World, vehicle: Vehicle): Parking | null {
+    const { home } = vehicle;
+    const parking = home && world.resource(Structures).list.find((s) => s.id === home.parking);
+    return parking instanceof Parking ? parking : null;
 }
 
 export const StructuresPlugin: Plugin = {
     name: "Structures",
-    dependencies: [TerrainPlugin, FieldsPlugin, RoadsPlugin, VehiclesPlugin],
+    dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, RoadsPlugin, VehiclesPlugin],
     initialize(world) {
         // Vehicles stand on structure floors.
         world.resource(Floors).push((x, z) => {
             for (const s of world.resource(Structures).list) if (s.contains(x, z, 0.4)) return s.floor;
             return null;
         });
+        world.resource(RtsCamera).wheelClaims.push(wheelTurnsStructure);
         // Register the materials and meshes now, so their pipelines compile at warm-up rather than when the
         // first building or ghost appears.
         const shapes = new Set<PartShape>(["box"]);
@@ -264,8 +463,8 @@ export const StructuresPlugin: Plugin = {
                 boxMaterial(world, part.color, part.opacity);
                 shapes.add(part.shape ?? "box");
             }
-        for (const valid of [true, false]) {
-            const material = boxMaterial(world, valid ? [0.35, 0.85, 0.4] : [0.9, 0.25, 0.2], 0.45);
+        for (const color of GHOST_COLORS) {
+            const material = boxMaterial(world, color, GHOST_OPACITY);
             for (const shape of shapes) {
                 const warm = world.create();
                 world.add(warm, Transform, { translation: [0, -1000, 0], scale: [0.01, 0.01, 0.01] });
@@ -275,6 +474,7 @@ export const StructuresPlugin: Plugin = {
         }
     },
     systems: [
+        { name: "Structures/Deliver", update: deliverVehicles },
         {
             name: "Structures/Input",
             update(world) {
@@ -282,10 +482,12 @@ export const StructuresPlugin: Plugin = {
                 const { keys, pointer } = world.resource(Devices);
                 if (state.ghost) {
                     if (keys.pressed.has("KeyR")) rotatePlacing(world, keys.held.has("ShiftLeft") || keys.held.has("ShiftRight") ? -1 : 1);
+                    turnWithWheel(world, Math.min(world.time.deltaTime, 0.1));
                     const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
                     moveGhost(world, cursor ? [cursor[0], cursor[2]] : null);
-                } else if (state.selected && keys.pressed.has("Delete")) deleteStructure(world, state.selected);
-                else if (state.selected && keys.pressed.has("Escape")) selectStructure(world, 0);
+                } else if (state.selected && keys.pressed.has("Delete")) {
+                    if (confirmRemoval(world, `structure ${state.selected}`)) deleteStructure(world, state.selected);
+                } else if (state.selected && keys.pressed.has("Escape")) selectStructure(world, 0);
             },
         },
         {
@@ -294,7 +496,7 @@ export const StructuresPlugin: Plugin = {
                 const state = world.resource(Structures);
                 // Vehicles back from a trip go back in their bays.
                 for (const vehicle of world.resource(Vehicles).list)
-                    if (vehicle.home && vehicle.task && !vehicle.moving) parkVehicle(world, vehicle);
+                    if (vehicle.home && vehicle.task && !vehicle.moving && !vehicle.engaged) parkVehicle(world, vehicle);
                 const terrain = world.resource(Terrain);
                 if (state.terrainShape !== terrain.shape) {
                     // Edited ground: buildings settle onto it, and parked vehicles with them.

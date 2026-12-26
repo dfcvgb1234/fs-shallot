@@ -1,0 +1,88 @@
+import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
+import { expect, test } from "playwright/test";
+import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
+
+// Building a parking space, choosing what it is for, and buying from the shop, in the browser. What the machines
+// do from there is checked in tests/parking.node.ts.
+test.use(pipelineWarnings);
+
+test("a space is built and set to tractors, and the shop shows a tractor and parks it there", async ({ page }) => {
+    test.setTimeout(TIMEOUT.browser * 3);
+    await page.setViewportSize({ width: 900, height: 540 });
+    const frames = await holdFrames(page, ".build-bar");
+    const { press } = await open(page, frames, "/?sandbox");
+    const shot = async (name: string) => {
+        if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/${name}.png` });
+    };
+
+    // Without anywhere to keep it, nothing can be bought.
+    await press("v");
+    await until(frames, () => texts(page, ".shop-problem")).toEqual(["Build a parking space or a vehicle barn first."]);
+    await press("Escape");
+    await until(frames, () => texts(page, ".shop-window")).toEqual([]);
+
+    // B steps from the barn to the small space. It stays in hand after one is built.
+    await press("b");
+    await until(frames, () => texts(page, ".build-tool.active")).toEqual(["Vehicle barn B"]);
+    await press("b");
+    await until(frames, () => texts(page, ".build-tool.active")).toEqual(["Small space"]);
+    // Once one is built, the next is in hand on top of it.
+    await clickSpots(page, frames, [[450, 300], [360, 240], [540, 240], [450, 200], [360, 340], [540, 340]], async () =>
+        (await texts(page, ".build-message"))[0] === "Overlaps another building",
+    );
+    expect(await texts(page, ".build-tool.active")).toEqual(["Small space"]);
+    await press("Escape");
+    await until(frames, () => texts(page, ".build-tool.active")).toEqual([]);
+    // Its card opens when it is clicked.
+    await clickSpots(page, frames, [[450, 300], [360, 240], [540, 240], [450, 200], [360, 340], [540, 340]], async () => (await texts(page, ".structure-card")).length > 0);
+    await until(frames, () => texts(page, ".bay-filter")).toEqual(["For: Anything"]);
+
+    await click(page, ".bay-filter", "For");
+    await until(frames, () => texts(page, ".filter-row")).toContain("Tractors");
+    // What is too big for it can't be ticked.
+    expect((await texts(page, ".filter-row.too-big")).sort()).toEqual(["Combines", "Trucks"]);
+    const tick = (label: string) =>
+        page.evaluate((l) => [...document.querySelectorAll<HTMLElement>(".filter-row")].find((n) => n.textContent === l)!.querySelector("input")!.click(), label);
+    await tick("Anything");
+    await until(frames, () => texts(page, ".bay-filter")).toEqual(["For: Nothing"]);
+    await tick("Tractors");
+    await until(frames, () => texts(page, ".bay-filter")).toEqual(["For: Tractors"]);
+    await shot("parking-card");
+
+    // The shop opens for this space, with a machine that may be kept there.
+    await click(page, ".bay-buy", "Buy");
+    await until(frames, () => texts(page, ".shop-view .card-title")).toEqual(["Utility tractor"]);
+    expect(await texts(page, ".shop-problem")).toEqual([]);
+    expect((await texts(page, ".shop-stats .stat-label")).slice(0, 2)).toEqual(["Power", "Towing capacity"]);
+    // Its picture is drawn: the canvas holds more than its background.
+    const colors = async () => {
+        const png = (await page.locator(".shop-canvas").screenshot()).toString("base64");
+        return page.evaluate(async (data) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${data}`;
+            await image.decode();
+            const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+            const context = canvas.getContext("2d")!;
+            context.drawImage(image, 0, 0);
+            const { data: pixels } = context.getImageData(0, 0, image.width, image.height);
+            const seen = new Set<number>();
+            for (let i = 0; i < pixels.length; i += 4) seen.add((pixels[i]! >> 3) * 1024 + (pixels[i + 1]! >> 3) * 32 + (pixels[i + 2]! >> 3));
+            return seen.size;
+        }, png);
+    };
+    await until(frames, colors).toBeGreaterThan(60);
+    await shot("shop");
+
+    await click(page, ".shop-item", "Seed drill");
+    await until(frames, () => texts(page, ".shop-problem")).toEqual(["That space is set to other machines."]);
+    await click(page, ".shop-item", "Utility tractor");
+    await until(frames, () => texts(page, ".shop-problem")).toEqual([]);
+    await click(page, ".shop-buy", "Get it");
+    await until(frames, () => texts(page, ".shop-bought")).toHaveLength(1);
+    // The only space is taken now.
+    await until(frames, () => texts(page, ".shop-problem")).toEqual(["Every space for it is taken."]);
+    await press("v");
+    await until(frames, () => texts(page, ".shop-window")).toEqual([]);
+    await until(frames, async () => (await texts(page, ".bay-row"))[0]).toBe("1 Utility tractor Parked");
+    await shot("parked");
+});

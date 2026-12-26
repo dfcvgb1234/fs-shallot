@@ -1,5 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page, test } from "playwright/test";
+import { open } from "./tests/browser-helpers";
 
 // The build menu's tabs and the cards of decorations, in the browser. What the tools build is checked in
 // tests/decorations.node.ts.
@@ -17,16 +18,7 @@ test("a shortcut opens its tab, an area gets a card, and typing its name presses
     test.setTimeout(TIMEOUT.browser * 2);
     await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".build-bar");
-    await page.goto("/");
-    await page.waitForSelector(".build-bar", { timeout: TIMEOUT.browser });
-    // The game takes keys once its map stands.
-    await expect.poll(async () => { await frames.run(); return page.evaluate(() => document.querySelector(".stats")?.textContent ?? ""); }, { timeout: TIMEOUT.browser }).toContain("%");
-    const press = async (key: string) => {
-        await page.keyboard.down(key);
-        await frames.run();
-        await page.keyboard.up(key);
-        await frames.run();
-    };
+    const { press } = await open(page, frames, "/?sandbox");
     expect(await visible(page, ".build-tab.active")).toEqual(["Ground"]);
     await press("h");
     expect(await visible(page, ".build-tab.active")).toEqual(["Fences"]);

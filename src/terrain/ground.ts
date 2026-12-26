@@ -193,12 +193,12 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
     }
 }
 
-/** Bits of a cover cell: the id of the field on it (0 = none), whether wheat grows there, and whether it is cut. */
+/** Bits of a cover cell: the id of the field on it (0 = none), whether a crop was sown there, and whether it is cut. */
 export const FIELD_ID = 0x3fff;
 export const CROP = 0x4000;
 export const CUT = 0x8000;
 
-/** How far from the camera wheat is drawn as stalks, meters; past it the ground is colored like the crop. */
+/** How far from the camera a crop is drawn as stalks, meters; past it the ground is colored like the crop. */
 export const CROP_DISTANCE = 320;
 
 /** Distance a road cell stores where no road is near, meters. */
@@ -219,11 +219,55 @@ export function decodeRoad(value: number): number {
 export const SURFACES = ["asphalt", "gravel", "dirt", "grass"] as const;
 export type Surface = (typeof SURFACES)[number];
 
+/** Texels along a side of the field looks: one for every field id. */
+export const LOOKS = 128;
+
+/** What grows on each field, for the shaders: the crop's number, its height, how golden it is and how far gone. */
+export class FieldLooks {
+    texture: GPUTexture | null = null;
+    readonly data = new Uint8Array(LOOKS * LOOKS * 4);
+    private dirty = new Set<number>();
+
+    set(id: number, look: readonly [crop: number, height: number, ripeness: number, spoiled: number]): void {
+        const at = id * 4;
+        const [crop, ...shares] = look;
+        const bytes = [crop, ...shares.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255))];
+        if (bytes.every((v, i) => this.data[at + i] === v)) return;
+        this.data.set(bytes, at);
+        this.dirty.add(id);
+    }
+
+    initialize(world: World): void {
+        const texture = world.gpu.device.createTexture({
+            label: "field looks",
+            size: [LOOKS, LOOKS],
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        world.own(texture);
+        this.texture = texture;
+    }
+
+    upload(world: World): void {
+        if (!this.texture || !this.dirty.size) return;
+        for (const id of this.dirty)
+            world.gpu.device.queue.writeTexture(
+                { texture: this.texture, origin: [id % LOOKS, Math.floor(id / LOOKS)] },
+                this.data,
+                { offset: id * 4, bytesPerRow: LOOKS * 4 },
+                [1, 1],
+            );
+        this.dirty.clear();
+    }
+}
+
 /** The ground's cover: fields and crops, surfaced areas, and distances to the nearest asphalt and dirt road edges. */
 export const Ground = {
     create: () => ({
         /** FIELD_ID | CROP | CUT per cell; written by the Fields and Harvest plugins */
         cover: new PagedGrid<Uint16Array<ArrayBuffer>>("ground cover", Uint16Array, "r16uint", 1, 0),
+        /** what grows on each field; written by the Fields plugin */
+        looks: new FieldLooks(),
         /** [asphalt, dirt] signed distances to a road's edge, see encodeRoad; written by the Roads plugin */
         roads: new PagedGrid<Uint8Array<ArrayBuffer>>("road distances", Uint8Array, "rg8unorm", 2, 255),
         /** signed distance to the edge of each of SURFACES, see encodeRoad; written by the Areas plugin */

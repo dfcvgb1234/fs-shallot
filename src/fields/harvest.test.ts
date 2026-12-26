@@ -2,9 +2,10 @@ import { expect, test } from "bun:test";
 import { mulberry32 } from "../terrain/noise";
 import { type Point2, pointInPolygon } from "./geometry";
 import { CombineHarvester } from "../vehicles";
-import { harvestPath, randomEdgePoint } from "./harvest";
+import { harvestPath, randomEdgePoint } from "./field-work";
 
-const combine = new CombineHarvester();
+const { harvestWidth, reach } = new CombineHarvester();
+const combine = { workWidth: harvestWidth, reach };
 
 const SHAPES: Record<string, Point2[]> = {
     square: [
@@ -46,7 +47,7 @@ function covered(path: readonly Point2[], x: number, z: number): boolean {
         const hz = (bz - az) / length;
         const along = (x - ax) * hx + (z - az) * hz;
         const across = Math.abs((x - ax) * hz - (z - az) * hx);
-        if (along >= -combine.reach / 2 && along <= length + combine.reach / 2 && across <= combine.harvestWidth / 2)
+        if (along >= -combine.reach / 2 && along <= length + combine.reach / 2 && across <= combine.workWidth / 2)
             return true;
     }
     return false;

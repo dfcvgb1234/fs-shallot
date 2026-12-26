@@ -17,9 +17,18 @@ import { DepthOfFieldPlugin } from "./depth-of-field";
 import { FieldsPlugin } from "./fields";
 import { CropsPlugin } from "./fields/crops";
 import { HarvestPlugin } from "./fields/harvest";
+import { SowingPlugin } from "./fields/sowing";
+import { HaulPlugin } from "./haul";
+import { Clock, ClockPlugin } from "./economy/clock";
 import { FrameStatsPlugin } from "./frame-stats";
+import { MarketPlugin } from "./economy/market";
+import { Planning } from "./planning";
+import { RelocatePlugin } from "./relocate";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
+import { ShopPlugin } from "./shop";
 import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } from "./terrain";
+import { MapDebugPlugin } from "./map-debug";
+import { PathDebugPlugin } from "./path-debug";
 import { VegetationPlugin } from "./vegetation";
 
 /** The sun entity, and how far from the camera it casts shadows. */
@@ -38,7 +47,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, AreasPlugin, BarriersPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin],
+    dependencies: [ClockPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, HaulPlugin, RelocatePlugin, AreasPlugin, BarriersPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });
@@ -71,8 +80,15 @@ export const GamePlugin: Plugin = {
         {
             name: "Game/Regenerate",
             update(world) {
-                // While building, R turns the building being placed instead.
-                if (world.resource(Build).tool === null && world.resource(Devices).keys.pressed.has("KeyR")) newWorld(world);
+                // While planning, R turns the building being placed, and never loses the plan.
+                if (world.resource(Build).tool === null && !world.resource(Planning).active && world.resource(Devices).keys.pressed.has("KeyR")) newWorld(world);
+            },
+        },
+        {
+            name: "Game/Pause",
+            update(world) {
+                const clock = world.resource(Clock);
+                if (world.resource(Devices).keys.pressed.has("Space")) clock.paused = !clock.paused;
             },
         },
         {

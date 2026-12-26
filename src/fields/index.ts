@@ -2,11 +2,15 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
 import type { Vec3 } from "../picking";
+import { planned } from "../planning/intake";
+import { confirmRemoval } from "../removal";
 import { RtsCamera } from "../rts-camera";
-import { Ground, type Heightmap, Terrain, TerrainPlugin } from "../terrain";
+import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
+import { ClockPlugin, today } from "../economy/clock";
+import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, shareLeft, standingRipe } from "./crop-types";
 import { coverField, regrowField, uncoverField } from "./cover";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
 import {
@@ -22,6 +26,7 @@ import {
 } from "./outline";
 import { type FieldStats, fieldStats } from "./stats";
 
+export * from "./crop-types";
 export * from "./geometry";
 export * from "./outline";
 export * from "./stats";
@@ -35,11 +40,13 @@ export interface Field {
     color: number;
     /** what grows on the field, or null for bare tilled soil */
     crop: Crop | null;
+    /** how the crop grows, or null when there is none */
+    growth: Growth | null;
     /** bumped each time the crop changes, so a new sowing discards the old harvest */
     sown: number;
+    /** what became of the last crop, when it was lost */
+    note: string;
 }
-
-export type Crop = "wheat";
 
 /** Smallest field that can be created, in m². */
 export const MIN_FIELD_AREA = 50;
@@ -71,6 +78,8 @@ export const Fields = {
         rasterDirty: true,
         /** fields as last written to the ground's cover grid, by id */
         covered: new Map<number, { points: Point2[]; sown: number }>(),
+        /** what the cards last showed of each crop's growth, by field id */
+        stages: new Map<number, string>(),
         noise: null as Perlin | null,
         noiseSeed: -1,
         /** selectedField value last sent to the shader */
@@ -122,28 +131,40 @@ export function undoCorner(world: World): void {
     changed(state);
 }
 
-/** Close the outline into a field. Returns the new field, or null with `message` saying why not. */
+/** Make a field of an outline. */
+export function createField(world: World, points: readonly Point2[]): Field {
+    const state = world.resource(Fields);
+    const id = state.nextId++;
+    const field: Field = {
+        id,
+        name: `Field ${id}`,
+        points: points.map((p) => [p[0], p[1]] as Point2),
+        color: COLORS[(id - 1) % COLORS.length]!,
+        crop: null,
+        growth: null,
+        sown: 0,
+        note: "",
+    };
+    state.list.push(field);
+    changed(state, true);
+    return field;
+}
+
+/**
+ * Close the outline into a field. Returns the new field, or null with `message` saying why not; also null when
+ * it went into the plan.
+ */
 export function finishField(world: World): Field | null {
     const state = world.resource(Fields);
     if (state.mode !== "drawing") return null;
     const points = state.draft;
     state.message = outlineProblem(points, "A field", MIN_FIELD_AREA);
     if (!state.message) {
-        const id = state.nextId++;
-        const field: Field = {
-            id,
-            name: `Field ${id}`,
-            points: points.map((p) => [p[0], p[1]] as Point2),
-            color: COLORS[(id - 1) % COLORS.length]!,
-            crop: null,
-            sown: 0,
-        };
-        state.list.push(field);
         state.mode = "idle";
         state.draft = [];
-        state.message = "";
-        state.selected = id;
-        changed(state, true);
+        const field = planned(world, { kind: "field", points }) ? null : createField(world, points);
+        if (field) state.selected = field.id;
+        changed(state);
         return field;
     }
     changed(state);
@@ -164,15 +185,54 @@ export function renameField(world: World, id: number, name: string): void {
     changed(state);
 }
 
-/** Plant a crop on a field, or clear it with null. */
+/** Give a field a crop that grows from now on as `growth` says, replacing what is on it. */
+export function plant(world: World, id: number, crop: Crop | null, growth: Growth | null): void {
+    const state = world.resource(Fields);
+    const field = state.list.find((f) => f.id === id);
+    if (!field) return;
+    Object.assign(field, { crop, growth, note: "" });
+    field.sown++;
+    state.rasterDirty = true;
+    changed(state);
+}
+
+/** Have a crop stand ripe all over a field at once, or clear it with null. Sowing is in ./sowing. */
 export function setCrop(world: World, id: number, crop: Crop | null): void {
     const state = world.resource(Fields);
     const field = state.list.find((f) => f.id === id);
     if (!field || field.crop === crop) return;
-    field.crop = crop;
-    field.sown++;
-    state.rasterDirty = true;
+    plant(world, id, crop, crop && standingRipe(crop, today(world)));
+}
+
+/** Have what grows on a field be ripe now, and stay so. */
+export function ripenCrop(world: World, id: number): void {
+    const state = world.resource(Fields);
+    const growth = state.list.find((f) => f.id === id)?.growth;
+    if (!growth) return;
+    Object.assign(growth, { ripe: Math.min(growth.ripe, today(world)), spoils: Infinity });
     changed(state);
+}
+
+/** Bring what the crops look like up to the date, and clear those left standing too long. */
+export function growCrops(world: World): void {
+    const state = world.resource(Fields);
+    const now = today(world);
+    const { looks } = world.resource(Ground);
+    for (const field of state.list) {
+        const { crop, growth, id } = field;
+        if (!crop || !growth) continue;
+        if (shareLeft(growth, now) <= 0) {
+            setCrop(world, id, null);
+            field.note = `The ${CROP_TYPES[crop].grain} was left standing too long and is lost`;
+            continue;
+        }
+        const { height, ripeness, spoiled } = lookAt(growth, now);
+        looks.set(id, [CROPS.indexOf(crop), height, ripeness, spoiled]);
+        const stage = `${id}:${Math.floor(now * 6)}`;
+        if (stage === state.stages.get(id)) continue;
+        state.stages.set(id, stage);
+        state.version++;
+    }
 }
 
 export function deleteField(world: World, id: number): void {
@@ -250,7 +310,8 @@ export function syncCover(world: World, map: Heightmap): void {
     for (const field of state.list) {
         const was = state.covered.get(field.id);
         if (was?.sown === field.sown) continue;
-        coverField(cover, field, map, was ? "own" : "all");
+        // A drill sows its field itself, row by row.
+        if (!was || !field.growth?.drilled) coverField(cover, field, map, was ? "own" : "all");
         state.covered.set(field.id, { points: field.points, sown: field.sown });
     }
     state.rasterDirty = false;
@@ -258,7 +319,7 @@ export function syncCover(world: World, map: Heightmap): void {
 
 export const FieldsPlugin: Plugin = {
     name: "Fields",
-    dependencies: [TerrainPlugin, LinesPlugin],
+    dependencies: [ClockPlugin, TerrainPlugin, LinesPlugin],
     systems: [
         {
             name: "Fields/Input",
@@ -272,7 +333,9 @@ export const FieldsPlugin: Plugin = {
                     if (keys.pressed.has("Backspace")) undoCorner(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishField(world);
                 } else if (state.selected && (keys.pressed.has("Delete") || keys.pressed.has("Escape"))) {
-                    if (keys.pressed.has("Delete")) deleteField(world, state.selected);
+                    if (keys.pressed.has("Delete")) {
+                        if (confirmRemoval(world, `field ${state.selected}`)) deleteField(world, state.selected);
+                    }
                     else selectField(world, 0);
                 }
 
@@ -296,6 +359,8 @@ export const FieldsPlugin: Plugin = {
                     state.terrainVersion = terrain.version;
                     world.resource(Ground).cover.reset(map.settings.size);
                     state.covered.clear();
+                    // Another map: what was sown is gone.
+                    for (const field of state.list) if (field.growth?.drilled) setCrop(world, field.id, null);
                     state.rasterDirty = true;
                     state.stats.clear();
                     state.version++;
@@ -320,11 +385,12 @@ export const FieldsPlugin: Plugin = {
                 }
             },
         },
+        { name: "Fields/Grow", update: growCrops },
         {
             name: "Fields/Draw",
             update(world) {
                 const state = world.resource(Fields);
-                const map = world.resource(Terrain).map;
+                const map = shownMap(world);
                 if (!map) return;
                 const postHeight = postSize(world);
                 // From high up, thick outlines would hide small fields.

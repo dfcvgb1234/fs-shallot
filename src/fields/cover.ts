@@ -51,6 +51,8 @@ export function coverField(cover: Cover, field: Field, map: Heightmap, where: "a
     const last = cover.size - 1;
     const j0 = Math.max(0, cover.cell(minZ));
     const j1 = Math.min(last, cover.cell(maxZ));
+    // What a drill has sown is only where it has driven.
+    const sown = field.crop !== null && !field.growth?.drilled;
     for (let j = j0; j <= j1; j++) {
         const z = cover.center(j);
         for (const [x0, x1] of rowSpans(field.points, z)) {
@@ -67,7 +69,7 @@ export function coverField(cover: Cover, field: Field, map: Heightmap, where: "a
                         const at = row + (c & (PAGE - 1));
                         const id = page.data[at]! & FIELD_ID;
                         if (where === "own" ? id !== field.id : where === "free" && id !== 0) continue;
-                        page.data[at] = field.id | (field.crop && cropGrows(map, cover.center(c), z) ? CROP : 0);
+                        page.data[at] = field.id | (sown && cropGrows(map, cover.center(c), z) ? CROP : 0);
                     }
                 }
                 i = end + 1;
@@ -78,7 +80,8 @@ export function coverField(cover: Cover, field: Field, map: Heightmap, where: "a
 
 /**
  * After the ground inside `area` (x0, z0, x1, z1 in meters) was edited: a planted field's crop grows on the cells
- * there that now suit it and goes from those that don't. Cells already cut stay cut.
+ * there that now suit it (unless a drill sowed it: nothing was sown there) and goes from those that don't.
+ * Cells already cut stay cut.
  */
 export function regrowField(cover: Cover, field: Field, map: Heightmap, area: readonly [number, number, number, number]): void {
     const [x0, z0, x1, z1] = bounds(field.points);
@@ -97,7 +100,8 @@ export function regrowField(cover: Cover, field: Field, map: Heightmap, area: re
             const [x, z] = [i & (PAGE - 1), j & (PAGE - 1)];
             const value = page.data[z * PAGE + x]!;
             if ((value & FIELD_ID) !== field.id || value & CUT) continue;
-            const next = field.id | (cropGrows(map, cover.center(i), cover.center(j)) ? CROP : 0);
+            const grows = (value & CROP) !== 0 || !field.growth?.drilled;
+            const next = field.id | (grows && cropGrows(map, cover.center(i), cover.center(j)) ? CROP : 0);
             if (next === value) continue;
             page.data[z * PAGE + x] = next;
             cover.touch(page, x, z, x, z);

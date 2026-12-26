@@ -84,13 +84,14 @@ test("routes take roads only when they save time", () => {
 
     // Far from the road and close together: straight across country.
     const direct = route(graph, [-10, 150], [10, 150], top);
-    expect(direct).toEqual([{ x: 10, z: 150, maxSpeed: OFF_ROAD_SPEED * top }]);
+    expect(along.map((w) => w.why)).toEqual(["Get onto the asphalt road", "Leave the asphalt road", "Arrive"]);
+    expect(direct).toEqual([{ x: 10, z: 150, maxSpeed: OFF_ROAD_SPEED * top, why: "Arrive" }]);
 
     // Through a junction onto a second road.
     graph.addRoad([[100, 0], [100, 200]], "dirt-road");
     const turn = route(graph, [-190, 5], [100, 195], top);
     const corner = turn.find((w) => w.x === 100 && w.z === 0);
-    expect(corner).toBeDefined();
+    expect(corner!.why).toBe("Turn onto the dirt road");
     expect(turn[turn.length - 1]).toMatchObject({ x: 100, z: 195 });
     // On the dirt road the speed is the dirt road's.
     expect(turn.find((w) => w.x === 100 && w.z > 100)!.maxSpeed).toBeCloseTo(ROAD_TYPES["dirt-road"].speed * top);
@@ -118,6 +119,13 @@ test("preferring roads follows the zigzag that the quickest route skips, and dri
     // Onto the road at its start, along every bend, off at its end.
     expect(way.map((w) => [w.x, w.z])).toEqual([...nodes, [200, -4]]);
     expect(way[1]!.maxSpeed).toBeCloseTo(ROAD_TYPES["dirt-path"].speed * 10);
+
+    expect(way.map((w) => w.why)).toEqual([
+        "Get onto the dirt path",
+        ...Array(3).fill("Follow the dirt path"),
+        "Leave the dirt path",
+        "Arrive",
+    ]);
 
     const far = route(graph, [0, 600], [200, 600], 10, { preferRoads: true });
     expect(far).toHaveLength(1);

@@ -1,103 +1,212 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
 import { deleteRoad, ROAD_TYPES, Roads } from "./roads";
+import { bedOf } from "./haul";
+import { misplaced } from "./relocate";
+import { openShop } from "./shop";
 import {
-    buyVehicle,
     deleteProblem,
     deleteStructure,
+    FILTER_TREE,
+    type FilterNode,
+    filterText,
+    homeParking,
+    modelsFor,
+    nodeState,
+    Parking,
     renameStructure,
+    setFilter,
     Structures,
-    VehicleBarn,
+    type VehicleOrder,
+    withNode,
 } from "./structures";
-import { element, row } from "./ui-fields";
-import { SHOP } from "./vehicles";
+import { Clock, durationText, MONTH } from "./economy/clock";
+import { deleteButton, element, row } from "./ui-fields";
+import { Harvester, Implement, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from "./vehicles";
 
-const CATEGORY: Record<string, string> = {
-    harvester: "Harvester",
-    tractor: "Tractor",
-    truck: "Truck",
-    support: "Support",
-};
+/** What a vehicle is doing, and the grain on board. */
+function status(vehicle: Vehicle): string {
+    const grain = Math.round(vehicle instanceof Harvester ? vehicle.grain : (bedOf(vehicle)?.load ?? 0));
+    const task = vehicleActivity(vehicle);
+    return grain > 0 ? `${task} · ${grain.toLocaleString("en")} L` : task;
+}
 
 const hex = ([r, g, b]: readonly number[]) =>
     `rgb(${Math.round(r! * 255)}, ${Math.round(g! * 255)}, ${Math.round(b! * 255)})`;
 
-/** The card for the selected barn: its bays and the vehicles it sells. */
+/** A square in a vehicle's color. */
+function swatch(vehicle: Vehicle): HTMLElement {
+    const node = element("span", { className: "swatch" });
+    node.style.background = hex(vehicle.color);
+    return node;
+}
+
+/** The card for the selected vehicle, picked on the map or in the card of where it is kept: what it is doing, and its stats. */
+export function vehicleCard(world: World): { node: HTMLElement; update(): void } {
+    const vehicles = world.resource(Vehicles);
+    const structures = world.resource(Structures);
+    const node = element("div", { className: "field-card vehicle-card" });
+    node.hidden = true;
+    let shown = "";
+    /** the value cells, rewritten as the vehicle drives without rebuilding the card */
+    let values: HTMLElement[] = [];
+    return {
+        node,
+        update() {
+            const vehicle = vehicles.list.find((v) => v.id === vehicles.selected);
+            const sections = vehicle ? vehicleStats(vehicle) : [];
+            // The name of where it is kept can change.
+            const key = `${vehicle?.id ?? 0}:${structures.version}`;
+            if (key === shown) {
+                const texts = sections.flatMap((section) => section.rows.map(([, value]) => value));
+                for (const [i, text] of texts.entries()) if (values[i]!.textContent !== text) values[i]!.textContent = text;
+                return;
+            }
+            shown = key;
+            node.hidden = !vehicle;
+            values = [];
+            if (!vehicle) return;
+
+            const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
+            close.addEventListener("click", () => select(world, null));
+            const rows = sections.flatMap(({ title, rows }) => [
+                element("div", { className: "card-section" }, title),
+                ...rows.map(([label, text]) => {
+                    const value = element("span", {}, text);
+                    values.push(value);
+                    return row(label, value);
+                }),
+            ]);
+            const parking = homeParking(world, vehicle);
+            const home: HTMLElement[] = [];
+            if (parking) {
+                const open = element("button", { className: "button", title: "Show where it is kept" }, parking.name);
+                open.addEventListener("click", () => select(world, { kind: "structure", id: parking.id }));
+                home.push(element("div", { className: "card-section" }, "Kept in"), open);
+            }
+            node.replaceChildren(
+                element("div", { className: "card-head" }, swatch(vehicle), element("span", { className: "card-title" }, vehicle.model), close),
+                ...rows,
+                ...home,
+            );
+        },
+    };
+}
+
+/** Tick boxes for what a bay is for, from everything down to single models. What is too big for it can't be ticked. */
+function filterChoice(world: World, parking: Parking, bay: number): HTMLElement {
+    const filter = parking.filters[bay]!;
+    const fitting = new Set(modelsFor(parking));
+    const line = (node: FilterNode, depth: number): HTMLElement[] => {
+        // Only what fits counts, so that a group is ticked once all of it that can be is.
+        const within: FilterNode = { ...node, models: node.models.filter((model) => fitting.has(model)) };
+        const fits = within.models.length > 0;
+        const state = fits ? nodeState(filter, within) : "none";
+        const box = element("input", { type: "checkbox", checked: state === "all", indeterminate: state === "some", disabled: !fits });
+        box.addEventListener("change", () => setFilter(world, { parking, bay }, withNode(filter, node, box.checked)));
+        const label = element("label", { className: `filter-row${fits ? "" : " too-big"}`, title: fits ? "" : "Too big for this space" }, box, node.label);
+        label.style.paddingLeft = `${depth * 16}px`;
+        return [label, ...node.children.flatMap((child) => line(child, depth + 1))];
+    };
+    const every: FilterNode = { label: "Anything", models: FILTER_TREE.flatMap((node) => node.models), children: [...FILTER_TREE] };
+    return element("div", { className: "filter-choice" }, ...line(every, 0));
+}
+
+/** The card for the selected barn or parking space: what is in each bay, and what each is for. */
 export function structureCard(world: World): { node: HTMLElement; update(): void } {
     const state = world.resource(Structures);
     const node = element("div", { className: "field-card structure-card" });
     node.hidden = true;
+    let statusLines: HTMLElement[] = [];
     let shown = "";
+    /** the bay whose filter is being chosen, as "structure:bay" */
+    let choosing = "";
+    const arrival = (order: VehicleOrder) => {
+        const left = order.arrives - world.resource(Clock).elapsed;
+        return left > 0 ? `Arrives in ${durationText(left / MONTH)}` : "On its way";
+    };
+    /** What each bay's machine is doing, or when it comes. */
+    const bayTexts = (parking: Parking) =>
+        parking.bays.map((vehicle, i) => {
+            const order = parking.orders[i];
+            return vehicle ? status(vehicle) : order ? arrival(order) : "";
+        });
     return {
         node,
         update() {
             const structure = state.list.find((s) => s.id === state.selected);
-            const barn = structure instanceof VehicleBarn ? structure : null;
-            const tasks = barn ? barn.bays.map((v) => v?.task ?? "").join("|") : "";
-            const key = `${state.selected}:${state.version}:${tasks}`;
+            const parking = structure instanceof Parking ? structure : null;
+            const tasks = parking ? parking.bays.map((v) => v?.task ?? "").join("|") : "";
+            const key = `${state.selected}:${state.version}:${tasks}:${choosing}`;
+            // Grain on board changes all the time: written in place, so the card's buttons stay put.
+            if (parking && key === shown)
+                bayTexts(parking).forEach((text, i) => {
+                    const line = statusLines[i];
+                    if (line && line.textContent !== text) line.textContent = text;
+                });
             if (key === shown) return;
             shown = key;
-            node.hidden = !barn;
-            if (!barn) return;
+            node.hidden = !parking;
+            if (!parking) return;
 
-            const name = element("input", { className: "control-input field-title", value: barn.name, maxLength: 40 });
+            const name = element("input", { className: "control-input field-title", value: parking.name, maxLength: 40 });
             name.style.borderColor = "#b8432e";
-            name.addEventListener("change", () => renameStructure(world, barn.id, name.value));
+            name.addEventListener("change", () => renameStructure(world, parking.id, name.value));
             name.addEventListener("keydown", (event) => {
                 if (event.key === "Enter") name.blur();
             });
-            const problem = deleteProblem(world, barn.id);
-            const remove = element(
-                "button",
-                {
-                    className: "button danger",
-                    disabled: problem !== null,
-                    title: problem ?? "Delete this barn and the vehicles parked in it",
-                },
-                "Delete",
-            );
-            remove.addEventListener("click", () => deleteStructure(world, barn.id));
+            const problem = deleteProblem(world, parking.id);
+            const remove = deleteButton(world, `structure ${parking.id}`, "Delete this and what is parked in it", () => deleteStructure(world, parking.id));
+            remove.disabled = problem !== null;
+            if (problem) remove.title = problem;
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
             close.addEventListener("click", () => select(world, null));
 
-            const used = barn.bays.filter(Boolean).length;
-            const bays = barn.bays.map((vehicle, i) => {
-                const swatch = element("span", { className: "swatch" });
-                if (vehicle) swatch.style.background = hex(vehicle.asset ? [0.9, 0.62, 0.1] : vehicle.color);
-                return element(
-                    "div",
-                    { className: `bay-row${vehicle ? "" : " empty"}` },
-                    element("span", { className: "bay-number" }, String(i + 1)),
-                    swatch,
-                    element("span", { className: "bay-name" }, vehicle ? vehicle.model : "Empty"),
-                    element("span", { className: "bay-status" }, vehicle ? (vehicle.task ?? "Parked") : ""),
-                );
-            });
+            const used = parking.bays.filter((v, i) => v || parking.orders[i]).length;
+            statusLines = bayTexts(parking).map((text) => element("span", { className: "bay-status" }, text));
+            const bays = parking.bays.flatMap((vehicle, bay) => {
+                const order = parking.orders[bay];
+                const cells = [
+                    element("span", { className: "bay-number" }, String(bay + 1)),
+                    vehicle ? swatch(vehicle) : element("span", { className: "swatch" }),
+                    element("span", { className: "bay-name" }, vehicle ? vehicle.model : order ? new order.Model().model : "Empty"),
+                    statusLines[bay]!,
+                ];
+                let line: HTMLElement;
+                if (vehicle) {
+                    line = element("button", { className: "bay-row", title: "Show its stats" }, ...cells);
+                    line.addEventListener("click", () => select(world, { kind: "vehicle", id: vehicle.id }));
+                } else line = element("div", { className: `bay-row ${order ? "ordered" : "empty"}` }, ...cells);
 
-            const full = barn.freeBay() < 0;
-            const shop = SHOP.map((Model) => {
-                const sample = new Model();
-                const button = element(
+                const id = `${parking.id}:${bay}`;
+                const filter = element(
                     "button",
-                    {
-                        className: "button shop-item",
-                        disabled: full,
-                        title: full ? "Every bay is taken" : `Buy a ${sample.model.toLowerCase()} (free for now)`,
-                    },
-                    element("span", { className: "shop-model" }, sample.model),
-                    element("span", { className: "shop-category" }, CATEGORY[sample.category] ?? sample.category),
+                    { className: `button bay-filter${choosing === id ? " active" : ""}`, title: "Choose what this space is for" },
+                    `For: ${filterText(parking.filters[bay]!)}`,
                 );
-                button.addEventListener("click", () => buyVehicle(world, barn, Model));
-                return button;
+                filter.addEventListener("click", () => (choosing = choosing === id ? "" : id));
+                const tools = [filter];
+                if (!vehicle && !order) {
+                    const buy = element("button", { className: "button bay-buy", title: "Open the shop for this space" }, "Buy");
+                    buy.addEventListener("click", () => openShop(world, { parking, bay }));
+                    tools.push(buy);
+                }
+                return [
+                    line,
+                    element("div", { className: "bay-tools" }, ...tools),
+                    ...(misplaced({ parking, bay })
+                        ? [element("div", { className: "field-hint harvest-hint" }, vehicle instanceof Implement ? "It moves once another space for it and a tractor are free." : "It moves once another space for it is free.")]
+                        : []),
+                    ...(choosing === id ? [filterChoice(world, parking, bay)] : []),
+                ];
             });
-
             node.replaceChildren(
                 element("div", { className: "card-head" }, name, remove, close),
-                element("div", { className: "card-section" }, `Bays · ${used} of ${barn.bayCount} used`),
+                ...(parking.construction !== null
+                    ? [element("div", { className: "field-hint muted" }, "Under construction. What you order now comes when it is finished, or later if it takes longer.")]
+                    : []),
+                element("div", { className: "card-section" }, parking.bayCount > 1 ? `Bays · ${used} of ${parking.bayCount} used` : parking.label),
                 ...bays,
-                element("div", { className: "card-section" }, "Buy a vehicle"),
-                element("div", { className: "shop" }, ...shop),
-                element("div", { className: "field-hint muted" }, "Vehicles are free for now. Each parks in the next empty bay."),
             );
         },
     };
@@ -119,8 +228,7 @@ export function roadCard(world: World): { node: HTMLElement; update(): void } {
             node.hidden = !road;
             if (!road) return;
             const spec = ROAD_TYPES[road.type];
-            const remove = element("button", { className: "button danger", title: "Delete this road (Del)" }, "Delete");
-            remove.addEventListener("click", () => deleteRoad(world, road.id));
+            const remove = deleteButton(world, `road ${road.id}`, "Delete this road", () => deleteRoad(world, road.id));
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
             close.addEventListener("click", () => select(world, null));
             node.replaceChildren(

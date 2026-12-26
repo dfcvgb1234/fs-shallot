@@ -1,19 +1,26 @@
 import { Meshes, type MeshHandle, MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color, setMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
-import { heightAt, Terrain } from "../terrain";
+import { rayBox } from "../picking";
+import { heightAt, shownMap } from "../terrain";
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
+import type { Waypoint } from "../vehicles/vehicle";
 
-/** The kinds of structure; each has a class (see `./barn` and `./farm`). */
+/** The kinds of structure; each has a class (see `./barn`, `./parking` and `./farm`). */
 export type StructureKind =
     | "vehicle-barn"
+    | "parking-small"
+    | "parking-large"
+    | "carport-small"
+    | "carport-large"
     | "farmhouse"
     | "livestock-barn"
     | "shed"
     | "greenhouse"
     | "silo"
     | "hay-shelter"
-    | "slurry-tank";
+    | "slurry-tank"
+    | "market";
 
 /**
  * Unit shapes, 1 m along each axis. A box and a cylinder (upright) are centered on their offset; a prism
@@ -34,8 +41,11 @@ export interface StructurePart {
 
 /** Ghost colors while placing. */
 const GHOST_OK: Color = [0.35, 0.85, 0.4];
+/** Part of the plan, waiting for it to be confirmed. */
+const GHOST_PLANNED: Color = [0.3, 0.6, 0.95];
 const GHOST_BAD: Color = [0.9, 0.25, 0.2];
-const GHOST_OPACITY = 0.45;
+export const GHOST_COLORS = [GHOST_OK, GHOST_PLANNED, GHOST_BAD];
+export const GHOST_OPACITY = 0.45;
 
 /**
  * Base class for anything built on the map. Subclasses give the footprint (`width` across, `depth` front
@@ -62,7 +72,9 @@ export abstract class Structure {
     floor = 0;
     entities: number[] = [];
     /** drawn translucent green or red, for placing */
-    ghost: { valid: boolean } | null = null;
+    ghost: { valid: boolean; planned?: boolean } | null = null;
+    /** how much of it stands, 0 to 1, while it is being built; null once finished */
+    construction: number | null = null;
 
     abstract parts(): StructurePart[];
 
@@ -73,10 +85,42 @@ export abstract class Structure {
         return [this.position[0] + x * cos + z * sin, this.position[1] - x * sin + z * cos];
     }
 
-    /** The footprint's corners in the world, counter-clockwise from the back right. */
-    footprint(): Point2[] {
-        const w = this.width / 2;
-        const d = this.depth / 2;
+    /** A world point in the structure's frame. */
+    toLocal(x: number, z: number): Point2 {
+        const dx = x - this.position[0];
+        const dz = z - this.position[1];
+        const sin = Math.sin(this.heading);
+        const cos = Math.cos(this.heading);
+        return [dx * cos - dz * sin, dx * sin + dz * cos];
+    }
+
+    /**
+     * Waypoints for a vehicle of `length` (towing `towed` meters more) to swing out in front of the building
+     * and reverse straight back to (x, z), facing out. `out` is the z where it is clear of the building,
+     * `swing` how far to the side it comes from, and `spot` what the end is called. A trailer needs a straight run to come into line first.
+     */
+    protected reverseTo(x: number, z: number, out: number, swing: number, length: number, towed: number, spot: string): Waypoint[] {
+        const at = (lx: number, lz: number) => {
+            const [wx, wz] = this.toWorld(lx, lz);
+            return { x: wx, z: wz };
+        };
+        const run = towed ? [at(x, out + length), at(x, out + length + towed * 2)] : [at(x, out + length * 0.8)];
+        return [
+            { ...at(x + swing, out - length * 0.3), maxSpeed: 3, why: `Swing out in front of ${spot}` },
+            ...run.map((point, i) => ({
+                ...point,
+                maxSpeed: 3,
+                why: i ? "Pull forward until the trailer is straight" : `Line up with ${spot}`,
+            })),
+            { ...at(x, out), reverse: true, why: `Reverse toward ${spot}` },
+            { ...at(x, z), reverse: true, why: `Reverse into place at ${spot}` },
+        ];
+    }
+
+    /** The footprint's corners in the world, counter-clockwise from the back right, `margin` further out. */
+    footprint(margin = 0): Point2[] {
+        const w = this.width / 2 + margin;
+        const d = this.depth / 2 + margin;
         return [this.toWorld(-w, -d), this.toWorld(w, -d), this.toWorld(w, d), this.toWorld(-w, d)];
     }
 
@@ -103,7 +147,7 @@ export abstract class Structure {
 
     /** Ground heights under the footprint: corners, edge middles and center. */
     groundSamples(world: World): number[] {
-        const map = world.resource(Terrain).map;
+        const map = shownMap(world);
         if (!map) return [0];
         const out: number[] = [];
         for (const u of [-0.5, 0, 0.5])
@@ -128,7 +172,7 @@ export abstract class Structure {
 
     private material(world: World, part: StructurePart) {
         if (!this.ghost) return boxMaterial(world, part.color, part.opacity);
-        return boxMaterial(world, this.ghost.valid ? GHOST_OK : GHOST_BAD, GHOST_OPACITY);
+        return boxMaterial(world, !this.ghost.valid ? GHOST_BAD : this.ghost.planned ? GHOST_PLANNED : GHOST_OK, GHOST_OPACITY);
     }
 
     /** Recolor a ghost for its validity. */
@@ -140,25 +184,65 @@ export abstract class Structure {
             setMaterial(world, this.entities[i]!, this.material(world, parts[i]!));
     }
 
-    /** Stand on the ground and write every part's pose. */
-    sync(world: World): void {
-        const samples = this.groundSamples(world);
-        this.floor = Math.max(0, samples.reduce((a, b) => a + b, 0) / samples.length) + 0.15;
-        const root: Pose = {
+    /** How high the floor lies, given the ground's heights under it. */
+    protected floorOn(samples: readonly number[]): number {
+        return samples.reduce((a, b) => a + b, 0) / samples.length + 0.15;
+    }
+
+    /** The structure's frame in the world, on its floor. */
+    private pose(): Pose {
+        return {
             translation: [this.position[0], this.floor, this.position[1]],
             rotation: axisAngle([0, 1, 0], this.heading),
             scale: 1,
         };
+    }
+
+    /**
+     * How far along a ray it first meets the building's solid parts, or null. Parts that aren't boxes count
+     * as the box around them; translucent ones are seen through.
+     */
+    rayDistance(origin: Vec3, direction: Vec3): number | null {
+        const root = this.pose();
+        let nearest: number | null = null;
+        const parts = this.parts();
+        const standing = this.standing(parts);
+        for (const [i, part] of parts.entries()) {
+            if (!standing.has(i) || (part.opacity ?? 1) < 1) continue;
+            // Prisms, cones and domes stand on their offset; boxes and cylinders are centered on it.
+            const upright = part.shape === "prism" || part.shape === "cone" || part.shape === "dome";
+            const local: Pose = { translation: part.offset, rotation: part.rotation ?? IDENTITY, scale: 1 };
+            const middle: Pose = { translation: [0, upright ? part.size[1] / 2 : 0, 0], rotation: IDENTITY, scale: 1 };
+            const distance = rayBox(origin, direction, compose(root, compose(local, middle)), part.size);
+            if (distance !== null && distance < (nearest ?? Infinity)) nearest = distance;
+        }
+        return nearest;
+    }
+
+    /** Stand on the ground and write every part's pose. */
+    sync(world: World): void {
+        const samples = this.groundSamples(world);
+        this.floor = Math.max(0, this.floorOn(samples));
+        const root = this.pose();
         const transform = world.storage(Transform);
         const parts = this.parts();
+        const standing = this.standing(parts);
         for (let i = 0; i < this.entities.length; i++) {
             const part = parts[i]!;
             const pose = compose(root, { translation: part.offset, rotation: part.rotation ?? IDENTITY, scale: 1 });
             const entity = this.entities[i]!;
-            transform.translation.set(entity, ...pose.translation);
+            transform.translation.set(entity, pose.translation[0], standing.has(i) ? pose.translation[1] : -1e4, pose.translation[2]);
             transform.rotation.set(entity, ...pose.rotation);
             transform.scale.set(entity, ...part.size);
         }
+    }
+
+    /** The parts there are so far: all of them, or while it is being built the lowest ones. */
+    private standing(parts: readonly StructurePart[]): Set<number> {
+        const order = parts.map((_, i) => i);
+        if (this.construction === null) return new Set(order);
+        order.sort((a, b) => parts[a]!.offset[1] - parts[b]!.offset[1]);
+        return new Set(order.slice(0, 1 + Math.floor(this.construction * (parts.length - 1))));
     }
 
     despawn(world: World): void {
