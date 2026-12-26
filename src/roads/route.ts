@@ -7,6 +7,7 @@ import {
     OFF_ROAD_SPEED,
     ROAD_TYPES,
     type RoadGraph,
+    type RoadType,
 } from "./graph";
 
 /** How far from a road a vehicle will drive off-road to reach it, in meters. */
@@ -23,6 +24,8 @@ export interface RouteOptions {
     preferRoads?: boolean;
     /** Drive to the nearest reachable point on this polygon's edge instead of to `to`. */
     area?: readonly Point2[];
+    /** What the end of the route is for (`Waypoint.why`). */
+    arrive?: string;
 }
 
 interface Link {
@@ -31,6 +34,17 @@ interface Link {
     speed: number;
     /** seconds at top speed 1, with any off-road penalty */
     cost: number;
+    /** the kind of road it runs along, or null across country */
+    road: RoadType | null;
+}
+
+/** What a point of a route is for, from the roads its legs in and out run along (`out` undefined at the end). */
+function describe(into: RoadType | null, out: RoadType | null | undefined, arrive = "Arrive"): string {
+    const name = (road: RoadType) => ROAD_TYPES[road].label.toLowerCase();
+    if (out === undefined) return arrive;
+    if (!into) return out ? `Get onto the ${name(out)}` : "Cross open ground";
+    if (!out) return `Leave the ${name(into)}`;
+    return into === out ? `Follow the ${name(into)}` : `Turn onto the ${name(out)}`;
 }
 
 /**
@@ -58,18 +72,19 @@ export function route(
     ]);
     for (const node of graph.nodes.values()) points.set(node.id, [node.x, node.z]);
     const links = new Map<number, Link[]>();
-    const push = (a: number, b: number, speed: number, cost: number) => {
+    const push = (a: number, b: number, speed: number, cost: number, road: RoadType | null) => {
         if (!links.has(a)) links.set(a, []);
-        links.get(a)!.push({ to: b, speed, cost });
+        links.get(a)!.push({ to: b, speed, cost, road });
     };
-    const link = (a: number, b: number, speed: number, both = true) => {
+    const link = (a: number, b: number, road: RoadType | null, both = true) => {
+        const speed = road ? ROAD_TYPES[road].speed : OFF_ROAD_SPEED;
         const [ax, az] = points.get(a)!;
         const [bx, bz] = points.get(b)!;
         const length = Math.hypot(bx - ax, bz - az);
-        push(a, b, speed, (length / speed) * (speed === OFF_ROAD_SPEED ? penalty : 1));
-        if (both) link(b, a, speed, false);
+        push(a, b, speed, (length / speed) * (road ? 1 : penalty), road);
+        if (both) link(b, a, road, false);
     };
-    for (const edge of graph.edges.values()) link(edge.a, edge.b, ROAD_TYPES[edge.type].speed);
+    for (const edge of graph.edges.values()) link(edge.a, edge.b, edge.type);
     let next = -3;
     const add = (point: Point2) => {
         const id = next--;
@@ -78,10 +93,10 @@ export function route(
     };
     // The goal: `to`, or the edge of `area`, reached through a point of its own (GOAL is then only a sink).
     const finish = (id: number, point: Point2) => {
-        if (!area) return link(id, GOAL, OFF_ROAD_SPEED, false);
+        if (!area) return link(id, GOAL, null, false);
         const edge = add(point);
-        link(id, edge, OFF_ROAD_SPEED, false);
-        push(edge, GOAL, OFF_ROAD_SPEED, 0);
+        link(id, edge, null, false);
+        push(edge, GOAL, OFF_ROAD_SPEED, 0, null);
     };
     finish(START, area ? closestOnPolygon(from[0], from[1], area).at : to);
 
@@ -89,14 +104,13 @@ export function route(
     for (const edge of graph.edges.values()) {
         const a = graph.node(edge.a);
         const b = graph.node(edge.b);
-        const speed = ROAD_TYPES[edge.type].speed;
         let start = 0;
         const near = closestOnSegment(from[0], from[1], a, b);
         if (near.distance <= ROAD_REACH) {
             start = add(near.at);
-            link(START, start, OFF_ROAD_SPEED, false);
-            link(start, edge.a, speed, false);
-            link(start, edge.b, speed, false);
+            link(START, start, null, false);
+            link(start, edge.a, edge.type, false);
+            link(start, edge.b, edge.type, false);
         }
         // Where to leave this edge for the goal. For an area: the closest pair, and where each corner of the
         // area and each end of the edge come closest, so a road running alongside is left where it first
@@ -125,16 +139,16 @@ export function route(
             if (leave.distance > ROAD_REACH) continue;
             const goal = add(leave.at);
             finish(goal, leave.target);
-            link(edge.a, goal, speed, false);
-            link(edge.b, goal, speed, false);
+            link(edge.a, goal, edge.type, false);
+            link(edge.b, goal, edge.type, false);
             // Start and goal on the same edge: straight along it.
-            if (start) link(start, goal, speed, false);
+            if (start) link(start, goal, edge.type, false);
         }
     }
 
     // Dijkstra on travel time (seconds at top speed 1).
     const time = new Map<number, number>([[START, 0]]);
-    const previous = new Map<number, { from: number; speed: number }>();
+    const previous = new Map<number, { from: number; speed: number; road: RoadType | null }>();
     const open = new Set<number>([START]);
     while (open.size > 0) {
         let current = START;
@@ -148,24 +162,27 @@ export function route(
         }
         open.delete(current);
         if (current === GOAL) break;
-        for (const { to: neighbour, speed, cost } of links.get(current) ?? []) {
+        for (const { to: neighbour, speed, cost, road } of links.get(current) ?? []) {
             const t = best + cost;
             if (t < (time.get(neighbour) ?? Infinity)) {
                 time.set(neighbour, t);
-                previous.set(neighbour, { from: current, speed });
+                previous.set(neighbour, { from: current, speed, road });
                 open.add(neighbour);
             }
         }
     }
 
     const waypoints: Waypoint[] = [];
+    /** the road of the leg after the one being added */
+    let after: RoadType | null | undefined;
     for (let id = GOAL; id !== START; ) {
         const step = previous.get(id)!;
         // With an area, GOAL is only a sink after the edge point.
         if (id !== GOAL || !area) {
             const [x, z] = points.get(id)!;
-            waypoints.push({ x, z, maxSpeed: step.speed * topSpeed });
+            waypoints.push({ x, z, maxSpeed: step.speed * topSpeed, why: describe(step.road, after, options.arrive) });
         }
+        if (id !== GOAL || !area) after = step.road;
         id = step.from;
     }
     waypoints.reverse();

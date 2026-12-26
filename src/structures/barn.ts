@@ -100,7 +100,7 @@ export class VehicleBarn extends Structure {
     /** Waypoints out of bay i to its apron, for a vehicle of `length`. */
     leaveBay(i: number, length: number, towed = 0): Waypoint[] {
         const [x, z] = this.apron(i, length, towed);
-        return [{ x, z, maxSpeed: 3 }];
+        return [{ x, z, maxSpeed: 3, why: `Drive out of bay ${i + 1}` }];
     }
 
     /**
@@ -108,7 +108,7 @@ export class VehicleBarn extends Structure {
      * reverse straight in.
      */
     enterBay(i: number, length: number, towed = 0): Waypoint[] {
-        return this.reverseTo(this.bayX(i), towed / 2, this.outside(length, towed), this.bayWidth * 0.6, length, towed);
+        return this.reverseTo(this.bayX(i), towed / 2, this.outside(length, towed), this.bayWidth * 0.6, length, towed, `bay ${i + 1}`);
     }
 
     /** How far out a vehicle is clear of the barn. */

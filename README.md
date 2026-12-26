@@ -14,9 +14,9 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- | --- |
 | ![farm](docs/farm.png) | ![farm from above](docs/farm-overview.png) | ![vehicles](docs/vehicles.png) |
 
-| Emptying the combine into a trailer, and tipping at the silo |
-| --- |
-| ![hauling](docs/hauling.png) |
+| Emptying the combine into a trailer, and tipping at the silo | Vehicle paths (**V**) |
+| --- | --- |
+| ![hauling](docs/hauling.png) | ![vehicle paths](docs/vehicle-paths.png) |
 
 | A plan | Under construction |
 | --- | --- |
@@ -61,6 +61,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - Buy the trailer in the vehicle barn; it is hitched to a parked tractor and shares its bay. The trailer holds about 12,000 L and the truck about 17,000 L.
   - A silo holds 300,000 L; click it to see what is in it. One vehicle uses the grate at a time, others wait beside it. Leave about 40 m clear in front of a silo or barn: a trailer needs a straight run to reverse in.
   - Without a silo, haulers bring their load home and deliver it once there is one. Without a hauler, a small field is still finished and the grain stays in the combine, but a combine whose tank fills up in the field waits there until you buy one; the field's card says what is missing.
+- **Vehicle paths** (**V**, or **Debug** in the panel): shows where every vehicle is going, for debugging. Each has its own color: a line along the way it has left, a post at each waypoint with its number and what it is for ("Leave the dirt road", "Go round Grain silo 2", "Stop under the unloading auger"), and a taller post at the one it is driving to. Reversing is red. The list on the left gives every waypoint with the meters left to it. Labels that would overlap are left out, the sooner ones staying; zoom in to see them all.
 - **Farm buildings**: farmhouse, livestock barn, shed, greenhouse, grain silo, hay shelter and slurry tank. They are placed and turned like the vehicle barn. The grain silo stores wheat (see above); the others are scenery only.
 - **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
 - **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
@@ -73,7 +74,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - *Smooth*: each click adds an arc that flows on from the stretch before, or from the end of the road you started at.
 
   Curves tighter than the road is wide are refused (red). Vehicles slow down for tight curves.
-- **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 500 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse.
+- **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 500 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse. Code that adds a waypoint says what it is for in `Waypoint.why`, which the **V** view shows.
 - **Terrain tools** (**T**, or the build menu): hold the left button over the ground to shape it under a round brush. A ring shows the brush; **[** / **]** or the **Size** slider resize it (at least three heightmap cells: 3 m on a 1 km map, 12 m on a 4 km one), and **Strength** sets how fast it works.
   - **Flatten** levels the ground to the height where you pressed, across the brush's core; dragging extends the level pad.
   - **Raise / lower** lifts the ground in a rounded hill; hold **Shift** as well to dig it down.
@@ -141,6 +142,8 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, cancelling and refunds, planned outlines |
 | `src/removal.ts` | the second press that deleting takes |
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and the barn |
+| `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map, and what is left of each path |
+| `src/ui-paths.ts` | the waypoint labels and the list of vehicle paths |
 | `src/haul/view.ts` | draws the grain in beds, on the grate and falling |
 | `src/fields/harvest.ts` | `HarvestPlugin`: lane planning, the harvest job for a `Harvester` vehicle, and cutting the wheat in the ground cover |
 | `src/fields/wheat-material.ts` | wheat shader (TypeGPU): procedural stalks and ears on cut-out cards, with wind sway; stands them on the ground where a crop grows |

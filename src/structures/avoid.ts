@@ -29,8 +29,14 @@ function crosses(structure: Structure, a: Point2, b: Point2): boolean {
     return from < to;
 }
 
+/** A corner to round, and the building it belongs to. */
+interface Corner {
+    at: Point2;
+    building: Structure;
+}
+
 /** The corners to round on the shortest way from a to b past the buildings; none if the way is clear or shut. */
-function around(structures: readonly Structure[], a: Point2, b: Point2): Point2[] {
+function around(structures: readonly Structure[], a: Point2, b: Point2): Corner[] {
     // A building the leg starts or ends beside doesn't bar that leg.
     const beside = (p: Point2) => new Set(structures.filter((s) => s.contains(...p, CLEARANCE)));
     const atStart = beside(a);
@@ -39,12 +45,15 @@ function around(structures: readonly Structure[], a: Point2, b: Point2): Point2[
         !structures.some((s) => !(i === 0 && atStart.has(s)) && !(j === 1 && atEnd.has(s)) && crosses(s, p, q));
     if (clear(0, 1, a, b)) return [];
     const points: Point2[] = [a, b];
+    const owners: (Structure | null)[] = [null, null];
     for (const s of structures) {
         const w = s.width / 2 + CORNER;
         const d = s.depth / 2 + CORNER;
         for (const [x, z] of [[-w, -d], [w, -d], [w, d], [-w, d]] as const) {
             const corner = s.toWorld(x, z);
-            if (!structures.some((other) => other.contains(...corner, CLEARANCE))) points.push(corner);
+            if (structures.some((other) => other.contains(...corner, CLEARANCE))) continue;
+            points.push(corner);
+            owners.push(s);
         }
     }
     // Dijkstra from a (0) to b (1).
@@ -63,8 +72,8 @@ function around(structures: readonly Structure[], a: Point2, b: Point2): Point2[
             previous[j] = i;
         }
     }
-    const via: Point2[] = [];
-    for (let i = previous[1]!; i > 0; i = previous[i]!) via.unshift(points[i]!);
+    const via: Corner[] = [];
+    for (let i = previous[1]!; i > 0; i = previous[i]!) via.unshift({ at: points[i]!, building: owners[i]! });
     return via;
 }
 
@@ -82,7 +91,8 @@ export function avoidBuildings(structures: readonly Structure[], from: Point2, p
                 const t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) ** 2 || 1)));
                 return Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - z) < REACH;
             });
-            for (const [x, z] of around(near, a, b)) out.push({ x, z, maxSpeed: point.maxSpeed });
+            for (const { at: [x, z], building } of around(near, a, b))
+                out.push({ x, z, maxSpeed: point.maxSpeed, why: `Go round ${building.name || building.label.toLowerCase()}` });
         }
         out.push(point);
         a = b;

@@ -206,19 +206,20 @@ export function startHarvest(world: World, id: number): boolean {
     const approach = route(graph, apron, center(field.points), vehicle.topSpeed, {
         preferRoads: true,
         area: field.points,
+        arrive: `Enter ${field.name}`,
     });
     const last = approach[approach.length - 1];
     const entry: Point2 = last ? [last.x, last.z] : nearestEdgePoint(field.points, apron);
-    const lanes: Waypoint[] = harvestPath(field.points, entry, vehicle, EDGE_MARGIN).map(([x, z], i) => ({
-        x,
-        z,
-        working: i % 2 === 1,
-    }));
+    const corners = harvestPath(field.points, entry, vehicle, EDGE_MARGIN);
+    const lanes = corners.map(([x, z], i): Waypoint => {
+        const lane = `lane ${Math.floor(i / 2) + 1} of ${corners.length / 2}`;
+        return { x, z, working: i % 2 === 1, why: i % 2 === 1 ? `Cut ${lane}` : `Turn to the start of ${lane}` };
+    });
     const buildings = world.resource(Structures).list;
     const out = avoidBuildings(buildings, vehicle.position, [...barn.leaveBay(bay, length), ...approach]);
     const end = lanes[lanes.length - 1] ?? { x: entry[0], z: entry[1] };
     const back = avoidBuildings(buildings, [end.x, end.z], [
-        ...route(graph, [end.x, end.z], apron, vehicle.topSpeed, { preferRoads: true }),
+        ...route(graph, [end.x, end.z], apron, vehicle.topSpeed, { preferRoads: true, arrive: "Reach the front of the barn" }),
         ...barn.enterBay(bay, length),
     ]);
     vehicle.drive([...out, ...lanes, ...back]);
@@ -337,7 +338,7 @@ function remove(world: World, id: number, home = false): void {
     const apron = barn.apron(vehicle.home.bay, vehicle.length);
     const graph = world.resource(Roads).graph;
     const back = [
-        ...route(graph, vehicle.position, apron, vehicle.topSpeed, { preferRoads: true }),
+        ...route(graph, vehicle.position, apron, vehicle.topSpeed, { preferRoads: true, arrive: "Reach the front of the barn" }),
         ...barn.enterBay(vehicle.home.bay, vehicle.length),
     ];
     vehicle.drive(avoidBuildings(world.resource(Structures).list, vehicle.position, back));

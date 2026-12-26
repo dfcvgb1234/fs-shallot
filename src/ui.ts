@@ -18,6 +18,7 @@ import { roadCard, structureCard } from "./ui-structures";
 import { economyBar } from "./ui-economy";
 import { fieldCard, fieldsSection, refreshDeleteButtons } from "./ui-fields";
 import { planPanel } from "./ui-plan";
+import { debugSection, pathOverlay } from "./ui-paths";
 import { vegetationSection } from "./ui-vegetation";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
@@ -211,7 +212,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Plan: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
         element("br"),
-        "Again for the next of a kind · C road shape · Esc stop",
+        "Again for the next of a kind · C road shape · Esc stop · V vehicle paths",
     );
     const corner = element("div", { className: "corner" }, fps.node, help);
 
@@ -305,7 +306,9 @@ export function hud(container: HTMLElement, world: World): () => void {
     const bar = buildBar(world);
     const economy = economyBar(world);
     const plan = planPanel(world);
-    const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetationSection(world), ...groups, graphicsSection(world), stats);
+    const debug = debugSection(world);
+    const paths = pathOverlay(world);
+    const body = element("div", { className: "panel-body" }, fields.node, mapSection, vegetationSection(world), ...groups, graphicsSection(world), debug.node, stats);
     toggle.addEventListener("click", () => {
         const hidden = body.hidden = !body.hidden;
         toggle.textContent = hidden ? "Terrain" : "Hide";
@@ -317,7 +320,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    const nodes = [corner, panel, card.node, barnCard.node, road.node, decor.node, bar.node, economy.node, plan.node];
+    const nodes = [paths.labels, corner, panel, paths.panel, card.node, barnCard.node, road.node, decor.node, bar.node, economy.node, plan.node];
     const cards = [card.node, barnCard.node, road.node, decor.node];
     // A clicked button would take the next Space for itself, which pauses the game.
     for (const node of nodes)
@@ -345,6 +348,9 @@ export function hud(container: HTMLElement, world: World): () => void {
         economy.update();
         plan.update();
         refreshDeleteButtons(world, cards);
+        debug.update();
+        paths.update();
+        help.hidden = !paths.panel.hidden;
         // A new map, or edits settled: the terrain panel's statistics change.
         const version = `${terrain.version}.${terrain.settled}`;
         if (version !== shownVersion) {
