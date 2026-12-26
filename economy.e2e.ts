@@ -47,7 +47,7 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
     expect(await texts(page, ".build-tab")).toEqual([]);
     expect(await text(page, ".construction .plan-row")).toBe("Vehicle barn × 2 months left");
     const date = await text(page, ".top-date");
-    await click(page, ".speed", "10×");
+    await click(page, ".speed", "30×");
     await until(frames, () => text(page, ".top-date")).not.toBe(date);
     await until(frames, () => page.evaluate(() => document.querySelector<HTMLElement>(".progress span")!.style.width)).not.toBe("0%");
     await shot("construction");
