@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import type { Crop } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { type BedSpace, TippingBed } from "./bed";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
@@ -12,10 +13,10 @@ import { type RigNode, standingHeight, Vehicle, type VehiclePart } from "./vehic
 /** Cuts and threshes a crop as it drives over it, collecting grain in its tank. */
 export abstract class Harvester extends Vehicle {
     readonly category = "harvester" as const;
-    override readonly topSpeed: number = 7;
-    override readonly workingSpeed: number = 4;
-    override readonly acceleration: number = 1;
-    override readonly turnSpeed: number = 1.8;
+    override readonly topSpeed: number = 10;
+    override readonly workingSpeed: number = 8;
+    override readonly acceleration: number = 1.6;
+    override readonly turnSpeed: number = 2.5;
     override readonly width: number = 3.5;
     override readonly length: number = 8;
     override readonly height: number = 3.6;
@@ -44,8 +45,9 @@ export abstract class Harvester extends Vehicle {
     readonly reelSpeed: number = 3;
     readonly headerAugerSpeed: number = 9;
 
-    /** liters of grain in the tank */
+    /** liters of grain in the tank, and of which crop */
     grain = 0;
+    crop: Crop = "wheat";
     /** set while emptying the tank: the unloading auger swings out to the left */
     unloading = false;
     /** 0 folded along the body, 1 swung out */
@@ -102,8 +104,8 @@ export abstract class Harvester extends Vehicle {
 /** Pulls and powers implements: ploughs, seed drills, trailers. */
 export abstract class Tractor extends Vehicle {
     readonly category = "tractor" as const;
-    override readonly topSpeed: number = 11;
-    override readonly workingSpeed: number = 3;
+    override readonly topSpeed: number = 14;
+    override readonly workingSpeed: number = 6;
     override readonly acceleration: number = 2;
     override readonly turnSpeed: number = 2.5;
     override readonly width: number = 2.5;
@@ -122,26 +124,44 @@ export abstract class Tractor extends Vehicle {
     /** the drawbar pin, in the vehicle's frame */
     readonly hitch: Vec3 = [0, 0.49, -2.17];
 
-    /** the trailer coupled to it, which follows wherever it drives */
+    /** what is coupled to it, which follows wherever it drives */
+    implement: Implement | null = null;
+    /** its own trailer, which it leaves in its bay when it pulls something else */
     trailer: Trailer | null = null;
 
-    /** Couple a trailer, standing straight behind. Returns false if one is on already or it is too heavy. */
-    couple(trailer: Trailer): boolean {
-        if (this.trailer || trailer.grossMass > this.towCapacity) return false;
-        this.trailer = trailer;
-        trailer.tractor = this;
-        trailer.lineUp();
+    /** Couple something to tow, standing straight behind. Returns false if something is on already or it is too heavy. */
+    couple(implement: Implement): boolean {
+        if (this.implement || implement.grossMass > this.towCapacity) return false;
+        this.implement = implement;
+        if (implement instanceof Trailer) this.trailer = implement;
+        implement.tractor = this;
+        implement.lineUp();
         return true;
     }
 
+    /** Leave what it tows standing where it is. */
+    uncouple(): void {
+        if (this.implement) this.implement.tractor = null;
+        this.implement = null;
+    }
+
     override get towed(): number {
-        const trailer = this.trailer;
-        return trailer ? trailer.drawbar[2] + trailer.length / 2 - this.hitch[2] - this.length / 2 : 0;
+        return this.implement ? this.towedWith(this.implement) : 0;
+    }
+
+    /** Meters something would reach out behind it. */
+    towedWith(implement: Implement): number {
+        return this.reachTo(implement) + implement.length / 2 - this.length / 2;
+    }
+
+    /** Meters from its own middle back to the middle of what it tows. */
+    reachTo(implement: Implement): number {
+        return implement.drawbar[2] - this.hitch[2];
     }
 
     override place(at: Point2, heading = 0): this {
         super.place(at, heading);
-        this.trailer?.lineUp();
+        this.implement?.lineUp();
         return this;
     }
 
@@ -150,24 +170,24 @@ export abstract class Tractor extends Vehicle {
         super.drive(path);
         // Setting off from a stand turns the tractor on the spot: let the body swing round instead of the
         // drawbar jumping sideways.
-        if (this.trailer) this.shownHeading = before;
+        if (this.implement) this.shownHeading = before;
     }
 
     override advance(dt: number): number {
         const moved = super.advance(dt);
         // The last sub-step moved the tractor after its tick: close the gap.
-        this.trailer?.follow();
+        this.implement?.follow();
         return moved;
     }
 
     protected override tick(step: number): void {
         super.tick(step);
-        this.trailer?.follow();
+        this.implement?.follow();
     }
 
     override sync(world: World): void {
         super.sync(world);
-        this.trailer?.sync(world);
+        this.implement?.sync(world);
     }
 }
 
@@ -180,35 +200,24 @@ const REVERSE_ALIGN = 4;
  * Rides behind a tractor on its drawbar. It has no engine or path: its axle rolls toward the hitch, so it cuts
  * corners and straightens out as a real one does. Backing up, the driver is taken to keep it in line.
  */
-export abstract class Trailer extends Vehicle {
-    readonly category = "trailer" as const;
-    override readonly topSpeed: number = 11;
+export abstract class Implement extends Vehicle {
+    override readonly topSpeed: number = 14;
     override readonly turnSpeed: number = 2.5;
-    override readonly width: number = 2.6;
-    override readonly length: number = 5.2;
-    override readonly height: number = 2.3;
-    override readonly color: [number, number, number] = [0.6, 0.14, 0.09];
     override readonly fuelCapacity: number = 0;
     override readonly fuelPerKm: number = 0;
 
     /** where its drawbar eye sits, in the vehicle's frame */
-    readonly drawbar: Vec3 = [0, 0.49, 3.85];
+    abstract readonly drawbar: Vec3;
     /** z of the middle of its axles, which it turns about */
-    readonly axle: number = -0.925;
+    abstract readonly axle: number;
     /** kg empty */
-    readonly mass: number = 3500;
-    /** most cargo it carries, kg */
-    readonly cargoCapacity: number = 10000;
-    /** the space grain fills */
-    readonly space: BedSpace = { bottom: 2.16, top: 2.4, height: 1.1, from: 0.05, to: 4.85, floor: 0.07 };
-    /** what it carries, and how far it is tipped */
-    readonly bed: TippingBed = new TippingBed(() => this.space, () => this.cargoCapacity);
+    abstract readonly mass: number;
 
     tractor: Tractor | null = null;
 
-    /** kg with a full load */
+    /** kg fully loaded */
     get grossMass(): number {
-        return this.mass + this.cargoCapacity;
+        return this.mass;
     }
 
     /** Stand straight behind the tractor. */
@@ -248,15 +257,6 @@ export abstract class Trailer extends Vehicle {
         this.hang();
     }
 
-    protected override tick(step: number): void {
-        super.tick(step);
-        this.bed.tick(step);
-    }
-
-    protected override nodeMotion(node: RigNode): Quat | null {
-        return this.bed.nodeMotion(node.name) ?? super.nodeMotion(node);
-    }
-
     /** On its wheels at the back and on the tractor's pin at the front. */
     override groundPose(world: World): Pose {
         if (!this.tractor) return super.groundPose(world);
@@ -271,6 +271,81 @@ export abstract class Trailer extends Vehicle {
             multiply(axisAngle([1, 0, 0], -Math.atan(slope)), axisAngle([0, 0, 1], Math.atan2(left - right, 2 * half))),
         );
         return { translation: [this.position[0], wheels - slope * this.axle, this.position[1]], rotation, scale: 1 };
+    }
+}
+
+/** Carries grain behind a tractor. */
+export abstract class Trailer extends Implement {
+    readonly category = "trailer" as const;
+    override readonly width: number = 2.6;
+    override readonly length: number = 5.2;
+    override readonly height: number = 2.3;
+    override readonly color: [number, number, number] = [0.6, 0.14, 0.09];
+
+    readonly drawbar: Vec3 = [0, 0.49, 3.85];
+    readonly axle: number = -0.925;
+    readonly mass: number = 3500;
+    /** most cargo it carries, kg */
+    readonly cargoCapacity: number = 10000;
+    /** the space grain fills */
+    readonly space: BedSpace = { bottom: 2.16, top: 2.4, height: 1.1, from: 0.05, to: 4.85, floor: 0.07 };
+    /** what it carries, and how far it is tipped */
+    readonly bed: TippingBed = new TippingBed(() => this.space, () => this.cargoCapacity);
+
+    override get grossMass(): number {
+        return this.mass + this.cargoCapacity;
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        this.bed.tick(step);
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        return this.bed.nodeMotion(node.name) ?? super.nodeMotion(node);
+    }
+}
+
+/** Sows a crop in rows as a tractor pulls it over a field. */
+export abstract class Drill extends Implement {
+    readonly category = "drill" as const;
+    override readonly width: number = 6;
+    override readonly length: number = 2.4;
+    override readonly height: number = 1.9;
+    override readonly color: [number, number, number] = [0.72, 0.12, 0.08];
+
+    readonly drawbar: Vec3 = [0, 0.49, 2.6];
+    readonly axle: number = -0.35;
+    readonly mass: number = 2800;
+    /** meters sown in one pass */
+    readonly sowingWidth: number = 6;
+
+    /** The seed box over a frame with its wheels, the row of coulters behind, and the drawbar. */
+    override parts(): VehiclePart[] {
+        const w = this.sowingWidth;
+        const steel: VehiclePart["color"] = [0.3, 0.32, 0.34];
+        const rubber: VehiclePart["color"] = [0.06, 0.06, 0.06];
+        const parts: VehiclePart[] = [
+            { offset: [0, 1.4, 0.1], size: [w - 0.3, 0.7, 0.8], color: this.color },
+            { offset: [0, 0.98, 0.1], size: [w - 0.5, 0.2, 0.45], color: this.color },
+            { offset: [0, 1.79, 0.1], size: [w - 0.2, 0.08, 0.95], color: [0.85, 0.83, 0.78] },
+            { offset: [0, 0.75, 0.25], size: [w - 0.1, 0.14, 0.14], color: steel },
+            { offset: [0, 0.62, -0.75], size: [w - 0.1, 0.12, 0.12], color: steel },
+            { offset: [0, 0.49, 1.5], size: [0.16, 0.14, 2.2], color: steel },
+            { offset: [0.75, 0.6, 0.85], size: [0.1, 0.1, 1.2], color: steel },
+            { offset: [-0.75, 0.6, 0.85], size: [0.1, 0.1, 1.2], color: steel },
+        ];
+        for (const side of [-1, 1]) {
+            parts.push({ offset: [side * (w / 2 - 0.1), 0.45, -0.35], size: [0.26, 0.9, 0.55], color: rubber });
+            parts.push({ offset: [side * (w / 2 - 0.1), 0.45, -0.35], size: [0.24, 0.55, 0.9], color: rubber });
+            parts.push({ offset: [side * (w / 2 - 0.55), 0.75, -0.25], size: [0.1, 0.12, 1.1], color: steel });
+        }
+        // A coulter every 40 cm, with the tube its seed runs down.
+        for (let x = -w / 2 + 0.5; x < w / 2 - 0.4; x += 0.4) {
+            parts.push({ offset: [x, 0.24, -0.75], size: [0.05, 0.42, 0.34], color: steel });
+            parts.push({ offset: [x, 0.75, -0.35], size: [0.05, 0.4, 0.05], color: rubber });
+        }
+        return parts;
     }
 }
 

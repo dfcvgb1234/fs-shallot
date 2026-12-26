@@ -312,7 +312,6 @@ const short = (world: World, cost: number) => (canAfford(world, cost) ? null : `
 
 /** Why a vehicle can't be ordered for a barn now, or null. */
 export function orderProblem(world: World, barn: VehicleBarn, category: VehicleCategory): string | null {
-    if (barn.construction !== null) return "The barn isn't finished yet";
     if (category === "trailer") {
         const tractors = [...barn.bays, ...barn.orders.map((order) => order && new order.Model())].filter((v) => v instanceof Tractor);
         if (!tractors.length) return "Buy a tractor to pull it first";
@@ -337,7 +336,8 @@ export function orderVehicle(world: World, barn: VehicleBarn, Model: new () => V
 export function deliverVehicles(world: World): void {
     const now = world.resource(Clock).elapsed;
     for (const barn of world.resource(Structures).list) {
-        if (!(barn instanceof VehicleBarn)) continue;
+        // What comes before the barn is finished waits for it.
+        if (!(barn instanceof VehicleBarn) || barn.construction !== null) continue;
         for (const [bay, order] of barn.orders.entries()) {
             if (!order || order.arrives > now) continue;
             barn.orders[bay] = null;

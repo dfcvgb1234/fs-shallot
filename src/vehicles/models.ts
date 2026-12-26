@@ -1,5 +1,5 @@
 import type { Vec3 } from "./rig";
-import { Harvester, Support, Tractor, Trailer, Truck } from "./categories";
+import { Drill, Harvester, Support, Tractor, Trailer, Truck } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -28,7 +28,7 @@ export class CompactCombine extends Harvester {
     readonly model = "Compact combine";
     override readonly harvestWidth = 4.5;
     override readonly grainTankCapacity = 5500;
-    override readonly workingSpeed = 3.2;
+    override readonly workingSpeed = 6.4;
     override readonly length = 7;
     override readonly color: [number, number, number] = [0.2, 0.45, 0.2];
 }
@@ -69,6 +69,11 @@ export class GrainTrailer extends Trailer {
     override readonly height = 2.32;
 }
 
+/** A 6 m seed drill on its own wheels. */
+export class SeedDrill extends Drill {
+    readonly model = "Seed drill";
+}
+
 /** Brings diesel to machines working in the field. */
 export class FuelBowser extends Support {
     readonly model = "Fuel bowser";
@@ -76,7 +81,7 @@ export class FuelBowser extends Support {
 }
 
 /** Every vehicle model, for menus and lookups. */
-export const VEHICLE_MODELS = [CombineHarvester, CompactCombine, UtilityTractor, GrainTruck, GrainTrailer, FuelBowser] as const;
+export const VEHICLE_MODELS = [CombineHarvester, CompactCombine, UtilityTractor, GrainTruck, GrainTrailer, SeedDrill, FuelBowser] as const;
 
 /** What a vehicle barn sells for its bays: one model per category. Trailers are bought for a parked tractor. */
-export const SHOP = [CombineHarvester, UtilityTractor, GrainTruck, FuelBowser] as const;
+export const SHOP = [CombineHarvester, UtilityTractor, SeedDrill, GrainTruck, FuelBowser] as const;

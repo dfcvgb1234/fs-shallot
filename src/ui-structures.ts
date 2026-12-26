@@ -147,10 +147,6 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
             close.addEventListener("click", () => select(world, null));
 
             const head = element("div", { className: "card-head" }, name, remove, close);
-            if (barn.construction !== null) {
-                node.replaceChildren(head, element("div", { className: "field-hint muted" }, "Under construction. You can buy vehicles for it once it is finished."));
-                return;
-            }
             const used = barn.bays.filter((v, i) => v || barn.orders[i]).length;
             statusLines = bayTexts(barn).map((text) => element("span", { className: "bay-status" }, text));
             const bays = barn.bays.map((vehicle, i) => {
@@ -194,6 +190,9 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
             });
             node.replaceChildren(
                 head,
+                ...(barn.construction !== null
+                    ? [element("div", { className: "field-hint muted" }, "Under construction. Vehicles you order now come when it is finished, or later if they take longer.")]
+                    : []),
                 element("div", { className: "card-section" }, `Bays · ${used} of ${barn.bayCount} used`),
                 ...bays,
                 ...trailers,

@@ -436,6 +436,7 @@ export const TerrainPlugin: Plugin = {
         world.resource(TerrainTexture).heights = texture;
         const ground = world.resource(Ground);
         ground.cover.initialize(world);
+        ground.looks.initialize(world);
         ground.roads.initialize(world);
         ground.areas.initialize(world);
 
@@ -477,6 +478,7 @@ export const TerrainPlugin: Plugin = {
             update(world) {
                 const ground = world.resource(Ground);
                 ground.cover.upload(world);
+                ground.looks.upload(world);
                 ground.roads.upload(world);
                 ground.areas.upload(world);
             },

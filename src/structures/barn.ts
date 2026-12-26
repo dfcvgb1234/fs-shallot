@@ -105,10 +105,10 @@ export class VehicleBarn extends Structure {
 
     /**
      * Waypoints from anywhere near the apron back into bay i, facing out: swing out past the apron, then
-     * reverse straight in.
+     * reverse straight in, until the vehicle's middle is `forward` meters ahead of the bay's.
      */
-    enterBay(i: number, length: number, towed = 0): Waypoint[] {
-        return this.reverseTo(this.bayX(i), towed / 2, this.outside(length, towed), this.bayWidth * 0.6, length, towed, `bay ${i + 1}`);
+    enterBay(i: number, length: number, towed = 0, forward = towed / 2): Waypoint[] {
+        return this.reverseTo(this.bayX(i), forward, this.outside(length, towed), this.bayWidth * 0.6, length, towed, `bay ${i + 1}`);
     }
 
     /** How far out a vehicle is clear of the barn. */

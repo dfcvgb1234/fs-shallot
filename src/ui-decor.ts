@@ -2,6 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import { type Area, Areas, deleteArea, renameArea, SURFACE_LABELS } from "./areas";
 import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, deleteGate } from "./barriers";
 import { select } from "./build";
+import { grainName } from "./fields/crop-types";
 import { perimeter, polygonArea } from "./fields/geometry";
 import { deleteStructure, Market, renameStructure, Silo, type Structure, Structures, VehicleBarn } from "./structures";
 import { SURFACES } from "./terrain";
@@ -53,8 +54,10 @@ function barrierRows(world: World, barrier: Barrier, gate: number): HTMLElement[
     ];
 }
 
-const siloLevel = (silo: Silo) =>
-    `${Math.round(silo.grain + silo.heap).toLocaleString("en")} of ${silo.capacity.toLocaleString("en")} L`;
+function siloLevel(silo: Silo): string {
+    const amount = `${Math.round(silo.grain + silo.heap).toLocaleString("en")} of ${silo.capacity.toLocaleString("en")} L`;
+    return silo.holds ? `${grainName(silo.holds)} · ${amount}` : amount;
+}
 
 function structureRows(world: World, structure: Structure): HTMLElement[] {
     return [
@@ -62,7 +65,7 @@ function structureRows(world: World, structure: Structure): HTMLElement[] {
         row("Type", structure.label),
         ...(structure.construction === null ? [] : [row("Status", "Under construction")]),
         row("Footprint", `${structure.width} × ${structure.depth} m`),
-        ...(structure instanceof Silo ? [row("Wheat in store", element("span", { className: "silo-level" }, siloLevel(structure)))] : []),
+        ...(structure instanceof Silo ? [row("In store", element("span", { className: "silo-level" }, siloLevel(structure)), "A silo holds one grain at a time, until it is empty")] : []),
     ];
 }
 

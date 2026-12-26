@@ -63,11 +63,14 @@ const real = (x: number, z: number) => heightAt(app.world.resource(Terrain).map!
 const shown = (x: number, z: number) => heightAt(shownMap(app.world)!, x, z);
 const structures = <T>(Type: new () => T) => app.world.resource(Structures).list.filter((s): s is T & typeof s => s instanceof Type);
 
-/** Let game time pass, at ten times its normal speed. */
+/** Let game time pass, half a minute of it a frame. */
 function pass(months: number, until: () => boolean = () => false): void {
-    app.world.resource(Clock).speed = 10;
-    const end = app.world.resource(Clock).elapsed + months * MONTH;
-    while (app.world.resource(Clock).elapsed < end - 1e-6 && !until()) app.world.step(0.1);
+    const clock = app.world.resource(Clock);
+    const end = clock.elapsed + months * MONTH;
+    while (clock.elapsed < end - 1e-6 && !until()) {
+        clock.skip = Math.min(30, end - clock.elapsed);
+        app.world.step(1 / 60);
+    }
 }
 
 /** Put a building at a point with its tool, as a click would. */
@@ -371,32 +374,32 @@ test("wheat goes from the field to the silo and to the market, and every liter i
 
     // Two loads' worth in store, and an order for less than that.
     silo!.grain = 20_000;
-    setSellOrder(world, market!, 15_000);
+    setSellOrder(world, market!, "wheat", 15_000);
     const before = money();
-    const price = priceNow(world, market!);
-    pass(10, () => onTheWay(world, market!) > 0);
-    expect(onTheWay(world, market!)).toBeLessThanOrEqual(15_000);
+    const price = priceNow(world, market!.trade.wheat);
+    pass(10, () => onTheWay(world, market!, "wheat") > 0);
+    expect(onTheWay(world, market!, "wheat")).toBeLessThanOrEqual(15_000);
     const bed = () => (structures(VehicleBarn)[0]!.bays[1] as UtilityTractor).trailer!.bed;
     pass(10, () => bed().load > 4000);
     pass(10, () => bed().tip > 0.6);
-    pass(20, () => market!.order === null && onTheWay(world, market!) === 0 && market!.heap === 0 && market!.unpaid === 0);
-    expect(market!.bought).toBeCloseTo(15_000, 0);
+    pass(20, () => market!.trade.wheat.order === null && onTheWay(world, market!, "wheat") === 0 && market!.heap === 0 && market!.trade.wheat.unpaid === 0);
+    expect(market!.trade.wheat.bought).toBeCloseTo(15_000, 0);
     expect(silo!.grain).toBeCloseTo(5_000, 0);
-    expect(money() - before).toBeCloseTo(market!.paid, 3);
-    expect(market!.paid / 15).toBeLessThan(price * 1.1);
-    expect(market!.paid / 15).toBeGreaterThan(price * 0.7);
-    expect(market!.glut).toBeGreaterThan(0.02);
+    expect(money() - before).toBeCloseTo(market!.trade.wheat.paid, 3);
+    expect(market!.trade.wheat.paid / 15).toBeLessThan(price * 1.1);
+    expect(market!.trade.wheat.paid / 15).toBeGreaterThan(price * 0.7);
+    expect(market!.trade.wheat.glut).toBeGreaterThan(0.02);
 
     // Kept selling, it takes what comes, and stops when told to.
     silo!.grain = 14_000;
-    setSellOrder(world, market!, Infinity);
-    pass(20, () => market!.bought > 24_000);
-    expect(market!.order).not.toBeNull();
-    setSellOrder(world, market!, 0);
-    pass(10, () => onTheWay(world, market!) === 0 && market!.heap === 0);
+    setSellOrder(world, market!, "wheat", Infinity);
+    pass(20, () => market!.trade.wheat.bought > 24_000);
+    expect(market!.trade.wheat.order).not.toBeNull();
+    setSellOrder(world, market!, "wheat", 0);
+    pass(10, () => onTheWay(world, market!, "wheat") === 0 && market!.heap === 0);
     // A market pulled down with a load on its way: the grain goes back to the silo.
     silo!.grain = 10_000;
-    setSellOrder(world, market!, Infinity);
+    setSellOrder(world, market!, "wheat", Infinity);
     pass(20, () => bed().load > 9000 && structures(VehicleBarn)[0]!.bays[1]!.task!.startsWith("Taking"));
     deleteStructure(world, market!.id);
     pass(20, () => bed().load === 0 && silo!.heap === 0 && !structures(VehicleBarn)[0]!.bays[1]!.task);

@@ -6,7 +6,7 @@ import { heightAt, shownMap } from "../terrain";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
-export type VehicleCategory = "harvester" | "tractor" | "truck" | "support" | "trailer";
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "support" | "trailer" | "drill";
 
 /** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
 export interface Waypoint {

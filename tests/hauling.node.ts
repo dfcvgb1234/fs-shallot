@@ -138,20 +138,20 @@ test("a trailer is bought for a parked tractor, and shares its bay", () => {
     combine = buyVehicle(world, barn, CombineHarvester) as CombineHarvester;
     expect(trailerProblem(barn)).toContain("tractor");
     expect(buyTrailer(world, barn)).toBeNull();
-    expect(haulProblem(world)).toContain("trailer");
+    expect(haulProblem(world, "wheat")).toContain("trailer");
     tractor = buyVehicle(world, barn, UtilityTractor) as Tractor;
     const trailer = buyTrailer(world, barn)!;
     expect(tractor.trailer).toBe(trailer);
     expect(barn.contains(...trailer.position)).toBe(true);
     expect(trailerProblem(barn)).toContain("has a trailer");
     expect(barn.bays.filter(Boolean)).toHaveLength(2);
-    expect(haulProblem(world)).toContain("silo");
+    expect(haulProblem(world, "wheat")).toContain("silo");
 });
 
 test("the combine stops with a full tank and the tractor brings the trailer under its auger", async () => {
     const { world } = app;
     silo = placeSilo(barn.position);
-    expect(haulProblem(world)).toBeNull();
+    expect(haulProblem(world, "wheat")).toBeNull();
     // Nearly full from before, so it fills up part way through this field.
     combine.grain = combine.grainTankCapacity - 1500;
     expect(startHarvest(world, field)).toBe(true);

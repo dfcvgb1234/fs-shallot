@@ -1,8 +1,9 @@
 import type { World } from "@dylanebert/shallot";
 import { leavePlanning } from "./build";
-import { Clock, dateText, SPEEDS } from "./economy/clock";
+import { Clock, dateText, SPEEDS, today } from "./economy/clock";
 import { formatMoney, Money } from "./economy/money";
 import { Intake, Planning, setPlanning } from "./planning";
+import { seasonName } from "./seasons";
 import { element } from "./ui-fields";
 
 /** The bar along the top: the date, how fast time goes, the money, and the button that opens the plan. */
@@ -31,7 +32,7 @@ export function economyBar(world: World): { node: HTMLElement; update(): void } 
             const key = [dateText(clock.elapsed), clock.paused, clock.speed, Math.round(money.balance), planning.active].join("|");
             if (key === shown) return;
             shown = key;
-            date.textContent = dateText(clock.elapsed);
+            date.textContent = `${dateText(clock.elapsed)} · ${seasonName(today(world))}`;
             balance.textContent = formatMoney(money.balance);
             pause.classList.toggle("active", clock.paused);
             for (const { speed, button } of speeds) button.classList.toggle("active", !clock.paused && speed === clock.speed);

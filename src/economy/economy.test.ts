@@ -5,16 +5,16 @@ import { Market, MAX_GLUT, Shed } from "../structures";
 import { dateText, durationText, MONTH } from "./clock";
 import { marketPrice, MAX_DRIFT, nextDrift, priceTrend, sellTo } from "./market";
 import { formatMoney } from "./money";
-import { earthworksPrice, fieldPrice, roadPrice, STRUCTURE_PRICES, WHEAT_PRICE } from "./prices";
+import { earthworksPrice, fieldPrice, roadPrice, STRUCTURE_PRICES } from "./prices";
 
 const LABELS = { structure: (kind: string) => kind, surface: (kind: string) => kind };
 const item = (spec: PlanItem["spec"]): PlanItem => ({ id: 1, spec, structure: null, problem: "" });
 
-test("the calendar starts in March and turns the year", () => {
-    expect(dateText(0)).toBe("1 March, year 1");
-    expect(dateText(MONTH / 2)).toBe("16 March, year 1");
-    expect(dateText(MONTH * 9.99)).toBe("30 December, year 1");
-    expect(dateText(MONTH * 10)).toBe("1 January, year 2");
+test("the calendar starts in February and turns the year", () => {
+    expect(dateText(0)).toBe("1 February, year 1");
+    expect(dateText(MONTH / 2)).toBe("16 February, year 1");
+    expect(dateText(MONTH * 10.99)).toBe("30 December, year 1");
+    expect(dateText(MONTH * 11)).toBe("1 January, year 2");
     expect(durationText(3)).toBe("3 months");
     expect(durationText(1)).toBe("1 month");
     expect(durationText(0.5)).toBe("15 days");
@@ -90,9 +90,10 @@ test("a market's price drifts within bounds, falls as it is sold to, and recover
     for (let month = 0; month < 30; month++) drift = nextDrift(drift, () => 0.5);
     expect(Math.abs(drift)).toBeLessThan(0.001);
 
-    const market = new Market();
-    expect(market.base).toBeGreaterThanOrEqual(WHEAT_PRICE * 0.8);
-    expect(market.base).toBeLessThanOrEqual(WHEAT_PRICE * 1.2);
+    const { trade } = new Market();
+    const market = trade.wheat;
+    expect(market.base).toBeGreaterThanOrEqual(1500 * 0.8);
+    expect(market.base).toBeLessThanOrEqual(1500 * 1.2);
     const before = marketPrice(market, 0);
     const euros = sellTo(market, 17_000, 0);
     expect(euros).toBeLessThan(17 * before);
@@ -103,7 +104,9 @@ test("a market's price drifts within bounds, falls as it is sold to, and recover
     expect(market.glut).toBeCloseTo(MAX_GLUT, 3);
     expect(marketPrice(market, 0)).toBeCloseTo(before * (1 - MAX_GLUT), 0);
     // One big load earns what the same in small ones does.
-    const [one, many] = [new Market(), new Market()];
+    // The other grains' prices don't mind.
+    expect(trade.barley.glut).toBe(0);
+    const [one, many] = [new Market().trade.rye, new Market().trade.rye];
     many.base = one.base;
     let sum = 0;
     for (let i = 0; i < 20; i++) sum += sellTo(many, 1000, 0);

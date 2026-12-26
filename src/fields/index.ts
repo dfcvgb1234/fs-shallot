@@ -9,6 +9,8 @@ import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../ter
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
+import { ClockPlugin, today } from "../economy/clock";
+import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, shareLeft, standingRipe } from "./crop-types";
 import { coverField, regrowField, uncoverField } from "./cover";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
 import {
@@ -24,6 +26,7 @@ import {
 } from "./outline";
 import { type FieldStats, fieldStats } from "./stats";
 
+export * from "./crop-types";
 export * from "./geometry";
 export * from "./outline";
 export * from "./stats";
@@ -37,11 +40,13 @@ export interface Field {
     color: number;
     /** what grows on the field, or null for bare tilled soil */
     crop: Crop | null;
+    /** how the crop grows, or null when there is none */
+    growth: Growth | null;
     /** bumped each time the crop changes, so a new sowing discards the old harvest */
     sown: number;
+    /** what became of the last crop, when it was lost */
+    note: string;
 }
-
-export type Crop = "wheat";
 
 /** Smallest field that can be created, in m². */
 export const MIN_FIELD_AREA = 50;
@@ -73,6 +78,8 @@ export const Fields = {
         rasterDirty: true,
         /** fields as last written to the ground's cover grid, by id */
         covered: new Map<number, { points: Point2[]; sown: number }>(),
+        /** what the cards last showed of each crop's growth, by field id */
+        stages: new Map<number, string>(),
         noise: null as Perlin | null,
         noiseSeed: -1,
         /** selectedField value last sent to the shader */
@@ -134,7 +141,9 @@ export function createField(world: World, points: readonly Point2[]): Field {
         points: points.map((p) => [p[0], p[1]] as Point2),
         color: COLORS[(id - 1) % COLORS.length]!,
         crop: null,
+        growth: null,
         sown: 0,
+        note: "",
     };
     state.list.push(field);
     changed(state, true);
@@ -176,15 +185,45 @@ export function renameField(world: World, id: number, name: string): void {
     changed(state);
 }
 
-/** Plant a crop on a field, or clear it with null. */
+/** Give a field a crop that grows from now on as `growth` says, replacing what is on it. */
+export function plant(world: World, id: number, crop: Crop | null, growth: Growth | null): void {
+    const state = world.resource(Fields);
+    const field = state.list.find((f) => f.id === id);
+    if (!field) return;
+    Object.assign(field, { crop, growth, note: "" });
+    field.sown++;
+    state.rasterDirty = true;
+    changed(state);
+}
+
+/** Have a crop stand ripe all over a field at once, or clear it with null. Sowing is in ./sowing. */
 export function setCrop(world: World, id: number, crop: Crop | null): void {
     const state = world.resource(Fields);
     const field = state.list.find((f) => f.id === id);
     if (!field || field.crop === crop) return;
-    field.crop = crop;
-    field.sown++;
-    state.rasterDirty = true;
-    changed(state);
+    plant(world, id, crop, crop && standingRipe(crop, today(world)));
+}
+
+/** Bring what the crops look like up to the date, and clear those left standing too long. */
+export function growCrops(world: World): void {
+    const state = world.resource(Fields);
+    const now = today(world);
+    const { looks } = world.resource(Ground);
+    for (const field of state.list) {
+        const { crop, growth, id } = field;
+        if (!crop || !growth) continue;
+        if (shareLeft(growth, now) <= 0) {
+            setCrop(world, id, null);
+            field.note = `The ${CROP_TYPES[crop].grain} was left standing too long and is lost`;
+            continue;
+        }
+        const { height, ripeness, spoiled } = lookAt(growth, now);
+        looks.set(id, [CROPS.indexOf(crop), height, ripeness, spoiled]);
+        const stage = `${id}:${Math.floor(now * 6)}`;
+        if (stage === state.stages.get(id)) continue;
+        state.stages.set(id, stage);
+        state.version++;
+    }
 }
 
 export function deleteField(world: World, id: number): void {
@@ -262,7 +301,8 @@ export function syncCover(world: World, map: Heightmap): void {
     for (const field of state.list) {
         const was = state.covered.get(field.id);
         if (was?.sown === field.sown) continue;
-        coverField(cover, field, map, was ? "own" : "all");
+        // A drill sows its field itself, row by row.
+        if (!was || !field.growth?.drilled) coverField(cover, field, map, was ? "own" : "all");
         state.covered.set(field.id, { points: field.points, sown: field.sown });
     }
     state.rasterDirty = false;
@@ -270,7 +310,7 @@ export function syncCover(world: World, map: Heightmap): void {
 
 export const FieldsPlugin: Plugin = {
     name: "Fields",
-    dependencies: [TerrainPlugin, LinesPlugin],
+    dependencies: [ClockPlugin, TerrainPlugin, LinesPlugin],
     systems: [
         {
             name: "Fields/Input",
@@ -310,6 +350,8 @@ export const FieldsPlugin: Plugin = {
                     state.terrainVersion = terrain.version;
                     world.resource(Ground).cover.reset(map.settings.size);
                     state.covered.clear();
+                    // Another map: what was sown is gone.
+                    for (const field of state.list) if (field.growth?.drilled) setCrop(world, field.id, null);
                     state.rasterDirty = true;
                     state.stats.clear();
                     state.version++;
@@ -334,6 +376,7 @@ export const FieldsPlugin: Plugin = {
                 }
             },
         },
+        { name: "Fields/Grow", update: growCrops },
         {
             name: "Fields/Draw",
             update(world) {

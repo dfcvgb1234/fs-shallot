@@ -15,7 +15,7 @@ export interface Price {
 }
 
 export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
-    "vehicle-barn": { cost: 40_000, months: 3 },
+    "vehicle-barn": { cost: 40_000, months: 2 },
     farmhouse: { cost: 80_000, months: 5 },
     "livestock-barn": { cost: 60_000, months: 4 },
     shed: { cost: 12_000, months: 1 },
@@ -33,11 +33,9 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     tractor: { cost: 45_000, months: 2 },
     truck: { cost: 60_000, months: 2 },
     trailer: { cost: 15_000, months: 1 },
+    drill: { cost: 25_000, months: 1 },
     support: { cost: 25_000, months: 1 },
 };
-
-/** What 1,000 liters of wheat sell for on average. */
-export const WHEAT_PRICE = 1500;
 
 const ROAD_COST: Record<RoadType, number> = { "dirt-path": 8, "dirt-road": 20, "asphalt-path": 35, "asphalt-road": 80 };
 /** A road of `length` m. */

@@ -1,6 +1,6 @@
 import { type Heightmap, RESOLUTION, SEA_LEVEL } from "../terrain/generate";
 import type { Perlin } from "../terrain/noise";
-import { fertility, type Soil, slopeAt, soilAt, suggestCrops, textureClass } from "../terrain/soil";
+import { fertility, type Soil, slopeAt, soilAt, suggestCrops, suitability, textureClass } from "../terrain/soil";
 import { cellsInside, perimeter, type Point2, polygonArea } from "./geometry";
 
 export interface FieldStats {
@@ -20,7 +20,10 @@ export interface FieldStats {
     rock: number;
     /** soil averaged over the field's dry land; null when the field is all water */
     soil: (Soil & { texture: string; fertility: number }) | null;
+    /** the crops that suit it best */
     crops: { name: string; suitability: number }[];
+    /** how well every crop suits it, 0–1, by name */
+    suitability: Record<string, number>;
     warnings: string[];
 }
 
@@ -73,6 +76,7 @@ export function fieldStats(points: readonly Point2[], map: Heightmap, noise: Per
     const share = (v: number) => (count === 0 ? 0 : v / count);
     let soil: FieldStats["soil"] = null;
     let crops: FieldStats["crops"] = [];
+    let suits: FieldStats["suitability"] = {};
     const meanSlope = land === 0 ? 0 : slopeSum / land;
     if (land > 0) {
         const mean = Object.fromEntries(
@@ -80,6 +84,7 @@ export function fieldStats(points: readonly Point2[], map: Heightmap, noise: Per
         ) as unknown as Soil;
         soil = { ...mean, texture: textureClass(mean), fertility: fertility(mean) };
         crops = suggestCrops(mean, meanSlope);
+        suits = Object.fromEntries(suitability(mean, meanSlope).map((crop) => [crop.name, crop.suitability]));
     }
 
     const stats: FieldStats = {
@@ -95,6 +100,7 @@ export function fieldStats(points: readonly Point2[], map: Heightmap, noise: Per
         rock: share(rock),
         soil,
         crops,
+        suitability: suits,
         warnings: [],
     };
     stats.warnings = warningsFor(stats);

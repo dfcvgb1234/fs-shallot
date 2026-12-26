@@ -1,5 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { Market, MAX_GLUT, Structures, StructuresPlugin } from "../structures";
+import type { Crop } from "../fields/crop-types";
+import { type GrainTrade, Market, MAX_GLUT, Structures, StructuresPlugin } from "../structures";
 import { Clock, ClockPlugin, gameDelta, MONTH } from "./clock";
 import { earn } from "./money";
 
@@ -13,13 +14,13 @@ const GLUT_LITERS = 100_000;
 /** Share of the glut that is left after a month without sales. */
 const GLUT_LEFT = 0.75;
 
-/** Euros a market pays for 1,000 L, `month` (0 to 1) through the month. */
-export function marketPrice(market: Market, month: number): number {
-    const drift = market.drift + (market.nextDrift - market.drift) * month;
-    return market.base * (1 + drift) * (1 - market.glut);
+/** Euros a market pays for 1,000 L of a grain, `month` (0 to 1) through the month. */
+export function marketPrice(trade: GrainTrade, month: number): number {
+    const drift = trade.drift + (trade.nextDrift - trade.drift) * month;
+    return trade.base * (1 + drift) * (1 - trade.glut);
 }
 
-export const priceNow = (world: World, market: Market) => marketPrice(market, (world.resource(Clock).elapsed / MONTH) % 1);
+export const priceNow = (world: World, trade: GrainTrade) => marketPrice(trade, (world.resource(Clock).elapsed / MONTH) % 1);
 
 /** Where a month's drift goes from here: by chance, but the further out the more surely back. */
 export function nextDrift(drift: number, random = Math.random): number {
@@ -27,22 +28,22 @@ export function nextDrift(drift: number, random = Math.random): number {
 }
 
 /** Sell a market liters at its price as it falls. Returns the euros. */
-export function sellTo(market: Market, liters: number, month: number): number {
+export function sellTo(trade: GrainTrade, liters: number, month: number): number {
     let euros = 0;
     // In small lots, so one big load and many small ones earn the same.
     for (let left = liters; left > 0; left -= 500) {
         const lot = Math.min(500, left);
-        euros += (lot / 1000) * marketPrice(market, month);
-        market.glut += (MAX_GLUT - market.glut) * (1 - Math.exp(-lot / GLUT_LITERS));
+        euros += (lot / 1000) * marketPrice(trade, month);
+        trade.glut += (MAX_GLUT - trade.glut) * (1 - Math.exp(-lot / GLUT_LITERS));
     }
-    market.bought += liters;
-    market.paid += euros;
+    trade.bought += liters;
+    trade.paid += euros;
     return euros;
 }
 
 /** What the price is heading for: up, down, or about where it is. */
-export function priceTrend(market: Market): "rising" | "falling" | "steady" {
-    const change = market.nextDrift - market.drift + market.glut * (1 - GLUT_LEFT);
+export function priceTrend(trade: GrainTrade): "rising" | "falling" | "steady" {
+    const change = trade.nextDrift - trade.drift + trade.glut * (1 - GLUT_LEFT);
     return change > 0.015 ? "rising" : change < -0.015 ? "falling" : "steady";
 }
 
@@ -54,23 +55,23 @@ export const Trade = { create: () => ({ month: 0 }) };
 export function advanceMarkets(world: World, seconds: number): void {
     const trade = world.resource(Trade);
     const now = world.resource(Clock).elapsed / MONTH;
-    const list = markets(world);
+    const list = markets(world).flatMap((market) => Object.values(market.trade));
     for (; trade.month < Math.floor(now); trade.month++)
-        for (const market of list) {
-            market.drift = market.nextDrift;
-            market.nextDrift = nextDrift(market.drift);
+        for (const grain of list) {
+            grain.drift = grain.nextDrift;
+            grain.nextDrift = nextDrift(grain.drift);
         }
-    for (const market of list) {
-        market.glut *= GLUT_LEFT ** (seconds / MONTH);
-        if (market.unpaid <= 0) continue;
-        earn(world, sellTo(market, market.unpaid, now % 1));
-        market.unpaid = 0;
+    for (const grain of list) {
+        grain.glut *= GLUT_LEFT ** (seconds / MONTH);
+        if (grain.unpaid <= 0) continue;
+        earn(world, sellTo(grain, grain.unpaid, now % 1));
+        grain.unpaid = 0;
     }
 }
 
-/** Ask a market to buy `liters` more; Infinity to keep selling, 0 to stop. Loads on the road are still sold. */
-export function setSellOrder(world: World, market: Market, liters: number): void {
-    market.order = liters > 0 ? { left: liters } : null;
+/** Ask a market to buy `liters` more of a grain; Infinity to keep selling, 0 to stop. Loads on the road are still sold. */
+export function setSellOrder(world: World, market: Market, crop: Crop, liters: number): void {
+    market.trade[crop].order = liters > 0 ? { left: liters } : null;
     world.resource(Structures).version++;
 }
 

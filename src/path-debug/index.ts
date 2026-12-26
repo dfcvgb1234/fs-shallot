@@ -5,7 +5,7 @@ import type { Point2 } from "../fields/geometry";
 import { drapedLine, postSize } from "../fields/outline";
 import type { Vec3 } from "../picking";
 import { heightAt, Terrain } from "../terrain";
-import { Trailer, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
+import { Implement, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
 
 /** Shows where vehicles are going: their paths on the map here, and labels and a list in `../ui-paths`. */
 export const PathDebug = {
@@ -62,9 +62,9 @@ export function pathSteps(vehicle: Vehicle): PathStep[] {
     return steps;
 }
 
-/** Vehicles that find their own way: all but trailers. */
+/** Vehicles that find their own way: all but what is towed. */
 export function drivers(world: World): Vehicle[] {
-    return world.resource(Vehicles).list.filter((v) => !(v instanceof Trailer));
+    return world.resource(Vehicles).list.filter((v) => !(v instanceof Implement));
 }
 
 /** A vehicle's path color, by its place among the drivers. */

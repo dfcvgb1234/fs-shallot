@@ -1,5 +1,6 @@
 import type { Color } from "../boxes";
 import { axisAngle } from "../vehicles/rig";
+import type { Crop } from "../fields/crop-types";
 import { GrainDock } from "./dock";
 import { gableRoof, Structure, type StructurePart } from "./structure";
 
@@ -193,6 +194,9 @@ export class Greenhouse extends Structure {
     }
 }
 
+/** Liters left that count as none. */
+export const DREGS = 1;
+
 /**
  * Corrugated steel grain silo with a cone roof, a ladder and a filling pipe. Grain is tipped onto the grate in
  * front of it, and drains into the store; a spout over the same place loads vehicles from it.
@@ -207,15 +211,26 @@ export class Silo extends GrainDock {
     /** liters per second its spout loads a vehicle at */
     readonly loadRate = 350;
 
-    /** liters in store */
+    /** liters in store, and of which crop: it keeps to one until it is empty */
     grain = 0;
+    crop: Crop = "wheat";
 
     get room(): number {
         return Math.max(0, this.capacity - this.grain - this.heap);
     }
 
-    protected take(liters: number): void {
+    /** The crop it holds, or null while it is empty. */
+    get holds(): Crop | null {
+        return this.grain > DREGS ? this.crop : this.heap > 0 ? this.heapCrop : null;
+    }
+
+    accepts(crop: Crop): boolean {
+        return this.holds === null || this.holds === crop;
+    }
+
+    protected take(liters: number, crop: Crop): void {
         this.grain += liters;
+        this.crop = crop;
     }
 
     /** The mouth of the spout, in the silo's frame: over the bed of a vehicle backed up to the grate. */

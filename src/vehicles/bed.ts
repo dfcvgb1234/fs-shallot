@@ -1,6 +1,7 @@
+import type { Crop } from "../fields/crop-types";
 import { axisAngle, type Quat } from "./rig";
 
-/** Kilograms a liter of wheat weighs. */
+/** Kilograms a liter of the heaviest grain weighs. */
 export const GRAIN_DENSITY = 0.77;
 
 /** The inside of a bed, in its `Bed` node's frame: x across, y up, z forward from the hinge at the back. */
@@ -25,8 +26,9 @@ const SLIDE_ANGLE = 0.45;
 
 /** A hinged load bed: the grain in it, and the ram that tips it. */
 export class TippingBed {
-    /** liters of grain */
+    /** liters of grain, and of which crop */
     load = 0;
+    crop: Crop = "wheat";
     /** set to raise the bed, clear to lower it */
     raised = false;
     /** radians it is tipped now */

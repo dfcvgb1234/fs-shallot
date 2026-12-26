@@ -178,8 +178,8 @@ function within(value: number, [lo, hi]: [number, number], soft: number): number
     return Math.max(0, 1 - gap / soft);
 }
 
-/** Crops ranked by suitability (0–1) for this soil and mean slope; the best few above 0.5. */
-export function suggestCrops(soil: Soil, slopeDegrees: number): { name: string; suitability: number }[] {
+/** How well each crop suits this soil and mean slope, 0–1. */
+export function suitability(soil: Soil, slopeDegrees: number): { name: string; suitability: number }[] {
     return CROPS.map((crop) => {
         const score =
             within(soil.ph, crop.ph, 1) *
@@ -190,7 +190,12 @@ export function suggestCrops(soil: Soil, slopeDegrees: number): { name: string; 
             within(slopeDegrees, [0, crop.maxSlope], crop.maxSlope * 0.6);
         // Pasture fits nearly anywhere, so it only shows when arable crops do poorly.
         return { name: crop.name, suitability: crop.name === "Pasture" ? score * 0.6 : score };
-    })
+    });
+}
+
+/** Crops ranked by suitability for this soil and mean slope; the best few above 0.5. */
+export function suggestCrops(soil: Soil, slopeDegrees: number): { name: string; suitability: number }[] {
+    return suitability(soil, slopeDegrees)
         .filter((crop) => crop.suitability > 0.5)
         .sort((a, b) => b.suitability - a.suitability)
         .slice(0, 4);

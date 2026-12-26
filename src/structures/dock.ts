@@ -1,4 +1,5 @@
 import type { Color } from "../boxes";
+import type { Crop } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import type { Waypoint } from "../vehicles/vehicle";
 import { Structure, type StructurePart } from "./structure";
@@ -14,14 +15,29 @@ export abstract class GrainDock extends Structure {
     /** liters per second the grate takes */
     readonly drainRate: number = 300;
 
-    /** liters lying on the grate */
+    /** liters lying on the grate, and of which crop */
     heap = 0;
+    heapCrop: Crop = "wheat";
 
     /** Liters it can still take. */
     abstract get room(): number;
 
+    /** Whether it takes a grain, which it doesn't mix with another. */
+    abstract accepts(crop: Crop): boolean;
+
     /** Take in grain that ran through the grate. */
-    protected abstract take(liters: number): void;
+    protected abstract take(liters: number, crop: Crop): void;
+
+    /** Whether grain can be tipped now: what lies on the grate has to be the same. */
+    clearFor(crop: Crop): boolean {
+        return this.heap <= 0 || this.heapCrop === crop;
+    }
+
+    /** Tip grain onto the grate. */
+    receive(liters: number, crop: Crop): void {
+        this.heap += liters;
+        this.heapCrop = crop;
+    }
 
     /** the middle of the grate */
     get grateZ(): number {
@@ -33,7 +49,7 @@ export abstract class GrainDock extends Structure {
         // A small heap runs off slower, so it dwindles rather than vanishing.
         const down = Math.min(this.heap, Math.max(5, Math.min(this.drainRate, this.heap)) * seconds);
         this.heap -= down;
-        if (down > 0) this.take(down);
+        if (down > 0) this.take(down, this.heapCrop);
     }
 
     /** Where a vehicle is clear of the grate, in line with it: its approach starts and its way out ends here. */

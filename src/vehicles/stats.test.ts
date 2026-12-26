@@ -10,12 +10,12 @@ test("a vehicle's stats give its live state and its kind's values", () => {
         Fuel: "750 / 750 L",
         "Cutting width": "5 m",
         "Grain tank": "9,000 L",
-        "Top speed": "25 km/h",
+        "Top speed": "36 km/h",
     });
     combine.task = "Harvesting Field 1";
     combine.drive([{ x: 0, z: 5000 }]);
     combine.advance(300);
-    expect(values()).toMatchObject({ Status: "Harvesting Field 1", Speed: "25 km/h", Fuel: "738 / 750 L" });
+    expect(values()).toMatchObject({ Status: "Harvesting Field 1", Speed: "36 km/h", Fuel: "732 / 750 L" });
 });
 
 test("every model has values for its kind", () => {

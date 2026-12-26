@@ -72,8 +72,6 @@
             .soil-mix { display: grid; gap: 2px; margin: 2px 0; }
             .legend { opacity: 0.7; font-size: 11px; }
             .fertility { display: flex; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
-            .crops { display: flex; flex-wrap: wrap; gap: 4px; }
-            .crop { padding: 1px 7px; border-radius: 10px; background: rgba(155, 227, 122, 0.16); border: 1px solid rgba(155, 227, 122, 0.4); }
             .muted { opacity: 0.6; }
             .warnings { margin-top: 6px; padding: 6px 8px 6px 22px; border-radius: 4px; background: rgba(240, 122, 106, 0.14); color: #f5b3a8; }
             .tag { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: rgba(214, 168, 66, 0.25); color: #f3d08a; font-size: 11px; }
@@ -87,7 +85,22 @@
             .switch-row input:focus-visible + .switch { outline: 2px solid #e0b75a; outline-offset: 1px; }
             .fit { margin-left: auto; font-size: 11px; opacity: 0.8; }
             .fit.good { color: #9be37a; }
-            .fit.poor { color: #f3c969; }
+            .fit.fair { color: #f3d08a; }
+            .fit.poor { color: #f07a6a; }
+            .crop-row, .grain-row { display: grid; grid-template-columns: auto auto; gap: 0 8px; width: 100%; padding: 3px 8px; margin: 1px 0; border: 1px solid transparent; border-radius: 4px; background: rgba(240, 230, 214, 0.05); color: inherit; font: inherit; text-align: left; cursor: pointer !important; }
+            .crop-row > *, .grain-row > * { cursor: pointer !important; }
+            .crop-row:hover, .grain-row:hover { background: rgba(240, 230, 214, 0.12); }
+            .crop-row.active, .grain-row.active { background: #4a3d22; border-color: #e0b75a; }
+            .crop-row.off-season { opacity: 0.6; }
+            .crop-months { font-size: 11px; opacity: 0.7; }
+            .crop-yield { font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+            .grain-row { grid-template-columns: 58px 1fr auto auto; }
+            .grain-row span { font-variant-numeric: tabular-nums; }
+            .grain-price { color: #f3d08a; }
+            .rising { color: #9be37a; }
+            .falling { color: #f07a6a; }
+            .grain-store { min-width: 62px; text-align: right; opacity: 0.8; }
+            .sow { margin-top: 4px; }
             .harvest { margin-top: 4px; }
             .harvest-status { margin-top: 2px; color: #f3d08a; font-variant-numeric: tabular-nums; }
             .path-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -166,7 +179,6 @@
             .progress span { display: block; height: 100%; background: #f2a541; }
             .bay-row.ordered { opacity: 0.75; }
             .shop-price { font-variant-numeric: tabular-nums; color: #f3d08a; }
-            .market-price { font-size: 14px; color: #f3d08a; }
             .market-order { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
             .market-order .active { background: #6b5526; border-color: #e0b75a; }
             .market-amount { width: 74px; flex: 1; cursor: text !important; user-select: text !important; -webkit-user-select: text !important; }

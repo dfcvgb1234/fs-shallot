@@ -1,4 +1,4 @@
-import { Harvester, Support, Tractor, Trailer, Truck } from "./categories";
+import { Drill, Harvester, Implement, Support, Tractor, Trailer, Truck } from "./categories";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -8,6 +8,7 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     truck: "Truck",
     support: "Support",
     trailer: "Trailer",
+    drill: "Seed drill",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -21,7 +22,7 @@ const kmh = (metersPerSecond: number) => `${whole(metersPerSecond * 3.6)} km/h`;
 
 /** What a vehicle is doing now. */
 export function vehicleActivity(vehicle: Vehicle): string {
-    const driver = vehicle instanceof Trailer ? (vehicle.tractor ?? vehicle) : vehicle;
+    const driver = vehicle instanceof Implement ? (vehicle.tractor ?? vehicle) : vehicle;
     return driver.task ?? "Parked";
 }
 
@@ -44,6 +45,11 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Cargo capacity", `${whole(vehicle.cargoCapacity)} kg`],
             ["Grain it holds", `${whole(vehicle.bed.capacity)} L`],
             ["Unloading", `${whole(vehicle.bed.unloadRate)} L/s`],
+        ];
+    if (vehicle instanceof Drill)
+        return [
+            ["Sowing width", `${vehicle.sowingWidth} m`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof Support)
         return [

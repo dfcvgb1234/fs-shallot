@@ -1,5 +1,5 @@
 import type { Color } from "../boxes";
-import { WHEAT_PRICE } from "../economy/prices";
+import { type Crop, CROP_TYPES, CROPS } from "../fields/crop-types";
 import { GrainDock } from "./dock";
 import { gableRoof, type StructurePart } from "./structure";
 
@@ -20,18 +20,10 @@ export interface SellOrder {
     left: number;
 }
 
-/**
- * A grain merchant. It buys what is tipped onto its grate, at its own price: that differs from market to market,
- * drifts from month to month, and falls for a while after a sale. How it moves is in ../economy/market.
- */
-export class Market extends GrainDock {
-    readonly kind = "market" as const;
-    readonly label = "Market";
-    readonly width = 18;
-    readonly depth = 11;
-
+/** What a market pays for one grain, and what it was asked to buy of it. How the price moves is in ../economy/market. */
+export class GrainTrade {
     /** euros per 1,000 L it pays in a normal month: within 20% of the usual price */
-    base = WHEAT_PRICE * (0.8 + Math.random() * 0.4);
+    base: number;
     /** share this month's price is above or below that, at its start and at its end */
     drift = 0;
     nextDrift = 0;
@@ -44,12 +36,34 @@ export class Market extends GrainDock {
     bought = 0;
     paid = 0;
 
+    constructor(crop: Crop) {
+        this.base = CROP_TYPES[crop].price * (0.8 + Math.random() * 0.4);
+    }
+}
+
+/**
+ * A grain merchant. It buys what is tipped onto its grate, at its own price for each grain: that differs from
+ * market to market, drifts from month to month, and falls for a while after a sale.
+ */
+export class Market extends GrainDock {
+    readonly kind = "market" as const;
+    readonly label = "Market";
+    readonly width = 18;
+    readonly depth = 11;
+
+    /** its business in each grain, apart from the others */
+    readonly trade = Object.fromEntries(CROPS.map((crop) => [crop, new GrainTrade(crop)])) as Record<Crop, GrainTrade>;
+
     get room(): number {
         return Infinity;
     }
 
-    protected take(liters: number): void {
-        this.unpaid += liters;
+    accepts(): boolean {
+        return true;
+    }
+
+    protected take(liters: number, crop: Crop): void {
+        this.trade[crop].unpaid += liters;
     }
 
     parts(): StructurePart[] {
