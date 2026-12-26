@@ -12,6 +12,7 @@ import {
     VehicleBarn,
     type VehicleOrder,
 } from "./structures";
+import { Intake } from "./planning/intake";
 import { Clock, durationText, MONTH } from "./economy/clock";
 import { formatMoney, Money } from "./economy/money";
 import { VEHICLE_PRICES } from "./economy/prices";
@@ -124,16 +125,17 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
                     statusLines[barn.bayCount + i]!,
                 ),
             );
+            const free = world.resource(Intake).sandbox;
             const shop = [...SHOP, GrainTrailer].map((Model) => {
                 const { model, category } = new Model();
                 const { cost, months } = VEHICLE_PRICES[category];
                 const why = orderProblem(world, barn, category);
                 const button = element(
                     "button",
-                    { className: "button shop-item", disabled: why !== null, title: why ?? `Buy a ${model.toLowerCase()}. It is delivered in ${durationText(months)}` },
+                    { className: "button shop-item", disabled: why !== null, title: why ?? `Buy a ${model.toLowerCase()}${free ? "" : `. It is delivered in ${durationText(months)}`}` },
                     element("span", { className: "shop-model" }, model),
-                    element("span", { className: "shop-price" }, formatMoney(cost)),
-                    element("span", { className: "shop-category" }, `${CATEGORY[category] ?? category} · ${durationText(months)}`),
+                    element("span", { className: "shop-price" }, free ? "Free" : formatMoney(cost)),
+                    element("span", { className: "shop-category" }, `${CATEGORY[category] ?? category}${free ? "" : ` · ${durationText(months)}`}`),
                 );
                 button.addEventListener("click", () => orderVehicle(world, barn, Model));
                 return button;
@@ -145,7 +147,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
                 ...trailers,
                 element("div", { className: "card-section" }, "Buy a vehicle"),
                 element("div", { className: "shop" }, ...shop),
-                element("div", { className: "field-hint muted" }, "Paid now, delivered later. A bay is kept for each; a trailer shares its tractor's."),
+                element("div", { className: "field-hint muted" }, `${free ? "" : "Paid now, delivered later. "}A bay is kept for each; a trailer shares its tractor's.`),
             );
         },
     };

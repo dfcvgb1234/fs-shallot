@@ -19,11 +19,21 @@ export const click = (page: Page, selector: string, text: string) =>
 export const until = <T>(frames: Frames, read: () => Promise<T>) =>
     expect.poll(async () => { await frames.run(); return read(); }, { timeout: TIMEOUT.browser, intervals: [0] });
 
+/** Give the page the same random numbers, and so the same map, every time: on a random one the spots the checks click may be too steep. Call before navigating. */
+const sameMap = (page: Page) =>
+    page.addInitScript(() => {
+        let state = 7;
+        Math.random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+    });
+
 /** Open the game and wait for its map: it takes keys from then on. */
-export async function open(page: Page, frames: Frames) {
-    await page.goto("/");
+export async function open(page: Page, frames: Frames, address = "/") {
+    await sameMap(page);
+    await page.goto(address);
     await page.waitForSelector(".top-bar", { timeout: TIMEOUT.browser });
     await until(frames, () => page.evaluate(() => document.querySelector(".stats")?.textContent ?? "")).toContain("%");
+    // The panels are there before the engine first runs, and it hears no keys until then.
+    await until(frames, () => page.evaluate(() => document.body.innerText)).toContain("ms avg");
     return {
         async press(key: string) {
             await page.keyboard.down(key);
@@ -42,8 +52,11 @@ export async function clickSpots(page: Page, frames: Frames, spots: readonly (re
         await page.mouse.down();
         await frames.run();
         await page.mouse.up();
-        for (let i = 0; i < 4; i++) await frames.run();
-        if (await done()) return;
+        // A slow adapter takes several frames to get to a click; the next one must not come before that.
+        for (let i = 0; i < 8; i++) {
+            await frames.run();
+            if (await done()) return;
+        }
     }
     throw new Error("no spot on the map took it");
 }

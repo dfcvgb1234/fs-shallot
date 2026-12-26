@@ -297,7 +297,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                     (length > 0 ? ` · ${length} m` : "");
                 problem = roads.message;
             }
-            const price = draftPrice(tool, { length, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
+            const price = intake.sandbox ? "" : draftPrice(tool, { length, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
             if (price) text = `${price} · ${text}`;
             message.textContent = problem;
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));

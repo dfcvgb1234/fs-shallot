@@ -10,7 +10,7 @@ const text = async (page: Page, selector: string) => (await texts(page, selector
 
 test("the plan opens, prices what is drawn, is confirmed, and gets built as time goes by", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);
-    await page.setViewportSize({ width: 1200, height: 680 });
+    await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".top-bar");
     const { press } = await open(page, frames);
     /** Run frames until the elements say this: a slow adapter takes several to get to a key or click. */
@@ -29,7 +29,7 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
     await press("b");
     await until(frames, () => text(page, ".build-hint")).toContain("€40,000, 3 months");
     expect(await page.evaluate(() => document.querySelector<HTMLButtonElement>(".plan-confirm")!.disabled)).toBe(true);
-    await clickSpots(page, frames, [[620, 400], [560, 330], [700, 330], [620, 300], [520, 440], [760, 440]], async () => (await texts(page, ".plan-row")).length > 0);
+    await clickSpots(page, frames, [[420, 300], [330, 240], [520, 240], [420, 200], [340, 330], [520, 330]], async () => (await texts(page, ".plan-row")).length > 0);
     await shows(".plan-row", ["Vehicle barn €40,000 × 3 months"]);
     expect(await text(page, ".plan-total")).toBe("€40,000");
     expect(await text(page, ".plan-rest")).toBe("€360,000");
