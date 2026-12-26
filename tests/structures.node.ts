@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
+import { pointerMove, pointerWheel, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
 import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -162,6 +162,16 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
     expect(state.ghost).not.toBeNull();
     for (let i = 0; i < 6; i++) key("KeyR"); // 6 × 15° = facing +x
     expect(state.heading).toBeCloseTo(Math.PI / 2);
+    // Ctrl+wheel turns it freely, and back, without zooming.
+    const { distance } = world.resource(RtsCamera);
+    pressKey(world, "ControlLeft");
+    for (const [delta, heading] of [[-100, Math.PI / 2 + Math.PI / 36], [100, Math.PI / 2]] as const) {
+        pointerWheel(world, delta);
+        step(20);
+        expect(state.ghost!.heading).toBeCloseTo(heading);
+    }
+    releaseKey(world, "ControlLeft");
+    expect(world.resource(RtsCamera).distance).toBe(distance);
     // The ghost follows the cursor and turns red over water.
     const map = world.resource(Terrain).map!;
     let water: Point2 | null = null;

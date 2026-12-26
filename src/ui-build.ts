@@ -285,7 +285,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             } else if (tool === "clear-plants") {
                 text = "Hold left mouse to clear trees and bushes · [ ] brush size · Esc stop";
             } else if (isStructureTool(tool)) {
-                text = "Click to place · R / Shift+R rotate · Esc cancel";
+                text = "Click to place · Ctrl+wheel or R / Shift+R rotate · Esc cancel";
                 problem = structures.problem;
             } else if (isTerrainTool(tool)) {
                 text = `${TERRAIN_HINTS[tool]} · [ ] brush size · Esc stop`;

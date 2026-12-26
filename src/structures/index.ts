@@ -9,6 +9,7 @@ import { type Point2, pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { confirmRemoval } from "../removal";
 import { planGraph, RoadsPlugin } from "../roads";
+import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, GrainTrailer, removeVehicle, Tractor, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/vehicle";
@@ -36,6 +37,11 @@ export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
 /** Radians a press of R turns the structure being placed. */
 export const ROTATE_STEP = Math.PI / 12;
 
+/** Radians a pixel of Ctrl+wheel turns the structure being placed: about 5° a notch. */
+const WHEEL_TURN = Math.PI / 36 / 100;
+/** Share of the wheel's remaining turn made each frame at 60 fps. */
+const TURN_SMOOTHING = 0.25;
+
 export const Structures = {
     create: () => ({
         list: [] as Structure[],
@@ -48,6 +54,8 @@ export const Structures = {
         ghost: null as Structure | null,
         /** heading the next structure is placed at */
         heading: 0,
+        /** radians the wheel has still to turn the ghost, eased into `heading` */
+        turning: 0,
         /** why the ghost can't be placed where it is, or "" */
         problem: "",
         /** bumped on any change the UI should show */
@@ -86,6 +94,7 @@ export function cancelPlacing(world: World): void {
     if (!state.ghost) return;
     state.ghost.despawn(world);
     state.ghost = null;
+    state.turning = 0;
     state.problem = "";
     changed(world);
 }
@@ -182,6 +191,23 @@ export function rotatePlacing(world: World, steps = 1): void {
     const state = world.resource(Structures);
     state.heading = (state.heading + steps * ROTATE_STEP) % (Math.PI * 2);
     if (state.ghost) moveGhost(world, state.ghost.position[1] < -1e3 ? null : state.ghost.position);
+}
+
+/** Whether the wheel turns the structure being placed (Ctrl held) rather than zooming the camera. */
+export function wheelTurnsStructure(world: World): boolean {
+    const { held } = world.resource(Devices).keys;
+    return world.resource(Structures).ghost !== null && (held.has("ControlLeft") || held.has("ControlRight"));
+}
+
+/** Take this frame's Ctrl+wheel and ease the heading by it. Scrolling up turns the way R does. */
+export function turnWithWheel(world: World, dt: number): void {
+    const state = world.resource(Structures);
+    if (wheelTurnsStructure(world)) state.turning -= world.resource(Devices).pointer.scroll * WHEEL_TURN;
+    if (state.turning === 0) return;
+    const left = state.turning * (1 - TURN_SMOOTHING) ** (dt * 60);
+    const rest = Math.abs(left) < 1e-4 ? 0 : left;
+    state.heading = (state.heading + state.turning - rest) % (Math.PI * 2);
+    state.turning = rest;
 }
 
 export function structureAt(world: World, x: number, z: number): Structure | null {
@@ -361,6 +387,7 @@ export const StructuresPlugin: Plugin = {
             for (const s of world.resource(Structures).list) if (s.contains(x, z, 0.4)) return s.floor;
             return null;
         });
+        world.resource(RtsCamera).wheelClaims.push(wheelTurnsStructure);
         // Register the materials and meshes now, so their pipelines compile at warm-up rather than when the
         // first building or ghost appears.
         const shapes = new Set<PartShape>(["box"]);
@@ -388,6 +415,7 @@ export const StructuresPlugin: Plugin = {
                 const { keys, pointer } = world.resource(Devices);
                 if (state.ghost) {
                     if (keys.pressed.has("KeyR")) rotatePlacing(world, keys.held.has("ShiftLeft") || keys.held.has("ShiftRight") ? -1 : 1);
+                    turnWithWheel(world, Math.min(world.time.deltaTime, 0.1));
                     const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
                     moveGhost(world, cursor ? [cursor[0], cursor[2]] : null);
                 } else if (state.selected && keys.pressed.has("Delete")) {
