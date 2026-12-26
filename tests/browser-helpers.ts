@@ -26,14 +26,25 @@ const sameMap = (page: Page) =>
         Math.random = () => (state = (state * 48271) % 2147483647) / 2147483647;
     });
 
-/** Open the game and wait for its map: it takes keys from then on. */
-export async function open(page: Page, frames: Frames, address = "/") {
+/** Open the page and wait for its map, with the main menu in front unless it is the sandbox. */
+export async function load(page: Page, frames: Frames, address = "/") {
     await sameMap(page);
     await page.goto(address);
-    await page.waitForSelector(".top-bar", { timeout: TIMEOUT.browser });
+    await page.waitForSelector(".top-bar", { state: "attached", timeout: TIMEOUT.browser });
     await until(frames, () => page.evaluate(() => document.querySelector(".stats")?.textContent ?? "")).toContain("%");
     // The panels are there before the engine first runs, and it hears no keys until then.
-    await until(frames, () => page.evaluate(() => document.body.innerText)).toContain("ms avg");
+    await until(frames, () => page.evaluate(() => document.querySelector(".fps")?.textContent ?? "")).toContain("ms avg");
+}
+
+/** Open the page, start a game from the main menu if there is one, and wait until it takes keys. */
+export async function open(page: Page, frames: Frames, address = "/") {
+    await load(page, frames, address);
+    if ((await texts(page, ".main-menu")).length) {
+        await click(page, ".main-menu-button", "New game");
+        await until(frames, () => texts(page, ".create")).toEqual(["Start farming"]);
+        await click(page, ".create", "Start");
+    }
+    await until(frames, () => texts(page, ".dock")).toHaveLength(1);
     return {
         async press(key: string) {
             await page.keyboard.down(key);

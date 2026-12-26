@@ -10,8 +10,7 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
-import { today } from "../economy/clock";
-import { seasonAt } from "../seasons";
+import { seasonShown } from "../seasons";
 import { Areas, AreasPlugin } from "../areas";
 import { Barriers, BarriersPlugin } from "../barriers";
 import { Fields, FieldsPlugin } from "../fields";
@@ -479,7 +478,7 @@ export const VegetationPlugin: Plugin = {
                 const time = world.time.elapsed;
                 const eye = eyeOf(world);
                 const [clearedX, clearedZ] = clearedCorner(world);
-                const season = seasonAt(today(world));
+                const season = seasonShown(world);
                 const { snow, dull, fresh } = season;
                 world.resource(PlantMaterial).update(state.plantMaterial, { time, eye, ...season });
                 world.resource(GrassMaterial).update(state.grassMaterial, {

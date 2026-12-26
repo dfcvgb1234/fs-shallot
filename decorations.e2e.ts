@@ -41,7 +41,7 @@ test("a shortcut opens its tab, an area gets a card, and typing its name presses
 
     const name = page.locator(".decor-card input");
     const value = () => name.evaluate((node: HTMLInputElement) => node.value);
-    const seed = page.locator(".seed-row input, .panel input[type=text]").first();
+    const seed = page.locator(".seed");
     const before = await seed.evaluate((node: HTMLInputElement) => node.value);
     await name.evaluate((node: HTMLInputElement) => {
         node.focus();

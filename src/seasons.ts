@@ -1,4 +1,5 @@
-import type { Calendar } from "./economy/clock";
+import type { World } from "@dylanebert/shallot";
+import { type Calendar, today } from "./economy/clock";
 
 /** How the land looks at a time of year, each 0 to 1. */
 export interface Season {
@@ -39,6 +40,12 @@ export function seasonAt(now: Calendar): Season {
     const month = ((now % 12) + 12) % 12;
     return Object.fromEntries(Object.entries(TRACKS).map(([key, track]) => [key, at(track, month)])) as unknown as Season;
 }
+
+/** A date to show the land at in place of today's, or null. */
+export const Scenery = { create: () => ({ month: null as Calendar | null }) };
+
+/** How the land looks now. */
+export const seasonShown = (world: World): Season => seasonAt(world.resource(Scenery).month ?? today(world));
 
 /** "Winter": December to February, and so on. */
 export const seasonName = (now: Calendar) => ["Winter", "Spring", "Summer", "Autumn"][Math.floor(((Math.floor(now) + 1) % 12) / 3)]!;
