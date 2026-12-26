@@ -23,33 +23,13 @@ function summary(vehicle: Vehicle, steps: readonly PathStep[]): string {
 
 const stepText = (step: PathStep) => `${step.why}${step.stop ? " · stops here until sent on" : ""}`;
 
-/** The Debug section of the panel: turns vehicle paths on and off, as the V key does. */
-export function debugSection(world: World): { node: HTMLElement; update(): void } {
-    const debug = world.resource(PathDebug);
-    const enabled = element("input", { type: "checkbox", checked: debug.enabled });
-    enabled.addEventListener("change", () => (debug.enabled = enabled.checked));
-    const node = element(
-        "details",
-        { className: "section" },
-        element("summary", {}, "Debug"),
-        element("div", { className: "hint" }, "Where each vehicle is going, and what each waypoint is for"),
-        element("label", { className: "switch-row" }, enabled, element("span", { className: "switch" }), element("span", {}, "Vehicle paths (V)")),
-    );
-    return {
-        node,
-        update() {
-            if (enabled.checked !== debug.enabled) enabled.checked = debug.enabled;
-        },
-    };
-}
-
 /** While path debugging is on: a label at each waypoint on the map, and every vehicle's waypoints in a list. */
 export function pathOverlay(world: World): { labels: HTMLElement; panel: HTMLElement; update(): void } {
     const debug = world.resource(PathDebug);
     const labels = element("div", { className: "path-labels" });
     const pool: HTMLElement[] = [];
     const list = element("div", { className: "path-list" });
-    const close = element("button", { className: "button", title: "Hide vehicle paths (V)" }, "×");
+    const close = element("button", { className: "button", title: "Hide vehicle paths" }, "×");
     close.addEventListener("click", () => (debug.enabled = false));
     const panel = element(
         "div",

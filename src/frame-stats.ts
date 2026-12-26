@@ -10,6 +10,8 @@ export const FrameStats = {
         frames: 0,
         /** slowest frame, in milliseconds, since the HUD last reset it */
         worstMs: 0,
+        /** whether the HUD shows the counter */
+        shown: true,
     }),
 };
 

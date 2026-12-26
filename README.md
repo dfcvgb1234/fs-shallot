@@ -14,7 +14,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- | --- |
 | ![farm](docs/farm.png) | ![farm from above](docs/farm-overview.png) | ![vehicles](docs/vehicles.png) |
 
-| Emptying the combine into a trailer, and tipping at the silo | Vehicle paths (**V**) |
+| Emptying the combine into a trailer, and tipping at the silo | Vehicle paths (`paths` in the console) |
 | --- | --- |
 | ![hauling](docs/hauling.png) | ![vehicle paths](docs/vehicle-paths.png) |
 
@@ -80,7 +80,21 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - Buy the trailer in the vehicle barn; it is hitched to a parked tractor and shares its bay. The trailer holds about 12,000 L and the truck about 17,000 L.
   - A silo holds 300,000 L of one grain: the first that arrives, until it is empty again. Click it to see what is in it. Haulers never mix grains either, so each grain you grow needs a silo; the field's card says when one is missing. One vehicle uses the grate at a time, others wait beside it. Leave about 40 m clear in front of a silo or barn: a trailer needs a straight run to reverse in.
   - Without a silo, haulers bring their load home and deliver it once there is one. Without a hauler, a small field is still finished and the grain stays in the combine, but a combine whose tank fills up in the field waits there until you buy one; the field's card says what is missing.
-- **Vehicle paths** (**V**, or **Debug** in the panel): shows where every vehicle is going, for debugging. Each has its own color: a line along the way it has left, a post at each waypoint with its number and what it is for ("Leave the dirt road", "Go round Grain silo 2", "Stop under the unloading auger"), and a taller post at the one it is driving to. Reversing is red. The list on the left gives every waypoint with the meters left to it. Labels that would overlap are left out, the sooner ones staying; zoom in to see them all.
+- **Vehicle paths** (`paths` in the console): shows where every vehicle is going, for debugging. Each has its own color: a line along the way it has left, a post at each waypoint with its number and what it is for ("Leave the dirt road", "Go round Grain silo 2", "Stop under the unloading auger"), and a taller post at the one it is driving to. Reversing is red. The list on the left gives every waypoint with the meters left to it. Labels that would overlap are left out, the sooner ones staying; zoom in to see them all.
+- **Console** (the key left of **1**, `½` or `` ` ``, or **F2**): opens over the top of the window for debugging and cheats; the same key or **Esc** closes it. **↑/↓** bring back earlier lines and **Tab** completes a command. On/off commands flip when you say neither.
+
+  | command | what it does |
+  | --- | --- |
+  | `help [command]` | lists the commands, or tells about one |
+  | `clear` | empties the console |
+  | `paths [on\|off]` | vehicle paths and waypoints |
+  | `dof [on\|off]` | depth of field |
+  | `fps [on\|off]` | the FPS counter |
+  | `newmap [seed]` | builds a new map; not while planning |
+  | `money <amount>` | adds money, or takes it away when negative |
+  | `pause [on\|off]` | pauses the game |
+  | `speed <1\|3\|10\|30>` | how fast time goes |
+
 - **Farm buildings**: farmhouse, livestock barn, shed, greenhouse, grain silo, hay shelter and slurry tank. They are placed and turned like the vehicle barn. The grain silo stores grain (see above); the others are scenery only.
 - **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
 - **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
@@ -94,7 +108,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - *Smooth*: each click adds an arc that flows on from the stretch before, or from the end of the road you started at.
 
   Curves tighter than the road is wide are refused (red). Vehicles slow down for tight curves.
-- **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 500 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse. Code that adds a waypoint says what it is for in `Waypoint.why`, which the **V** view shows.
+- **Route finding**: vehicles keep to the roads. They drive to the nearest road, follow the network (Dijkstra, by travel time with each stretch driven at its surface's speed), and leave it where it comes closest to where they are going; off-road driving costs 20 times as much, so a road is skipped only for an absurd detour, and with no road within 500 m they drive straight. A combine sent to harvest enters the field where the road comes closest to it, and comes home the same way in reverse. Code that adds a waypoint says what it is for in `Waypoint.why`, which the vehicle paths view shows.
 - **Terrain tools** (**T**, or the build menu): hold the left button over the ground to shape it under a round brush. A ring shows the brush; **[** / **]** or the **Size** slider resize it (at least three heightmap cells: 3 m on a 1 km map, 12 m on a 4 km one), and **Strength** sets how fast it works.
   - **Flatten** levels the ground to the height where you pressed, across the brush's core; dragging extends the level pad.
   - **Raise / lower** lifts the ground in a rounded hill; hold **Shift** as well to dig it down.
@@ -165,6 +179,9 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/removal.ts` | the second press that deleting takes |
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and the barn |
 | `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map, and what is left of each path |
+| `src/console/index.ts` | `Console`: running a typed line, its output and history, `register` for commands |
+| `src/console/commands.ts` | the console's commands; add new ones here |
+| `src/ui-console.ts` | the console's window and keys |
 | `src/ui-paths.ts` | the waypoint labels and the list of vehicle paths |
 | `src/haul/view.ts` | draws the grain in beds, on the grate and falling |
 | `src/fields/field-work.ts` | what harvesting and sowing share: lanes over a field, the trip there and back, marking the ground worked |
@@ -236,7 +253,7 @@ Heights are absolute meters, with the water at 0. Coverage sliders use the mask 
 
 ```bash
 bun check                          # typecheck
-bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route, barn, terrain brush and vegetation logic
+bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route, barn, terrain brush and vegetation logic, and the console
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/hauling.node.ts   # empties a combine into a trailer and a truck, and tips both at a silo
@@ -248,7 +265,7 @@ bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simu
 bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths with the mouse; checks soft edges, the deformation layer, buildings and stats
 bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
 bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
-bunx playwright test               # startup, the panels and the plan in the browser
+bunx playwright test               # startup, the panels, the plan and the console in the browser
 ```
 
 `bun run dev`, `bun run preview` and the native shell serve the page with cross-origin isolation.

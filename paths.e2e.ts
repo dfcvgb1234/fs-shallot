@@ -6,7 +6,7 @@ import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 // checked in tests/hauling.node.ts.
 test.use(pipelineWarnings);
 
-test("V labels each vehicle's waypoints on the map and lists what they are for", async ({ page }) => {
+test("the console's paths command labels each vehicle's waypoints on the map and lists what they are for", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 1280, height: 720 });
     const frames = await holdFrames(page, ".build-bar");
@@ -18,6 +18,13 @@ test("V labels each vehicle's waypoints on the map and lists what they are for",
         await frames.run();
         await page.mouse.up();
         for (let i = 0; i < 3; i++) await frames.run();
+    };
+    const command = async (line: string) => {
+        await page.keyboard.press("F2");
+        await page.keyboard.type(line);
+        await page.keyboard.press("Enter");
+        await page.keyboard.press("F2");
+        await frames.run();
     };
     await press("b");
     await clickSpots(page, frames, [[620, 440], [520, 440], [720, 440], [620, 500], [520, 380], [720, 380]], async () => (await texts(page, ".structure-card")).length > 0);
@@ -39,7 +46,7 @@ test("V labels each vehicle's waypoints on the map and lists what they are for",
     await click(page, ".harvest", "Harvest with combine");
 
     expect(await texts(page, ".path-panel")).toEqual([]);
-    await press("v");
+    await command("paths on");
     const steps = await texts(page, ".path-step");
     expect(steps[0]).toMatch(/^1 Drive out of bay 1 \d+ m$/);
     expect(steps.some((s) => s.includes("Enter Field 1"))).toBe(true);
@@ -54,9 +61,9 @@ test("V labels each vehicle's waypoints on the map and lists what they are for",
     // The list and the field's card stand one above the other.
     const [list, card] = await page.evaluate(() => [".path-panel", ".field-card:not([hidden])"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON()));
     expect(list.bottom).toBeLessThan(card.top);
-    // Off again with the same key.
+    // Off again the same way.
     if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/path-labels.png` });
-    await press("v");
+    await command("paths off");
     expect(await texts(page, ".path-label")).toEqual([]);
     expect(await texts(page, ".path-panel")).toEqual([]);
 });

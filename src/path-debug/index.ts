@@ -1,13 +1,12 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
-import { Devices } from "@dylanebert/shallot/input";
 import type { Point2 } from "../fields/geometry";
 import { drapedLine, postSize } from "../fields/outline";
 import type { Vec3 } from "../picking";
 import { heightAt, Terrain } from "../terrain";
 import { Implement, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
 
-/** Shows where vehicles are going: their paths on the map here, and labels and a list in `../ui-paths`. */
+/** Shows where vehicles are going: their paths on the map here, and labels and a list in `../ui-paths`. The console's `paths` turns it on. */
 export const PathDebug = {
     create: () => ({ enabled: false }),
 };
@@ -105,9 +104,7 @@ export const PathDebugPlugin: Plugin = {
         {
             name: "PathDebug/Draw",
             update(world) {
-                const debug = world.resource(PathDebug);
-                if (world.resource(Devices).keys.pressed.has("KeyV")) debug.enabled = !debug.enabled;
-                if (debug.enabled) drawPaths(world);
+                if (world.resource(PathDebug).enabled) drawPaths(world);
             },
         },
     ],
