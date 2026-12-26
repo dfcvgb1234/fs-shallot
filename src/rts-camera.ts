@@ -46,6 +46,8 @@ export const RtsCamera = {
         edgeBand: 12,
         /** per-frame easing factor at 60 fps */
         smoothing: 0.18,
+        /** tools that may take the wheel: it doesn't zoom while any of these returns true */
+        wheelClaims: [] as ((world: World) => boolean)[],
         /** the Terrain version fitToMap last saw */
         mapVersion: -1,
     }),
@@ -81,7 +83,7 @@ export function applyInput(world: World, state: RtsCameraState, dt: number): voi
     const viewport = world.resource(Viewports).get(0);
 
     // Zoom: scroll changes distance multiplicatively so every notch feels the same.
-    if (pointer.scroll !== 0) {
+    if (pointer.scroll !== 0 && !state.wheelClaims.some((claimed) => claimed(world))) {
         state.distance *= Math.exp(pointer.scroll * 0.002);
         state.distance = Math.max(state.minDistance, Math.min(state.maxDistance, state.distance));
     }
