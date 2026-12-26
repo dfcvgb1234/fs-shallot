@@ -1,17 +1,29 @@
-import { type Plugin, Transform, type World } from "@dylanebert/shallot";
-import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
+import type { Plugin, World } from "@dylanebert/shallot";
+import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
-import { pickTerrain, projectToScreen, screenRay, type Vec3 } from "../picking";
+import type { Vec3 } from "../picking";
 import { RtsCamera } from "../rts-camera";
-import { Ground, heightAt, type Heightmap, RESOLUTION, Terrain, TerrainPlugin } from "../terrain";
+import { Ground, type Heightmap, Terrain, TerrainPlugin } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
 import { coverField, regrowField, uncoverField } from "./cover";
-import { bounds, type Point2, pointInPolygon, polygonArea, selfIntersects } from "./geometry";
+import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
+import {
+    addOutlineCorner,
+    drapedLine,
+    drawDraft,
+    outlineArea,
+    outlineClick,
+    outlineProblem,
+    pickAt,
+    post,
+    postSize,
+} from "./outline";
 import { type FieldStats, fieldStats } from "./stats";
 
 export * from "./geometry";
+export * from "./outline";
 export * from "./stats";
 
 export interface Field {
@@ -32,10 +44,6 @@ export type Crop = "wheat";
 /** Smallest field that can be created, in m². */
 export const MIN_FIELD_AREA = 50;
 const COLORS = [0xf2c14e, 0x5fb3e0, 0xe0785f, 0x9be37a, 0xc792ea, 0x4ecdc4, 0xff9f68, 0xe8e86b];
-/** Pixels: a click this close to the first corner closes the outline. */
-const CLOSE_RADIUS = 14;
-/** Seconds: two clicks this close together count as a double-click. */
-const DOUBLE_CLICK = 0.35;
 
 export const Fields = {
     create: () => ({
@@ -101,16 +109,9 @@ export function cancelDrawing(world: World): void {
 export function addCorner(world: World, x: number, z: number): boolean {
     const state = world.resource(Fields);
     if (state.mode !== "drawing") return false;
-    const next = [...state.draft, [x, z] as Point2];
-    if (selfIntersects(next, true)) {
-        state.message = "That corner would make the outline cross itself";
-        changed(state);
-        return false;
-    }
-    state.draft = next;
-    state.message = "";
+    const added = addOutlineCorner(state, x, z);
     changed(state);
-    return true;
+    return added;
 }
 
 export function undoCorner(world: World): void {
@@ -126,11 +127,8 @@ export function finishField(world: World): Field | null {
     const state = world.resource(Fields);
     if (state.mode !== "drawing") return null;
     const points = state.draft;
-    if (points.length < 3) state.message = "A field needs at least 3 corners";
-    else if (selfIntersects(points)) state.message = "The outline crosses itself; move or remove a corner";
-    else if (polygonArea(points) < MIN_FIELD_AREA)
-        state.message = `Too small: a field needs at least ${MIN_FIELD_AREA} m²`;
-    else {
+    state.message = outlineProblem(points, "A field", MIN_FIELD_AREA);
+    if (!state.message) {
         const id = state.nextId++;
         const field: Field = {
             id,
@@ -217,54 +215,20 @@ export function statsFor(world: World, id: number): FieldStats | null {
     return stats;
 }
 
-/** The terrain point under a canvas position (CSS pixels), or null. */
-export function pickAt(world: World, x: number, y: number): Vec3 | null {
-    const map = world.resource(Terrain).map;
-    const camera = world.resource(RtsCamera).camera;
-    if (!map || !camera) return null;
-    const ray = screenRay(world, camera, x, y);
-    return ray ? pickTerrain(map, ray.origin, ray.direction) : null;
-}
-
 /**
  * Handle one left click at a canvas position: while drawing, place a corner or close the outline; else
  * select the field under it. The interaction plugin sends clicks here while the field tool is active.
  */
 export function click(world: World, x: number, y: number): void {
     const state = world.resource(Fields);
-    const now = world.time.realElapsed;
-    const last = state.lastClick;
-    const isDouble = now - last.time < DOUBLE_CLICK && Math.hypot(x - last.x, y - last.y) < 6;
-    state.lastClick = { time: now, x, y };
-
     if (state.mode === "drawing") {
-        if (isDouble && state.draft.length >= 3) {
-            // The first click of the pair already added a corner on this spot.
-            state.draft.pop();
-            finishField(world);
-            return;
-        }
-        if (state.draft.length >= 3 && nearFirstCorner(world, x, y)) {
-            finishField(world);
-            return;
-        }
-        const hit = pickAt(world, x, y);
-        if (hit) addCorner(world, hit[0], hit[2]);
+        const act = outlineClick(world, state, x, y);
+        if (act === "close") finishField(world);
+        else if (act) addCorner(world, act[0], act[1]);
         return;
     }
     const hit = pickAt(world, x, y);
     selectField(world, hit ? (fieldAt(world, hit[0], hit[2])?.id ?? 0) : 0);
-}
-
-/** Whether a canvas position is within CLOSE_RADIUS pixels of the first draft corner on screen. */
-function nearFirstCorner(world: World, x: number, y: number): boolean {
-    const state = world.resource(Fields);
-    const map = world.resource(Terrain).map;
-    const first = state.draft[0];
-    if (!first || !map) return false;
-    const corner: Vec3 = [first[0], Math.max(heightAt(map, first[0], first[1]), 0), first[1]];
-    const screen = projectToScreen(world, world.resource(RtsCamera).camera, corner);
-    return screen !== null && Math.hypot(screen[0] - x, screen[1] - y) <= CLOSE_RADIUS;
 }
 
 /** Bring the ground's cover grid up to date with the fields, touching only those that changed. */
@@ -290,48 +254,6 @@ export function syncCover(world: World, map: Heightmap): void {
         state.covered.set(field.id, { points: field.points, sown: field.sown });
     }
     state.rasterDirty = false;
-}
-
-/** Height of a marker post at a point, so it stays visible as the camera zooms out. */
-export function postSize(world: World): number {
-    return Math.max(1.2, world.resource(RtsCamera).shownDistance / 60);
-}
-
-/**
- * A line draped over the terrain, lifted slightly off it. Sampled about twice per heightmap cell close up, and
- * more coarsely further off, so that the outlines of hundreds of fields stay cheap.
- */
-export function drapedLine(world: World, map: Heightmap, a: Point2, b: Point2, color: number, width: number): void {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const camera = world.resource(RtsCamera);
-    const eye = world.storage(Transform).translation;
-    const away = Math.hypot(
-        eye.x.get(camera.camera) - (a[0] + b[0]) / 2,
-        eye.y.get(camera.camera),
-        eye.z.get(camera.camera) - (a[1] + b[1]) / 2,
-    );
-    const nearest = Math.max(0, away - length / 2);
-    const step = Math.max(1, map.settings.size / (RESOLUTION - 1) / 2, nearest / 150);
-    const steps = Math.max(1, Math.ceil(length / step));
-    const lift = 0.15 + nearest * 0.0008;
-    let px = a[0];
-    let pz = a[1];
-    let py = Math.max(heightAt(map, px, pz), 0) + lift;
-    for (let s = 1; s <= steps; s++) {
-        const t = s / steps;
-        const x = a[0] + (b[0] - a[0]) * t;
-        const z = a[1] + (b[1] - a[1]) * t;
-        const y = Math.max(heightAt(map, x, z), 0) + lift;
-        drawLine(world, [px, py, pz], [x, y, z], color, { width, depthBias: -0.02 });
-        px = x;
-        py = y;
-        pz = z;
-    }
-}
-
-export function post(world: World, map: Heightmap, p: Point2, color: number, height: number, width: number): void {
-    const y = Math.max(heightAt(map, p[0], p[1]), 0);
-    drawLine(world, [p[0], y, p[1]], [p[0], y + height, p[1]], color, { width, depthBias: -0.02 });
 }
 
 export const FieldsPlugin: Plugin = {
@@ -415,19 +337,7 @@ export const FieldsPlugin: Plugin = {
                         drapedLine(world, map, field.points[i]!, field.points[(i + 1) % field.points.length]!, color, width);
                     if (active) for (const p of field.points) post(world, map, p, field.color, postHeight, 2);
                 }
-                if (state.mode === "drawing") {
-                    const draft = state.draft;
-                    for (let i = 0; i + 1 < draft.length; i++)
-                        drapedLine(world, map, draft[i]!, draft[i + 1]!, 0xffffff, 3);
-                    for (const [i, p] of draft.entries()) post(world, map, p, i === 0 ? 0x9be37a : 0xffffff, postHeight, 3);
-                    const cursor = state.cursor;
-                    const last = draft[draft.length - 1];
-                    if (cursor) {
-                        post(world, map, [cursor[0], cursor[2]], 0xf2c14e, postHeight * 0.6, 2);
-                        if (last) drapedLine(world, map, last, [cursor[0], cursor[2]], 0xf2c14e, 2);
-                        if (draft.length >= 2) drapedLine(world, map, [cursor[0], cursor[2]], draft[0]!, 0x8a8170, 1);
-                    }
-                }
+                if (state.mode === "drawing") drawDraft(world, map, state.draft, state.cursor);
             },
         },
     ],
@@ -436,6 +346,5 @@ export const FieldsPlugin: Plugin = {
 /** Area of the draft outline closed through the cursor, for the live readout. */
 export function draftArea(world: World): number {
     const state = world.resource(Fields);
-    const points = state.cursor ? [...state.draft, [state.cursor[0], state.cursor[2]] as Point2] : state.draft;
-    return points.length >= 3 ? polygonArea(points) : 0;
+    return outlineArea(state.draft, state.cursor);
 }

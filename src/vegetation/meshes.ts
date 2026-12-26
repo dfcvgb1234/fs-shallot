@@ -65,7 +65,7 @@ const BALL = (() => {
 })();
 
 /** Collects faceted triangles. A vertex's uv.y is how much it sways: 0 at the ground, 1 at `height`. */
-class Builder {
+export class Builder {
     private vertices: number[] = [];
     private colors: number[] = [];
 

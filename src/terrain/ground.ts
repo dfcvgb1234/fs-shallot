@@ -215,12 +215,18 @@ export function decodeRoad(value: number): number {
     return (value / 255) * (ROAD_FAR + ROAD_DEEP) - ROAD_DEEP;
 }
 
-/** The ground's cover: fields and crops, and distances to the nearest asphalt and dirt road edges. */
+/** What a ground area can be surfaced with, in the order of the area grid's channels. */
+export const SURFACES = ["asphalt", "gravel", "dirt", "grass"] as const;
+export type Surface = (typeof SURFACES)[number];
+
+/** The ground's cover: fields and crops, surfaced areas, and distances to the nearest asphalt and dirt road edges. */
 export const Ground = {
     create: () => ({
         /** FIELD_ID | CROP | CUT per cell; written by the Fields and Harvest plugins */
         cover: new PagedGrid<Uint16Array<ArrayBuffer>>("ground cover", Uint16Array, "r16uint", 1, 0),
         /** [asphalt, dirt] signed distances to a road's edge, see encodeRoad; written by the Roads plugin */
         roads: new PagedGrid<Uint8Array<ArrayBuffer>>("road distances", Uint8Array, "rg8unorm", 2, 255),
+        /** signed distance to the edge of each of SURFACES, see encodeRoad; written by the Areas plugin */
+        areas: new PagedGrid<Uint8Array<ArrayBuffer>>("area distances", Uint8Array, "rgba8unorm", 4, 255),
     }),
 };

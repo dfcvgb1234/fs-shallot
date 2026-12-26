@@ -110,6 +110,3 @@ export class VehicleBarn extends Structure {
         return -this.width / 2 + (i + 0.5) * this.bayWidth;
     }
 }
-
-/** Every structure the build menu offers. */
-export const STRUCTURE_TYPES = [VehicleBarn] as const;

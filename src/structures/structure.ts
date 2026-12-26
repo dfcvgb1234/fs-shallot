@@ -4,19 +4,32 @@ import type { Point2 } from "../fields/geometry";
 import { heightAt, Terrain } from "../terrain";
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
 
-/** The kinds of structure; each has a class (see `./barn`). */
-export type StructureKind = "vehicle-barn";
+/** The kinds of structure; each has a class (see `./barn` and `./farm`). */
+export type StructureKind =
+    | "vehicle-barn"
+    | "farmhouse"
+    | "livestock-barn"
+    | "shed"
+    | "greenhouse"
+    | "silo"
+    | "hay-shelter"
+    | "slurry-tank";
 
 /**
- * One piece of a structure's look, in its frame (x left, y up from the floor, z out of the front):
- * a box, or a triangular prism (a gable: base along z, apex up, thickness along x), sized and turned.
+ * Unit shapes, 1 m along each axis. A box and a cylinder (upright) are centered on their offset; a prism
+ * (a gable: base along z, apex up, thickness along x), a cone and a dome stand on it.
  */
+export type PartShape = "box" | "prism" | "cylinder" | "cone" | "dome";
+
+/** One piece of a structure's look, in its frame (x left, y up from the floor, z out of the front), sized and turned. */
 export interface StructurePart {
     offset: Vec3;
     size: Vec3;
     color: Color;
     rotation?: Quat;
-    shape?: "box" | "prism";
+    shape?: PartShape;
+    /** below 1 it is see-through, like glass */
+    opacity?: number;
 }
 
 /** Ghost colors while placing. */
@@ -105,7 +118,7 @@ export abstract class Structure {
         for (const part of this.parts()) {
             const entity = world.create();
             world.add(entity, Transform);
-            world.add(entity, MeshInstance, part.shape === "prism" ? { mesh: prismMesh(world) } : {});
+            world.add(entity, MeshInstance, partMesh(world, part.shape));
             world.add(entity, MeshMaterial, this.material(world, part));
             this.entities.push(entity);
         }
@@ -114,7 +127,7 @@ export abstract class Structure {
     }
 
     private material(world: World, part: StructurePart) {
-        if (!this.ghost) return boxMaterial(world, part.color);
+        if (!this.ghost) return boxMaterial(world, part.color, part.opacity);
         return boxMaterial(world, this.ghost.valid ? GHOST_OK : GHOST_BAD, GHOST_OPACITY);
     }
 
@@ -154,14 +167,103 @@ export abstract class Structure {
     }
 }
 
-/** The shared unit gable prism: base 1 deep along z at y 0, apex at y 1, 1 thick along x, centered on x and z. */
+/**
+ * A gabled roof over a building `width` along x and `depth` along z: both slopes, with eaves, and the gables
+ * under them. `y` is the height of the eaves and `rise` that of the ridge above them.
+ */
+export function gableRoof(
+    { width, depth, y, rise, wall, roof, eaves = 0.6 }: {
+        width: number;
+        depth: number;
+        y: number;
+        rise: number;
+        wall: Color;
+        roof: Color;
+        eaves?: number;
+    },
+    thickness = 0.3,
+): StructurePart[] {
+    const parts: StructurePart[] = [-1, 1].map((side) => ({
+        offset: [side * (width / 2 - thickness / 2), y, 0],
+        size: [thickness, rise, depth],
+        color: wall,
+        shape: "prism",
+    }));
+    const run = depth / 2 + eaves;
+    // The slopes rest on the gables, so past the walls they carry on down.
+    const drop = (rise / (depth / 2)) * eaves;
+    const pitch = Math.atan2(rise + drop, run);
+    for (const side of [-1, 1])
+        parts.push({
+            offset: [0, y + (rise - drop) / 2 + 0.1, (side * run) / 2],
+            size: [width + eaves * 1.4, 0.2, Math.hypot(run, rise + drop) + 0.1],
+            color: roof,
+            rotation: axisAngle([1, 0, 0], side * pitch),
+        });
+    return parts;
+}
+
+/** The shared unit meshes of the parts that aren't boxes. */
 export const StructureMeshes = {
-    create: () => ({ prism: null as MeshHandle | null }),
+    create: () => new Map<PartShape, MeshHandle>(),
 };
 
-export function prismMesh(world: World): MeshHandle {
-    const meshes = world.resource(StructureMeshes);
-    if (meshes.prism) return meshes.prism;
+/** MeshInstance values for a part's shape; a box is the engine's default mesh. */
+export function partMesh(world: World, shape: PartShape = "box"): { mesh?: MeshHandle } {
+    if (shape === "box") return {};
+    const cache = world.resource(StructureMeshes);
+    let mesh = cache.get(shape);
+    if (!mesh) {
+        mesh = world.resource(Meshes).add({ name: `structure ${shape}`, ...(shape === "prism" ? prism() : turned(shape)) });
+        cache.set(shape, mesh);
+    }
+    return { mesh };
+}
+
+/** A shape turned around the vertical: its outline from bottom to top, 24 sides, shaded smoothly around. */
+export function turned(shape: "cylinder" | "cone" | "dome"): { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } {
+    const sides = 24;
+    // Rings as [radius, y, outward normal, upward normal]; each pair of rings is one band.
+    type Ring = [r: number, y: number, out: number, up: number];
+    const bands: [Ring, Ring][] = [];
+    if (shape === "cylinder")
+        bands.push(
+            [[0, -0.5, 0, -1], [0.5, -0.5, 0, -1]],
+            [[0.5, -0.5, 1, 0], [0.5, 0.5, 1, 0]],
+            [[0.5, 0.5, 0, 1], [0, 0.5, 0, 1]],
+        );
+    else if (shape === "cone") {
+        const l = Math.hypot(1, 0.5);
+        bands.push([[0, 0, 0, -1], [0.5, 0, 0, -1]], [[0.5, 0, 1 / l, 0.5 / l], [0, 1, 1 / l, 0.5 / l]]);
+    } else {
+        const steps = 6;
+        const ring = (i: number): Ring => {
+            const a = (i / steps) * (Math.PI / 2);
+            const l = Math.hypot(2 * Math.cos(a), Math.sin(a));
+            return [Math.cos(a) / 2, Math.sin(a), (2 * Math.cos(a)) / l, Math.sin(a) / l];
+        };
+        for (let i = 0; i < steps; i++) bands.push([ring(i), ring(i + 1)]);
+    }
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    for (const band of bands) {
+        const base = vertices.length / 8;
+        for (let i = 0; i <= sides; i++) {
+            const a = (i / sides) * Math.PI * 2;
+            const [sin, cos] = [Math.sin(a), Math.cos(a)];
+            for (const [r, y, out, up] of band) vertices.push(sin * r, y, cos * r, 0, sin * out, up, cos * out, 0);
+        }
+        for (let i = 0; i < sides; i++) {
+            const k = base + i * 2;
+            if (band[0][0] > 0) indices.push(k, k + 2, k + 1);
+            if (band[1][0] > 0) indices.push(k + 1, k + 2, k + 3);
+        }
+    }
+    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+}
+
+/** The gable prism: base 1 deep along z at y 0, apex at y 1, 1 thick along x, centered on x and z. */
+function prism(): { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } {
     // Corners: front/back (z ±0.5) at the base, apex at y 1, each on both sides (x ±0.5).
     const faces: { corners: Vec3[]; normal: Vec3 }[] = [];
     const slope = 1 / Math.hypot(1, 0.5);
@@ -196,10 +298,5 @@ export function prismMesh(world: World): MeshHandle {
         for (let k = 1; k + 1 < ordered.length; k++) indices.push(base, base + k, base + k + 1);
     };
     for (const face of [...faces, ...quads]) push(face.corners, face.normal);
-    meshes.prism = world.resource(Meshes).add({
-        name: "gable prism",
-        vertices: new Float32Array(vertices),
-        indices: new Uint32Array(indices),
-    });
-    return meshes.prism;
+    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }

@@ -4,7 +4,7 @@ import { VehicleBarn } from "../structures/barn";
 import { DEFAULT_SETTINGS, generateHeightmap, heightAt, PRESETS, SEA_LEVEL } from "../terrain/generate";
 import { BLADES_PER_TUFT, grassPatch, PATCH_SIZE, plantMesh, TUFTS_PER_PATCH } from "./meshes";
 import { Obstacles } from "./obstacles";
-import { cellsAcross, DEFAULT_VEGETATION, forestMask, placePlants as place, riseAt, type VegetationSettings } from "./placement";
+import { cellsAcross, DEFAULT_VEGETATION, forestMask, placePlants as place, riseAt, spotsWithin, type VegetationSettings } from "./placement";
 
 const map = generateHeightmap({ ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
 const placePlants = (m: typeof map, settings: VegetationSettings) =>
@@ -124,4 +124,27 @@ test("sparser grass meshes hold the first tufts of the full patch", () => {
     expect(sparse.vertices).toEqual(full.vertices.slice(0, sparse.vertices.length));
     expect(sparse.vertices.length).toBe(full.vertices.length / 4);
     for (let i = 0; i < full.vertices.length; i += 8) expect(Math.abs(full.vertices[i]!)).toBeLessThan(PATCH_SIZE / 2 + 0.2);
+});
+
+test("a brush finds exactly the plants under it, and the spots of those that could grow", () => {
+    const { seed, size } = map.settings;
+    const at: [number, number] = [trees[40]!.x, trees[40]!.z];
+    const keys = new Set(spotsWithin(seed, size, at, 25));
+    const under = plants.filter((p) => Math.hypot(p.x - at[0], p.z - at[1]) <= 25);
+    expect(under.length).toBeGreaterThan(0);
+    for (const p of plants) expect(keys.has(p.key)).toBe(under.includes(p));
+    // More trees on the slider only come up on spots the brush already covers.
+    const denser = placePlants(map, { ...DEFAULT_VEGETATION, trees: 1, bushes: 1 });
+    for (const p of denser) if (Math.hypot(p.x - at[0], p.z - at[1]) <= 25) expect(keys.has(p.key)).toBe(true);
+});
+
+test("plants keep off ground areas and away from hedges and fences", () => {
+    const yard = { points: [[0, 0], [40, 0], [40, 40], [0, 40]] as [number, number][] };
+    const hedge = { type: "hedge" as const, points: [[100, 0], [100, 60]] as [number, number][] };
+    const blocks = new Obstacles([], new RoadGraph(), [], [yard], [hedge]).within([-50, -50, 150, 150])!;
+    expect(blocks(20, 20, "bush")).toBe(true);
+    expect(blocks(42, 20, "tree")).toBe(true);
+    expect(blocks(42, 20, "bush")).toBe(false);
+    expect(blocks(102, 30, "tree")).toBe(true);
+    expect(blocks(70, 30, "tree")).toBe(false);
 });

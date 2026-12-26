@@ -1,5 +1,20 @@
 import type { World } from "@dylanebert/shallot";
-import { brushRange, Build, isRoadTool, isTerrainTool, setBrush, setTool, type Tool } from "./build";
+import { Areas, draftSurface, SURFACE_LABELS } from "./areas";
+import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierDraftLength, Barriers } from "./barriers";
+import {
+    brushRadius,
+    brushRange,
+    Build,
+    isAreaTool,
+    isBarrierTool,
+    isPlantTool,
+    isRoadTool,
+    isStructureTool,
+    isTerrainTool,
+    setBrush,
+    setTool,
+    type Tool,
+} from "./build";
 import { Fields } from "./fields";
 import {
     choosingBend,
@@ -11,22 +26,69 @@ import {
     Roads,
     setRoadShape,
 } from "./roads";
-import { Structures } from "./structures";
-import { resetTerrainEdits, Terrain } from "./terrain";
-import { element } from "./ui-fields";
+import { STRUCTURE_LIST, Structures } from "./structures";
+import { resetTerrainEdits, SURFACES, Terrain } from "./terrain";
+import { element, formatArea } from "./ui-fields";
+import { Planted, restorePlants, SPECIES, SPECIES_LIST, Vegetation } from "./vegetation";
 
-const TOOLS: { tool: Tool; label: string; key?: string; swatch?: string }[] = [
-    { tool: "field", label: "Field", key: "F" },
-    { tool: "barn", label: "Vehicle barn", key: "B" },
-    ...ROAD_TYPE_LIST.map((type) => ({
-        tool: type,
-        label: ROAD_TYPES[type].label,
-        key: type === ROAD_TYPE_LIST[0] ? "G" : undefined,
-        swatch: ROAD_TYPES[type].surface === "asphalt" ? "#2b2c2e" : "#8a6a44",
-    })),
-    { tool: "flatten", label: "Flatten", key: "T" },
-    { tool: "raise", label: "Raise / lower" },
-    { tool: "smooth", label: "Smooth" },
+interface ToolButton {
+    tool: Exclude<Tool, null>;
+    label: string;
+    key?: string;
+    swatch?: string;
+}
+
+const SURFACE_SWATCHES = { asphalt: "#3d3e41", gravel: "#9a958c", dirt: "#8a6a44", grass: "#5f8a34" };
+
+/** The menu's tabs and their tools. A key on the first of a kind steps through that kind. */
+const TABS: { title: string; tools: ToolButton[] }[] = [
+    {
+        title: "Ground",
+        tools: [
+            { tool: "field", label: "Field", key: "F" },
+            ...SURFACES.map((surface, i) => ({
+                tool: surface,
+                label: SURFACE_LABELS[surface],
+                key: i === 0 ? "P" : undefined,
+                swatch: SURFACE_SWATCHES[surface],
+            })),
+        ],
+    },
+    {
+        title: "Roads",
+        tools: ROAD_TYPE_LIST.map((type, i) => ({
+            tool: type,
+            label: ROAD_TYPES[type].label,
+            key: i === 0 ? "G" : undefined,
+            swatch: ROAD_TYPES[type].surface === "asphalt" ? "#2b2c2e" : "#8a6a44",
+        })),
+    },
+    {
+        title: "Buildings",
+        tools: STRUCTURE_LIST.map(({ kind, label }) => ({ tool: kind, label, key: kind === "vehicle-barn" ? "B" : undefined })),
+    },
+    {
+        title: "Fences",
+        tools: [
+            ...BARRIER_TYPE_LIST.map((type, i) => ({ tool: type, label: BARRIER_TYPES[type].label, key: i === 0 ? "H" : undefined })),
+            { tool: "gate", label: "Gate" },
+        ],
+    },
+    {
+        title: "Plants",
+        tools: [
+            ...SPECIES_LIST.map((species, i) => ({ tool: species, label: SPECIES[species].label, key: i === 0 ? "N" : undefined })),
+            { tool: "clear-plants", label: "Clear plants", key: "X" },
+        ],
+    },
+    {
+        title: "Terrain",
+        tools: [
+            { tool: "flatten", label: "Flatten", key: "T" },
+            { tool: "raise", label: "Raise / lower" },
+            { tool: "smooth", label: "Smooth" },
+        ],
+    },
 ];
 
 const SHAPES: Record<RoadShape, { label: string; title: string }> = {
@@ -52,10 +114,10 @@ const TERRAIN_HINTS = {
     smooth: "Hold left mouse to smooth bumps and steps",
 };
 
-/** The build menu along the bottom: one button per tool, and a hint line for the active one. */
+/** The build menu along the bottom: a tab per kind of tool, the open tab's tools, and a hint line for the active one. */
 export function buildBar(world: World): { node: HTMLElement; update(): void } {
     const build = world.resource(Build);
-    const buttons = TOOLS.map(({ tool, label, key, swatch }) => {
+    const makeButton = ({ tool, label, key, swatch }: ToolButton) => {
         const button = element(
             "button",
             { className: "button build-tool", title: key ? `${label} (${key})` : label },
@@ -67,6 +129,20 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
         if (chip && swatch) chip.style.background = swatch;
         button.addEventListener("click", () => setTool(world, tool));
         return { tool, button };
+    };
+    let open = 0;
+    let lastTool: Tool = null;
+    const tabs = TABS.map(({ title, tools }, i) => {
+        const buttons = tools.map(makeButton);
+        const tab = element("button", { className: "button build-tab" }, title);
+        tab.addEventListener("click", () => {
+            // Looking elsewhere puts the tool in hand away; the open tab closes.
+            setTool(world, null);
+            open = open === i ? -1 : i;
+            shown = "";
+        });
+        const row = element("div", { className: "build-tools" }, ...buttons.map((b) => b.button));
+        return { tab, row, buttons };
     });
     const shapes = ROAD_SHAPE_LIST.map((shape) => {
         const { label, title } = SHAPES[shape];
@@ -86,7 +162,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
     // Brush size and strength, and resetting the edits, for the terrain tools.
     const range = (min: number, max: number, step: number, value: number) =>
         element("input", { type: "range", min: String(min), max: String(max), step: String(step), value: String(value) });
-    const size = range(...brushRange(world), 1, build.brush.radius);
+    const size = range(...brushRange(world), 1, brushRadius(world));
     size.className = "brush-size";
     size.addEventListener("input", () => setBrush(world, { radius: Number(size.value) }));
     const strength = range(5, 100, 5, build.brush.strength * 100);
@@ -96,21 +172,29 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
     const strengthLabel = element("span", { className: "brush-value" });
     const reset = element("button", { className: "button reset-edits", title: "Undo every terrain edit" }, "Reset edits");
     reset.addEventListener("click", () => resetTerrainEdits(world));
+    const restore = element("button", { className: "button restore-plants", title: "Let what you cleared grow back" }, "Restore natural plants");
+    restore.addEventListener("click", () => {
+        restorePlants(world);
+        shown = "";
+    });
+    const strengthControl = element("label", {}, "Strength", strength, strengthLabel);
     const brushControls = element(
         "div",
         { className: "brush-controls" },
         element("label", {}, "Size", size, sizeLabel),
-        element("label", {}, "Strength", strength, strengthLabel),
+        strengthControl,
         reset,
+        restore,
     );
     const message = element("span", { className: "build-message" });
     const node = element(
         "div",
         { className: "build-bar" },
-        element("div", { className: "build-tools" }, element("span", { className: "build-title" }, "Build"), ...buttons.map((b) => b.button)),
-        shapeRow,
-        brushControls,
         hint,
+        brushControls,
+        shapeRow,
+        ...tabs.map((t) => t.row),
+        element("div", { className: "build-tabs" }, element("span", { className: "build-title" }, "Build"), ...tabs.map((t) => t.tab)),
     );
     let shown = "";
     return {
@@ -120,12 +204,28 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const fields = world.resource(Fields);
             const roads = world.resource(Roads);
             const structures = world.resource(Structures);
-            const length = isRoadTool(tool) ? Math.round(draftLength(world)) : 0;
+            const areas = world.resource(Areas);
+            const barriers = world.resource(Barriers);
+            const planted = world.resource(Planted);
+            const cleared = world.resource(Vegetation).cleared.size;
+            const length = isRoadTool(tool)
+                ? Math.round(draftLength(world))
+                : isBarrierTool(tool)
+                  ? Math.round(barrierDraftLength(world))
+                  : 0;
+            const area = isAreaTool(tool) ? formatArea(draftSurface(world)) : "";
             const terrain = world.resource(Terrain);
-            const key = `${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}`;
+            const key = `${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}`;
             if (key === shown) return;
             shown = key;
-            for (const { tool: t, button } of buttons) button.classList.toggle("active", t === tool);
+            // A tool picked up any other way (a key, the side panel) opens its tab.
+            if (tool !== lastTool && tool) open = tabs.findIndex((t) => t.buttons.some((b) => b.tool === tool));
+            lastTool = tool;
+            for (const [i, { tab, row, buttons }] of tabs.entries()) {
+                tab.classList.toggle("active", i === open);
+                row.hidden = i !== open;
+                for (const { tool: t, button } of buttons) button.classList.toggle("active", t === tool);
+            }
             for (const { shape, button } of shapes) button.classList.toggle("active", shape === roads.shape);
             shapeRow.hidden = !isRoadTool(tool);
             let text = "";
@@ -133,7 +233,25 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             if (tool === "field") {
                 text = "Click to place corners · click the first corner, double-click or Enter to close · Backspace undo · Esc cancel";
                 problem = fields.message;
-            } else if (tool === "barn") {
+            } else if (isAreaTool(tool)) {
+                text =
+                    `${SURFACE_LABELS[tool]} · click to place corners · click the first corner, double-click or Enter to close · ` +
+                    `Backspace undo · Esc cancel${areas.draft.length > 1 ? ` · ${area}` : ""}`;
+                problem = areas.message;
+            } else if (isBarrierTool(tool)) {
+                text =
+                    `${BARRIER_TYPES[tool].label} · click to add points · double-click or Enter builds it · ` +
+                    `Backspace undo · Esc stop${length > 0 ? ` · ${length} m` : ""}`;
+                problem = barriers.message;
+            } else if (tool === "gate") {
+                text = "Click a hedge or fence to put a gate in it · Esc stop";
+                problem = barriers.message;
+            } else if (isPlantTool(tool)) {
+                text = `${SPECIES[tool].label} · click to plant · Backspace takes back the last one · Esc stop`;
+                problem = planted.problem;
+            } else if (tool === "clear-plants") {
+                text = "Hold left mouse to clear trees and bushes · [ ] brush size · Esc stop";
+            } else if (isStructureTool(tool)) {
                 text = "Click to place · R / Shift+R rotate · Esc cancel";
                 problem = structures.problem;
             } else if (isTerrainTool(tool)) {
@@ -149,10 +267,14 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             message.textContent = problem;
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));
             hint.hidden = !tool;
-            brushControls.hidden = !isTerrainTool(tool);
+            const clearing = tool === "clear-plants";
+            brushControls.hidden = !isTerrainTool(tool) && !clearing;
+            strengthControl.hidden = reset.hidden = clearing;
+            restore.hidden = !clearing;
+            restore.disabled = cleared === 0;
             [size.min, size.max] = brushRange(world).map(String) as [string, string];
-            size.value = String(Math.round(build.brush.radius));
-            sizeLabel.textContent = `${Math.round(build.brush.radius)} m`;
+            size.value = String(Math.round(brushRadius(world)));
+            sizeLabel.textContent = `${Math.round(brushRadius(world))} m`;
             strength.value = String(Math.round(build.brush.strength * 100));
             strengthLabel.textContent = `${Math.round(build.brush.strength * 100)}%`;
             reset.disabled = !terrain.edited;
