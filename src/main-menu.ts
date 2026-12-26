@@ -44,6 +44,8 @@ export function chooseLand(world: World): void {
 export function startGame(world: World): void {
     applyDraft(world);
     closeSettings(world);
+    // The menu under Esc opens on its first page.
+    world.resource(Settings).page = "graphics";
     world.resource(MainMenu).starting = true;
 }
 

@@ -44,6 +44,7 @@ test("a game on the land behind the menu starts at once, on its own date and fro
         expect(world.resource(Terrain).pendingAt).toBe(-1);
         expect([world.resource(MainMenu).open, world.resource(Settings).open]).toEqual([false, false]);
         expect(rest(world)).toEqual([false, true]);
+        expect(world.resource(Settings).page).toBe("graphics");
         expect([world.resource(Scenery).month, world.resource(Clock).elapsed]).toEqual([null, 0]);
         expect([camera.pitch, camera.distance]).toEqual([null, START_DISTANCE]);
     }));
