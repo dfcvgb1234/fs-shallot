@@ -14,7 +14,7 @@ import {
 } from "./terrain";
 import { buildBar } from "./ui-build";
 import { decorCard } from "./ui-decor";
-import { roadCard, structureCard } from "./ui-structures";
+import { roadCard, structureCard, vehicleCard } from "./ui-structures";
 import { fieldCard, fieldsSection } from "./ui-fields";
 import { vegetationSection } from "./ui-vegetation";
 
@@ -205,7 +205,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         element("br"),
         "Middle-drag or Q/E: rotate · Wheel or +/−: zoom · R: new seed",
         element("br"),
-        "Left-click: select what you built · Del: delete selected",
+        "Left-click: select what you built, or a vehicle for its stats · Del: delete selected",
         element("br"),
         "Build: F field · B vehicle barn · P ground · G roads · H hedges and fences · N plants · X clear plants · T terrain",
         element("br"),
@@ -298,6 +298,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const fields = fieldsSection(world);
     const card = fieldCard(world);
     const barnCard = structureCard(world);
+    const vehicle = vehicleCard(world);
     const road = roadCard(world);
     const decor = decorCard(world);
     const bar = buildBar(world);
@@ -313,7 +314,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         body,
     );
 
-    const nodes = [corner, panel, card.node, barnCard.node, road.node, decor.node, bar.node];
+    const nodes = [corner, panel, card.node, barnCard.node, vehicle.node, road.node, decor.node, bar.node];
     // Letters typed into a name or the seed are text, not shortcuts: keep them from the game's own key listener.
     for (const node of nodes)
         node.addEventListener("keydown", (event) => {
@@ -329,6 +330,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         fields.update();
         card.update(terrain.version);
         barnCard.update();
+        vehicle.update();
         road.update();
         decor.update();
         bar.update();
@@ -345,6 +347,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     fields.update();
     card.update(terrain.version);
     barnCard.update();
+    vehicle.update();
     road.update();
     decor.update();
     bar.update();
@@ -355,6 +358,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         panel.remove();
         card.node.remove();
         barnCard.node.remove();
+        vehicle.node.remove();
         road.node.remove();
         decor.node.remove();
         bar.node.remove();

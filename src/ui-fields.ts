@@ -13,7 +13,7 @@ import {
     statsFor,
     undoCorner,
 } from "./fields";
-import { setTool } from "./build";
+import { select, setTool } from "./build";
 import { Structures } from "./structures";
 import { type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
 
@@ -116,7 +116,7 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
                     );
                     (row.firstChild as HTMLElement).style.background = hex(field.color);
                     row.addEventListener("click", () =>
-                        selectField(world, field.id === state.selected ? 0 : field.id),
+                        select(world, field.id === state.selected ? null : { kind: "field", id: field.id }),
                     );
                     return row;
                 }),

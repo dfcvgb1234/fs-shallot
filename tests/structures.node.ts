@@ -4,7 +4,7 @@ import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@
 import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Build, setTool } from "../src/build";
+import { Build, select, setTool, vehicleAt } from "../src/build";
 import { addCorner, Fields, finishField, setCrop } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
 import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
@@ -14,7 +14,7 @@ import { closestOnPolygon, crossesWater, deleteRoad, ROAD_TYPE_LIST, ROAD_TYPES,
 import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
-import { SHOP, Vehicles } from "../src/vehicles";
+import { SHOP, type Vehicle, Vehicles } from "../src/vehicles";
 
 // Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle of
 // each kind, draws every road type, and sends the combine along a road to harvest a field.
@@ -206,6 +206,59 @@ test("buying fills the bays, one vehicle of each kind, until the barn is full", 
     camera.yaw = camera.shownYaw = barn.heading;
     look(front[0], front[1], 45);
     await frame("barn-bays");
+    camera.yaw = camera.shownYaw = Math.PI / 4;
+});
+
+test("clicking a vehicle selects it, in its bay and out in the open, but not through the barn", async () => {
+    const world = app.world;
+    const vehicles = world.resource(Vehicles);
+    const structures = world.resource(Structures);
+    const camera = world.resource(RtsCamera);
+    /** Click the middle of a vehicle's body, wherever it shows on screen. */
+    const clickVehicle = async (vehicle: Vehicle) => {
+        const [x, y, z] = vehicle.groundPose(world).translation;
+        const [sx, sy] = projectToScreen(world, camera.camera, [x, y + vehicle.height / 2, z])!;
+        pointerMove(world, { x: sx, y: sy, hover: true });
+        step();
+        pressButton(world, "left");
+        step();
+        releaseButton(world, "left");
+        step();
+    };
+    const truck = barn.bays[2]!;
+    // Out in the open, in front of the barn.
+    const front = barn.toWorld(0, barn.depth / 2 + 15);
+    truck.place(front, barn.heading);
+    camera.yaw = camera.shownYaw = barn.heading;
+    look(front[0], front[1], 45);
+    await clickVehicle(truck);
+    expect(vehicles.hovered).toBe(truck.id);
+    expect(vehicles.selected).toBe(truck.id);
+    expect(structures.selected).toBe(0);
+    await frame("vehicle-selected");
+    key("Escape");
+    expect(vehicles.selected).toBe(0);
+
+    // Back in its bay, seen through the open front.
+    const { at, heading } = barn.bayPose(2);
+    truck.place(at, heading);
+    look(at[0], at[1], camera.minDistance);
+    const nose = barn.toWorld(-barn.width / 2 + 2.5 * barn.bayWidth, truck.length / 2);
+    const [nx, ny] = projectToScreen(world, camera.camera, [nose[0], barn.floor + 1, nose[1]])!;
+    expect(vehicleAt(world, nx, ny)).toBe(truck);
+
+    // From behind, the barn hides it.
+    camera.yaw = camera.shownYaw = barn.heading + Math.PI;
+    look(at[0], at[1], 45);
+    await clickVehicle(truck);
+    expect(vehicles.selected).toBe(0);
+
+    // Selecting anything else lets go of the vehicle.
+    select(world, { kind: "vehicle", id: truck.id });
+    expect(vehicles.selected).toBe(truck.id);
+    select(world, { kind: "structure", id: barn.id });
+    expect(vehicles.selected).toBe(0);
+    select(world, null);
     camera.yaw = camera.shownYaw = Math.PI / 4;
 });
 
