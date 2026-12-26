@@ -5,7 +5,7 @@ import { Intake } from "../planning/intake";
 import { homeBarn, idleVehicle, parkVehicle, StructuresPlugin } from "../structures";
 import { CROP, FIELD_ID, Terrain } from "../terrain";
 import { Drill, Tractor, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
-import { type Crop, CROP_TYPES, Fields, FieldsPlugin, plant, polygonArea, setCrop, soilYield, sowable, sowing, sowMonths, standingRipe, statsFor } from ".";
+import { type Crop, CROP_TYPES, Fields, FieldsPlugin, plant, polygonArea, soilYield, sowable, sowing, sowMonths, standingRipe, statsFor } from ".";
 import { cropGrows } from "./cover";
 import { type Berth, type Cutter, type FieldTrip, markSwath, planFieldTrip, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
@@ -110,16 +110,15 @@ export function startSowing(world: World, id: number, crop: Crop): boolean {
     const field = world.resource(Fields).list.find((f) => f.id === id);
     if (!field || sowProblem(world, id, crop) || !spend(world, seedCost(world, id, crop))) return false;
     const { sandbox } = world.resource(Intake);
+    const now = today(world);
+    const liters = expectedYield(world, id, crop);
     const middle = center(field.points);
     const drill = idleVehicle(world, "drill", middle)?.vehicle as Drill | undefined;
     const tractor = idleTractor(world, middle);
     if (!drill || !tractor) {
-        setCrop(world, id, null);
-        setCrop(world, id, crop);
+        plant(world, id, crop, { ...standingRipe(crop, now), yield: liters });
         return true;
     }
-    const now = today(world);
-    const liters = expectedYield(world, id, crop);
     plant(world, id, crop, sandbox ? { ...standingRipe(crop, now), yield: liters, drilled: true } : sowing(crop, now, liters));
     const job: SowJob = { tractor, drill, field: id, sown: field.sown, stage: "fetching", trip: null, worked: 0, lane: -1, along: 0 };
     world.resource(Sowing).jobs.push(job);

@@ -10,6 +10,7 @@ import { harvestProblem, harvestStatus, startHarvest } from "../src/fields/harve
 import { beingSown, expectedYield, seedCost, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
 import { haulProblem, saleProblem } from "../src/haul";
 import { GamePlugin } from "../src/game";
+import { Intake } from "../src/planning/intake";
 import { buyTrailer, buyVehicle, type Market, type Silo, type VehicleBarn } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, SeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
@@ -189,4 +190,19 @@ test("a crop left standing too long is lost, and the field can be sown again", (
     expect(cells(CROP).set).toBe(0);
     goTo(2);
     expect(sowProblem(world, field.id, "barley")).toBeNull();
+});
+
+test("the sandbox sows without machines, money or season, and gives what the soil does", () => {
+    const { world } = app;
+    world.resource(Intake).sandbox = true;
+    const other = createField(world, [[-50, 60], [-20, 60], [-20, 90], [-50, 90]]);
+    world.step(1 / 60);
+    const had = world.resource(Money).balance;
+    world.resource(Vehicles).list.find((v) => v instanceof SeedDrill)!.task = "Busy";
+    expect(startSowing(world, other.id, "maize")).toBe(true);
+    world.step(1 / 60);
+    expect(world.resource(Money).balance).toBe(had);
+    expect(other.growth!.ripe).toBeLessThanOrEqual(today(world));
+    expect(other.growth!.yield).toBe(expectedYield(world, other.id, "maize"));
+    expect(countCells(world.resource(Ground).cover, other, CROP).set).toBeGreaterThan(0);
 });
