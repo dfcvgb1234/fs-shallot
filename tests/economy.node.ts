@@ -26,6 +26,7 @@ import {
     setPlanning,
     undoPlan,
 } from "../src/planning";
+import { confirmRemoval } from "../src/removal";
 import { addRoadPoint, finishRoad, Roads } from "../src/roads";
 import {
     deleteStructure,
@@ -400,6 +401,16 @@ test("wheat goes from the field to the silo and to the market, and every liter i
     deleteStructure(world, market!.id);
     pass(20, () => bed().load === 0 && silo!.heap === 0 && !structures(VehicleBarn)[0]!.bays[1]!.task);
     expect(silo!.grain).toBeCloseTo(10_000, 0);
+});
+
+test("deleting takes a second press, soon after the first and for the same thing", () => {
+    const { world } = app;
+    expect(confirmRemoval(world, "a")).toBe(false);
+    expect(confirmRemoval(world, "b")).toBe(false);
+    expect(confirmRemoval(world, "b")).toBe(true);
+    expect(confirmRemoval(world, "b")).toBe(false);
+    for (let i = 0; i < 40; i++) world.step(0.1);
+    expect(confirmRemoval(world, "b")).toBe(false);
 });
 
 test("a new seed drops planned earthworks and pays back those under way", () => {

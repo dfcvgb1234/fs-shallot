@@ -18,6 +18,23 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- |
 | ![hauling](docs/hauling.png) |
 
+| A plan | Under construction |
+| --- | --- |
+| ![plan](docs/plan.png) | ![construction](docs/construction.png) |
+
+| Filling up at the silo | Selling at a market |
+| --- | --- |
+| ![filling](docs/filling.png) | ![selling](docs/selling.png) |
+
+- **Economy**: you start with €400,000 in March of year 1. Plan and build a farm, harvest wheat, store it in a silo and sell it to markets. The bar at the top shows the date and your money.
+  - **Time**: a month lasts two minutes. **Space** pauses; the buttons run it at 1×, 3× or 10×, for vehicles, harvesting, construction, deliveries and prices alike. It keeps running while you plan.
+  - **Planning** (**L**, or any build shortcut): everything you build is drawn into a plan first, buildings as blue ghosts and the rest as blue outlines. The panel lists what each thing costs and how long it takes; take items out with **×**, or **Undo** the last one. **Confirm** pays for all of it and starts the work. It is refused, with the reason, when you can't afford the plan or something in it no longer fits. Closing the plan keeps it for later.
+  - **Earthworks**: the terrain tools shape the planned ground only. All strokes together are one job, at €4 for each m³ dug or filled compared with the ground as it is, so putting a hill back costs nothing.
+  - **Construction**: jobs run side by side, but what stands on moved ground waits for the earthworks, and a road waits for the one it joins. Ground moves gradually and buildings go up part by part. The **Under construction** list shows what is left; stopping a job pays back the share that isn't done. Pulling down something finished pays nothing, so **Delete** asks twice.
+  - **Vehicles** are bought from a finished barn's card, paid at once and delivered one to three months later. A bay is kept for each.
+  - **Markets** are placed in the plan, free and at once. Each has its own wheat price, about €1,500 per 1,000 L, which drifts from month to month. It falls as you sell there, by up to 40%, and recovers over the following months.
+  - **Selling**: click a market and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first.
+  - All prices and times are in `src/economy/prices.ts`. Open the game with `?sandbox` in the address to build and buy at once, for free.
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
   - **Hills**: medium bumps and fine roughness.
@@ -38,8 +55,8 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated. A map holds hundreds of large fields: what they cost depends on the ground they cover and what is near the camera, not on their number.
   - **Crops**: switch **Wheat** on in the field card to grow ripe golden wheat, swaying in the wind. It grows on the dry, gentle ground inside the field and skips water, beaches, rock and steep banks. The card says whether wheat suits the field's soil.
   - **Harvesting**: with wheat planted, **Harvest with combine** sends an idle combine from the nearest vehicle barn (buy one first). It leaves its bay, follows the roads to the point on the field's edge nearest its barn, drives back and forth in lanes parallel to the field's longest edge, then drives home and reverses into its bay. The wheat it drives over is cut, leaving pale stubble. The card shows "driving to the field", the share harvested, and "returning". Turning the wheat off, deleting the field or regenerating the terrain sends the combine home. Turning the wheat off and on again replants the field.
-- **Build menu** (bottom centre): tabs for **Ground**, **Roads**, **Buildings**, **Fences**, **Plants** and **Terrain**, each with its tools. Shortcuts open the right tab: **F** field, **B** vehicle barn, **X** clear plants, and **P** ground areas, **G** roads, **H** hedges and fences, **N** plants and **T** terrain tools, where pressing again takes the next of the kind. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a building, a gate, hedge or fence, a road, a field or a ground area, in that order; **Delete** removes the selection. Shortcuts rest while you type in a text box.
-- **Ground areas** (**P**): asphalt, gravel, dirt and mown grass (grass without the blades), outlined like a field, from 4 m². Corners snap to those of nearby areas and fields. A newer area covers an older one, and fields and roads are drawn on top, so a yard can be outlined loosely up to them. Click an area to rename it, change its surface or delete it.
+- **Build menu** (bottom centre, while planning): tabs for **Ground**, **Roads**, **Buildings**, **Markets**, **Fences**, **Plants** and **Terrain**, each with its tools. Shortcuts open the right tab: **F** field, **B** vehicle barn, **X** clear plants, and **P** ground areas, **G** roads, **H** hedges and fences, **N** plants and **T** terrain tools, where pressing again takes the next of the kind. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a building, a gate, hedge or fence, a road, a field or a ground area, in that order; **Delete**, pressed twice, removes the selection. The hint line shows what the thing you are drawing will cost. Shortcuts rest while you type in a text box.
+- **Ground areas** (**P**): asphalt, gravel, dirt and mown grass (grass without the blades), outlined like a field, from 4 m². Corners snap to those of nearby areas and fields. A newer area covers an older one, and fields and roads are drawn on top, so a yard can be outlined loosely up to them. Click an area to rename it, plan another surface or delete it.
 - **Hauling grain**: wheat yields 1 liter a m² (about 8 tonnes a hectare), which collects in the combine's 9,000 L tank. A combine stops when the tank is full (from 80% if a hauler is free and it can be reached without crossing standing wheat), and at the end of its last lane. The nearest idle hauler then comes by itself: a grain truck, or a tractor with a grain trailer. It pulls up under the unloading auger, takes the load along the roads to the nearest grain silo with room, reverses to the grate in front of it, tips, and goes to the next waiting combine or home.
   - Buy the trailer in the vehicle barn; it is hitched to a parked tractor and shares its bay. The trailer holds about 12,000 L and the truck about 17,000 L.
   - A silo holds 300,000 L; click it to see what is in it. One vehicle uses the grate at a time, others wait beside it. Leave about 40 m clear in front of a silo or barn: a trailer needs a straight run to reverse in.
@@ -48,8 +65,8 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
 - **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
 - Decorations last for the session, like fields and roads, and vehicles don't steer around them, except buildings: off the roads they go round those.
-- **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay, and buy vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser) and they are free for now. Each parks in the next empty bay, and a grain trailer shares its tractor's; the fuel bowser is still a coloured box, the rest have models. Deleting a barn removes its vehicles, and is refused while one is out working.
-- **Roads and paths**: four types, drawn into the terrain shader. Dirt path (3 m, 55% of a vehicle's top speed), dirt road (6 m, 70%, with wheel ruts), asphalt path (3 m, 80%) and asphalt road (7 m, 100%, with edge lines). Off-road driving is 45%. While drawing, the road's full outline follows the cursor (green where it will join a road, red where it would cross water, which is refused). Left-click to add points; double-click or **Enter** builds the road and keeps the tool for the next one, **Backspace** undoes a point and **Esc** drops the draft. Points join a nearby road end or road, and crossings become junctions. Click a road to see its outline, length, width and speed, and to delete it. Wheat isn't planted on roads.
+- **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **R** / **Shift+R** turns it 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay, and order vehicles. One model per category is for sale (combine harvester, utility tractor, grain truck, fuel bowser). Each parks in the next empty bay, and a grain trailer shares its tractor's; the fuel bowser is still a coloured box, the rest have models. Deleting a barn removes its vehicles, and is refused while one is out working.
+- **Roads and paths**: four types, drawn into the terrain shader. Dirt path (3 m, 55% of a vehicle's top speed), dirt road (6 m, 70%, with wheel ruts), asphalt path (3 m, 80%) and asphalt road (7 m, 100%, with edge lines). Off-road driving is 45%. While drawing, the road's full outline follows the cursor (green where it will join a road, red where it would cross water, which is refused). Left-click to add points; double-click or **Enter** ends the road and keeps the tool for the next one, **Backspace** undoes a point and **Esc** drops the draft. Points join a nearby road end or road, and crossings become junctions. Click a road to see its outline, length, width and speed, and to delete it. Wheat isn't planted on roads.
 - **Curved roads**: with a road tool out, the **Shape** row (or **C**) sets how the next stretch is drawn, and one road can mix them:
   - *Straight*: a straight line to each point.
   - *Curved*: click where the road bends, then where it ends. The bend snaps in line with the road so far (green guide), so the curve flows on from it. A double-click ends the road there, straight.
@@ -62,8 +79,8 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Raise / lower** lifts the ground in a rounded hill; hold **Shift** as well to dig it down.
   - **Smooth** wears down bumps and steps.
   - Every brush fades out toward its rim, and flatten and raise also smooth the rim, so edits blend into the ground around them without ridges or steps. Flatten blends each point by the strongest brush weight it has had in the stroke, so holding longer never turns the rim into a cliff.
-  - Edits live in a **deformation layer** on top of the generated heightmap: the ground is base + edits. Moving the terrain sliders keeps them on the new base; a new seed or map size clears them, and **Reset edits** removes them. Ground lowered below the water line floods.
-  - Buildings and their parked vehicles settle onto edited ground as you work; wheat is planted again, and field and terrain statistics update, when the stroke ends.
+  - Edits live in a **deformation layer** on top of the generated heightmap: the ground is base + edits. Moving the terrain sliders keeps them on the new base; a new seed or map size clears them, and **Reset planned earthworks** takes the strokes that aren't paid for yet out of the plan. Ground lowered below the water line floods.
+  - Buildings and plants show on the planned ground while you work on it. As the work is carried out, buildings and their parked vehicles settle onto the ground; when it is done, wheat takes to ground that now suits it, and field and terrain statistics update.
 - **Vegetation**: trees, bushes and grass, swaying in the wind, with a slider each under **Vegetation** in the panel (0 turns a kind off).
   - Forests come from their own seeded noise mask: oak and birch in the lowlands, spruce toward the rock line, with a few lone trees in the open. Bushes, some in flower, grow along forest edges and near water. Nothing grows on beaches, above the rock line or on steep ground.
   - They make way for what you build: fields, roads and buildings clear the plants on them (and a margin around, including the yard in front of a barn), and the plants grow back when you delete it. Vehicles driving off-road don't avoid trees.
@@ -115,7 +132,15 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields; outlines |
 | `src/fields/cover.ts` | writes fields and their crops into the ground cover, and counts cells sown or cut |
 | `src/fields/crops.ts` | `CropsPlugin`: keeps shared tiles of wheat tufts laid out around the camera |
-| `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos and the barn |
+| `src/economy/clock.ts` | `Clock`: game time, its speed and pausing, dates and durations |
+| `src/economy/money.ts` | `Money`: spending and earning |
+| `src/economy/prices.ts` | what everything costs and how long it takes |
+| `src/economy/market.ts` | `MarketPlugin`: how a market's price drifts, falls and recovers, sell orders and payment |
+| `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
+| `src/planning/jobs.ts` | turns a plan into priced jobs, and which of them stand on moved ground |
+| `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, cancelling and refunds, planned outlines |
+| `src/removal.ts` | the second press that deleting takes |
+| `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and the barn |
 | `src/haul/view.ts` | draws the grain in beds, on the grate and falling |
 | `src/fields/harvest.ts` | `HarvestPlugin`: lane planning, the harvest job for a `Harvester` vehicle, and cutting the wheat in the ground cover |
 | `src/fields/wheat-material.ts` | wheat shader (TypeGPU): procedural stalks and ears on cut-out cards, with wind sway; stands them on the ground where a crop grows |
@@ -137,7 +162,9 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/structures/barn.ts` | `VehicleBarn`: the shed's parts, bays, aprons, and the paths out of and back into a bay |
 | `src/structures/avoid.ts` | `avoidBuildings`: the shortest way round the buildings a path would cut through |
 | `src/structures/farm.ts` | the farm buildings: farmhouse, livestock barn, shed, greenhouse, silo, hay shelter and slurry tank |
-| `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, buying and parking vehicles |
+| `src/structures/dock.ts` | `GrainDock`: the grate in front of a silo or market, and tipping at it |
+| `src/structures/market.ts` | `Market`: its building, price and sell order |
+| `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, ordering, delivering and parking vehicles |
 | `src/barriers/pieces.ts` | splits a hedge or fence line into pieces, with its gates and the gaps at roads and buildings |
 | `src/barriers/meshes.ts` | the hedge, fence and gate meshes |
 | `src/barriers/index.ts` | `BarriersPlugin`: drawing, selecting and deleting hedges, fences and gates, and seating them on the ground |
@@ -158,6 +185,9 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui-build.ts` | the build menu's tabs, the brush controls and the hint line |
 | `src/ui-vegetation.ts` | the Vegetation panel section |
 | `src/ui-structures.ts` | the barn card (bays and shop) and the road card |
+| `src/ui-economy.ts` | the bar at the top: date, speed, money and the plan button |
+| `src/ui-plan.ts` | the plan and what is under construction |
+| `src/ui-market.ts` | a market's card |
 | `src/ui-decor.ts` | the card of a ground area, farm building, hedge, fence or gate |
 | `public/models/combine.glb` | the low-poly combine: body, wheels, unloading auger, header with cross auger and reel |
 | `public/models/tractor.glb` | the low-poly row-crop tractor: body, wheels, `Hitch` |
@@ -181,13 +211,14 @@ bun test                           # noise, heightmap, camera, picking, geometry
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/hauling.node.ts   # empties a combine into a trailer and a truck, and tips both at a silo
+bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
 bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road
 bun test ./tests/depth-of-field.node.ts  # compares frames with depth of field on and off: focus, distance, foreground, overview
 bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simulated clicks and checks them in the frame
 bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths with the mouse; checks soft edges, the deformation layer, buildings and stats
 bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
 bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
-bunx playwright test               # browser startup checks
+bunx playwright test               # startup, the panels and the plan in the browser
 ```
 
 `bun run dev`, `bun run preview` and the native shell serve the page with cross-origin isolation.

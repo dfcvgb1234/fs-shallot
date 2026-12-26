@@ -15,13 +15,15 @@ export const texts = (page: Page, selector: string) =>
 export const click = (page: Page, selector: string, text: string) =>
     page.evaluate(([s, t]) => [...document.querySelectorAll<HTMLElement>(s!)].find((n) => n.textContent!.includes(t!))!.click(), [selector, text]);
 
+/** Expect something of the page, running frames until it is so. */
+export const until = <T>(frames: Frames, read: () => Promise<T>) =>
+    expect.poll(async () => { await frames.run(); return read(); }, { timeout: TIMEOUT.browser, intervals: [0] });
+
 /** Open the game and wait for its map: it takes keys from then on. */
 export async function open(page: Page, frames: Frames) {
     await page.goto("/");
     await page.waitForSelector(".top-bar", { timeout: TIMEOUT.browser });
-    await expect
-        .poll(async () => { await frames.run(); return page.evaluate(() => document.querySelector(".stats")?.textContent ?? ""); }, { timeout: TIMEOUT.browser })
-        .toContain("%");
+    await until(frames, () => page.evaluate(() => document.querySelector(".stats")?.textContent ?? "")).toContain("%");
     return {
         async press(key: string) {
             await page.keyboard.down(key);
@@ -40,18 +42,8 @@ export async function clickSpots(page: Page, frames: Frames, spots: readonly (re
         await page.mouse.down();
         await frames.run();
         await page.mouse.up();
-        await frames.run();
-        await frames.run();
+        for (let i = 0; i < 4; i++) await frames.run();
         if (await done()) return;
     }
     throw new Error("no spot on the map took it");
-}
-
-/** Confirm the plan and let time run at full speed until all of it is built. */
-export async function build(page: Page, frames: Frames) {
-    await click(page, ".plan-confirm", "Confirm");
-    await click(page, ".speed", "10×");
-    await expect
-        .poll(async () => { for (let i = 0; i < 10; i++) await frames.run(); return (await texts(page, ".construction, .plan-panel")).length; }, { timeout: TIMEOUT.browser * 4 })
-        .toBe(0);
 }
