@@ -334,7 +334,8 @@ export const TerrainMaterial = materialType({
 
         // Surfaced areas: yards, gravel, bare dirt and mown grass. Where two meet, each covers half.
         const mapSize = p.cellSize * CELLS;
-        const areaSoft = std.max(0.15, pixel * 0.6);
+        // No softer than the stored distances reach, or bare ground would count as partly inside from far away.
+        const areaSoft = std.clamp(pixel * 0.6, 0.15, ROAD_DEEP);
         const areaAt = areaDistance(xz, mapSize);
         const areaOn = d.vec4f(1).sub(std.smoothstep(d.vec4f(-areaSoft), d.vec4f(areaSoft), areaAt));
         const areaSum = areaOn.x + areaOn.y + areaOn.z + areaOn.w;
