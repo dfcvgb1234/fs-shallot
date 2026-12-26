@@ -11,6 +11,7 @@ import { cropGrows } from "./cover";
 import { type Cutter, type Departure, type FieldTrip, leaving, markSwath, planFieldTrip } from "./field-work";
 import { center, type Point2 } from "./geometry";
 import { harvestStatus } from "./harvest";
+import { yieldFactor } from "./rotation";
 
 /** Meters along the ground a drill's coulters sow at once. */
 const COULTERS = 1;
@@ -74,8 +75,15 @@ export function seedCost(world: World, id: number, crop: Crop): number {
     return Math.round(polygonArea(field.points) * CROP_TYPES[crop].seed);
 }
 
-/** Liters a square meter of a field gives of a crop. */
+/** Liters a square meter of a field gives of a crop sown after what stands or stood on it. */
 export function expectedYield(world: World, id: number, crop: Crop): number {
+    const field = world.resource(Fields).list.find((f) => f.id === id);
+    const past = field ? yieldFactor(field.bareSince === null ? field.crop : field.previous, field.bareSince, crop, today(world)) : 1;
+    return past * groundYield(world, id, crop);
+}
+
+/** Liters a square meter of a field's soil gives of a crop, whatever grew on it before. */
+export function groundYield(world: World, id: number, crop: Crop): number {
     const stats = statsFor(world, id);
     const { yield: best, soil } = CROP_TYPES[crop];
     return best * soilYield(stats?.suitability[soil] ?? 0, stats?.soil?.fertility ?? 0);
@@ -110,10 +118,16 @@ const isDrill = (vehicle: Vehicle): vehicle is Drill => vehicle instanceof Drill
 
 /** Which machine is missing to sow at all, or null. Ones out working only make a field wait. */
 function machineProblem(world: World): string | null {
+    const missing = missingToSow(world);
+    return missing && (missing === "seed drill" ? "Buy a seed drill in the shop" : "Buy a tractor to pull the seed drill");
+}
+
+/** The kind of machine there is none of to sow with, or null. */
+export function missingToSow(world: World): "seed drill" | "tractor" | null {
     const { list } = world.resource(Vehicles);
     const drills = list.filter(isDrill);
-    if (!drills.length) return "Buy a seed drill in the shop";
-    return list.some((v) => v instanceof Tractor && drills.some((drill) => v.canTow(drill))) ? null : "Buy a tractor to pull the seed drill";
+    if (!drills.length) return "seed drill";
+    return list.some((v) => v instanceof Tractor && drills.some((drill) => v.canTow(drill))) ? null : "tractor";
 }
 
 /**

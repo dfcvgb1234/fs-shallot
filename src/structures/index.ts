@@ -423,21 +423,6 @@ export function deliverVehicles(world: World): void {
     }
 }
 
-/** A parked vehicle of a category, from the parking nearest `near`; null if there is none. */
-export function idleVehicle(world: World, category: VehicleCategory, near: Point2): (BayRef & { vehicle: Vehicle }) | null {
-    let best: (BayRef & { vehicle: Vehicle }) | null = null;
-    let bestDistance = Infinity;
-    for (const parking of parkings(world)) {
-        const distance = Math.hypot(parking.position[0] - near[0], parking.position[1] - near[1]);
-        if (distance >= bestDistance) continue;
-        const bay = parking.bays.findIndex((v) => v?.category === category && !v.task);
-        if (bay < 0) continue;
-        best = { vehicle: parking.bays[bay]!, parking, bay };
-        bestDistance = distance;
-    }
-    return best;
-}
-
 /** What a machine is kept in. */
 export function homeParking(world: World, vehicle: Vehicle): Parking | null {
     const { home } = vehicle;

@@ -84,7 +84,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         settings.node,
         commands.node,
     ];
-    const cards = [card.node, barnCard.node, road.node, decor.node];
+    const cards = [card.node, barnCard.node, road.node, decor.node, ...foot.map((part) => part.node)];
     // A clicked button would take the next Space for itself, which pauses the game.
     for (const node of nodes)
         node.addEventListener("click", ({ target }) => {

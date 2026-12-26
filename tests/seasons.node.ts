@@ -120,7 +120,7 @@ test("barley is refused while green, harvested in July, and goes to a silo and a
     market = placeNear(world, "market", [0, 0], barn) as Market;
     goTo(6);
     expect(harvestProblem(world, field.id)).toBeNull();
-    const liters = expectedYield(world, field.id, "barley");
+    const liters = field.growth!.yield;
     expect(liters).toBeGreaterThan(0.36);
     expect(liters).toBeLessThanOrEqual(0.9);
     const { total } = cells(CROP);
@@ -203,10 +203,11 @@ test("the sandbox sows without machines, money or season, and gives what the soi
     const bay = drill.home!.bay;
     barn.bays[bay] = null;
     removeVehicle(world, drill);
+    const best = expectedYield(world, other.id, "maize");
     expect(startSowing(world, other.id, "maize")).toBe(true);
     world.step(1 / 60);
     expect(world.resource(Money).balance).toBe(had);
     expect(other.growth!.ripe).toBeLessThanOrEqual(today(world));
-    expect(other.growth!.yield).toBe(expectedYield(world, other.id, "maize"));
+    expect(other.growth!.yield).toBe(best);
     expect(countCells(world.resource(Ground).cover, other, CROP).set).toBeGreaterThan(0);
 });
