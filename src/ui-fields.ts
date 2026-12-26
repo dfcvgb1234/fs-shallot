@@ -364,6 +364,8 @@ function harvestText(world: World, id: number, status: Exclude<HarvestStatus, { 
     switch (status.state) {
         case "waiting":
             return waitingText(world, world.resource(Harvest).harvesters.get(id)!.vehicle);
+        case "fetching":
+            return "Combine fetching its header…";
         case "travelling":
             return "Combine driving to the field…";
         case "harvesting":

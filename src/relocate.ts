@@ -1,18 +1,20 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import type { Point2 } from "./fields/geometry";
 import { berthOf, distance, fetchImplement, findRig, isIdle, returnImplement, shelve, unhitch } from "./hitching";
-import { leaving, wayHome } from "./fields/field-work";
+import { type Departure, leaving, wayHome } from "./fields/field-work";
 import { HaulPlugin } from "./haul";
 import { accepts, assignBay, type BayRef, openBays, parkings, parkVehicle, StructuresPlugin } from "./structures";
 import { SowingPlugin } from "./fields/sowing";
 import { Terrain } from "./terrain";
-import { Implement, type Tractor, type Vehicle, VehicleJobs, VehiclesPlugin } from "./vehicles";
+import { type Carrier, Implement, type Vehicle, VehicleJobs, VehiclesPlugin } from "./vehicles";
 
 /** A machine on its way to another bay, because the one it had is not meant for it any more. */
 interface Move {
     vehicle: Vehicle;
     /** what pulls it, if it is an implement */
-    tractor: Tractor | null;
+    tractor: Carrier | null;
+    /** the way out of the old bay with it, where that is not straight ahead */
+    departure?: Departure;
     /** "parking" is the tractor going back to its own bay */
     stage: "hitching" | "moving" | "parking";
 }
@@ -39,12 +41,13 @@ function relocate(world: World, vehicle: Vehicle): void {
     if (!bay) return;
     const { list } = world.resource(Moves);
     if (vehicle instanceof Implement) {
-        const rig = findRig(world, vehicle.position, (v): v is Implement => v === vehicle);
+        const rig = findRig<Implement, Carrier>(world, vehicle.position, (v): v is Implement => v === vehicle);
         if (!rig) return;
         // Fetched from where it stands, before the new bay is its own.
         fetchImplement(world, rig, "Moving to another space");
+        const departure = vehicle.noseIn ? leaving(rig.tractor, berthOf(world, vehicle, rig.tractor)!) : undefined;
         assignBay(world, vehicle, bay);
-        list.push({ vehicle, tractor: rig.tractor, stage: "hitching" });
+        list.push({ vehicle, tractor: rig.tractor, stage: "hitching", departure });
         return;
     }
     const { from, exit } = leaving(vehicle, berthOf(world, vehicle)!);
@@ -57,7 +60,7 @@ function relocate(world: World, vehicle: Vehicle): void {
 
 function advance(world: World, move: Move): void {
     const { vehicle, tractor } = move;
-    if ((tractor ?? vehicle).moving) return;
+    if (tractor ? !tractor.settled : vehicle.moving) return;
     if (!tractor) return parkVehicle(world, vehicle);
     const rig = { tractor, implement: vehicle as Implement };
     if (move.stage === "hitching") {
@@ -66,7 +69,7 @@ function advance(world: World, move: Move): void {
         // Straight out of the old bay, far enough to turn with the implement on.
         const ahead = tractor.length + tractor.towed + 6;
         const [x, z] = tractor.toWorld(0, ahead);
-        returnImplement(world, rig, { from: [x, z], exit: [{ x, z, maxSpeed: 3, why: "Pull out with the implement" }] });
+        returnImplement(world, rig, move.departure ?? { from: [x, z], exit: [{ x, z, maxSpeed: 3, why: "Pull out with the implement" }] });
         tractor.task = `Moving the ${vehicle.model.toLowerCase()}`;
     } else if (move.stage === "moving") {
         move.stage = "parking";

@@ -6,7 +6,7 @@ import { heightAt, shownMap } from "../terrain";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
-export type VehicleCategory = "harvester" | "tractor" | "truck" | "support" | "trailer" | "drill";
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "support" | "trailer" | "drill" | "header" | "plough" | "cultivator" | "disc-harrow" | "seedbed";
 
 /** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
 export interface Waypoint {
@@ -91,6 +91,8 @@ export abstract class Vehicle {
     readonly asset: string | null = null;
     /** meters per model unit */
     readonly modelScale: number = 1;
+    /** meters from the axle of a track's drive wheel (a node named `Wheel…_Drive`) to the outside of the belt on it */
+    readonly sprocketRadius: number = 0.5;
 
     /** what it sounds like while it drives: a recording that loops, as a path under `public/`, or null for silence */
     readonly engineSound: string | null = null;
@@ -325,7 +327,9 @@ export abstract class Vehicle {
      */
     protected nodeMotion(node: RigNode): Quat | null {
         if (!/^wheel/i.test(node.name)) return null;
-        const spin = axisAngle([1, 0, 0], this.odometer / Math.max(node.radius, 0.05));
+        // A track's drive wheel stands clear of the ground: the belt turns it.
+        const radius = /_drive$/i.test(node.name) ? this.sprocketRadius : node.radius;
+        const spin = axisAngle([1, 0, 0], this.odometer / Math.max(radius, 0.05));
         const steered = this.steering === "rear" ? /rear/i : /front/i;
         if (!steered.test(node.name)) return spin;
         // A rear-steered vehicle turns its rear wheels away from the turn.

@@ -4,7 +4,7 @@ import { haulProblem } from "../haul";
 import { distance } from "../hitching";
 import { type Crop, CROP_TYPES, type Field, Fields, sowable } from ".";
 import { center } from "./geometry";
-import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, startHarvest } from "./harvest";
+import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, missingToHarvest, startHarvest } from "./harvest";
 import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom } from "./rotation";
 import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing } from "./sowing";
 
@@ -103,7 +103,8 @@ export function attention(world: World, field: Field): { short: string; full: st
     const cutting = harvest !== "none" && harvest !== "done" && harvest !== "returning";
     if (field.crop && (cutting || (harvest === "none" && field.growth!.ripe <= now))) {
         const problem = cutting ? null : harvestProblem(world, field.id);
-        if (problem?.startsWith("Buy")) return { short: "No combine", full: problem };
+        const missing = missingToHarvest(world);
+        if (problem && missing) return { short: `No ${missing}`, full: problem };
         const haul = haulProblem(world, field.crop);
         return haul === null ? null : { short: `Can't store ${CROP_TYPES[field.crop].grain}`, full: haul };
     }

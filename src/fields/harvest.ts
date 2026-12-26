@@ -1,17 +1,24 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { monthText, today } from "../economy/clock";
-import { berthOf, canTurnBack, isIdle, nearest } from "../hitching";
+import { berthOf, canTurnBack, fetchImplement, isIdle, nearest, returnImplement, shelve, unhitch } from "../hitching";
 import { homeParking, parkVehicle, StructuresPlugin } from "../structures";
 import { CROP, CUT, Ground, PAGE, Terrain } from "../terrain";
-import { advanceVehicles, Harvester, Vehicles, VehiclesPlugin } from "../vehicles";
-import { type Crop, Fields, FieldsPlugin, harvested, shareLeft } from ".";
-import { type Cutter, markSwath, planFieldTrip, wayHome } from "./field-work";
-import { center } from "./geometry";
+import { advanceVehicles, Harvester, Header, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { type Crop, type Field, Fields, FieldsPlugin, harvested, shareLeft } from ".";
+import { type Berth, type Cutter, type Departure, leaving, markSwath, planFieldTrip, wayHome } from "./field-work";
+import { center, type Point2 } from "./geometry";
 import { beingSown } from "./sowing";
 
-/** A combine harvesting one field: out of its bay, over the field, and back. */
+/**
+ * A combine harvesting one field: out of its bay, over the field, and back. One whose headers come off fetches one
+ * from its bay first, and takes it back there before it parks.
+ */
 interface HarvestJob {
     vehicle: Harvester;
+    /** the header it fetches, or null for one with its own */
+    header: Header | null;
+    /** "working" is the trip to the field, over it and back with the header */
+    stage: "fetching" | "working" | "parking";
     /** path index of the first waypoint on the field, and the one after the last lane */
     workFrom: number;
     workTo: number;
@@ -30,7 +37,7 @@ interface HarvestJob {
 export const Harvest = {
     create: () => ({
         harvesters: new Map<number, HarvestJob>(),
-        /** combines on their way home from a field that was sown again or is gone */
+        /** combines on their way home from a field that was sown again or is gone, by way of their header's bay */
         homebound: [] as Harvester[],
         fieldsVersion: -1,
         terrainVersion: -1,
@@ -39,12 +46,14 @@ export const Harvest = {
 
 export type HarvestStatus =
     | { state: "none" }
-    | { state: "travelling" | "harvesting" | "waiting" | "returning" | "done"; progress: number };
+    | { state: "fetching" | "travelling" | "harvesting" | "waiting" | "returning" | "done"; progress: number };
 
 /** Whether a field is being or has been harvested, what its combine is doing, and how far along the work is. */
 export function harvestStatus(world: World, id: number): HarvestStatus {
     const job = world.resource(Harvest).harvesters.get(id);
     if (!job) return { state: "none" };
+    if (job.stage === "fetching") return { state: "fetching", progress: 0 };
+    if (job.stage === "parking" && !job.done) return { state: "returning", progress: 1 };
     const progress = job.total > 0 ? Math.min(1, job.worked / job.total) : 1;
     const target = job.vehicle.target;
     const state = job.done
@@ -59,13 +68,42 @@ export function harvestStatus(world: World, id: number): HarvestStatus {
     return { state, progress };
 }
 
-/** Combines that can take on a field: parked ones, and ones on their way home that can still turn back. */
+/** The parked headers a combine can fetch. */
+function headersFor(world: World, combine: Harvester): Header[] {
+    return world.resource(Vehicles).list.filter((v): v is Header => v instanceof Header && isIdle(v) && combine.canTow(v));
+}
+
+/**
+ * Combines that can take on a field: parked ones, and ones on their way home that can still turn back. One whose
+ * headers come off needs one: there has to be one to fetch, or it still has it on.
+ */
 export function freeCombines(world: World): Harvester[] {
     const { harvesters, homebound } = world.resource(Harvest);
     const passing = [...homebound];
     for (const [id, job] of harvesters) if (harvestStatus(world, id).state === "returning") passing.push(job.vehicle);
     const idle = world.resource(Vehicles).list.filter((v): v is Harvester => v instanceof Harvester && isIdle(v));
-    return [...idle, ...passing.filter(canTurnBack)].filter((v) => berthOf(world, v) !== null);
+    return [
+        ...idle.filter((v) => !v.detachable || headersFor(world, v).length > 0),
+        ...passing.filter((v) => (!v.detachable || v.header !== null) && canTurnBack(v)),
+    ].filter((v) => berthOf(world, v) !== null);
+}
+
+/** The kind of machine there is none of to harvest with, or null. */
+export function missingToHarvest(world: World): "combine" | "header" | null {
+    const { list } = world.resource(Vehicles);
+    const combines = list.filter((v): v is Harvester => v instanceof Harvester);
+    if (!combines.length) return "combine";
+    return combines.some((combine) => !combine.detachable || list.some((v) => v instanceof Header && combine.canTow(v))) ? null : "header";
+}
+
+/** What is missing to harvest, or null. */
+function machineProblem(world: World): string | null {
+    const { list } = world.resource(Vehicles);
+    const missing = missingToHarvest(world);
+    if (missing === "combine") return "Buy a combine in the shop";
+    if (missing) return list.some((v) => v instanceof Header) ? "The header is too wide for the combine: buy a narrower one" : "Buy a header for the combine in the shop";
+    if (freeCombines(world).length) return null;
+    return list.some((v) => v instanceof Harvester && isIdle(v)) ? "The combine's header is in use" : "All combines are busy";
 }
 
 /** Why a field can't be harvested now, or null. */
@@ -76,57 +114,74 @@ export function harvestProblem(world: World, id: number): string | null {
     if (beingSown(world, id)) return "Still being sown";
     const now = today(world);
     if (field.growth!.ripe > now) return `Ripe in ${monthText(field.growth!.ripe, now)}`;
-    if (!world.resource(Vehicles).list.some((v) => v instanceof Harvester)) return "Buy a combine in the shop";
-    return freeCombines(world).length ? null : "All combines are busy";
+    return machineProblem(world);
 }
 
 /**
  * Send the nearest free combine to harvest a planted field. It drives out of its bay, or straight on from the
  * field it has just done, along the roads (when they are quicker) to the point of the field nearest to it, works
- * lanes over the whole field cutting what it drives over, and drives back and reverses into its bay. Returns
- * false when no combine is free.
+ * lanes over the whole field cutting what it drives over, and drives back and reverses into its bay. If its
+ * headers come off it goes by way of the bay the widest it takes is kept in, both ways. Returns false when no
+ * combine is free.
  */
 export function startHarvest(world: World, id: number): boolean {
     const harvest = world.resource(Harvest);
     const field = world.resource(Fields).list.find((f) => f.id === id);
     if (!field || harvestProblem(world, id)) return false;
     const vehicle = nearest(freeCombines(world), center(field.points))!;
-    const berth = berthOf(world, vehicle)!;
     const passing = !isIdle(vehicle);
-    if (passing) {
-        harvest.homebound = harvest.homebound.filter((v) => v !== vehicle);
-        for (const job of harvest.harvesters.values()) if (job.vehicle === vehicle) complete(job);
+    harvest.homebound = harvest.homebound.filter((v) => v !== vehicle);
+    for (const job of harvest.harvesters.values()) if (job.vehicle === vehicle && !job.done) complete(job);
+    let header = vehicle.header;
+    if (!passing && vehicle.detachable) {
+        const headers = headersFor(world, vehicle);
+        const widest = Math.max(...headers.map((h) => h.cuttingWidth));
+        header = nearest(headers.filter((h) => h.cuttingWidth === widest), vehicle.position);
     }
-    const cutter: Cutter = { workWidth: vehicle.harvestWidth, reach: vehicle.reach };
-    const { path, workFrom, workTo, total } = planFieldTrip(world, field, vehicle, cutter, berth, "Cut", passing ? { from: vehicle.position, exit: [] } : undefined);
-    vehicle.drive(path);
-    vehicle.task = `Harvesting ${field.name}`;
-    const { crop, growth } = { crop: field.crop!, growth: field.growth! };
     // From now on it loses nothing more.
-    growth.kept = shareLeft(growth, today(world));
-    const liters = growth.yield * growth.kept;
+    field.growth!.kept = shareLeft(field.growth!, today(world));
     const job: HarvestJob = {
         vehicle,
-        workFrom,
-        workTo,
-        total,
+        header,
+        stage: "fetching",
+        workFrom: 0,
+        workTo: 0,
+        total: 0,
         worked: 0,
         done: false,
         cleared: false,
-        crop,
+        crop: field.crop!,
         sown: field.sown,
     };
+    harvest.harvesters.set(id, job);
+    if (header && !passing) fetchImplement(world, { tractor: vehicle, implement: header }, `Harvesting ${field.name}`);
+    else {
+        const berth = header ? berthOf(world, header, vehicle)! : berthOf(world, vehicle)!;
+        if (header) header.task = `Harvesting ${field.name}`;
+        setOut(world, job, field, berth, passing ? { from: vehicle.position, exit: [] } : leaving(vehicle, berth));
+    }
+    world.resource(Fields).version++;
+    return true;
+}
+
+/** Drive to the field, over the whole of it, and back to `berth`: the combine's own bay, or its header's. */
+function setOut(world: World, job: HarvestJob, field: Field, berth: Berth, departure: Departure): void {
+    const { vehicle, crop } = job;
+    const growth = field.growth!;
+    const cutter: Cutter = { workWidth: vehicle.cutWidth, reach: vehicle.reach };
+    const { path, workFrom, workTo, total } = planFieldTrip(world, field, vehicle, cutter, berth, "Cut", departure);
+    Object.assign(job, { stage: "working", workFrom, workTo, total });
+    const liters = growth.yield * (growth.kept ?? 1);
+    vehicle.drive(path);
+    vehicle.task = `Harvesting ${field.name}`;
     vehicle.onMove = (from, to, heading) => {
         // Only field work cuts; the trips there and back don't.
         if (vehicle.target < job.workFrom || vehicle.target >= job.workTo) return;
         job.worked += Math.hypot(to[0] - from[0], to[1] - from[1]);
-        const cut = markSwath(world, id, from, to, heading, cutter, (value) => ((value & (CROP | CUT)) === CROP ? value | CUT : value));
+        const cut = markSwath(world, field.id, from, to, heading, cutter, (value) => ((value & (CROP | CUT)) === CROP ? value | CUT : value));
         if (cut > 0) vehicle.crop = crop;
         vehicle.grain = Math.min(vehicle.grainTankCapacity, vehicle.grain + cut * liters);
     };
-    harvest.harvesters.set(id, job);
-    world.resource(Fields).version++;
-    return true;
 }
 
 /** Whether a crop stands uncut at a ground point. */
@@ -145,24 +200,39 @@ function complete(job: HarvestJob): void {
     job.worked = job.total;
 }
 
-/** Note the fields that are cut, mark harvests whose combine is back in its bay as done, and park it. */
+/** Move the harvests along: note the fields that are cut, put headers on and off, and park the combines that are back. */
 function finish(world: World): void {
     const harvest = world.resource(Harvest);
     const fields = world.resource(Fields);
     for (const [id, job] of harvest.harvesters) {
         if (job.done) continue;
-        if (!job.cleared && job.vehicle.target >= job.workTo) {
+        const { vehicle, header } = job;
+        const field = fields.list.find((f) => f.id === id);
+        if (!job.cleared && job.stage === "working" && vehicle.target >= job.workTo) {
             job.cleared = true;
-            const field = fields.list.find((f) => f.id === id);
             if (field?.sown === job.sown) harvested(world, field);
         }
-        if (job.vehicle.moving) continue;
-        complete(job);
-        parkVehicle(world, job.vehicle);
+        if (!vehicle.settled) continue;
+        if (header && job.stage === "fetching") {
+            if (!field) continue;
+            vehicle.couple(header);
+            const shelf = berthOf(world, header, vehicle)!;
+            setOut(world, job, field, shelf, leaving(vehicle, shelf));
+        } else if (header && job.stage === "working") {
+            job.stage = "parking";
+            unhitch(world, { tractor: vehicle, implement: header });
+        } else {
+            complete(job);
+            parkVehicle(world, vehicle);
+        }
         fields.version++;
     }
     harvest.homebound = harvest.homebound.filter((vehicle) => {
-        if (vehicle.moving) return true;
+        if (!vehicle.settled) return true;
+        if (vehicle.header) {
+            unhitch(world, { tractor: vehicle, implement: vehicle.header });
+            return true;
+        }
         parkVehicle(world, vehicle);
         return false;
     });
@@ -186,8 +256,11 @@ function remove(world: World, id: number, home = false): void {
     harvest.harvesters.delete(id);
     // Its combine may be at work on another field by now.
     if (job.done) return;
-    const vehicle = job.vehicle;
+    const { vehicle, header } = job;
     vehicle.onMove = null;
+    if (header && home) return shelve(world, { tractor: vehicle, implement: header });
+    // It never got that far.
+    if (header && job.stage === "fetching") parkVehicle(world, header);
     const parking = homeParking(world, vehicle);
     if (home || !parking || !vehicle.home) {
         parkVehicle(world, vehicle);
@@ -195,6 +268,8 @@ function remove(world: World, id: number, home = false): void {
     }
     harvest.homebound.push(vehicle);
     if (returning) return;
+    vehicle.unloading = false;
+    if (vehicle.header) return returnImplement(world, { tractor: vehicle, implement: vehicle.header }, { from: vehicle.position, exit: [] });
     vehicle.drive(wayHome(world, vehicle, vehicle.position, { parking, bay: vehicle.home.bay }));
     vehicle.task = "Returning to its space";
 }
@@ -211,6 +286,9 @@ function validate(world: World): void {
 export const HarvestPlugin: Plugin = {
     name: "Harvest",
     dependencies: [FieldsPlugin, VehiclesPlugin, StructuresPlugin],
+    initialize(world) {
+        world.resource(VehicleJobs).push(finish);
+    },
     systems: [
         {
             name: "Harvest/Update",
@@ -222,7 +300,10 @@ export const HarvestPlugin: Plugin = {
                     // A new heightmap is a new farm: every field stands again.
                     harvest.terrainVersion = terrain.version;
                     for (const id of [...harvest.harvesters.keys()]) remove(world, id, true);
-                    for (const vehicle of harvest.homebound) parkVehicle(world, vehicle);
+                    for (const vehicle of harvest.homebound) {
+                        if (vehicle.header) shelve(world, { tractor: vehicle, implement: vehicle.header });
+                        else parkVehicle(world, vehicle);
+                    }
                     harvest.homebound = [];
                 }
                 if (harvest.fieldsVersion !== fields.version) {

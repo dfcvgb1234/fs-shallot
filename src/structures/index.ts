@@ -3,7 +3,7 @@ import { Devices } from "@dylanebert/shallot/input";
 import { boxMaterial } from "../boxes";
 import { Clock, ClockPlugin, MONTH } from "../economy/clock";
 import { canAfford, earn, formatMoney, spend } from "../economy/money";
-import { VEHICLE_PRICES } from "../economy/prices";
+import { vehiclePrice } from "../economy/prices";
 import { fieldAt, FieldsPlugin, pickAt } from "../fields";
 import { type Point2, pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
@@ -11,7 +11,7 @@ import { confirmRemoval } from "../removal";
 import { planGraph, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
-import { addVehicle, removeVehicle, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
+import { addVehicle, Implement, removeVehicle, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/vehicle";
 import { VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
@@ -284,12 +284,17 @@ export function deleteStructure(world: World, id: number): boolean {
     return true;
 }
 
-/** Put a vehicle or implement back in its bay, parked facing out. */
+/** Where a machine stands in a bay: facing out, or for a combine's header facing in. */
+function stand(parking: Parking, bay: number, vehicle: Vehicle): void {
+    const { at, heading } = parking.bayPose(bay);
+    vehicle.place(at, vehicle instanceof Implement && vehicle.noseIn ? heading + Math.PI : heading);
+}
+
+/** Put a vehicle or implement back in its bay. */
 export function parkVehicle(world: World, vehicle: Vehicle): void {
     const parking = homeParking(world, vehicle);
     if (!parking || !vehicle.home) return;
-    const { at, heading } = parking.bayPose(vehicle.home.bay);
-    vehicle.place(at, heading);
+    stand(parking, vehicle.home.bay, vehicle);
     vehicle.drive([]);
     vehicle.task = null;
     vehicle.engaged = false;
@@ -370,8 +375,7 @@ export function buyVehicle(world: World, parking: Parking, Model: Model): Vehicl
 
 function fillBay(world: World, ref: BayRef, vehicle: Vehicle): Vehicle {
     assignBay(world, vehicle, ref);
-    const { at, heading } = ref.parking.bayPose(ref.bay);
-    vehicle.place(at, heading);
+    stand(ref.parking, ref.bay, vehicle);
     addVehicle(world, vehicle);
     return vehicle;
 }
@@ -389,10 +393,10 @@ export function orderProblem(world: World, Model: Model, bay: BayRef | null = nu
         const all = parkings(world).flatMap((parking) => parking.filters.map((filter) => ({ parking, filter })));
         if (!all.length) return "Build a parking space or a vehicle barn first";
         const big = all.filter(({ parking }) => fitsIn(parking, vehicle));
-        if (!big.length) return "No space is big enough: build a large one";
+        if (!big.length) return vehicle.category === "header" ? "No space is wide enough: build a header space" : "No space is big enough: build a large one";
         return big.some(({ filter }) => accepts(filter, vehicle.model)) ? "Every space for it is taken" : "No space is set to take it";
     }
-    const { cost } = VEHICLE_PRICES[vehicle.category];
+    const { cost } = vehiclePrice(vehicle);
     return world.resource(Intake).sandbox || canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`;
 }
 
@@ -400,7 +404,7 @@ export function orderProblem(world: World, Model: Model, bay: BayRef | null = nu
 export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, random = Math.random): BayRef | null {
     const vehicle = new Model();
     if (orderProblem(world, Model, bay)) return null;
-    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : VEHICLE_PRICES[vehicle.category];
+    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : vehiclePrice(vehicle);
     const ref = bay ?? pickBay(world, vehicle, random);
     if (!ref || !spend(world, cost)) return null;
     const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH };

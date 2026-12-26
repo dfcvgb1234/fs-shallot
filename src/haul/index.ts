@@ -18,6 +18,8 @@ const CALL_AT = 0.8;
 /** Meters behind the combine where a hauler lines up to pull alongside, and ahead where it is clear of it. */
 const LINE_UP = 24;
 const PULL_AWAY = 14;
+/** Meters from a combine that is done with its field at which a hauler is out of its way. */
+const CLEAR_OF = 25;
 /** Meters straight ahead from a grate before turning off. */
 const LEAVE_GRATE = 7;
 
@@ -351,8 +353,8 @@ function waitingCombines(world: World): Harvester[] {
 /** Stop each combine when its tank needs emptying or its field is done, and let it go on when it is empty enough. */
 function directCombines(world: World): void {
     const { jobs } = world.resource(Haul);
-    for (const { vehicle, crop, workFrom, workTo, done } of world.resource(Harvest).harvesters.values()) {
-        if (done) continue;
+    for (const { vehicle, crop, workFrom, workTo, done, stage } of world.resource(Harvest).harvesters.values()) {
+        if (done || stage !== "working") continue;
         const full = vehicle.grain / vehicle.grainTankCapacity;
         if (!vehicle.holding) {
             // Empty the tank before leaving the field.
@@ -372,6 +374,9 @@ function directCombines(world: World): void {
         if (vehicle.speed > 0 || jobs.some((job) => job.combine === vehicle)) continue;
         const finished = vehicle.target >= workTo;
         const mixing = vehicle.grain > DREGS && vehicle.crop !== crop;
+        // It may turn any way from here: let a hauler beside it get clear first.
+        const beside = ({ vehicle: hauler }: HaulJob) => hauler.moving && Math.hypot(hauler.position[0] - vehicle.position[0], hauler.position[1] - vehicle.position[1]) < CLEAR_OF;
+        if (finished && jobs.some(beside)) continue;
         if (vehicle.grain <= DREGS || (finished ? !canCollect(world, vehicle.crop) : full < CALL_AT && !mixing)) vehicle.holding = false;
     }
 }

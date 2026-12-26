@@ -18,6 +18,7 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     "vehicle-barn": { cost: 40_000, months: 2 },
     "parking-small": { cost: 1_500, months: 0.5 },
     "parking-large": { cost: 2_500, months: 0.5 },
+    "parking-header": { cost: 3_000, months: 0.5 },
     "carport-small": { cost: 6_000, months: 1 },
     "carport-large": { cost: 11_000, months: 1 },
     farmhouse: { cost: 80_000, months: 5 },
@@ -31,7 +32,7 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     market: { cost: 0, months: 0 },
 };
 
-/** What each kind of vehicle costs, and how long until it is delivered. */
+/** What a vehicle of each kind costs, and how long until it is delivered, unless its model has a price of its own. */
 export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     harvester: { cost: 120_000, months: 3 },
     tractor: { cost: 45_000, months: 2 },
@@ -39,7 +40,32 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     trailer: { cost: 15_000, months: 1 },
     drill: { cost: 25_000, months: 1 },
     support: { cost: 25_000, months: 1 },
+    header: { cost: 35_000, months: 1 },
+    plough: { cost: 18_000, months: 1 },
+    cultivator: { cost: 20_000, months: 1 },
+    "disc-harrow": { cost: 24_000, months: 1 },
+    seedbed: { cost: 14_000, months: 1 },
 };
+
+/** Models that are not priced as their kind is: the larger ones. */
+const MODEL_PRICES: Record<string, Price> = {
+    "Row-crop tractor": { cost: 110_000, months: 2 },
+    "Tracked tractor": { cost: 320_000, months: 3 },
+    "Medium combine": { cost: 240_000, months: 3 },
+    "Large combine": { cost: 420_000, months: 4 },
+    "Draper header": { cost: 65_000, months: 1 },
+    "Six-furrow plough": { cost: 32_000, months: 1 },
+    "Twelve-furrow plough": { cost: 85_000, months: 2 },
+    "Stubble cultivator 6 m": { cost: 75_000, months: 2 },
+    "Stubble cultivator 9 m": { cost: 120_000, months: 2 },
+    "Disc harrow 6 m": { cost: 60_000, months: 2 },
+    "Disc harrow 12 m": { cost: 135_000, months: 2 },
+    "Seedbed cultivator 8 m": { cost: 45_000, months: 1 },
+    "Seedbed cultivator 12 m": { cost: 110_000, months: 2 },
+};
+
+/** What a vehicle or implement costs, and how long until it is delivered. */
+export const vehiclePrice = ({ model, category }: { model: string; category: VehicleCategory }): Price => MODEL_PRICES[model] ?? VEHICLE_PRICES[category];
 
 const ROAD_COST: Record<RoadType, number> = { "dirt-path": 8, "dirt-road": 20, "asphalt-path": 35, "asphalt-road": 80 };
 /** A road of `length` m. */

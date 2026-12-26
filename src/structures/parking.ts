@@ -1,5 +1,6 @@
 import type { Color } from "../boxes";
 import type { Point2 } from "../fields/geometry";
+import { SHOP } from "../vehicles/models";
 import type { Vehicle, Waypoint } from "../vehicles/vehicle";
 import { CLEARANCE } from "./avoid";
 import type { BayFilter } from "./filter";
@@ -16,7 +17,8 @@ export interface VehicleOrder {
 /**
  * Base class of what machines are kept in: a row of bays, open at the front. A machine parks in a bay facing out,
  * and leaves and comes back through the apron in front of it. Implements stand in bays of their own, their drawbar
- * to the front, where a tractor backs up to them.
+ * to the front, where a tractor backs up to them. A combine's header stands with its back to the front, where the
+ * combine drives up to it.
  */
 export abstract class Parking extends Structure {
     abstract readonly bayCount: number;
@@ -82,6 +84,33 @@ export abstract class Parking extends Structure {
         return this.reverseTo(this.bayX(i), forward, this.outside(length, towed), this.bayWidth * 0.6, length, towed, this.spot(i));
     }
 
+    /**
+     * Waypoints from anywhere in front straight into bay i, front first, until the vehicle's middle is `stand` meters
+     * ahead of the bay's. It is lined up where what sticks out `front` meters before it is still clear of the bay.
+     */
+    driveInto(i: number, stand: number, front: number): Waypoint[] {
+        const x = this.bayX(i);
+        const point = (z: number, maxSpeed: number, why: string): Waypoint => {
+            const [wx, wz] = this.toWorld(x, z);
+            return { x: wx, z: wz, maxSpeed, why };
+        };
+        const out = this.outsideFront(front);
+        return [point(out + 8, 4, `Swing in front of ${this.spot(i)}`), point(out, 3, `Line up with ${this.spot(i)}`), point(stand, 2, `Drive up to ${this.spot(i)}`)];
+    }
+
+    /** Waypoints for a vehicle that drove into bay i front first to back out, and round until it stands across the front. */
+    backOut(i: number, front: number): Waypoint[] {
+        const [x, out, r] = [this.bayX(i), this.outsideFront(front), 9];
+        const path: Point2[] = [this.toWorld(x, out)];
+        for (const a of [0.4, 0.8, 1.2, Math.PI / 2]) path.push(this.toWorld(x + r * (1 - Math.cos(a)), out + r * Math.sin(a)));
+        return path.map(([wx, wz], k): Waypoint => ({ x: wx, z: wz, reverse: true, why: k ? "Back round to turn away" : `Back straight out of ${this.spot(i)}` }));
+    }
+
+    /** How far out a vehicle can turn with something that reaches `front` meters ahead of it. */
+    private outsideFront(front: number): number {
+        return this.depth / 2 + front + CLEARANCE;
+    }
+
     /** What a bay is called in the reasons for waypoints. */
     private spot(i: number): string {
         return this.bayCount > 1 ? `bay ${i + 1}` : "the parking space";
@@ -106,7 +135,7 @@ const ROOF: Color = [0.2, 0.21, 0.23];
 /** A single parking space. Spaces stand side by side in rows without a gap. */
 export abstract class ParkingSpace extends Parking {
     readonly bayCount = 1;
-    override readonly yard = 24;
+    override readonly yard: number = 24;
 
     get bayWidth(): number {
         return this.width;
@@ -165,6 +194,21 @@ export class LargeSpace extends ParkingSpace {
     readonly clearHeight: number = Infinity;
 }
 
+/** Room for a combine's header, in the open: wide, and set to headers until told otherwise. */
+export class HeaderSpace extends ParkingSpace {
+    readonly kind = "parking-header" as const;
+    readonly label = "Header space";
+    readonly width = 14;
+    readonly depth = 7;
+    readonly clearHeight = Infinity;
+    override readonly yard = 28;
+
+    constructor() {
+        super();
+        this.filters = [new Set(SHOP.map((Model) => new Model()).filter((v) => v.category === "header").map((v) => v.model))];
+    }
+}
+
 export class SmallCarport extends SmallSpace {
     override readonly kind = "carport-small";
     override readonly label = "Small covered space";
@@ -184,4 +228,4 @@ export class LargeCarport extends LargeSpace {
 }
 
 /** The kinds of single space, in the build menu's order. */
-export const PARKING_SPACES = [SmallSpace, LargeSpace, SmallCarport, LargeCarport] as const;
+export const PARKING_SPACES = [SmallSpace, LargeSpace, HeaderSpace, SmallCarport, LargeCarport] as const;
