@@ -92,6 +92,9 @@ export abstract class Vehicle {
     /** meters per model unit */
     readonly modelScale: number = 1;
 
+    /** what it sounds like while it drives: a recording that loops, as a path under `public/`, or null for silence */
+    readonly engineSound: string | null = null;
+
     // Running costs.
     /** liters */
     readonly fuelCapacity: number = 300;
@@ -140,6 +143,11 @@ export abstract class Vehicle {
     /** Whether the vehicle has a path and has not reached its end. */
     get moving(): boolean {
         return this.target < this.path.length;
+    }
+
+    /** Whether the vehicle is on the move now: not standing, held up or out of fuel. */
+    get driving(): boolean {
+        return this.speed > 0 && this.fuel > 0;
     }
 
     /** Meters of trailer behind the vehicle's own back end. */

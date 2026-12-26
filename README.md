@@ -45,6 +45,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Controls**: every shortcut.
   - **New map**: size, preset, seed, trees, bushes and all the terrain sliders. Nothing changes until you press **Create map**, twice. Buildings and fields keep their places on the new land, and growing crops are lost. Not while a plan is open.
   - **Main menu**, pressed twice, leaves the farm. There is no saving yet, so it is lost.
+- **Sound**: four songs play one after another in random order, never the same one twice in a row; browsers hold them back until your first click or key. Tractors and combines have an engine sound that loops while they drive, louder the closer the camera is and from the side they are on. It stops when they stand still or the game is paused. All of it rests while the tab is hidden.
 - **Economy**: you start with €400,000 in February of year 1. Plan and build a farm, sow and harvest grain, store it in silos and sell it to markets. The bar at the top shows the date, the season and your money.
   - **Time**: a month lasts 15 minutes. **Space** pauses; the buttons run it at 1×, 3×, 10× or 30×, for vehicles, crops, construction, deliveries and prices alike. It keeps running while you plan.
   - **Planning** (**L**, or any build shortcut): everything you build is drawn into a plan first, buildings as blue ghosts and the rest as blue outlines. The panel lists what each thing costs and how long it takes; take items out with **×**, or **Undo** the last one. **Confirm** pays for all of it and starts the work. It is refused, with the reason, when you can't afford the plan or something in it no longer fits. Closing the plan keeps it for later.
@@ -156,6 +157,8 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   Vehicles are drawn from a glTF/GLB model when they name one (`asset`, a path under `public/`, and `modelScale`), else as boxes. The model's frame is the vehicle's: x left, y up from the ground, z forward. Its nodes are posed every frame: nodes named `Wheel…` roll with the distance driven and the steered axle (`steering`: front, or rear on combines) turns into corners. The body pitches and rolls with the ground. The combine (`public/models/combine.glb`, at 1.5× scale with a 5 m header) also turns its `Reel` and `Header_Auger` while cutting, and swings its `Unloading_Auger` out to the left while `unloading` is set. A category or model animates other parts by overriding `nodeMotion`.
 
   The tractor, truck and trailer models are in meters. The truck and trailer have a `Bed` hinged at the rear and a `Tailgate` hinged at the top of the bed: turn `Bed` by a negative angle about x to tip it, and `Tailgate` by a positive one to let it hang open. The tractor and trailer each have an empty `Hitch` node where they couple. `TippingBed` turns the bed and tailgate, and `Implement.follow` keeps the trailer's `Hitch` on the tractor's as it rolls after it.
+
+  A vehicle with an `engineSound` (a loop under `public/`) is heard while it drives. Tractors and combines have one.
 
   A model extends a category and overrides only what differs. To add one, write a class in `src/vehicles/models.ts` and add it to `VEHICLE_MODELS`:
 
@@ -276,6 +279,10 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `public/models/tractor.glb` | the low-poly row-crop tractor: body, wheels, `Hitch` |
 | `public/models/truck.glb` | the low-poly grain truck: body, wheels, tipping `Bed` and `Tailgate` |
 | `public/models/trailer.glb` | the low-poly tandem grain trailer: body, wheels, tipping `Bed` and `Tailgate`, `Hitch` |
+| `src/sound/index.ts` | `SoundPlugin`: the soundtrack and the engines, resting in a hidden tab |
+| `src/sound/soundtrack.ts` | the songs, streamed one after another in random order |
+| `src/sound/engines.ts` | the engine sound of every vehicle that is driving, by its distance and direction from the camera |
+| `public/music/`, `public/sounds/` | the songs, and the tractor's and combine's engine loops |
 | `src/game.ts` | `GamePlugin`: sun, sky, pausing and new worlds |
 
 Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. 
@@ -304,7 +311,7 @@ bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simu
 bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths with the mouse; checks soft edges, the deformation layer, buildings and stats
 bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
 bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
-bunx playwright test               # startup, the menu, the panels, the plan and the console in the browser
+bunx playwright test               # startup, the menu, the panels, the plan, the console and the soundtrack in the browser
 ```
 
 `bun run dev`, `bun run preview` and the native shell serve the page with cross-origin isolation.
