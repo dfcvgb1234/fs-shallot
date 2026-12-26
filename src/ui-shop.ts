@@ -5,9 +5,9 @@ import { vehiclePrice } from "./economy/prices";
 import { Intake } from "./planning/intake";
 import { closeShop, Shop } from "./shop";
 import { Preview } from "./shop-preview";
-import { type BayRef, filterText, type Model, openBays, orderProblem, orderVehicle, Structures } from "./structures";
+import { type BayRef, filterText, type Model, openBays, orderProblem, orderVehicle, PLURALS, Structures } from "./structures";
 import { element, row } from "./ui-fields";
-import { SHOP, VEHICLE_CATEGORIES, vehicleStats } from "./vehicles";
+import { SHOP, vehicleStats } from "./vehicles";
 
 /** What the choice of a bay calls it. */
 function bayName({ parking, bay }: BayRef): string {
@@ -31,15 +31,18 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             "button",
             { className: "button shop-item" },
             element("span", {}, vehicle.model),
-            element("span", { className: "shop-category" }, VEHICLE_CATEGORIES[vehicle.category]),
             ...(sandbox ? [] : [element("span", { className: "shop-price" }, formatMoney(price))]),
         );
         button.addEventListener("click", () => {
             shop.Model = Model;
             shop.version++;
         });
-        return { Model, button };
+        return { Model, button, category: vehicle.category };
     });
+    // A heading over each kind.
+    const list = entries.flatMap(({ button, category }, i) =>
+        category === entries[i - 1]?.category ? [button] : [element("div", { className: "shop-category" }, PLURALS[category]), button],
+    );
 
     const title = element("div", { className: "card-title" });
     const stats = element("div", { className: "shop-stats" });
@@ -74,7 +77,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
         "div",
         { className: "shop-window" },
         element("div", { className: "card-head" }, element("span", { className: "card-title" }, "Shop"), close),
-        element("div", { className: "shop-list" }, ...entries.map((e) => e.button)),
+        element("div", { className: "shop-list" }, ...list),
         element("div", { className: "shop-view" }, canvas, title, stats),
         element(
             "div",

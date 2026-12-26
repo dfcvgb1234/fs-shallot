@@ -41,6 +41,10 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     drill: { cost: 25_000, months: 1 },
     support: { cost: 25_000, months: 1 },
     header: { cost: 35_000, months: 1 },
+    plough: { cost: 18_000, months: 1 },
+    cultivator: { cost: 20_000, months: 1 },
+    "disc-harrow": { cost: 24_000, months: 1 },
+    seedbed: { cost: 14_000, months: 1 },
 };
 
 /** Models that are not priced as their kind is: the larger ones. */
@@ -50,6 +54,14 @@ const MODEL_PRICES: Record<string, Price> = {
     "Medium combine": { cost: 240_000, months: 3 },
     "Large combine": { cost: 420_000, months: 4 },
     "Draper header": { cost: 65_000, months: 1 },
+    "Six-furrow plough": { cost: 32_000, months: 1 },
+    "Twelve-furrow plough": { cost: 85_000, months: 2 },
+    "Stubble cultivator 6 m": { cost: 75_000, months: 2 },
+    "Stubble cultivator 9 m": { cost: 120_000, months: 2 },
+    "Disc harrow 6 m": { cost: 60_000, months: 2 },
+    "Disc harrow 12 m": { cost: 135_000, months: 2 },
+    "Seedbed cultivator 8 m": { cost: 45_000, months: 1 },
+    "Seedbed cultivator 12 m": { cost: 110_000, months: 2 },
 };
 
 /** What a vehicle or implement costs, and how long until it is delivered. */

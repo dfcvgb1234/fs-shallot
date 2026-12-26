@@ -258,7 +258,7 @@ export abstract class Tractor extends Carrier {
 
     /** Whether it is strong enough for something. A header is no load: only a combine takes one. */
     canTow(implement: Implement): boolean {
-        return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.width <= this.maxImplementWidth;
+        return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth;
     }
 }
 
@@ -295,6 +295,11 @@ export abstract class Implement extends Vehicle {
     /** kg fully loaded */
     get grossMass(): number {
         return this.mass;
+    }
+
+    /** meters across at work, which a tractor has to be big enough for */
+    get span(): number {
+        return this.width;
     }
 
     /** Stand straight behind the tractor. */
@@ -481,6 +486,76 @@ export abstract class Header extends Implement {
             { offset: [0, 1.1, 0.5], size: [this.cuttingWidth, 0.9, 0.9], color: this.color },
         ];
     }
+}
+
+/** How high a mounted implement is carried, meters, and how long the tractor's arms take to lift it, seconds. */
+const LINKAGE_LIFT = 0.3;
+const LINKAGE_TIME = 2;
+
+/**
+ * Works the soil. Not used on fields yet: it is bought, kept and moved. Its sizes are those it has folded for the
+ * road, as it is always drawn; `workingWidth` is how wide it opens. A small one is `mounted`: it has no wheels to
+ * run on, so it hangs rigidly on the tractor's arms, which lift it off the ground.
+ */
+export abstract class Tillage extends Implement {
+    override readonly width: number = 3.6;
+    override readonly length: number = 4;
+    override readonly height: number = 1.6;
+
+    readonly drawbar: Vec3 = [0, 0.49, 1.65];
+    readonly axle: number = 0;
+    /** meters worked in one pass */
+    abstract readonly workingWidth: number;
+    /** how many bodies, tines or discs do the work */
+    abstract readonly tools: number;
+    readonly mounted: boolean = false;
+    /** how far up the tractor's arms have it, 0..1 */
+    private lift = 0;
+
+    override get span(): number {
+        return Math.max(this.width, this.workingWidth);
+    }
+
+    override follow(): void {
+        if (this.mounted) this.lineUp();
+        else super.follow();
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        this.lift = this.tractor ? Math.min(1, this.lift + step / LINKAGE_TIME) : 0;
+    }
+
+    override groundPose(world: World): Pose {
+        if (!this.mounted || !this.tractor) return super.groundPose(world);
+        const { hitch } = this.tractor;
+        const up = hitch[1] - this.drawbar[1] + LINKAGE_LIFT * this.lift;
+        return compose(this.tractor.groundPose(world), { translation: [0, up, hitch[2] - this.drawbar[2]], rotation: IDENTITY, scale: 1 });
+    }
+}
+
+/** Turns the soil over. The bodies come in pairs, one of each in the ground, so that it can plough back beside its last furrow. */
+export abstract class Plough extends Tillage {
+    readonly category = "plough" as const;
+    override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
+}
+
+/** Loosens stubble with rows of stiff tines, and firms it again with a roller. */
+export abstract class Cultivator extends Tillage {
+    readonly category = "cultivator" as const;
+    override readonly color: [number, number, number] = [0.77, 0.23, 0.1];
+}
+
+/** Cuts and mixes the top of the soil with two rows of discs. */
+export abstract class DiscHarrow extends Tillage {
+    readonly category = "disc-harrow" as const;
+    override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
+}
+
+/** Levels and crumbles ploughed ground for sowing, with many light spring tines. */
+export abstract class SeedbedCultivator extends Tillage {
+    readonly category = "seedbed" as const;
+    override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
 }
 
 /** Carries harvested goods from the field to storage on roads. */

@@ -30,6 +30,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![header](docs/header.png) | ![header unloading](docs/header-unloading.png) |
 
+| Ploughs, stubble cultivators, disc harrows and seedbed cultivators |
+| --- |
+| ![implements](docs/implements.png) |
+
 | Spring | Summer | Autumn | Winter |
 | --- | --- | --- | --- |
 | ![spring](docs/spring.png) | ![summer](docs/summer.png) | ![autumn](docs/autumn.png) | ![winter](docs/winter.png) |
@@ -126,9 +130,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
 - Decorations last for the session, like fields and roads, and vehicles don't steer around them, except buildings: off the roads they go round those.
 - **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **Ctrl+wheel** turns it smoothly and **R** / **Shift+R** by 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay (click a vehicle for its stats), and choose what each bay is for. Deleting a barn removes what is kept in it, and is refused while any of it is out working.
-- **Parking spaces** (**B** steps through them): room for one machine each, open or under a roof. The small one (7 × 8 m) takes tractors, implements and the fuel bowser; the large one (7.5 × 14 m) takes everything but headers, which have a space of their own (14 × 7 m, open). The tracked tractor is too tall for the small roof. Next to another space the ghost jumps into line with it, so they make rows, and the tool stays in hand until **Esc**.
+- **Soil tools**: ploughs with four, six and twelve furrows, stubble cultivators of 3.5, 6 and 9 m, disc harrows of 3.5, 6 and 12 m, and seedbed cultivators of 4, 8 and 12 m. They can be bought, kept and moved, but do no field work yet. The wide ones stand folded, as they are on the road. A tractor has to manage their full working width to move them: the 12 m ones need the tracked tractor.
+- **Parking spaces** (**B** steps through them): room for one machine each, open or under a roof. The small one (7 × 8 m) takes tractors, the smaller implements and the fuel bowser; the large one (7.5 × 14 m) takes everything but headers, which have a space of their own (14 × 7 m, open). The tracked tractor is too tall for the small roof. Next to another space the ghost jumps into line with it, so they make rows, and the tool stays in hand until **Esc**.
 - **What a space is for**: every space and barn bay has a filter on its card, from **Anything** over **Vehicles** or **Implements** to single kinds, in any mix. What is too big for it is greyed out. A machine that no longer fits the filter drives to the nearest free space that takes it, an implement behind a tractor, a header on a combine; with nowhere to go it stays, and the card says so.
-- **Shop** (**V**, the button at the top, or **Buy** on an empty space's card): three sizes of combine (the two larger with separate headers) and of tractor, and a grain truck, grain trailer, seed drill and fuel bowser, each with a turning picture and its stats. Pick the space it is kept in, which is outlined on the map, or leave it at **Any matching space**: then it is drawn from the free ones with the narrowest filter that lets it in, so spaces for tractors fill before spaces for anything. The seed drill and fuel bowser are drawn from boxes, the rest have models.
+- **Shop** (**V**, the button at the top, or **Buy** on an empty space's card): three sizes of combine (the two larger with separate headers) and of tractor, three of each soil tool, and a grain truck, grain trailer, seed drill and fuel bowser, listed by kind, each with a turning picture and its stats. Pick the space it is kept in, which is outlined on the map, or leave it at **Any matching space**: then it is drawn from the free ones with the narrowest filter that lets it in, so spaces for tractors fill before spaces for anything. The seed drill and fuel bowser are drawn from boxes, the rest have models.
 - **Vehicle stats**: click a vehicle, on the map or in the card of where it is kept, for its card: what it is doing, its speed and fuel as they change, its driving values and size, and the values of its kind (a combine's cutting width and grain tank, for example). **Esc** closes it.
 - **Roads and paths**: four types, drawn into the terrain shader. Dirt path (3 m, 55% of a vehicle's top speed), dirt road (6 m, 70%, with wheel ruts), asphalt path (3 m, 80%) and asphalt road (7 m, 100%, with edge lines). Off-road driving is 45%. While drawing, the road's full outline follows the cursor (green where it will join a road, red where it would cross water, which is refused). Left-click to add points; double-click or **Enter** ends the road and keeps the tool for the next one, **Backspace** undoes a point and **Esc** drops the draft. Points join a nearby road end or road, and crossings become junctions. Click a road to see its outline, length, width and speed, and to delete it. Crops don't grow on roads.
 - **Curved roads**: with a road tool out, the **Shape** row (or **C**) sets how the next stretch is drawn, and one road can mix them:
@@ -152,7 +157,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - They follow the terrain tools: plants and grass ride the ground while you shape it. When the stroke ends, plants left under water, on sand or on banks that are too steep are removed, and land raised out of the water grows its own.
   - Grass is drawn around the camera and thins out with distance, so its cost doesn't depend on the map size. Distant forests are drawn with fewer, larger and simpler trees for the same reason, and bushes stop at about 700 m.
 - **Vehicles**: every machine is a `Vehicle`, with standard values for top speed, working speed, acceleration, braking, turn speed, size and fuel. It drives a list of waypoints, slowing for corners and for its stop, and slows to working speed on working stretches. Category classes extend it with their own standards:
-  - `Implement`: what a tractor tows, with a drawbar and axle but no engine; couple it with `tractor.couple(implement)`. `Trailer` adds a load space and tipping bed, `Drill` a sowing width, and `Header` is what goes on the front of a combine: it stands `noseIn` in its bay and sits rigidly on the feeder.
+  - `Implement`: what a tractor tows, with a drawbar and axle but no engine; couple it with `tractor.couple(implement)`. `Trailer` adds a load space and tipping bed, `Drill` a sowing width, `Tillage` (`Plough`, `Cultivator`, `DiscHarrow`, `SeedbedCultivator`) a working width with the size it folds to, `mounted` ones hanging rigidly on the tractor, and `Header` is what goes on the front of a combine: it stands `noseIn` in its bay and sits rigidly on the feeder.
   - `Carrier`: what takes an implement along, with a `hitch` and the coupling. `Tractor` and `Harvester` extend it; `canTow` says which implements each takes.
   - `Harvester`: harvest width, grain tank, unload rate (and a header part as wide as the cut). With a `maxHeaderWidth` its headers come off: it then cuts as wide as the one that is on (`cutWidth`), and raises it on the `Feeder` to drive.
   - `Tractor`: engine power, tow capacity, widest implement.
@@ -225,9 +230,9 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/areas/surface.ts` | writes the areas' edge distances into the ground, one per surface |
 | `src/vehicles/vehicle.ts` | `Vehicle`: the base class, with standard values, path driving, fuel, terrain tilt, and its model (or box) entities |
 | `src/vehicles/rig.ts` | quaternion and pose helpers for posing a model's nodes |
-| `src/vehicles/categories.ts` | `Carrier` (`Harvester`, `Tractor`), `Implement` (`Trailer`, `Drill`, `Header`), `Truck`, `Support`: category classes with their standard values, and how a towed one follows |
+| `src/vehicles/categories.ts` | `Carrier` (`Harvester`, `Tractor`), `Implement` (`Trailer`, `Drill`, `Tillage`, `Header`), `Truck`, `Support`: category classes with their standard values, and how a towed one follows |
 | `src/vehicles/bed.ts` | `TippingBed`: the grain in a truck's or trailer's bed, and tipping it |
-| `src/vehicles/models.ts` | concrete models (`CombineHarvester`, `CompactCombine`, `MediumCombine`, `LargeCombine`, `UtilityTractor`, `RowCropTractor`, `TrackedTractor`, `GrainTruck`, `GrainTrailer`, `SeedDrill`, `GrainHeader`, `DraperHeader`, `FuelBowser`) and `VEHICLE_MODELS` |
+| `src/vehicles/models.ts` | concrete models (`CombineHarvester`, `CompactCombine`, `MediumCombine`, `LargeCombine`, `UtilityTractor`, `RowCropTractor`, `TrackedTractor`, `GrainTruck`, `GrainTrailer`, `SeedDrill`, the twelve soil tools, `GrainHeader`, `DraperHeader`, `FuelBowser`) and `VEHICLE_MODELS` |
 | `src/vehicles/stats.ts` | what a vehicle's card says about it |
 | `src/vehicles/index.ts` | `VehiclesPlugin`: loads the vehicle models, the vehicle list, `addVehicle` / `removeVehicle`, and the system that drives them |
 | `src/build.ts` | `BuildPlugin`: the build tool, its keys and clicks, the terrain and clearing brushes, and the selection |
@@ -283,6 +288,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `public/models/combine-medium.glb`, `combine-large.glb` | the larger combines, without headers: body, wheels or tracks, `Feeder` with `Coupling`, unloading auger with `Spout` |
 | `public/models/header-medium.glb`, `header-large.glb` | their headers: `Reel`, `Header_Auger`, `Hitch` |
 | `public/models/tractor-medium.glb`, `tractor-large.glb` | the larger tractors: body, wheels or tracks, `Hitch`; the large one with a steering `Frame_Front` |
+| `public/models/plough-*.glb`, `cultivator-*.glb`, `disc-*.glb`, `seedbed-*.glb` | the soil tools, `small`, `medium` and `large`: body, wheels on the trailed ones, folded `Wing_…` nodes hinged where they open, `Hitch` |
 | `public/models/truck.glb` | the low-poly grain truck: body, wheels, tipping `Bed` and `Tailgate` |
 | `public/models/trailer.glb` | the low-poly tandem grain trailer: body, wheels, tipping `Bed` and `Tailgate`, `Hitch` |
 | `src/game.ts` | `GamePlugin`: sun, sky, pausing and new worlds |
@@ -303,6 +309,7 @@ bun test                           # noise, heightmap, camera, picking, geometry
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/headers.node.ts   # combines fetch their headers, harvest with them and bring them back
+bun test ./tests/implements.node.ts  # buys the twelve soil tools, and has tractors move some to other spaces
 bun test ./tests/hauling.node.ts   # empties a combine into a trailer and a truck, and tips both at a silo
 bun test ./tests/map-debug.node.ts  # the console's map overlays, what it tells about the ground, and stepping and skipping time
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market

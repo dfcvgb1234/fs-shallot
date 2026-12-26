@@ -1,6 +1,6 @@
 import { axisAngle, type Quat, type Vec3 } from "./rig";
 import type { RigNode } from "./vehicle";
-import { Drill, Harvester, Header, Support, Tractor, Trailer, Truck } from "./categories";
+import { Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, Support, Tractor, Trailer, Truck } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -175,6 +175,176 @@ export class SeedDrill extends Drill {
     readonly model = "Seed drill";
 }
 
+// Machines that work the soil, in three sizes each (`public/models/`, in meters, with a `Hitch` node at the drawbar).
+
+/** A mounted reversible plough. */
+export class FourFurrowPlough extends Plough {
+    readonly model = "Four-furrow plough";
+    override readonly asset = "models/plough-small.glb";
+    override readonly width = 2.72;
+    override readonly length = 5.48;
+    override readonly height = 1.84;
+    override readonly drawbar: Vec3 = [0, 0.49, 2.35];
+    override readonly mounted = true;
+    override readonly mass = 1200;
+    readonly workingWidth = 1.8;
+    readonly tools = 4;
+}
+
+/** A longer mounted reversible plough. */
+export class SixFurrowPlough extends Plough {
+    readonly model = "Six-furrow plough";
+    override readonly asset = "models/plough-medium.glb";
+    override readonly width = 3.18;
+    override readonly length = 6.98;
+    override readonly height = 1.84;
+    override readonly drawbar: Vec3 = [0, 0.49, 3.35];
+    override readonly mounted = true;
+    override readonly mass = 2300;
+    readonly workingWidth = 2.7;
+    readonly tools = 6;
+}
+
+/** Two ploughs in one: six pairs of bodies ahead of its wheels and six behind. */
+export class TwelveFurrowPlough extends Plough {
+    readonly model = "Twelve-furrow plough";
+    override readonly asset = "models/plough-large.glb";
+    override readonly width = 2.94;
+    override readonly length = 13.2;
+    override readonly height = 2.04;
+    override readonly drawbar: Vec3 = [0, 0.49, 6.5];
+    override readonly axle = -0.395;
+    override readonly mass = 5800;
+    readonly workingWidth = 5.4;
+    readonly tools = 12;
+}
+
+/** Three rows of tines, levelling discs and a roller, on the tractor's arms. */
+export class SmallCultivator extends Cultivator {
+    readonly model = "Stubble cultivator 3.5 m";
+    override readonly asset = "models/cultivator-small.glb";
+    override readonly width = 3.5;
+    override readonly length = 3.84;
+    override readonly height = 1.58;
+    override readonly drawbar: Vec3 = [0, 0.49, 1.65];
+    override readonly mounted = true;
+    override readonly mass = 1450;
+    readonly workingWidth = 3.5;
+    readonly tools = 12;
+}
+
+/** Two rows of discs ahead of the tines, and a double roller. */
+export class MediumCultivator extends Cultivator {
+    readonly model = "Stubble cultivator 6 m";
+    override readonly asset = "models/cultivator-medium.glb";
+    override readonly width = 4.16;
+    override readonly length = 6.84;
+    override readonly height = 2.91;
+    override readonly drawbar: Vec3 = [0, 0.49, 4.0];
+    override readonly axle = -1.4;
+    override readonly mass = 9200;
+    readonly workingWidth = 6;
+    readonly tools = 22;
+}
+
+/** Four rows of tines and a double roller. */
+export class LargeCultivator extends Cultivator {
+    readonly model = "Stubble cultivator 9 m";
+    override readonly asset = "models/cultivator-large.glb";
+    override readonly width = 4.26;
+    override readonly length = 6.84;
+    override readonly height = 4.37;
+    override readonly drawbar: Vec3 = [0, 0.49, 4.1];
+    override readonly axle = -1.2;
+    override readonly mass = 9700;
+    readonly workingWidth = 9;
+    readonly tools = 33;
+}
+
+/** Two rows of discs and a roller, on the tractor's arms. */
+export class SmallDiscHarrow extends DiscHarrow {
+    readonly model = "Disc harrow 3.5 m";
+    override readonly asset = "models/disc-small.glb";
+    override readonly width = 3.58;
+    override readonly length = 3.4;
+    override readonly height = 1.58;
+    override readonly drawbar: Vec3 = [0, 0.49, 1.5];
+    override readonly mounted = true;
+    override readonly mass = 2000;
+    readonly workingWidth = 3.5;
+    readonly tools = 28;
+}
+
+/** A levelling board, two rows of discs and a steel roller. */
+export class MediumDiscHarrow extends DiscHarrow {
+    readonly model = "Disc harrow 6 m";
+    override readonly asset = "models/disc-medium.glb";
+    override readonly width = 4.06;
+    override readonly length = 4.84;
+    override readonly height = 3.13;
+    override readonly drawbar: Vec3 = [0, 0.49, 3.4];
+    override readonly axle = -0.95;
+    override readonly mass = 5400;
+    readonly workingWidth = 6;
+    readonly tools = 52;
+}
+
+/** Two rows of discs and a double roller, on tandem wheels. Its wings fold twice. */
+export class LargeDiscHarrow extends DiscHarrow {
+    readonly model = "Disc harrow 12 m";
+    override readonly asset = "models/disc-large.glb";
+    override readonly width = 4.02;
+    override readonly length = 6.54;
+    override readonly height = 3.96;
+    override readonly drawbar: Vec3 = [0, 0.49, 4.6];
+    override readonly axle = -0.7;
+    override readonly mass = 11900;
+    readonly workingWidth = 12;
+    readonly tools = 96;
+}
+
+/** Four rows of spring tines and two crumbler rollers, on the tractor's arms. */
+export class SmallSeedbedCultivator extends SeedbedCultivator {
+    readonly model = "Seedbed cultivator 4 m";
+    override readonly asset = "models/seedbed-small.glb";
+    override readonly width = 3.34;
+    override readonly length = 2.8;
+    override readonly height = 1.58;
+    override readonly drawbar: Vec3 = [0, 0.49, 1.95];
+    override readonly mounted = true;
+    override readonly mass = 1900;
+    readonly workingWidth = 4;
+    readonly tools = 47;
+}
+
+/** Five rows of spring tines between levelling boards. */
+export class MediumSeedbedCultivator extends SeedbedCultivator {
+    readonly model = "Seedbed cultivator 8 m";
+    override readonly asset = "models/seedbed-medium.glb";
+    override readonly width = 3.68;
+    override readonly length = 5.78;
+    override readonly height = 3.87;
+    override readonly drawbar: Vec3 = [0, 0.49, 3.7];
+    override readonly axle = -1.2;
+    override readonly mass = 5200;
+    readonly workingWidth = 8;
+    readonly tools = 80;
+}
+
+/** Five rows of spring tines between levelling boards, on tandem wheels. Its wings fold twice. */
+export class LargeSeedbedCultivator extends SeedbedCultivator {
+    readonly model = "Seedbed cultivator 12 m";
+    override readonly asset = "models/seedbed-large.glb";
+    override readonly width = 3.68;
+    override readonly length = 7.54;
+    override readonly height = 3.99;
+    override readonly drawbar: Vec3 = [0, 0.49, 4.5];
+    override readonly axle = -1.5;
+    override readonly mass = 8500;
+    readonly workingWidth = 12;
+    readonly tools = 125;
+}
+
 /** Brings diesel to machines working in the field. */
 export class FuelBowser extends Support {
     readonly model = "Fuel bowser";
@@ -193,6 +363,18 @@ export const VEHICLE_MODELS = [
     GrainTruck,
     GrainTrailer,
     SeedDrill,
+    FourFurrowPlough,
+    SixFurrowPlough,
+    TwelveFurrowPlough,
+    SmallCultivator,
+    MediumCultivator,
+    LargeCultivator,
+    SmallDiscHarrow,
+    MediumDiscHarrow,
+    LargeDiscHarrow,
+    SmallSeedbedCultivator,
+    MediumSeedbedCultivator,
+    LargeSeedbedCultivator,
     GrainHeader,
     DraperHeader,
     FuelBowser,
@@ -211,5 +393,17 @@ export const SHOP = [
     GrainTruck,
     GrainTrailer,
     SeedDrill,
+    FourFurrowPlough,
+    SixFurrowPlough,
+    TwelveFurrowPlough,
+    SmallCultivator,
+    MediumCultivator,
+    LargeCultivator,
+    SmallDiscHarrow,
+    MediumDiscHarrow,
+    LargeDiscHarrow,
+    SmallSeedbedCultivator,
+    MediumSeedbedCultivator,
+    LargeSeedbedCultivator,
     FuelBowser,
 ] as const;

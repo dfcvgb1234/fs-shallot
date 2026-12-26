@@ -1,4 +1,4 @@
-import { Drill, Harvester, Header, Implement, Support, Tractor, Trailer, Truck } from "./categories";
+import { DiscHarrow, Drill, Harvester, Header, Implement, Plough, Support, Tillage, Tractor, Trailer, Truck } from "./categories";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -10,6 +10,10 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     trailer: "Trailer",
     drill: "Seed drill",
     header: "Header",
+    plough: "Plough",
+    cultivator: "Stubble cultivator",
+    "disc-harrow": "Disc harrow",
+    seedbed: "Seedbed cultivator",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -55,6 +59,12 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
     if (vehicle instanceof Header)
         return [
             ["Cutting width", `${vehicle.cuttingWidth} m`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof Tillage)
+        return [
+            ["Working width", `${vehicle.workingWidth} m`],
+            [vehicle instanceof Plough ? "Furrows" : vehicle instanceof DiscHarrow ? "Discs" : "Tines", `${vehicle.tools}`],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof Support)
