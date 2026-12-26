@@ -54,11 +54,11 @@ const COMMANDS: Command[] = [
     {
         name: "newmap",
         usage: "[seed]",
-        help: "Builds a new map, from a seed as the panel shows it or a random one",
+        help: "Builds a new map, from a seed as the menu shows it or a random one",
         run(world, args) {
             const [seed] = args;
             if (args.length > 1 || (seed !== undefined && !/^[0-9a-f]{1,8}$/i.test(seed))) throw new CommandError("A seed is up to 8 digits, 0–9 and a–f.");
-            // As for the R key: a new map would lose the plan.
+            // As in the menu: a new map would lose the plan.
             if (world.resource(Planning).active) return "Leave the plan first: a new map would lose it.";
             newWorld(world, seed === undefined ? undefined : Number.parseInt(seed, 16));
             return `Building map ${world.resource(Terrain).settings.seed.toString(16).padStart(8, "0")}`;

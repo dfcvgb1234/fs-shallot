@@ -15,6 +15,7 @@ import {
     setTool,
     type Tool,
 } from "./build";
+import { Dock } from "./dock";
 import { draftArea, Fields } from "./fields";
 import {
     choosingBend,
@@ -33,6 +34,7 @@ import { Intake, plannedVolume, Planning, removeItems } from "./planning";
 import { PARKING_KINDS, STRUCTURE_LIST, Structures } from "./structures";
 import { SURFACES, Terrain } from "./terrain";
 import { element, formatArea } from "./ui-fields";
+import { icon, type IconName, TOOL_ICONS } from "./ui-icons";
 import { Planted, restorePlants, SPECIES, SPECIES_LIST, Vegetation } from "./vegetation";
 
 interface ToolButton {
@@ -45,9 +47,10 @@ interface ToolButton {
 const SURFACE_SWATCHES = { asphalt: "#3d3e41", gravel: "#9a958c", dirt: "#8a6a44", grass: "#5f8a34" };
 
 /** The menu's tabs and their tools. A key on the first of a kind steps through that kind. */
-const TABS: { title: string; tools: ToolButton[] }[] = [
+const TABS: { title: string; icon: IconName; tools: ToolButton[] }[] = [
     {
         title: "Ground",
+        icon: "ground",
         tools: [
             { tool: "field", label: "Field", key: "F" },
             ...SURFACES.map((surface, i) => ({
@@ -60,6 +63,7 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
     },
     {
         title: "Roads",
+        icon: "road",
         tools: ROAD_TYPE_LIST.map((type, i) => ({
             tool: type,
             label: ROAD_TYPES[type].label,
@@ -69,15 +73,18 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
     },
     {
         title: "Parking",
+        icon: "parking",
         tools: STRUCTURE_LIST.filter(({ kind }) => PARKING_KINDS.includes(kind)).map(({ kind, label }) => ({ tool: kind, label, key: kind === "vehicle-barn" ? "B" : undefined })),
     },
     {
         title: "Buildings",
+        icon: "buildings",
         tools: STRUCTURE_LIST.filter(({ kind }) => kind !== "market" && !PARKING_KINDS.includes(kind)).map(({ kind, label }) => ({ tool: kind, label })),
     },
-    { title: "Markets", tools: [{ tool: "market", label: "Market" }] },
+    { title: "Markets", icon: "market", tools: [{ tool: "market", label: "Market" }] },
     {
         title: "Fences",
+        icon: "fence",
         tools: [
             ...BARRIER_TYPE_LIST.map((type, i) => ({ tool: type, label: BARRIER_TYPES[type].label, key: i === 0 ? "H" : undefined })),
             { tool: "gate", label: "Gate" },
@@ -85,6 +92,7 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
     },
     {
         title: "Plants",
+        icon: "plants",
         tools: [
             ...SPECIES_LIST.map((species, i) => ({ tool: species, label: SPECIES[species].label, key: i === 0 ? "N" : undefined })),
             { tool: "clear-plants", label: "Clear plants", key: "X" },
@@ -92,6 +100,7 @@ const TABS: { title: string; tools: ToolButton[] }[] = [
     },
     {
         title: "Terrain",
+        icon: "terrain",
         tools: [
             { tool: "flatten", label: "Flatten", key: "T" },
             { tool: "raise", label: "Raise / lower" },
@@ -145,7 +154,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
         const button = element(
             "button",
             { className: "button build-tool", title: key ? `${label} (${key})` : label },
-            ...(swatch ? [element("span", { className: "road-swatch" })] : []),
+            ...(swatch ? [element("span", { className: "road-swatch" })] : TOOL_ICONS[tool] ? [icon(TOOL_ICONS[tool])] : []),
             label,
             ...(key ? [element("kbd", {}, key)] : []),
         );
@@ -156,9 +165,9 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
     };
     let open = 0;
     let lastTool: Tool = null;
-    const tabs = TABS.map(({ title, tools }, i) => {
+    const tabs = TABS.map(({ title, icon: drawing, tools }, i) => {
         const buttons = tools.map(makeButton);
-        const tab = element("button", { className: "button build-tab" }, title);
+        const tab = element("button", { className: "button build-tab" }, icon(drawing), title);
         tab.addEventListener("click", () => {
             // Looking elsewhere puts the tool in hand away; the open tab closes.
             setTool(world, null);
@@ -220,16 +229,17 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
         brushControls,
         shapeRow,
         ...tabs.map((t) => t.row),
-        element("div", { className: "build-tabs" }, element("span", { className: "build-title" }, "Build"), ...tabs.map((t) => t.tab)),
+        element("div", { className: "build-tabs" }, ...tabs.map((t) => t.tab)),
     );
     let shown = "";
     const intake = world.resource(Intake);
+    const dock = world.resource(Dock);
     /** m³ the plan moves, as last added up */
     let measured = { shape: -1, at: 0, volume: 0 };
     return {
         node,
         update() {
-            node.hidden = !planning.active && !intake.sandbox;
+            node.hidden = dock.panel !== "build";
             if (node.hidden) return;
             const tool = build.tool;
             const fields = world.resource(Fields);
@@ -255,7 +265,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const key = `${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}`;
             if (key === shown) return;
             shown = key;
-            // A tool picked up any other way (a key, the side panel) opens its tab.
+            // A tool picked up any other way (a key, the Fields panel) opens its tab.
             if (tool !== lastTool && tool) open = tabs.findIndex((t) => t.buttons.some((b) => b.tool === tool));
             lastTool = tool;
             for (const [i, { tab, row, buttons }] of tabs.entries()) {
@@ -268,7 +278,9 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             let text = "";
             let problem = "";
             if (tool === "field") {
-                text = "Click to place corners · click the first corner, double-click or Enter to close · Backspace undo · Esc cancel";
+                text =
+                    "Click to place corners · click the first corner, double-click or Enter to close · Backspace undo · Esc cancel" +
+                    (field > 0 ? ` · ${formatArea(field)}` : "");
                 problem = fields.message;
             } else if (isAreaTool(tool)) {
                 text =

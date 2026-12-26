@@ -12,7 +12,7 @@ import { Sky, SkyPlugin, skyBackgroundHandle } from "@dylanebert/shallot/extras"
 import { Devices } from "@dylanebert/shallot/input";
 import { AreasPlugin } from "./areas";
 import { BarriersPlugin } from "./barriers";
-import { Build, BuildPlugin } from "./build";
+import { BuildPlugin } from "./build";
 import { DepthOfFieldPlugin } from "./depth-of-field";
 import { FieldsPlugin } from "./fields";
 import { CropsPlugin } from "./fields/crops";
@@ -22,7 +22,6 @@ import { HaulPlugin } from "./haul";
 import { Clock, ClockPlugin } from "./economy/clock";
 import { FrameStatsPlugin } from "./frame-stats";
 import { MarketPlugin } from "./economy/market";
-import { Planning } from "./planning";
 import { RelocatePlugin } from "./relocate";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { ShopPlugin } from "./shop";
@@ -77,13 +76,6 @@ export const GamePlugin: Plugin = {
         });
     },
     systems: [
-        {
-            name: "Game/Regenerate",
-            update(world) {
-                // While planning, R turns the building being placed, and never loses the plan.
-                if (world.resource(Build).tool === null && !world.resource(Planning).active && world.resource(Devices).keys.pressed.has("KeyR")) newWorld(world);
-            },
-        },
         {
             name: "Game/Pause",
             update(world) {

@@ -33,7 +33,7 @@ export async function open(page: Page, frames: Frames, address = "/") {
     await page.waitForSelector(".top-bar", { timeout: TIMEOUT.browser });
     await until(frames, () => page.evaluate(() => document.querySelector(".stats")?.textContent ?? "")).toContain("%");
     // The panels are there before the engine first runs, and it hears no keys until then.
-    await until(frames, () => page.evaluate(() => document.body.innerText)).toContain("ms avg");
+    await until(frames, () => page.evaluate(() => document.querySelector(".fps")?.textContent ?? "")).toContain("ms avg");
     return {
         async press(key: string) {
             await page.keyboard.down(key);

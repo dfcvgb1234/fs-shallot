@@ -81,7 +81,9 @@ function anyHeld(held: ReadonlySet<string>, codes: string[]): boolean {
 
 /** Apply this frame's input to the camera targets. Exported for tests. */
 export function applyInput(world: World, state: RtsCameraState, dt: number): void {
-    const { keys, pointer } = world.resource(Devices);
+    const { keys, pointer, enabled } = world.resource(Devices);
+    // Behind the menu the view stands still, also with the mouse left at the screen's edge.
+    if (!enabled) return;
     const viewport = world.resource(Viewports).get(0);
 
     // Zoom: scroll changes distance multiplicatively so every notch feels the same.

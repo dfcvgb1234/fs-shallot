@@ -25,7 +25,7 @@ import { deleteButton, element, row } from "./ui-fields";
 import { Harvester, Implement, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from "./vehicles";
 
 /** What a vehicle is doing, and the grain on board. */
-function status(vehicle: Vehicle): string {
+export function machineStatus(vehicle: Vehicle): string {
     const grain = Math.round(vehicle instanceof Harvester ? vehicle.grain : (bedOf(vehicle)?.load ?? 0));
     const task = vehicleActivity(vehicle);
     return grain > 0 ? `${task} · ${grain.toLocaleString("en")} L` : task;
@@ -35,7 +35,7 @@ const hex = ([r, g, b]: readonly number[]) =>
     `rgb(${Math.round(r! * 255)}, ${Math.round(g! * 255)}, ${Math.round(b! * 255)})`;
 
 /** A square in a vehicle's color. */
-function swatch(vehicle: Vehicle): HTMLElement {
+export function swatch(vehicle: Vehicle): HTMLElement {
     const node = element("span", { className: "swatch" });
     node.style.background = hex(vehicle.color);
     return node;
@@ -129,7 +129,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
     const bayTexts = (parking: Parking) =>
         parking.bays.map((vehicle, i) => {
             const order = parking.orders[i];
-            return vehicle ? status(vehicle) : order ? arrival(order) : "";
+            return vehicle ? machineStatus(vehicle) : order ? arrival(order) : "";
         });
     return {
         node,
@@ -150,7 +150,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
             if (!parking) return;
 
             const name = element("input", { className: "control-input field-title", value: parking.name, maxLength: 40 });
-            name.style.borderColor = "#b8432e";
+            name.style.borderColor = "#9b3324";
             name.addEventListener("change", () => renameStructure(world, parking.id, name.value));
             name.addEventListener("keydown", (event) => {
                 if (event.key === "Enter") name.blur();

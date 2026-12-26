@@ -11,19 +11,17 @@ import {
     sowable,
     stageText,
     deleteField,
-    draftArea,
     Fields,
     FARMABLE_SLOPE,
-    finishField,
     type FieldStats,
     polygonArea,
     renameField,
     selectField,
     setCrop,
     statsFor,
-    undoCorner,
 } from "./fields";
 import { select, setTool } from "./build";
+import { Dock } from "./dock";
 import { confirmRemoval, removalAsked } from "./removal";
 import { Structures } from "./structures";
 import { haulProblem, waitingText } from "./haul";
@@ -71,86 +69,50 @@ function describe(value: number, labels: [number, string][]): string {
     return labels[labels.length - 1]![1];
 }
 
-/** The Fields section of the side panel: draw button, drawing hints, field list. */
-export function fieldsSection(world: World): { node: HTMLElement; update(): void } {
+/** The dock's Fields panel: every field with its size and what it is up to, and the button that draws a new one. */
+export function fieldsPanel(world: World): { node: HTMLElement; update(): void } {
     const state = world.resource(Fields);
-    const draw = element("button", { className: "button primary" }, "Draw field");
+    const dock = world.resource(Dock);
+    const draw = element("button", { className: "button primary draw-field", title: "Draw a new field on the map (F)" }, "Draw field");
     draw.addEventListener("click", () => setTool(world, "field"));
-    const finish = element("button", { className: "button" }, "Finish");
-    finish.addEventListener("click", () => finishField(world));
-    const undo = element("button", { className: "button" }, "Undo");
-    undo.addEventListener("click", () => undoCorner(world));
-    const actions = element("div", { className: "field-actions" }, draw, finish, undo);
-
-    const hint = element("div", { className: "hint field-hint" });
-    const message = element("div", { className: "field-message" });
-    const list = element("div", { className: "field-list" });
+    const hint = element("div", { className: "hint" }, "No fields yet. Draw one by clicking its corners on the map.");
+    const list = element("div", { className: "list-rows field-list" });
     const node = element(
         "div",
-        { className: "section fields" },
-        element("div", { className: "section-title" }, "Fields"),
-        actions,
+        { className: "sheet list-panel fields-panel", hidden: true },
+        element("div", { className: "card-head" }, element("span", { className: "card-title" }, "Fields"), draw),
         hint,
-        message,
         list,
     );
-
-    let shownVersion = "";
-    let shownArea = "";
+    let shown = "";
     return {
         node,
         update() {
-            const drawing = state.mode === "drawing";
-            if (drawing) {
-                // The live area follows the cursor, so it refreshes every frame.
-                const area = draftArea(world);
-                const text =
-                    `${state.draft.length} corner${state.draft.length === 1 ? "" : "s"}` +
-                    (area > 0 ? ` · ${formatArea(area)}` : "");
-                if (text !== shownArea) {
-                    shownArea = text;
-                    hint.textContent =
-                        `${text}. Click the ground to add corners; click the first corner, ` +
-                        "double-click or press Enter to finish. Backspace: undo · Esc: cancel.";
-                }
-            }
-            // The months decide what can be sown.
-            const version = `${state.version}:${Math.floor(today(world))}`;
-            if (version === shownVersion) return;
-            shownVersion = version;
-            draw.textContent = drawing ? "Cancel" : "Draw field";
-            finish.hidden = !drawing;
-            undo.hidden = !drawing;
-            finish.disabled = state.draft.length < 3;
-            undo.disabled = state.draft.length === 0;
-            if (!drawing) {
-                shownArea = "";
-                hint.textContent =
-                    state.list.length === 0
-                        ? "Plan a field by clicking points on the terrain (or press F)."
-                        : "Click a field on the map or in the list to see its details.";
-            }
-            message.textContent = state.message;
-            message.hidden = !state.message;
-
+            node.hidden = dock.panel !== "fields";
+            if (node.hidden) return;
+            const tags = state.list.map((field) => fieldTags(world, field));
+            const key = `${state.version}:${tags.flat().map((tag) => tag.text).join()}`;
+            if (key === shown) return;
+            shown = key;
+            hint.hidden = state.list.length > 0;
             list.replaceChildren(
-                ...state.list.map((field) => {
+                ...state.list.map((field, i) => {
+                    const swatch = element("span", { className: "swatch" });
+                    swatch.style.background = hex(field.color);
+                    const stamps = tags[i]!.map(({ text, tone }) => {
+                        const tag = element("span", { className: "tag" }, text);
+                        tag.dataset.tone = tone;
+                        return tag;
+                    });
                     const row = element(
                         "button",
                         { className: `field-row${field.id === state.selected ? " selected" : ""}` },
-                        element("span", { className: "swatch" }),
-                        element(
-                            "span",
-                            { className: "field-name" },
-                            field.name,
-                            ...fieldTags(world, field).map((tag) => element("span", { className: "tag" }, tag)),
-                        ),
+                        swatch,
+                        element("span", { className: "field-name" }, field.name),
+                        element("span", { className: "field-tags" }, ...stamps),
                         element("span", { className: "field-size" }, formatArea(polygonArea(field.points))),
                     );
-                    (row.firstChild as HTMLElement).style.background = hex(field.color);
-                    row.addEventListener("click", () =>
-                        select(world, field.id === state.selected ? null : { kind: "field", id: field.id }),
-                    );
+                    row.addEventListener("click", () => select(world, field.id === state.selected ? null : { kind: "field", id: field.id }));
                     return row;
                 }),
             );
@@ -158,15 +120,22 @@ export function fieldsSection(world: World): { node: HTMLElement; update(): void
     };
 }
 
+/** A stamp on a field in the list: what it says, and whether something is due, at work, growing or idle. */
+interface Stamp {
+    text: string;
+    tone: "due" | "busy" | "growing" | "idle";
+}
+
 /** What the list says about a field: its crop, and whether there is something to do. */
-function fieldTags(world: World, field: Field): string[] {
+function fieldTags(world: World, field: Field): Stamp[] {
     const now = today(world);
-    if (sowStatus(world, field.id).state === "waiting") return ["waiting to be sown"];
-    if (fieldBusy(world, field.id) === null) return CROPS.some((crop) => sowable(crop, now)) ? ["sow now"] : [];
+    if (sowStatus(world, field.id).state === "waiting") return [{ text: "Waiting to be sown", tone: "busy" }];
+    if (fieldBusy(world, field.id) === null) return CROPS.some((crop) => sowable(crop, now)) ? [{ text: "Sow now", tone: "due" }] : [{ text: "Bare", tone: "idle" }];
     if (!field.crop || !field.growth) return [];
-    const { grain } = CROP_TYPES[field.crop];
-    const stage = now >= field.growth.ripe && !beingSown(world, field.id) ? stageText(field.growth, now).toLowerCase() : null;
-    return stage ? [grain, stage] : [grain];
+    const grain: Stamp = { text: CROP_TYPES[field.crop].grain, tone: "growing" };
+    if (beingSown(world, field.id)) return [grain, { text: "Sowing", tone: "busy" }];
+    if (harvestStatus(world, field.id).state !== "none") return [grain, { text: "Harvest", tone: "busy" }];
+    return [grain, now >= field.growth.ripe ? { text: stageText(field.growth, now), tone: "due" } : { text: "Growing", tone: "growing" }];
 }
 
 const SOWING: Record<Exclude<SowStatus["state"], "none">, string> = {
@@ -376,7 +345,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             const fertilityBar = bar([
                 {
                     value: fertility,
-                    color: fertility >= 60 ? "#9be37a" : fertility >= 40 ? "#f3c969" : "#f07a6a",
+                    color: fertility >= 60 ? "#5f7a34" : fertility >= 40 ? "#c08a24" : "#a63d2a",
                     label: "Fertility",
                 },
             ]);

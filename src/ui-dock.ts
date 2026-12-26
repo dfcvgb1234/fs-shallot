@@ -1,0 +1,49 @@
+import type { World } from "@dylanebert/shallot";
+import { Dock, type DockPanel, togglePanel, togglePlan } from "./dock";
+import { Intake, Planning } from "./planning";
+import { closeShop, openShop, Shop } from "./shop";
+import { element } from "./ui-fields";
+import { icon, type IconName } from "./ui-icons";
+
+/** The row of buttons at the foot of the screen. Each opens a part of the farm's business. */
+export function dockBar(world: World): { node: HTMLElement; update(): void } {
+    const dock = world.resource(Dock);
+    const planning = world.resource(Planning);
+    const shop = world.resource(Shop);
+    const make = (name: IconName, label: string, title: string, press: () => void, key?: string, className = "") => {
+        const button = element("button", { className: `button dock-button ${className}`, title: key ? `${title} (${key})` : title }, icon(name), element("span", {}, label), ...(key ? [element("kbd", {}, key)] : []));
+        button.addEventListener("click", press);
+        return button;
+    };
+    const panel = (name: DockPanel, label: string, title: string, key?: string) => ({
+        name,
+        button: make(name, label, title, () => togglePanel(world, name), key, `${name}-toggle`),
+    });
+    const panels = [
+        panel("build", "Build", "Fields, roads, buildings, fences, plants and earthworks", "L"),
+        panel("fields", "Fields", "Your fields and what grows on them"),
+        panel("machines", "Machines", "Your machines and what they are doing"),
+    ];
+    const buy = make("shop", "Shop", "Buy vehicles and implements", () => (shop.open ? closeShop(world) : openShop(world)), "V", "shop-toggle");
+    const plan = make("plan", "Plan", "What you have planned, and its price", () => togglePlan(world), undefined, "plan-toggle");
+    const count = element("span", { className: "dock-count" });
+    plan.append(count);
+    // In the sandbox everything is built at once and for free.
+    plan.hidden = world.resource(Intake).sandbox;
+    const node = element("div", { className: "dock" }, ...panels.map((p) => p.button), buy, plan);
+    let shown = "";
+    return {
+        node,
+        update() {
+            const key = [dock.panel, planning.active, planning.items.length, shop.open].join();
+            if (key === shown) return;
+            shown = key;
+            for (const { name, button } of panels) button.classList.toggle("active", dock.panel === name);
+            buy.classList.toggle("active", shop.open);
+            plan.classList.toggle("active", planning.active);
+            count.textContent = String(planning.items.length);
+            count.title = "Things in the plan";
+            count.hidden = planning.items.length === 0;
+        },
+    };
+}

@@ -23,13 +23,13 @@ const priceText = (cost: number) => (cost > 0 ? formatMoney(cost) : "Free");
 /** Months left of a project, once it has started. */
 const left = ({ price, progress }: Project) => durationText(price.months * (1 - progress));
 
-/** The panels for the plan in hand and for what is being built, beside the side panel. */
+/** The panels for the plan in hand and for what is being built, on the right. */
 export function planPanel(world: World): { node: HTMLElement; update(): void } {
     const planning = world.resource(Planning);
     const money = world.resource(Money);
 
     const list = element("div", { className: "plan-list" });
-    const empty = element("div", { className: "hint" }, "Pick a tool below and draw. Nothing is built or paid until you confirm.");
+    const empty = element("div", { className: "hint" }, "Take a tool from Build and draw. Nothing is built or paid until you confirm.");
     const total = element("span", { className: "plan-total" });
     const rest = element("span", { className: "plan-rest" });
     const problem = element("div", { className: "plan-problem" });

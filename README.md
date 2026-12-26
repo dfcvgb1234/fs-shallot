@@ -34,6 +34,11 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
 
+- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Shop** (**V**) and **Plan**. The first three open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
+- **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
+  - **Graphics**: depth of field, how thick the grass is, and the FPS counter (off to begin with). These are kept for the next visit.
+  - **Controls**: every shortcut.
+  - **New map**: size, preset, seed, trees, bushes and all the terrain sliders. Nothing changes until you press **Create map**, twice. Buildings and fields keep their places on the new land, and growing crops are lost. Not while a plan is open.
 - **Economy**: you start with €400,000 in February of year 1. Plan and build a farm, sow and harvest grain, store it in silos and sell it to markets. The bar at the top shows the date, the season and your money.
   - **Time**: a month lasts 15 minutes. **Space** pauses; the buttons run it at 1×, 3×, 10× or 30×, for vehicles, crops, construction, deliveries and prices alike. It keeps running while you plan.
   - **Planning** (**L**, or any build shortcut): everything you build is drawn into a plan first, buildings as blue ghosts and the rest as blue outlines. The panel lists what each thing costs and how long it takes; take items out with **×**, or **Undo** the last one. **Confirm** pays for all of it and starts the work. It is refused, with the reason, when you can't afford the plan or something in it no longer fits. Closing the plan keeps it for later.
@@ -43,22 +48,22 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Markets** are placed in the plan, free and at once. Each has its own price for every grain, which drifts from month to month. It falls as you sell that grain there, by up to 40%, and recovers over the following months; the other grains' prices don't change.
   - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first.
   - All prices and times are in `src/economy/prices.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
-- **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders in the **Terrain** panel:
+- **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders on the **New map** page of the menu:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
   - **Hills**: medium bumps and fine roughness.
   - **Mountains**: ridged peaks placed by their own mask noise. *Coverage* is the share of the map they take up, plus height, size and ridge sharpness.
   - **Lakes**: basins below the water line, with coverage, depth and size.
   - **Rivers**: winding channels with sloped valleys, with width, depth and meander size. They rise in the foothills.
   - **Coast**: how much the map edge sinks into the sea, from running off the edge to an island.
-  - **Surfaces**: beach top, rock line and snow line. These only recolor, without regenerating.
+  - **Surfaces**: beach top, rock line and snow line.
 - **Real scale**: one unit is one meter, for the land as well as the machines. The combine is 11 m long and the barn 8.5 m tall; plains lie about 12 m above the water, and mountains rise a few hundred meters.
-- **Map size** of 1, 2, 4 (the default) or 8 km per side, plus a seed field and **presets** (Farmland, Balanced, Highlands, Lake district, Archipelago). The panel shows the share of land that is flat enough to farm and how much is water.
-- Maps build in a **Web Worker**, so the view keeps running while you drag a slider.
-- **FPS counter** (top left): frames the engine ran per second, with average and worst frame time.
+- **Map size** of 1, 2, 4 (the default) or 8 km per side, plus a seed field and **presets** (Farmland, Balanced, Highlands, Lake district, Archipelago). The page also shows the share of land that is flat enough to farm and how much is water.
+- Maps build in a **Web Worker**, so the view keeps running meanwhile.
+- **FPS counter** (bottom left, switched on under **Graphics** in the menu): frames the engine ran per second, with average and worst frame time.
 - **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs.
 - **Fields**: outline a field on the terrain and see what it is worth farming.
-  - Press **F**, **Field** in the build menu or **Draw field**, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
-  - Left-click a field (or pick it in the **Fields** list) to select it. The card in the bottom left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score and warnings. Rename it in the card; **Delete** removes it.
+  - Press **F**, **Field** in the build menu or **Draw field** in the Fields panel, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
+  - Left-click a field (or pick it in the **Fields** list) to select it. The card on the left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score and warnings. Rename it in the card; **Delete** removes it.
   - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
   - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated. A map holds hundreds of large fields: what they cost depends on the ground they cover and what is near the camera, not on their number.
   - **Crops**: the card of a bare field lists five grain crops with their months, how well they suit its soil and the yield to expect. Good ground gives the amounts below, poor ground down to 40% of them.
@@ -74,7 +79,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Sowing**: **Sow** pays for the seed and has the nearest idle tractor fetch the nearest free seed drill (buy both in the shop). While all are busy the field waits its turn: **Cancel sowing** takes it out of the queue and pays the seed back, and so does a season that ends first. A tractor on its way back with the drill goes straight on to a field that waits. The crop comes up where the drill has driven, on dry, gentle ground: not in water, on beaches, rock and steep banks. Work started in time may finish late. One tractor sows about 4.5 ha in the two months a crop allows.
   - **Growing**: crops sprout, grow, turn and ripen with the calendar; winter crops stay short until spring. After its harvest months a crop loses its yield over two months, and is then lost. What a combine has started on loses nothing more. **Plough under**, pressed twice, clears a crop.
   - **Harvesting**: when a crop is ripe, **Harvest with combine** sends an idle combine from the nearest barn or parking space (buy one first). It leaves its bay, follows the roads to the point on the field's edge nearest to it, drives back and forth in lanes parallel to the field's longest edge, then drives home and reverses into its bay. The crop it drives over is cut, leaving pale stubble. The card shows "driving to the field", the share harvested, and "returning". Ploughing the crop under, deleting the field or regenerating the terrain sends the combine home.
-- **Build menu** (bottom centre, while planning): tabs for **Ground**, **Roads**, **Parking**, **Buildings**, **Markets**, **Fences**, **Plants** and **Terrain**, each with its tools. Shortcuts open the right tab: **F** field, **X** clear plants, and **B** the vehicle barn and parking spaces, **P** ground areas, **G** roads, **H** hedges and fences, **N** plants and **T** terrain tools, where pressing again takes the next of the kind. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a building, a gate, hedge or fence, a road, a field or a ground area, in that order; **Delete**, pressed twice, removes the selection. The hint line shows what the thing you are drawing will cost. Shortcuts rest while you type in a text box.
+- **Build menu** (**Build** in the dock): tabs for **Ground**, **Roads**, **Parking**, **Buildings**, **Markets**, **Fences**, **Plants** and **Terrain**, each with its tools. Shortcuts open the right tab: **F** field, **X** clear plants, and **B** the vehicle barn and parking spaces, **P** ground areas, **G** roads, **H** hedges and fences, **N** plants and **T** terrain tools, where pressing again takes the next of the kind. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a building, a gate, hedge or fence, a road, a field or a ground area, in that order; **Delete**, pressed twice, removes the selection. The hint line shows what the thing you are drawing will cost. Shortcuts rest while you type in a text box.
 - **Ground areas** (**P**): asphalt, gravel, dirt and mown grass (grass without the blades), outlined like a field, from 4 m². Corners snap to those of nearby areas and fields. A newer area covers an older one, and fields and roads are drawn on top, so a yard can be outlined loosely up to them. Click an area to rename it, plan another surface or delete it.
 - **Hauling grain**: what is cut collects in the combine's 9,000 L tank. A combine stops when the tank is full (from 80% if a hauler is free and it can be reached without crossing a standing crop), and at the end of its last lane. The nearest idle hauler then comes by itself: a grain truck, or a tractor that first fetches a grain trailer. It pulls up under the unloading auger, takes the load along the roads to the nearest grain silo with room, reverses to the grate in front of it, tips, and goes to the next waiting combine or home.
   - Trailers and tractors belong to nobody in particular: the nearest idle tractor takes the nearest free trailer it can pull, and brings it back when there is nothing more to haul. The trailer holds about 12,000 L and the truck about 17,000 L.
@@ -127,10 +132,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Raise / lower** lifts the ground in a rounded hill; hold **Shift** as well to dig it down.
   - **Smooth** wears down bumps and steps.
   - Every brush fades out toward its rim, and flatten and raise also smooth the rim, so edits blend into the ground around them without ridges or steps. Flatten blends each point by the strongest brush weight it has had in the stroke, so holding longer never turns the rim into a cliff.
-  - Edits live in a **deformation layer** on top of the generated heightmap: the ground is base + edits. Moving the terrain sliders keeps them on the new base; a new seed or map size clears them, and **Reset planned earthworks** takes the strokes that aren't paid for yet out of the plan. Ground lowered below the water line floods.
+  - Edits live in a **deformation layer** on top of the generated heightmap: the ground is base + edits. A new map with the same seed and size keeps them on the new base; another seed or size clears them, and **Reset planned earthworks** takes the strokes that aren't paid for yet out of the plan. Ground lowered below the water line floods.
   - Buildings and plants show on the planned ground while you work on it. As the work is carried out, buildings and their parked vehicles settle onto the ground; when it is done, crops are gone from ground that no longer suits them, and field and terrain statistics update.
 - **Seasons**: the land follows the calendar. New leaves and grass are light green in spring; leaves turn yellow and orange in autumn and fall; grass is dull over winter. Snow comes in December, lies through January and February and melts in patches in March, thinner on roads and yards. It only changes the look: driving and growing don't mind it.
-- **Vegetation**: trees, bushes and grass, swaying in the wind, with a slider each under **Vegetation** in the panel (0 turns a kind off).
+- **Vegetation**: trees, bushes and grass, swaying in the wind, with a slider each in the menu: grass under **Graphics**, trees and bushes under **New map** (0 turns a kind off).
   - Forests come from their own seeded noise mask: oak and birch in the lowlands, spruce toward the rock line, with a few lone trees in the open. Bushes, some in flower, grow along forest edges and near water. Nothing grows on beaches, above the rock line or on steep ground.
   - They make way for what you build: fields, roads and buildings clear the plants on them (and a margin around, including the yard in front of a barn), and the plants grow back when you delete it. Vehicles driving off-road don't avoid trees.
   - They follow the terrain tools: plants and grass ride the ground while you shape it. When the stroke ends, plants left under water, on sand or on banks that are too steep are removed, and land raised out of the water grows its own.
@@ -155,8 +160,8 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     grainTankCapacity = 12000;
   }
   ```
-- **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−. **R** gives a new seed with the same settings (when no build tool is active).
-- **Depth of field**: the point the camera looks at stays sharp, while the distance and the foreground blur. It is strongest within 25 m and fades out by 160 m, so the overview stays readable. The **Graphics** section of the panel switches it on or off and sets its strength. While it shows, the scene is drawn once more for depth; switched off or zoomed out, it costs nothing.
+- **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−.
+- **Depth of field**: the point the camera looks at stays sharp, while the distance and the foreground blur. It is strongest within 25 m and fades out by 160 m, so the overview stays readable. **Graphics** in the menu switches it on or off and sets its strength. While it shows, the scene is drawn once more for depth; switched off or zoomed out, it costs nothing.
 
 ```bash
 bun install
@@ -246,13 +251,17 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/depth-of-field/shaders.ts` | the three passes (TypeGPU): half-resolution prefilter, disc blur, composite |
 | `src/depth-of-field/index.ts` | `DepthOfFieldPlugin`: on/off and strength, the focus distance, and the passes before tonemapping |
 | `src/frame-stats.ts` | counts engine frames for the FPS readout |
-| `src/ui.ts` | the HUD: FPS counter, camera help, terrain and graphics panel |
-| `src/ui-fields.ts` | the Fields panel section and the selected field's card |
+| `src/ui.ts` | puts everything over the map together, and the FPS counter |
+| `src/ui-fields.ts` | the Fields panel and the selected field's card |
 | `src/ui-build.ts` | the build menu's tabs, the brush controls and the hint line |
-| `src/ui-vegetation.ts` | the Vegetation panel section |
+| `src/ui.css` | how it all looks: the ledger's colors, lettering and layout |
+| `src/ui-icons.ts` | the line drawings on buttons |
+| `src/dock.ts`, `src/ui-dock.ts` | `DockPlugin`: which panel is open above the dock, and the dock's buttons |
+| `src/ui-machines.ts` | the Machines panel |
+| `src/settings.ts`, `src/ui-settings.ts` | `SettingsPlugin`: the menu under Esc, the map being drafted, and the graphics choices kept between visits |
 | `src/ui-structures.ts` | the parking card (bays and their filters), the vehicle card and the road card |
 | `src/ui-shop.ts` | the shop's window |
-| `src/ui-economy.ts` | the bar at the top: date, speed, money and the plan button |
+| `src/ui-economy.ts` | the bar at the top: date, speed and money |
 | `src/ui-plan.ts` | the plan and what is under construction |
 | `src/ui-market.ts` | a market's card |
 | `src/ui-decor.ts` | the card of a ground area, farm building, hedge, fence or gate |
@@ -260,7 +269,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `public/models/tractor.glb` | the low-poly row-crop tractor: body, wheels, `Hitch` |
 | `public/models/truck.glb` | the low-poly grain truck: body, wheels, tipping `Bed` and `Tailgate` |
 | `public/models/trailer.glb` | the low-poly tandem grain trailer: body, wheels, tipping `Bed` and `Tailgate`, `Hitch` |
-| `src/game.ts` | `GamePlugin`: sun, sky and the R key |
+| `src/game.ts` | `GamePlugin`: sun, sky, pausing and new worlds |
 
 Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. 
 
@@ -288,7 +297,7 @@ bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simu
 bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths with the mouse; checks soft edges, the deformation layer, buildings and stats
 bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
 bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
-bunx playwright test               # startup, the panels, the plan and the console in the browser
+bunx playwright test               # startup, the menu, the panels, the plan and the console in the browser
 ```
 
 `bun run dev`, `bun run preview` and the native shell serve the page with cross-origin isolation.

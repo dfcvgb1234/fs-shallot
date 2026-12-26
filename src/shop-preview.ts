@@ -61,7 +61,7 @@ function openPreview(world: World, canvas: HTMLCanvasElement): void {
     world.add(preview.shade, MeshMaterial, boxMaterial(world, [0.012, 0.01, 0.008], 0.6, 1));
 
     preview.camera = make();
-    world.add(preview.camera, Camera, { fov: FOV, clearColor: 0x2a251f, near: 0.5, far: 400 });
+    world.add(preview.camera, Camera, { fov: FOV, clearColor: 0xa8966e, near: 0.5, far: 400 });
     world.add(preview.camera, StandardRenderer);
     world.add(preview.camera, AmbientLight, { color: 0xcfe0ff, brightness: 500 });
     attachCanvas(world, preview.camera, canvas);

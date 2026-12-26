@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, test } from "playwright/test";
-import { open, texts, until } from "./tests/browser-helpers";
+import { click, open, texts, until } from "./tests/browser-helpers";
 
 // The console's window and keys. What each command does is checked in src/console/console.test.ts.
 test.use(pipelineWarnings);
@@ -38,14 +38,13 @@ test("the console opens over the top, runs what is typed, and keeps it from the 
     expect(await texts(page, ".console-output > *")).toEqual(["> paths on", "Vehicle paths and waypoints: on"]);
     await keyboard.press("ArrowUp");
     expect(await input.inputValue()).toBe("paths on");
-    for (const line of ["dof off", "fps off", "help"]) {
+    for (const line of ["dof off", "fps on", "help"]) {
         await input.fill(line);
         await keyboard.press("Enter");
     }
     await frames.run();
     expect(await texts(page, ".path-panel")).toHaveLength(1);
-    expect(await page.getByLabel("Depth of field", { exact: true }).isChecked()).toBe(false);
-    expect(await texts(page, ".fps")).toEqual([]);
+    expect(await texts(page, ".fps")).toHaveLength(1);
     if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/console.png` });
 
     // The mouse can point at the map while the console is open.
@@ -61,6 +60,14 @@ test("the console opens over the top, runs what is typed, and keeps it from the 
     expect(await tools()).toBe(1);
 
     // In another text box the key is a letter like any other.
+    await press("Escape");
+    await click(page, ".menu-button", "");
+    await click(page, ".settings-tab", "Graphics");
+    // The menu shows what the console changed.
+    await until(frames, () => texts(page, ".settings-page")).toHaveLength(1);
+    expect(await page.getByLabel("Depth of field", { exact: true }).isChecked()).toBe(false);
+    await click(page, ".settings-tab", "New map");
+    await until(frames, () => page.locator(".seed").isVisible()).toBe(true);
     await page.locator(".seed").focus();
     await keyboard.press("Backquote");
     expect(await texts(page, ".console")).toEqual([]);
