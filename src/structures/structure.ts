@@ -1,7 +1,7 @@
 import { Meshes, type MeshHandle, MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color, setMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
-import { heightAt, Terrain } from "../terrain";
+import { heightAt, shownMap } from "../terrain";
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
 
 /** The kinds of structure; each has a class (see `./barn` and `./farm`). */
@@ -34,6 +34,8 @@ export interface StructurePart {
 
 /** Ghost colors while placing. */
 const GHOST_OK: Color = [0.35, 0.85, 0.4];
+/** Part of the plan, waiting for it to be confirmed. */
+const GHOST_PLANNED: Color = [0.3, 0.6, 0.95];
 const GHOST_BAD: Color = [0.9, 0.25, 0.2];
 const GHOST_OPACITY = 0.45;
 
@@ -62,7 +64,9 @@ export abstract class Structure {
     floor = 0;
     entities: number[] = [];
     /** drawn translucent green or red, for placing */
-    ghost: { valid: boolean } | null = null;
+    ghost: { valid: boolean; planned?: boolean } | null = null;
+    /** how much of it stands, 0 to 1, while it is being built; null once finished */
+    construction: number | null = null;
 
     abstract parts(): StructurePart[];
 
@@ -103,7 +107,7 @@ export abstract class Structure {
 
     /** Ground heights under the footprint: corners, edge middles and center. */
     groundSamples(world: World): number[] {
-        const map = world.resource(Terrain).map;
+        const map = shownMap(world);
         if (!map) return [0];
         const out: number[] = [];
         for (const u of [-0.5, 0, 0.5])
@@ -128,7 +132,7 @@ export abstract class Structure {
 
     private material(world: World, part: StructurePart) {
         if (!this.ghost) return boxMaterial(world, part.color, part.opacity);
-        return boxMaterial(world, this.ghost.valid ? GHOST_OK : GHOST_BAD, GHOST_OPACITY);
+        return boxMaterial(world, !this.ghost.valid ? GHOST_BAD : this.ghost.planned ? GHOST_PLANNED : GHOST_OK, GHOST_OPACITY);
     }
 
     /** Recolor a ghost for its validity. */
@@ -151,14 +155,23 @@ export abstract class Structure {
         };
         const transform = world.storage(Transform);
         const parts = this.parts();
+        const standing = this.standing(parts);
         for (let i = 0; i < this.entities.length; i++) {
             const part = parts[i]!;
             const pose = compose(root, { translation: part.offset, rotation: part.rotation ?? IDENTITY, scale: 1 });
             const entity = this.entities[i]!;
-            transform.translation.set(entity, ...pose.translation);
+            transform.translation.set(entity, pose.translation[0], standing.has(i) ? pose.translation[1] : -1e4, pose.translation[2]);
             transform.rotation.set(entity, ...pose.rotation);
             transform.scale.set(entity, ...part.size);
         }
+    }
+
+    /** The parts there are so far: all of them, or while it is being built the lowest ones. */
+    private standing(parts: readonly StructurePart[]): Set<number> {
+        const order = parts.map((_, i) => i);
+        if (this.construction === null) return new Set(order);
+        order.sort((a, b) => parts[a]!.offset[1] - parts[b]!.offset[1]);
+        return new Set(order.slice(0, 1 + Math.floor(this.construction * (parts.length - 1))));
     }
 
     despawn(world: World): void {

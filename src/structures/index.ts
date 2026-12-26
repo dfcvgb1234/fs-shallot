@@ -2,8 +2,9 @@ import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "
 import { Devices } from "@dylanebert/shallot/input";
 import { boxMaterial } from "../boxes";
 import { fieldAt, FieldsPlugin, pickAt } from "../fields";
-import type { Point2 } from "../fields/geometry";
-import { Roads, RoadsPlugin } from "../roads";
+import { type Point2, pointInPolygon } from "../fields/geometry";
+import { Intake, planned } from "../planning/intake";
+import { planGraph, RoadsPlugin } from "../roads";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, removeVehicle, type Vehicle, type VehicleCategory, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/vehicle";
@@ -52,7 +53,8 @@ function changed(world: World): void {
     world.resource(Structures).version++;
 }
 
-function create(kind: StructureKind): Structure {
+/** A structure of a kind, not on the map yet. */
+export function makeStructure(kind: StructureKind): Structure {
     const Type = STRUCTURE_TYPES.find((T) => new T().kind === kind)!;
     return new Type();
 }
@@ -61,7 +63,7 @@ function create(kind: StructureKind): Structure {
 export function startPlacing(world: World, kind: StructureKind): void {
     cancelPlacing(world);
     const state = world.resource(Structures);
-    const ghost = create(kind);
+    const ghost = makeStructure(kind);
     ghost.ghost = { valid: true };
     ghost.heading = state.heading;
     ghost.position = [0, -1e4];
@@ -90,8 +92,9 @@ export function placementProblem(world: World, structure: Structure): string | n
     const heights = structure.groundSamples(world);
     if (Math.min(...heights) < 0.1) return "Can't build in water";
     if (Math.max(...heights) - Math.min(...heights) > structure.maxSlope) return "The ground is too steep";
-    const roads = world.resource(Roads).graph;
-    const others = world.resource(Structures).list.filter((s) => s !== structure);
+    const roads = planGraph(world);
+    const plan = world.resource(Intake);
+    const others = [...world.resource(Structures).list, ...plan.structures].filter((s) => s !== structure);
     // Sample the footprint every couple of meters.
     const steps = (length: number) => Math.max(2, Math.ceil(length / 2));
     const nu = steps(structure.width);
@@ -99,7 +102,7 @@ export function placementProblem(world: World, structure: Structure): string | n
     for (let i = 0; i <= nu; i++)
         for (let j = 0; j <= nv; j++) {
             const [x, z] = structure.toWorld((i / nu - 0.5) * structure.width, (j / nv - 0.5) * structure.depth);
-            if (fieldAt(world, x, z)) return "Overlaps a field";
+            if (fieldAt(world, x, z) || plan.fields.some((f) => pointInPolygon(x, z, f.points))) return "Overlaps a field";
             if (roads.surfaceDistance(x, z) < 0) return "Overlaps a road";
             if (others.some((s) => s.contains(x, z, 1))) return "Overlaps another building";
         }
@@ -122,7 +125,32 @@ export function moveGhost(world: World, at: Point2 | null): void {
     }
 }
 
-/** Build the ghost where it stands. Returns the new structure, or null (see `problem`). Placing ends. */
+/** Put a structure on the map: finished, or with `construction` a building site. */
+export function addStructure(world: World, kind: StructureKind, position: Point2, heading: number, construction: number | null = null): Structure {
+    const state = world.resource(Structures);
+    const structure = makeStructure(kind);
+    structure.id = state.nextId++;
+    structure.name = `${structure.label} ${structure.id}`;
+    structure.position = [...position];
+    structure.heading = heading;
+    structure.construction = construction;
+    structure.spawn(world);
+    state.list.push(structure);
+    changed(world);
+    return structure;
+}
+
+/** Show how far a building site has come; null finishes it. */
+export function setConstruction(world: World, structure: Structure, construction: number | null): void {
+    structure.construction = construction;
+    structure.sync(world);
+    if (construction === null) changed(world);
+}
+
+/**
+ * Build the ghost where it stands. Returns the new structure, or null (see `problem`), also when it went into the
+ * plan. Placing ends.
+ */
 export function placeStructure(world: World): Structure | null {
     const state = world.resource(Structures);
     const ghost = state.ghost;
@@ -133,14 +161,10 @@ export function placeStructure(world: World): Structure | null {
         changed(world);
         return null;
     }
-    const structure = create(ghost.kind);
-    structure.id = state.nextId++;
-    structure.name = `${structure.label} ${structure.id}`;
-    structure.position = [...ghost.position];
-    structure.heading = ghost.heading;
-    structure.spawn(world);
-    state.list.push(structure);
+    const { kind, position, heading } = ghost;
     cancelPlacing(world);
+    if (planned(world, { kind: "structure", structure: kind, position, heading })) return null;
+    const structure = addStructure(world, kind, position, heading);
     state.selected = structure.id;
     changed(world);
     return structure;

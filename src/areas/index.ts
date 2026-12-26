@@ -16,7 +16,8 @@ import {
     postSize,
 } from "../fields/outline";
 import type { Vec3 } from "../picking";
-import { Ground, type Surface, Terrain, TerrainPlugin } from "../terrain";
+import { Intake, planned } from "../planning/intake";
+import { Ground, shownMap, type Surface, Terrain, TerrainPlugin } from "../terrain";
 import { type Box, drawAreas } from "./surface";
 
 export * from "./surface";
@@ -89,7 +90,8 @@ export function cancelArea(world: World): void {
 
 /** Where a corner placed at (x, z) lands: on a nearby corner of a field or another area. */
 export function snapAreaCorner(world: World, x: number, z: number): Point2 {
-    const corners = [...world.resource(Areas).list, ...world.resource(Fields).list].flatMap((a) => a.points);
+    const { areas, fields } = world.resource(Intake);
+    const corners = [...world.resource(Areas).list, ...world.resource(Fields).list, ...areas, ...fields].flatMap((a) => a.points);
     const snapped = nearestCorner(world, x, z, corners);
     return snapped ? [snapped[0], snapped[1]] : [x, z];
 }
@@ -110,7 +112,18 @@ export function undoAreaCorner(world: World): void {
     changed(world);
 }
 
-/** Close the outline into an area. Returns it, or null with `message` saying why not. */
+/** Make an area. Of overlapping ones, that with the highest id shows. */
+export function createArea(world: World, surface: Surface, points: Point2[], id = world.resource(Areas).nextId++): Area {
+    const state = world.resource(Areas);
+    const area: Area = { id, name: `${SURFACE_LABELS[surface]} ${id}`, surface, points };
+    state.list.push(area);
+    state.list.sort((a, b) => a.id - b.id);
+    state.stale.push(bounds(points));
+    changed(world);
+    return area;
+}
+
+/** Close the outline into an area. Returns it, or null with `message` saying why not, or when it was planned. */
 export function finishArea(world: World): Area | null {
     const state = world.resource(Areas);
     if (!state.drawing) return null;
@@ -119,10 +132,10 @@ export function finishArea(world: World): Area | null {
     changed(world);
     if (state.message) return null;
     const id = state.nextId++;
-    const area: Area = { id, name: `${SURFACE_LABELS[state.drawing]} ${id}`, surface: state.drawing, points: state.draft };
-    state.list.push(area);
-    state.stale.push(bounds(area.points));
+    const { drawing: surface, draft: points } = state;
     cancelArea(world);
+    if (planned(world, { kind: "area", id, surface, points })) return null;
+    const area = createArea(world, surface, points, id);
     state.selected = id;
     return area;
 }
@@ -149,6 +162,7 @@ export function renameArea(world: World, id: number, name: string): void {
     changed(world);
 }
 
+/** Lay another surface on an area now. */
 export function setSurface(world: World, id: number, surface: Surface): void {
     const state = world.resource(Areas);
     const area = state.list.find((a) => a.id === id);
@@ -226,7 +240,7 @@ export const AreasPlugin: Plugin = {
             name: "Areas/Draw",
             update(world) {
                 const state = world.resource(Areas);
-                const map = world.resource(Terrain).map;
+                const map = shownMap(world);
                 if (!map) return;
                 // An area shows as what it is; only the selected or hovered one is outlined.
                 for (const area of state.list) {

@@ -2,8 +2,9 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
 import type { Vec3 } from "../picking";
+import { planned } from "../planning/intake";
 import { RtsCamera } from "../rts-camera";
-import { Ground, type Heightmap, Terrain, TerrainPlugin } from "../terrain";
+import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
@@ -122,28 +123,38 @@ export function undoCorner(world: World): void {
     changed(state);
 }
 
-/** Close the outline into a field. Returns the new field, or null with `message` saying why not. */
+/** Make a field of an outline. */
+export function createField(world: World, points: readonly Point2[]): Field {
+    const state = world.resource(Fields);
+    const id = state.nextId++;
+    const field: Field = {
+        id,
+        name: `Field ${id}`,
+        points: points.map((p) => [p[0], p[1]] as Point2),
+        color: COLORS[(id - 1) % COLORS.length]!,
+        crop: null,
+        sown: 0,
+    };
+    state.list.push(field);
+    changed(state, true);
+    return field;
+}
+
+/**
+ * Close the outline into a field. Returns the new field, or null with `message` saying why not; also null when
+ * it went into the plan.
+ */
 export function finishField(world: World): Field | null {
     const state = world.resource(Fields);
     if (state.mode !== "drawing") return null;
     const points = state.draft;
     state.message = outlineProblem(points, "A field", MIN_FIELD_AREA);
     if (!state.message) {
-        const id = state.nextId++;
-        const field: Field = {
-            id,
-            name: `Field ${id}`,
-            points: points.map((p) => [p[0], p[1]] as Point2),
-            color: COLORS[(id - 1) % COLORS.length]!,
-            crop: null,
-            sown: 0,
-        };
-        state.list.push(field);
         state.mode = "idle";
         state.draft = [];
-        state.message = "";
-        state.selected = id;
-        changed(state, true);
+        const field = planned(world, { kind: "field", points }) ? null : createField(world, points);
+        if (field) state.selected = field.id;
+        changed(state);
         return field;
     }
     changed(state);
@@ -324,7 +335,7 @@ export const FieldsPlugin: Plugin = {
             name: "Fields/Draw",
             update(world) {
                 const state = world.resource(Fields);
-                const map = world.resource(Terrain).map;
+                const map = shownMap(world);
                 if (!map) return;
                 const postHeight = postSize(world);
                 // From high up, thick outlines would hide small fields.

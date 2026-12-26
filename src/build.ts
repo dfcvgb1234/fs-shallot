@@ -70,6 +70,7 @@ import {
     deformTerrain,
     heightAt,
     settleTerrain,
+    shownMap,
     type Stroke,
     startStroke,
     SURFACES,
@@ -189,7 +190,7 @@ export function endStroke(world: World): void {
  */
 export function brushStroke(world: World, at: [number, number], dt: number, lower = false): void {
     const build = world.resource(Build);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     if (!isTerrainTool(build.tool) || !map) return;
     // Flatten levels to the ground height where the stroke began.
     build.stroke ??= startStroke(map.heights, build.tool, heightAt(map, at[0], at[1]));
@@ -393,7 +394,7 @@ export const BuildPlugin: Plugin = {
             name: "Build/Brush",
             update(world) {
                 const build = world.resource(Build);
-                const map = world.resource(Terrain).map;
+                const map = shownMap(world);
                 if (!build.brushAt || !map) return;
                 if (build.tool === "clear-plants") {
                     ring(world, build.brushAt, build.clearRadius, BRUSH_COLORS.clear, 2);
@@ -416,7 +417,7 @@ const BRUSH_COLORS = { flatten: 0xffffff, raise: 0xf2c14e, lower: 0x6fb7ff, smoo
 
 /** A circle draped over the terrain. */
 function ring(world: World, at: readonly [number, number], radius: number, color: number, width: number): void {
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     if (!map || radius <= 0) return;
     const steps = Math.max(16, Math.ceil(radius * 2));
     let previous: [number, number] = [at[0] + radius, at[1]];

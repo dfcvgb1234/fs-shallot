@@ -7,10 +7,11 @@ import { Fields, FieldsPlugin } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import { DOUBLE_CLICK, drapedLine, nearestCorner, post, postSize } from "../fields/outline";
 import type { Vec3 } from "../picking";
+import { Intake, planned } from "../planning/intake";
 import { Roads, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { Structures, StructuresPlugin } from "../structures";
-import { heightAt, type Heightmap, Terrain, TerrainPlugin } from "../terrain";
+import { heightAt, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import { axisAngle, multiply } from "../vehicles/rig";
 import { gateMesh, PaintedMaterial, PaintedMaterialPlugin, panelMesh, postMesh } from "./meshes";
 import {
@@ -113,8 +114,13 @@ export function setGating(world: World, on: boolean): void {
  */
 export function snapBarrierPoint(world: World, x: number, z: number): { at: Point2; snapped: boolean } {
     const state = world.resource(Barriers);
-    const corners: Point2[] = [...world.resource(Fields).list, ...world.resource(Areas).list].flatMap((a) => a.points);
-    for (const { points } of state.list) corners.push(points[0]!, points[points.length - 1]!);
+    const corners: Point2[] = [
+        ...world.resource(Fields).list,
+        ...world.resource(Areas).list,
+        ...world.resource(Intake).fields,
+        ...world.resource(Intake).areas,
+    ].flatMap((a) => a.points);
+    for (const { points } of [...state.list, ...world.resource(Intake).barriers]) corners.push(points[0]!, points[points.length - 1]!);
     if (state.draft.length > 2) corners.push(state.draft[0]!);
     const corner = nearestCorner(world, x, z, corners);
     return corner ? { at: [corner[0], corner[1]], snapped: true } : { at: [x, z], snapped: false };
@@ -123,7 +129,7 @@ export function snapBarrierPoint(world: World, x: number, z: number): { at: Poin
 /** Add a point to the line being drawn. */
 export function addBarrierPoint(world: World, x: number, z: number): boolean {
     const state = world.resource(Barriers);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     if (!state.drawing || !map) return false;
     const last = state.draft[state.draft.length - 1];
     if (last && segmentLength(last, [x, z]) < 0.3) return false;
@@ -141,7 +147,7 @@ export function undoBarrierPoint(world: World): void {
     changed(world);
 }
 
-/** Build the drawn line. Returns it, or null with `message` saying why not. Stays in drawing mode. */
+/** Build the drawn line. Returns it, or null with `message` saying why not, or when it was planned. Stays in drawing mode. */
 export function finishBarrier(world: World): Barrier | null {
     const state = world.resource(Barriers);
     if (!state.drawing) return null;
@@ -154,10 +160,29 @@ export function finishBarrier(world: World): Barrier | null {
         return null;
     }
     const barrier: Barrier = { id: state.nextId++, type: state.drawing, points, gates: [] };
+    clearBarrierDraft(world);
+    if (planned(world, { kind: "barrier", barrier })) return null;
+    addBarrier(world, barrier);
+    return barrier;
+}
+
+/** Put a barrier on the map. */
+export function addBarrier(world: World, barrier: Barrier): void {
+    const state = world.resource(Barriers);
     state.list.push(barrier);
     state.built++;
-    clearBarrierDraft(world);
-    return barrier;
+    changed(world);
+}
+
+/** Hang a gate in a barrier. Returns false when that is gone. */
+export function addGate(world: World, id: number, gate: Gate): boolean {
+    const state = world.resource(Barriers);
+    const barrier = state.list.find((b) => b.id === id);
+    if (!barrier) return false;
+    barrier.gates.push(gate);
+    state.built++;
+    changed(world);
+    return true;
 }
 
 /** A left click while drawing: add a point; a double-click, or a click on the start, finishes the line. */
@@ -178,13 +203,14 @@ export function barrierClick(world: World, x: number, z: number): void {
     if (state.draft.length > 3 && first && at[0] === first[0] && at[1] === first[1]) finishBarrier(world);
 }
 
-/** The barrier, or the gate in one, at a ground point. */
-export function barrierAt(world: World, x: number, z: number): { barrier: Barrier; gate: Gate | null } | null {
+/** The barrier, or the gate in one, at a ground point; also planned ones with `all`. */
+export function barrierAt(world: World, x: number, z: number, all = false): { barrier: Barrier; gate: Gate | null } | null {
     // A little slack, more from high up, as fences are thin.
     const slack = Math.max(0.5, world.resource(RtsCamera).shownDistance / 120);
     let best: { barrier: Barrier; gate: Gate | null } | null = null;
     let bestDistance = Infinity;
-    for (const barrier of world.resource(Barriers).list) {
+    const list = world.resource(Barriers).list;
+    for (const barrier of all ? [...list, ...world.resource(Intake).barriers] : list) {
         const { segment, along, distance } = nearestOn(barrier.points, x, z);
         if (distance > BARRIER_TYPES[barrier.type].width / 2 + slack || distance >= bestDistance) continue;
         bestDistance = distance;
@@ -196,10 +222,11 @@ export function barrierAt(world: World, x: number, z: number): { barrier: Barrie
 
 /** Where a gate placed at a ground point would go, or why it can't. */
 function planGate(world: World, x: number, z: number): { barrier: Barrier; segment: number; along: number } | string {
-    const hit = barrierAt(world, x, z);
+    const hit = barrierAt(world, x, z, true);
     if (!hit) return "Point at a hedge or fence";
     const { segment, along } = nearestOn(hit.barrier.points, x, z);
-    const spot = gateSpot(hit.barrier, segment, along);
+    const taken = world.resource(Intake).gates.filter((g) => g.barrier === hit.barrier.id).map((g) => g.gate);
+    const spot = gateSpot({ points: hit.barrier.points, gates: [...hit.barrier.gates, ...taken] }, segment, along);
     return spot === null ? `A gate needs a free, straight ${GATE_LENGTH} m` : { barrier: hit.barrier, segment, along: spot };
 }
 
@@ -211,8 +238,8 @@ export function placeGate(world: World, x: number, z: number): Gate | null {
     changed(world);
     if (typeof plan === "string") return null;
     const gate: Gate = { id: state.nextId++, segment: plan.segment, along: plan.along };
-    plan.barrier.gates.push(gate);
-    state.built++;
+    if (planned(world, { kind: "gate", barrier: plan.barrier.id, gate })) return null;
+    addGate(world, plan.barrier.id, gate);
     return gate;
 }
 
@@ -365,14 +392,14 @@ export const BarriersPlugin: Plugin = {
                 }
                 if (state.shape === terrain.shape) return;
                 state.shape = terrain.shape;
-                standPieces(world, map);
+                standPieces(world, shownMap(world)!);
             },
         },
         {
             name: "Barriers/Draw",
             update(world) {
                 const state = world.resource(Barriers);
-                const map = world.resource(Terrain).map;
+                const map = shownMap(world);
                 if (!map) return;
                 const height = postSize(world);
                 for (const barrier of state.list) {
@@ -414,7 +441,7 @@ export const BarriersPlugin: Plugin = {
     ],
 };
 
-function gateEnds(points: readonly Point2[], segment: number, along: number): [Point2, Point2] {
+export function gateEnds(points: readonly Point2[], segment: number, along: number): [Point2, Point2] {
     const a = points[segment]!;
     const b = points[segment + 1]!;
     const length = segmentLength(a, b);

@@ -2,7 +2,7 @@ import { MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/s
 import type { Gltf } from "@dylanebert/shallot/gltf";
 import { boxMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
-import { heightAt, Terrain } from "../terrain";
+import { heightAt, shownMap } from "../terrain";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
@@ -329,7 +329,7 @@ export abstract class Vehicle {
      * its drawn heading, and pitched and rolled to the ground under its corners.
      */
     groundPose(world: World): Pose {
-        const map = world.resource(Terrain).map;
+        const map = shownMap(world);
         const [x, z] = this.position;
         const sin = Math.sin(this.shownHeading);
         const cos = Math.cos(this.shownHeading);

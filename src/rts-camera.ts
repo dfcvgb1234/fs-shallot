@@ -8,7 +8,7 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { heightAt, startPoint, Terrain, updateChunks } from "./terrain";
+import { heightAt, shownMap, startPoint, Terrain, updateChunks } from "./terrain";
 import { TerrainMaterial } from "./terrain/material";
 
 /** Meters from the ground a new game starts at: a couple of fields across. */
@@ -138,7 +138,7 @@ export function applyInput(world: World, state: RtsCameraState, dt: number): voi
 /** Ease the shown pose toward the targets and write the camera transform. */
 export function updatePose(world: World, state: RtsCameraState, dt: number): void {
     const t = 1 - (1 - state.smoothing) ** (dt * 60);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     const height = map ? heightAt(map, state.focusX, state.focusZ) : 0;
     state.shownX += (state.focusX - state.shownX) * t;
     state.shownZ += (state.focusZ - state.shownZ) * t;
@@ -166,7 +166,7 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
 /** Look at the farmable ground nearest the middle of the map, from the starting distance. */
 export function lookAtStart(world: World): void {
     const state = world.resource(RtsCamera);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     [state.focusX, state.focusZ] = map ? startPoint(map) : [0, 0];
     state.distance = START_DISTANCE;
     snapPose(world);
@@ -191,7 +191,7 @@ export function snapPose(world: World): void {
     state.shownZ = state.focusZ;
     state.shownYaw = state.yaw;
     state.shownDistance = state.distance;
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     state.shownY = map ? heightAt(map, state.focusX, state.focusZ) : 0;
 }
 

@@ -4,7 +4,8 @@ import { Devices } from "@dylanebert/shallot/input";
 import { drapedLine, post, postSize } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
-import { Ground, type Heightmap, heightAt, Terrain, TerrainPlugin } from "../terrain";
+import { Intake, planned } from "../planning/intake";
+import { Ground, type Heightmap, heightAt, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import { arcTo, bendVia, type Curve, directionTo, type RoadShape, straight } from "./curve";
 import { drawRoad, eraseRoad, ROAD_TYPES, type Road, RoadGraph, type RoadType, roadOutline } from "./graph";
 
@@ -54,6 +55,11 @@ export const Roads = {
 
 type RoadsState = ReturnType<typeof Roads.create>;
 
+/** The network new roads join: with the planned ones, if there are any. */
+export function planGraph(world: World): RoadGraph {
+    return world.resource(Intake).roads ?? world.resource(Roads).graph;
+}
+
 function changed(state: RoadsState): void {
     state.version++;
 }
@@ -81,10 +87,11 @@ export function cancelRoad(world: World): void {
 export function snapRoadPoint(world: World, x: number, z: number): { at: Point2; snapped: boolean } {
     const state = world.resource(Roads);
     const radius = ROAD_TYPES[state.drafting ?? "dirt-road"].width;
-    const hit = state.graph.snap(x, z, radius);
+    const graph = planGraph(world);
+    const hit = graph.snap(x, z, radius);
     if (!hit) return { at: [x, z], snapped: false };
     if ("node" in hit) {
-        const node = state.graph.node(hit.node);
+        const node = graph.node(hit.node);
         return { at: [node.x, node.z], snapped: true };
     }
     return { at: hit.at, snapped: true };
@@ -188,7 +195,7 @@ export function clearDraft(world: World): void {
  */
 export function addRoadPoint(world: World, x: number, z: number, shape?: RoadShape): boolean {
     const state = world.resource(Roads);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     if (!state.drafting || !map) return false;
     const last = state.draft[state.draft.length - 1];
     if (last && !shape && choosingBend(world)) {
@@ -203,7 +210,7 @@ export function addRoadPoint(world: World, x: number, z: number, shape?: RoadSha
     if (last && Math.hypot(last.at[0] - at[0], last.at[1] - at[1]) < 0.5) return false;
     state.message = problem;
     if (!problem) {
-        state.draft.push({ at, path: curve?.path ?? [], direction: curve ? curve.direction : directionOut(state.graph, at) });
+        state.draft.push({ at, path: curve?.path ?? [], direction: curve ? curve.direction : directionOut(planGraph(world), at) });
         state.bend = null;
     }
     changed(state);
@@ -234,7 +241,7 @@ export function undoRoadPoint(world: World): void {
     changed(state);
 }
 
-/** Build the drawn road. Returns its id, or 0 with `message` saying why not. Stays in drawing mode. */
+/** Build the drawn road. Returns its id, or 0 with `message` saying why not, or when it was planned. Stays in drawing mode. */
 export function finishRoad(world: World): number {
     const state = world.resource(Roads);
     if (!state.drafting) return 0;
@@ -244,10 +251,14 @@ export function finishRoad(world: World): number {
         return 0;
     }
     const { points, curve } = draftPath(state.draft);
-    const id = state.graph.addRoad(points, state.drafting, curve);
+    const type = state.drafting;
+    // What joins up can come to nothing, which only building it shows.
+    const problem = planGraph(world).clone().addRoad(points, type, curve) ? "" : "That road is too short";
+    const direct = !problem && !planned(world, { kind: "road", type, points, curve });
+    const id = direct ? state.graph.addRoad(points, type, curve) : 0;
     state.draft = [];
     state.bend = null;
-    state.message = id ? "" : "That road is too short";
+    state.message = problem;
     changed(state);
     return id;
 }
@@ -334,7 +345,7 @@ export const RoadsPlugin: Plugin = {
             name: "Roads/Sync",
             update(world) {
                 const state = world.resource(Roads);
-                const map = world.resource(Terrain).map;
+                const map = shownMap(world);
                 if (!map) return;
                 const size = map.settings.size;
                 if (state.drawnFor.graph !== state.graph.version || state.drawnFor.size !== size) syncRoads(world, size);
@@ -344,7 +355,7 @@ export const RoadsPlugin: Plugin = {
             name: "Roads/Draw",
             update(world) {
                 const state = world.resource(Roads);
-                const map = world.resource(Terrain).map;
+                const map = shownMap(world);
                 if (!map) return;
                 const graph = state.graph;
                 // Outline the selected or hovered road at its full width.
@@ -396,7 +407,7 @@ function outline(world: World, map: Heightmap, loop: readonly Point2[], color: n
 /** Length of the road being drawn, through the cursor, for the live readout. */
 export function draftLength(world: World): number {
     const state = world.resource(Roads);
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     const { points } = draftPath(state.draft);
     if (state.cursor && map && !choosingBend(world))
         points.push(...(planLeg(world, map, state.cursor[0], state.cursor[2]).curve?.path.slice(1) ?? []));

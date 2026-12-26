@@ -12,7 +12,7 @@ import { AlphaMode, type MaterialHandle } from "@dylanebert/shallot/standard/ren
 import * as d from "typegpu/data";
 import { RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
-import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, Terrain } from "../terrain";
+import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, shownMap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { FieldsPlugin } from ".";
 import { WHEAT_WIND, WheatMaterial, WheatMaterialPlugin } from "./wheat-material";
@@ -106,7 +106,7 @@ function standing(page: Page<Uint16Array>): boolean {
 
 /** The wheat tiles to draw for a camera at `eye`: fine ones near it, coarser ones out to CROP_DISTANCE. */
 export function wheatTiles(world: World, eye: readonly [number, number, number]): Tile[] {
-    const map = world.resource(Terrain).map;
+    const map = shownMap(world);
     const cover = world.resource(Ground).cover;
     const tiles: Tile[] = [];
     if (!map || cover.pages.size === 0) return tiles;
@@ -148,6 +148,7 @@ export const Crops = {
         coverVersion: -1,
         terrainVersion: -1,
         terrainSettled: -1,
+        planned: false,
     }),
 };
 
@@ -171,7 +172,7 @@ function layTiles(world: World): void {
     const crops = world.resource(Crops);
     const terrain = world.resource(Terrain);
     const cover = world.resource(Ground).cover;
-    const map = terrain.map;
+    const map = shownMap(world);
     if (!map) return;
     const at = world.storage(Transform).translation;
     const camera = world.resource(RtsCamera).camera;
@@ -181,7 +182,8 @@ function layTiles(world: World): void {
         moved < 4 &&
         crops.coverVersion === cover.version &&
         crops.terrainVersion === terrain.version &&
-        crops.terrainSettled === terrain.settled
+        crops.terrainSettled === terrain.settled &&
+        crops.planned === (terrain.shown !== null)
     )
         return;
     if (crops.terrainVersion !== terrain.version)
@@ -190,6 +192,7 @@ function layTiles(world: World): void {
     crops.coverVersion = cover.version;
     crops.terrainVersion = terrain.version;
     crops.terrainSettled = terrain.settled;
+    crops.planned = terrain.shown !== null;
 
     const before = crops.used;
     crops.used = TILE_SIZES.map(() => 0);
