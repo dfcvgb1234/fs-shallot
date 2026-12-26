@@ -45,6 +45,13 @@ test("the console opens over the top, runs what is typed, and keeps it from the 
     expect(await texts(page, ".fps")).toEqual([]);
     if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/console.png` });
 
+    // The mouse can point at the map while the console is open.
+    await page.mouse.move(400, 500);
+    await frames.run();
+    await input.fill("where");
+    await keyboard.press("Enter");
+    expect((await texts(page, ".console-output > *")).at(-4)).toMatch(/^Under the mouse: -?\d+ -?\d+$/);
+
     await keyboard.press("Escape");
     expect(await texts(page, ".console")).toEqual([]);
     await press("f");

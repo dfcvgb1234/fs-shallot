@@ -94,6 +94,16 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `money <amount>` | adds money, or takes it away when negative |
   | `pause [on\|off]` | pauses the game |
   | `speed <1\|3\|10\|30>` | how fast time goes |
+  | `roads [on\|off]` | the road network that route finding uses: a color for each network that is joined up, white posts at junctions, red at dead ends |
+  | `bounds [on\|off]` | building footprints (white), what vehicles keep clear of (red), the corners they round (yellow) and yards (blue) |
+  | `vehicles` | every vehicle's job, speed, fuel, load and place |
+  | `where` | the ground under the mouse, or in the middle of the view: place, height, slope, soil and what is there |
+  | `stats` | counts what is on the map |
+  | `skip <months>` | goes ahead in time, about a second and a half a month; everything still happens on the way |
+  | `step [frames]` | pauses, and lets one frame pass, or some |
+  | `ripen [crop]` | makes the selected field's crop ripe, or puts a ripe one there |
+  | `fill [crop]` | fills the selected grain silo |
+  | `goto <x> <z>` | looks at a place, given as `where` tells it |
 
 - **Farm buildings**: farmhouse, livestock barn, shed, greenhouse, grain silo, hay shelter and slurry tank. They are placed and turned like the vehicle barn. The grain silo stores grain (see above); the others are scenery only.
 - **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
@@ -180,7 +190,9 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and the barn |
 | `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map, and what is left of each path |
 | `src/console/index.ts` | `Console`: running a typed line, its output and history, `register` for commands |
-| `src/console/commands.ts` | the console's commands; add new ones here |
+| `src/console/commands.ts` | the console's general commands; add new ones here or in `debug.ts` |
+| `src/console/debug.ts` | the commands that look into the game, move time and set things up |
+| `src/map-debug/index.ts` | `MapDebugPlugin`: the road network and building bounds drawn on the map |
 | `src/ui-console.ts` | the console's window and keys |
 | `src/ui-paths.ts` | the waypoint labels and the list of vehicle paths |
 | `src/haul/view.ts` | draws the grain in beds, on the grate and falling |
@@ -257,6 +269,7 @@ bun test                           # noise, heightmap, camera, picking, geometry
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/hauling.node.ts   # empties a combine into a trailer and a truck, and tips both at a silo
+bun test ./tests/map-debug.node.ts  # the console's map overlays, what it tells about the ground, and stepping and skipping time
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
 bun test ./tests/seasons.node.ts   # a farm year: sows with the drill, harvests in time and too late, and keeps grains apart
 bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road

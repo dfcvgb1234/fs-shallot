@@ -204,6 +204,15 @@ export function setCrop(world: World, id: number, crop: Crop | null): void {
     plant(world, id, crop, crop && standingRipe(crop, today(world)));
 }
 
+/** Have what grows on a field be ripe now, and stay so. */
+export function ripenCrop(world: World, id: number): void {
+    const state = world.resource(Fields);
+    const growth = state.list.find((f) => f.id === id)?.growth;
+    if (!growth) return;
+    Object.assign(growth, { ripe: Math.min(growth.ripe, today(world)), spoils: Infinity });
+    changed(state);
+}
+
 /** Bring what the crops look like up to the date, and clear those left standing too long. */
 export function growCrops(world: World): void {
     const state = world.resource(Fields);

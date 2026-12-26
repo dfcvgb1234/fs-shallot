@@ -113,10 +113,10 @@ export abstract class Structure {
         ];
     }
 
-    /** The footprint's corners in the world, counter-clockwise from the back right. */
-    footprint(): Point2[] {
-        const w = this.width / 2;
-        const d = this.depth / 2;
+    /** The footprint's corners in the world, counter-clockwise from the back right, `margin` further out. */
+    footprint(margin = 0): Point2[] {
+        const w = this.width / 2 + margin;
+        const d = this.depth / 2 + margin;
         return [this.toWorld(-w, -d), this.toWorld(w, -d), this.toWorld(w, d), this.toWorld(-w, d)];
     }
 

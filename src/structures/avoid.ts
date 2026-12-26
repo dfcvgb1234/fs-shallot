@@ -3,8 +3,8 @@ import type { Waypoint } from "../vehicles/vehicle";
 import type { Structure } from "./structure";
 
 /** Meters a vehicle's line keeps from a building's walls, and how far out it rounds the corners: a trailer cuts in. */
-const CLEARANCE = 3.5;
-const CORNER = 6;
+export const CLEARANCE = 3.5;
+export const CORNER = 6;
 /** Buildings this far to the side of a leg are not looked at for a way round. */
 const REACH = 80;
 

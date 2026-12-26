@@ -25,6 +25,7 @@ import { MarketPlugin } from "./economy/market";
 import { Planning } from "./planning";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } from "./terrain";
+import { MapDebugPlugin } from "./map-debug";
 import { PathDebugPlugin } from "./path-debug";
 import { VegetationPlugin } from "./vegetation";
 
@@ -44,7 +45,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [ClockPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, HaulPlugin, AreasPlugin, BarriersPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin],
+    dependencies: [ClockPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, HaulPlugin, AreasPlugin, BarriersPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });

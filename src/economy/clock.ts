@@ -13,6 +13,9 @@ const FIRST_MONTH = 1;
 /** A date as months since 1 January of year 1, with the part of the month gone: 3.5 is 16 April, year 1. */
 export type Calendar = number;
 
+/** Most seconds of game time a frame goes ahead, so that machines still drive every meter of it. */
+const AHEAD_PER_FRAME = 10;
+
 /** Game time. The camera, wind and controls stay on real time. */
 export const Clock = {
     create: () => ({
@@ -22,6 +25,8 @@ export const Clock = {
         paused: false,
         /** seconds of game time the next frame passes on top of its own, for checks that wait for months */
         skip: 0,
+        /** seconds of game time still to be gone through at speed, even while paused */
+        ahead: 0,
         /** seconds of game time this frame stands for */
         delta: 0,
     }),
@@ -77,8 +82,10 @@ export const ClockPlugin: Plugin = {
             name: "Clock/Tick",
             update(world) {
                 const clock = world.resource(Clock);
-                clock.delta = clock.paused ? 0 : Math.min(world.time.deltaTime, 0.1) * clock.speed + clock.skip;
+                const ahead = Math.min(clock.ahead, AHEAD_PER_FRAME);
+                clock.delta = (clock.paused ? 0 : Math.min(world.time.deltaTime, 0.1) * clock.speed + clock.skip) + ahead;
                 clock.skip = 0;
+                clock.ahead -= ahead;
                 clock.elapsed += clock.delta;
             },
         },

@@ -7,6 +7,7 @@ import { newWorld } from "../game";
 import { PathDebug } from "../path-debug";
 import { Planning } from "../planning";
 import { Terrain } from "../terrain";
+import { DEBUG_COMMANDS } from "./debug";
 import { clearLines, type Command, CommandError, Console, register, toggleCommand, usageOf } from ".";
 
 const COMMANDS: Command[] = [
@@ -93,7 +94,7 @@ const COMMANDS: Command[] = [
     },
 ];
 
-/** Give the console the game's commands. A new one is another entry in the list above. */
+/** Give the console the game's commands. A new one is another entry in the list above, or in ./debug. */
 export function registerCommands(world: World): void {
-    register(world, ...COMMANDS);
+    register(world, ...COMMANDS, ...DEBUG_COMMANDS);
 }
