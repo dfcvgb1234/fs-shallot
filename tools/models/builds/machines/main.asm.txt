@@ -1,0 +1,7 @@
+partdown 3
+assembly "Farm machines" {
+  use manure_spreader = assembly("manure_spreader.asm")
+
+  frame manure_spreader_place = place(origin: [2500 mm, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint manure_spreader_on = fixed(manure_spreader_place, manure_spreader.body_red.base, same_way: true)
+}

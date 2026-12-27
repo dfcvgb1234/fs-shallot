@@ -1,0 +1,61 @@
+import { expect, test } from "bun:test";
+import { loadGltf } from "@dylanebert/shallot/gltf";
+import { buildRig } from "../../src/vehicles";
+import type { V3 } from "./shapes";
+import { simplify } from "./simplify";
+
+/** What the game needs of each model from 3D Builds: its size in meters, its lowest point, its most kilobytes, and the parts it turns. */
+const MODELS: [file: string, size: V3, bottom: number, kilobytes: number, nodes: string[]][] = [
+    ["manure-spreader", [2.55, 2.6, 8.9], 0, 400, ["Beater_L", "Beater_R", "Wheel_L", "Wheel_R", "Hitch"]],
+];
+
+test.each(MODELS)("%s has its size, stands where it should and has its parts", async (file, size, bottom, kilobytes, names) => {
+    const url = new URL(`../../public/models/${file}.glb`, import.meta.url);
+    expect(Bun.file(url).size / 1024).toBeLessThan(kilobytes);
+    const { nodes, meshes, instances } = await loadGltf(url);
+    const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    const origin = (index: number): number[] => {
+        const { parent, translation } = nodes[index]!;
+        return parent < 0 ? [...translation] : origin(parent).map((v, i) => v + translation[i]!);
+    };
+    for (const { mesh, nodeIndex } of instances) {
+        const at = origin(nodeIndex);
+        const { vertices } = meshes[mesh]!;
+        for (let i = 0; i < vertices.length; i += 8)
+            for (let k = 0; k < 3; k++) {
+                low[k] = Math.min(low[k]!, vertices[i + k]! + at[k]!);
+                high[k] = Math.max(high[k]!, vertices[i + k]! + at[k]!);
+            }
+    }
+    size.forEach((v, k) => expect(Math.abs(high[k]! - low[k]! - v)).toBeLessThan(0.1));
+    expect(Math.abs(low[1]! - bottom)).toBeLessThan(0.03);
+    const found = buildRig({ nodes, primitives: [] }).nodes;
+    expect(found.map((node) => node.name).filter((name) => name !== "Body" && found[0]!.name !== name).sort()).toEqual([...names].sort());
+    // The eye of a drawbar is where tractors have their pin.
+    const hitch = found.find((node) => node.name === "Hitch");
+    if (hitch) expect(hitch.translation[1]).toBeCloseTo(0.49, 3);
+    expect(hitch !== undefined).toBe(names.some((name) => name.startsWith("Wheel")));
+});
+
+test("simplifying keeps a box a box", () => {
+    // A box with each side cut into 6 × 6 squares.
+    const n = 6;
+    const triangles: [V3, V3, V3][] = [];
+    for (let axis = 0; axis < 3; axis++)
+        for (const side of [0, 1])
+            for (let i = 0; i < n; i++)
+                for (let j = 0; j < n; j++) {
+                    const at = (u: number, v: number): V3 => {
+                        const p: V3 = [0, 0, 0];
+                        [p[axis], p[(axis + 1) % 3], p[(axis + 2) % 3]] = [side, u / n, v / n];
+                        return p;
+                    };
+                    const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+                    triangles.push(...((side ? [[a, b, c], [a, c, d]] : [[a, c, b], [a, d, c]]) as [V3, V3, V3][]));
+                }
+    const volume = (mesh: [V3, V3, V3][]) => mesh.reduce((sum, [a, b, c]) => sum + (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6, 0);
+    const less = simplify(triangles, 0.001);
+    expect(triangles).toHaveLength(432);
+    expect(less).toHaveLength(12);
+    expect(volume(less)).toBeCloseTo(1, 6);
+});
