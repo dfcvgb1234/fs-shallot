@@ -1,5 +1,6 @@
 import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
+import { loadModels } from "../assets";
 import { boxMaterial } from "../boxes";
 import { Clock, ClockPlugin, MONTH, today } from "../economy/clock";
 import { canAfford, formatMoney, refund, spend } from "../economy/money";
@@ -197,7 +198,11 @@ export function addStructure(world: World, kind: StructureKind, position: Point2
 /** Show how far a building site has come; null finishes it. */
 export function setConstruction(world: World, structure: Structure, construction: number | null): void {
     structure.construction = construction;
-    structure.sync(world);
+    if (construction === null && structure.asset) {
+        // From the parts it was built of to its model.
+        structure.despawn(world);
+        structure.spawn(world);
+    } else structure.sync(world);
     if (construction === null) changed(world);
 }
 
@@ -489,6 +494,7 @@ export const StructuresPlugin: Plugin = {
                 world.add(warm, MeshMaterial, material);
             }
         }
+        return loadModels(world, STRUCTURE_TYPES.map((Type) => new Type().asset), "building");
     },
     systems: [
         { name: "Structures/Deliver", update: deliverVehicles },
