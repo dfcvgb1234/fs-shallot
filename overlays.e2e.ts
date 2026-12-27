@@ -107,7 +107,7 @@ test("a field on unsampled land doesn't tell which crop does best, and has the b
     await click(page, ".fields-toggle", "Fields");
     await until(frames, () => texts(page, ".field-row")).toHaveLength(2);
     await page.evaluate(() => document.querySelectorAll<HTMLElement>(".field-row .field-name")[1]!.click());
-    await until(frames, async () => (await texts(page, ".harvest-status"))[0]).toBe("Waiting for a free tractor and plough…");
+    await until(frames, async () => (await texts(page, ".harvest-status"))[0]).toBe("Waiting for a free worker, tractor and plough…");
     await click(page, ".cancel-tilling", "Cancel");
     // It can be ploughed another time, and not be sown before.
     await until(frames, () => rows(page, "Ground")).toEqual(["Ground Unploughed"]);
