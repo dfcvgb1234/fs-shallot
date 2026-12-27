@@ -414,7 +414,7 @@ export class SmallBaler extends Baler {
     readonly chute: Point2 = [1.18, -3.6];
 }
 
-/** An older large square baler, with its twine in boxes on both flanks. */
+/** An older large square baler: a tall square hood, and an open chamber with an arch over it. */
 export class MediumBaler extends Baler {
     readonly model = "Medium baler";
     override readonly asset = "models/baler-medium.glb";
@@ -439,7 +439,7 @@ export class LargeBaler extends Baler {
     override readonly width = 3;
     override readonly length = 10.1;
     override readonly height = 3.04;
-    override readonly color: [number, number, number] = [0.06, 0.42, 0.25];
+    override readonly color: [number, number, number] = [0.81, 0.57, 0.13];
     readonly drawbar: Vec3 = [0, 0.49, 5];
     readonly axle = -1.35;
     readonly mass = 9400;
