@@ -141,6 +141,15 @@ test("a rotation that fertilizes waits for the manure, and leaves it when there 
         });
 });
 
+test("a crop that was just sown leaves nothing of its season to the crop after it", () =>
+    onField([new TrackedTractor(), new TrailedManureSpreader(), new SmallSeedDrill()], (world, field) => {
+        assignRotation(world, [field.id], createRotation(world, ["wheat", "barley"]).id);
+        workSoil(world, field, "plough");
+        plant(world, field.id, "wheat", sowing("wheat", today(world), 1, 0.8));
+        runRotations(world);
+        expect(field.sowBy ?? null).toBeNull();
+    }));
+
 const machines = [new FeedMixer(), new StrawBlower(), new MilkTanker(), new LivestockHauler(), new TrailedManureSpreader()];
 
 test("each machine for animals is as big as its model, fits a large space and goes behind any tractor", async () => {

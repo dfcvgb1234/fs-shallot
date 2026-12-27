@@ -105,6 +105,8 @@ function manure(world: World, field: Field, step: Step): boolean {
     const status = treatStatus(world, id);
     const ours = status.state !== "none" && status.state !== "returning" && status.treatment === "manure";
     if (ours && status.state !== "waiting") return true;
+    // While the drill or the combine is still leaving it, `sowBy` is not yet about the next crop.
+    if (!ours && fieldBusy(world, id) !== null) return false;
     const now = today(world);
     if (step !== "fallow") field.sowBy ??= sowEnd(step, waitsUntil(field, now));
     const left = (field.sowBy ?? Infinity) - now - monthsToSow(usableTools(world), field, widestSowing(world) ?? undefined);
