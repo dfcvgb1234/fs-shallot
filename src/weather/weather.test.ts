@@ -5,7 +5,9 @@ import { Console, execute } from "../console";
 import { registerCommands } from "../console/commands";
 import { Clock, MONTH, today } from "../economy/clock";
 import { Harvest, harvestProblem, HarvestWork, mindTheRain } from "../fields/harvest";
-import { createField, type Crop, type Field, Fields, plant, sowing, standingRipe, statsFor } from "../fields";
+import { createField, type Crop, CROP_TYPES, type Field, Fields, lookAt, plant, sowing, standingRipe, statsFor } from "../fields";
+import { PASS, PASS_RATE } from "../fields/irrigation";
+import { WATER_PRICE } from "../economy/prices";
 import { seasonShown, Scenery } from "../seasons";
 import { RtsCamera } from "../rts-camera";
 import { RainSound, rainNoise, rainVolume, updateRain } from "../sound/rain";
@@ -13,7 +15,7 @@ import { DEFAULT_SETTINGS, type Heightmap, RESOLUTION, Terrain } from "../terrai
 import { CombineHarvester, GrainHeader, UtilityTractor, type Vehicle, Vehicles } from "../vehicles";
 import { lentDrivers } from "../workers";
 import {
-    addLosses, dayLosses, DAYS_SURE, DAYS_TOLD, dayText, dayWeather, exposed, flattens, forecast, isWet, MOST_LOST, moistureOf, moistureState, needsWater, outlook, rainChance,
+    addLosses, dayLosses, DAYS_SURE, DAYS_TOLD, DRY, dayText, dayWeather, exposed, flattens, forecast, isWet, MOST_LOST, moistureOf, moistureState, needsWater, outlook, rainChance,
     setWeather, spellAt, tooWetToCut, warnings, water, Weather, type WeatherKind, weatherLoss, weatherNow, weatherOn, weatherStep, wetProblem, withoutWeather, yearRain,
 } from ".";
 import { blend, FallMaterial, streakMesh, WEATHER_LOOKS, WeatherLook, WeatherLookPlugin } from "./look";
@@ -186,6 +188,56 @@ test("over many years a crop on usual soil loses 5 to 15% without water, in a dr
     expect(mean(dry)).toBeGreaterThan(1.2 * mean(usual));
     expect(Math.max(...dry.map((y) => y.loss))).toBeLessThan(0.4);
     expect(Math.max(...years.map((y) => y.loss))).toBeGreaterThan(0.2);
+});
+
+test("watering a dry year saves nearly all that dryness takes, and pays for itself on wheat but not on barley in a usual year", () => {
+    const soil = soilWater({ sand: 42, silt: 35, clay: 23, ph: 6.6, organic: 2.5, moisture: 0.28, drainage: 0.55 });
+    /** What a crop loses to dryness, and passes of a tanker that comes 3 days after it is dry and takes 6 for the field. */
+    const grow = (crop: Crop, sow: number, seed: number, year: number, watered: boolean) => {
+        const growth = sowing(crop, year * 12 + sow, 1);
+        let [level, snow, dry, coming, passes] = [0.6, 0, 0, 0, 0];
+        for (let step = Math.round((year * 12 + sow) * 120); step / 120 < growth.ripe; step++) {
+            const now = step / 120;
+            const weather = dayWeather(seed, Math.floor(step / 4));
+            const lies = lieSnow(snow, weather, 0.25);
+            snow = lies.snow;
+            const { height, ripeness } = lookAt(growth, now);
+            level = soak(level, soil, weather, height, lies.melts, 0.25);
+            if (coming > 0) {
+                coming--;
+                level = Math.min(1, level + PASS / soil.holds / 24);
+            } else if (watered && level < DRY && ripeness < 0.5) {
+                if (++dry > 12) [dry, coming, passes] = [0, 24, passes + 1];
+            } else dry = 0;
+            addLosses(growth, dayLosses(crop, growth, now, weather, level, snow), 0.25);
+        }
+        return { lost: growth.weather?.dry ?? 0, all: weatherLoss(growth), passes };
+    };
+    /** Means over dry or usual years: lost to dryness without and with water, all that is lost without, and euros watering brings and costs for a m². */
+    const reckon = (crop: Crop, sow: number, inDry: boolean) => {
+        let [n, without, withWater, all, passes] = [0, 0, 0, 0, 0];
+        for (let seed = 1; seed <= 12; seed++)
+            for (let year = 1; year <= 8; year++) {
+                const rain = yearRain(seed, year + (sow > 6 ? 1 : 0));
+                if (inDry ? rain >= 1 : rain !== 1) continue;
+                const [bare, wet] = [grow(crop, sow, seed, year, false), grow(crop, sow, seed, year, true)];
+                n++;
+                without += bare.lost;
+                withWater += wet.lost;
+                all += bare.all;
+                passes += wet.passes;
+            }
+        const { yield: liters, price } = CROP_TYPES[crop];
+        return { without: without / n, with: withWater / n, all: all / n, passes: passes / n, brings: ((without - withWater) / n) * 0.8 * liters * (price / 1000), costs: (passes / n) * PASS_RATE * (WATER_PRICE / 1000) };
+    };
+    const wheat = reckon("wheat", 8.5, true);
+    expect(wheat.without).toBeGreaterThan(0.05);
+    expect(wheat.with).toBeLessThan(wheat.without / 4);
+    expect(wheat.passes).toBeLessThan(3);
+    expect(wheat.brings).toBeGreaterThan(1.5 * wheat.costs);
+    expect(reckon("wheat", 8.5, false).all).toBeLessThan(0.11);
+    const barley = reckon("barley", 2.5, false);
+    expect(barley.brings).toBeLessThan(barley.costs);
 });
 
 test("weather can be set by hand for some days, or for good, and goes back to the map's own", () =>
