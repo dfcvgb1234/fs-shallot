@@ -336,10 +336,11 @@ export function openBays(world: World, vehicle: Vehicle): BayRef[] {
 
 /**
  * A bay for a new machine: at random among those with the narrowest filter that lets it in, so that bays meant
- * for tractors fill up before ones meant for anything. Bays that are finished go before ones being built.
+ * for tractors fill up before ones meant for anything, even if less than that fits in one. Bays that are finished go
+ * before ones being built.
  */
 export function pickBay(world: World, vehicle: Vehicle, random = Math.random): BayRef | null {
-    const rank = ({ parking, bay }: BayRef) => (parking.construction === null ? 0 : 1000) + breadth(parking, bay);
+    const rank = ({ parking, bay }: BayRef) => (parking.construction === null ? 0 : 1000) + (parking.filters[bay] === null ? 500 : 0) + breadth(parking, bay);
     const open = openBays(world, vehicle).map((ref) => ({ ref, rank: rank(ref) }));
     const best = Math.min(...open.map((o) => o.rank));
     const choice = open.filter((o) => o.rank === best);
