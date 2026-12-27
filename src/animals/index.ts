@@ -27,6 +27,8 @@ const TICK = 5;
 /** Share of the room for feed or straw that has to be empty before more is brought, and the least that is worth bringing. */
 const REFILL_AT = 1 / 4;
 const LEAST_IN = 1 / 20;
+/** kg or liters that are worth bringing to a barn that has next to nothing left: a bale. */
+const LAST_BIT = 250;
 const TINY = 1e-6;
 
 export const AnimalClock = { create: () => ({ due: 0 }) };
@@ -60,6 +62,13 @@ export function keepAnimals(world: World, seconds: number): void {
         }
 }
 
+/** The least of a feed, or straw, that is worth bringing to a barn now. */
+function leastIn(barn: AnimalBarn, goods: readonly Good[]): number {
+    const all = barn.capacityOf(goods[0]!);
+    const least = all * LEAST_IN;
+    return all - barn.spaceFor(goods[0]!) < least ? Math.min(least, LAST_BIT) : least;
+}
+
 /** Feed of the kinds that may be brought to a barn, or straw: what is wanted now, what is on its way included. */
 function wants(world: World, barn: AnimalBarn, goods: readonly Good[]): GoodsRequest[] {
     const coming = goods.map((good) => comingTo(world, barn, good));
@@ -69,7 +78,7 @@ function wants(world: World, barn: AnimalBarn, goods: readonly Good[]): GoodsReq
     const priority = 3 + barn.spaceFor(goods[0]!) / all;
     // One kind at a time: the cheapest that there is enough of.
     const there = (good: Good) => Math.min(room, freeStock(world, good));
-    const next = barn.herd && room >= all * REFILL_AT ? brought(barn, goods).filter((good) => there(good) >= all * LEAST_IN).sort(byPrice)[0] : undefined;
+    const next = barn.herd && room >= all * REFILL_AT ? brought(barn, goods).filter((good) => there(good) >= leastIn(barn, goods)).sort(byPrice)[0] : undefined;
     return goods.flatMap((good, i): GoodsRequest[] => {
         const amount = coming[i]! + (good === next ? there(good) : 0);
         return amount > TINY ? [{ good, to: barn, amount, priority }] : [];
@@ -124,7 +133,9 @@ function shortOf(world: World, barn: AnimalBarn, goods: readonly Good[]): string
     const there = ticked.filter((good) => storesWith(world, good, 1).length > 0);
     if (!there.length) return `There is no ${either(ticked)} in store`;
     const request = wants(world, barn, goods)[0];
-    return request ? requestProblem(world, request) : `There is too little ${either(there)} in store that isn't kept for a market's order`;
+    if (request) return requestProblem(world, request);
+    if (there.every((good) => storesWith(world, good).reduce((sum, store) => sum + store.stockOf(good), 0) < leastIn(barn, goods))) return `There is too little ${either(there)} in store`;
+    return `There is too little ${either(there)} in store that isn't kept for a market's order`;
 }
 
 /** One thing the animals need: whether they have it, and what the player can do about it. */

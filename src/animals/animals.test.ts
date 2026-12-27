@@ -320,6 +320,21 @@ test("the last animal is sold as well: one alone, and one more than the trailer 
         });
 });
 
+test("a barn that has run out is brought the last of the hay, but no trip is made for a bale while there is enough", () =>
+    onFarm([new TrackedTractor(), new FeedMixer()], ({ world, put, until }) => {
+        const barn = put(new CattleBarn(), [40, 0]);
+        const shelter = put(new HayShelter(), [100, 0]);
+        barn.herd = 30;
+        const fed = () => needs(world, barn)[0]!;
+        expect(fed().problem).toBe("There is no hay in store");
+        for (let i = 0; i < 4; i++) shelter.put("medium", "hay");
+        barn.stock.hay = 8000;
+        expect([animalRequests(world), fed().problem]).toEqual([[], "There is too little hay in store"]);
+        barn.stock.hay = 0;
+        until(() => barn.feed > 500);
+        expect(shelter.hay).toBe(0);
+    }));
+
 test("no straw is lost at a shelter with large bales, and a wagon goes home with less than a bale", () =>
     onFarm([new TrackedTractor(), new StrawBlower()], ({ world, put, until }) => {
         const barn = put(new CattleBarn(), [40, 0]);
@@ -426,8 +441,13 @@ test("it tells what is missing and what to do", () =>
         world.resource(Vehicles).list.push(new TrackedTractor());
         expect(problems()).toEqual(["There is no hay in store", "There is no straw in store", null]);
         const store = put(new Keep({ hay: 9000 }));
+        store.stock.hay = 200;
+        expect(problems()[0]).toBe("There is too little hay in store");
+        const buyer = put(new Market());
         store.stock.hay = 500;
+        setSellOrder(world, buyer, "hay", 400);
         expect(problems()[0]).toBe("There is too little hay in store that isn't kept for a market's order");
+        setSellOrder(world, buyer, "hay", 0);
         store.stock.hay = 9000;
         expect(problems()[0]).toBe("Waiting for a free vehicle");
         setBrought(world, barn, "hay", false);
