@@ -62,6 +62,9 @@ export function grainName(crop: Crop): string {
     return grain[0]!.toUpperCase() + grain.slice(1);
 }
 
+/** Kilograms of straw a combine leaves for each liter of a crop's grain: about 4 t from a good hectare. Maize leaves none worth baling. */
+export const strawOf = (crop: Crop): number => (crop === "maize" ? 0 : 0.4);
+
 /** Months over which a crop left standing after its harvest months is lost. */
 export const SPOIL_MONTHS = 2;
 

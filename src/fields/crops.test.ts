@@ -27,6 +27,7 @@ const field = (id: number, points: Point2[], crop: Field["crop"] = "wheat"): Fie
     bareSince: null,
     soil: "worked",
     workedBy: null,
+    straw: null,
     rotation: 0,
     step: 0,
     sowBy: null,

@@ -11,6 +11,8 @@ import { type Crop, CROP_TYPES, type Field, Fields, FieldsPlugin, plant, polygon
 import { cropGrows } from "./cover";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
+import { balesOn } from "../bales";
+import { baleStatus } from "./baling";
 import { yieldFactor } from "./rotation";
 import { soilFactor, Tilling, tillStatus } from "./tillage";
 import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
@@ -93,6 +95,10 @@ export function fieldBusy(world: World, id: number): string | null {
     const work = tillStatus(world, id).state;
     if (work === "waiting") return "Its soil waits to be worked";
     if (work !== "none" && work !== "returning") return "Its soil is being worked";
+    const baling = baleStatus(world, id).state;
+    if (baling === "waiting") return "Its straw waits to be baled";
+    if (baling !== "none" && baling !== "returning") return "Its straw is being baled";
+    if (balesOn(world, id).length) return "Bales lie on it: collect them first";
     if (!field.crop) return null;
     const { state } = harvestStatus(world, id);
     return state === "done" || state === "returning" ? null : `Already growing ${CROP_TYPES[field.crop].grain}`;

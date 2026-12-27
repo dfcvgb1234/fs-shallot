@@ -13,6 +13,9 @@ export const LANE_OVERLAP = 0.9;
 /** How far past its outline a field is worked, so the ground cells its edge runs through all are. */
 export const EDGE_MARGIN = 0.75;
 
+/** Meters across a row of straw behind a combine. */
+export const STRAW_WIDTH = 2;
+
 /** Meters before its first lane that a machine sent to a strip of a field lines up with it. */
 const LINE_UP = 4;
 
@@ -59,6 +62,30 @@ export interface Lane {
     end: Point2;
     /** where its middle is across the field, on the scale a Strip is measured in */
     across: number;
+}
+
+/** A lane that goes on `by` meters further at both ends, or stops short. */
+export function resized(lane: Lane, by: number): Lane {
+    const { start, end } = lane;
+    const length = Math.hypot(end[0] - start[0], end[1] - start[1]) || 1;
+    const [x, z] = [((end[0] - start[0]) / length) * by, ((end[1] - start[1]) / length) * by];
+    return { ...lane, start: [start[0] - x, start[1] - z], end: [end[0] + x, end[1] + z] };
+}
+
+/** The lanes to follow rows with, back and forth and side by side, starting at the end of them all that is nearest `start`. */
+export function followRows(rows: readonly Lane[], start: Point2, reach: number): Lane[] {
+    if (!rows.length) return [];
+    const lanes = [...rows].sort((p, q) => p.across - q.across).map((lane) => resized(lane, reach / 2));
+    const [first, last] = [lanes[0]!, lanes[lanes.length - 1]!];
+    const far = (lane: Lane) => Math.min(...[lane.start, lane.end].map((p) => Math.hypot(p[0] - start[0], p[1] - start[1])));
+    if (far(last) < far(first)) lanes.reverse();
+    const { start: s, end: e } = lanes[0]!;
+    const near = Math.hypot(s[0] - start[0], s[1] - start[1]) <= Math.hypot(e[0] - start[0], e[1] - start[1]);
+    const way: Point2 = near ? [e[0] - s[0], e[1] - s[1]] : [s[0] - e[0], s[1] - e[1]];
+    return lanes.map((lane, i) => {
+        const along = dot([lane.end[0] - lane.start[0], lane.end[1] - lane.start[1]], way) > 0;
+        return along === (i % 2 === 0) ? lane : { ...lane, start: lane.end, end: lane.start };
+    });
 }
 
 /**
@@ -276,7 +303,7 @@ export function leaving(vehicle: Vehicle, { parking, bay, front }: Berth, towed 
 }
 
 /** The way from a point to where the roads (when they are quicker) come closest to a field, and that place on its edge. */
-function approachField(world: World, field: Field, vehicle: Vehicle, from: Point2): { approach: Waypoint[]; entry: Point2 } {
+export function approachField(world: World, field: Field, vehicle: Vehicle, from: Point2): { approach: Waypoint[]; entry: Point2 } {
     const approach = route(world.resource(Roads).graph, from, center(field.points), vehicle.topSpeed, {
         preferRoads: true,
         area: field.points,

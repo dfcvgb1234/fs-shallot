@@ -141,9 +141,9 @@ function shareOf(field: Field, { vehicle, cutter, berth }: Machine, lanes: Lane[
     };
 }
 
-/** The share of a machine that begins a field: all of it. */
-export function wholeField(world: World, field: Field, machine: Machine): Share {
-    return shareOf(field, machine, lanesFor(world, field, machine.vehicle, machine.cutter, machine.from));
+/** The share of a machine that begins a field: all of it, in lanes that cover it unless it has `lanes` of its own. */
+export function wholeField(world: World, field: Field, machine: Machine, lanes?: Lane[]): Share {
+    return shareOf(field, machine, lanes ?? lanesFor(world, field, machine.vehicle, machine.cutter, machine.from));
 }
 
 /** Have a machine join a crew, taking over lanes nobody has begun. Null, with nothing changed, when it isn't worth it (see `findSplit`). */

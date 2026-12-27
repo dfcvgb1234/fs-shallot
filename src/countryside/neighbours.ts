@@ -16,7 +16,7 @@ const MOST = 8;
 /** Pieces of land nearest to where a game starts that are left for sale. */
 const LEFT_FREE = 4;
 /** Their fields are numbered from here, so the player's first is still Field 1. */
-export const FIRST_FIELD = 8000;
+export const FIRST_FIELD = 4000;
 /** Most m² of fields they have in all: every one is drawn, sown and cut. */
 const MOST_FIELDS = 8_000_000;
 

@@ -9,7 +9,7 @@ import { type Cutter, type Departure, leaving, markSwath } from "./field-work";
 import { center, type Point2 } from "./geometry";
 
 /**
- * What sowing and working the soil share: a tractor fetches a tool from its bay, pulls it over a field or its share
+ * What sowing, working the soil and baling share: a tractor fetches a tool from its bay, pulls it over a field or its share
  * of one in lanes, and brings it back before it parks, unless another field is waiting for the same. One that folds
  * is unfolded where it enters the field, and folded again before it leaves.
  */
@@ -37,6 +37,10 @@ export interface TractorWork<T extends FieldTool> {
     task(tool: T, field: Field): string;
     /** what becomes of a cell the tool passes over */
     mark(world: World, tool: T): (value: number, x: number, z: number) => number;
+    /** meters across that it marks in a lane, when that isn't the tool's width */
+    width?: number;
+    /** called as it drives a lane, with the m² it has just marked */
+    passed?(world: World, job: TractorJob<T>, field: Field, marked: number): void;
     /** called once a job's lanes are all worked */
     finish?(world: World, job: TractorJob<T>, field: Field): void;
 }
@@ -110,10 +114,11 @@ function workBehind<T extends FieldTool>(world: World, work: TractorWork<T>, job
     }
     if (reached <= job.along) return;
     const at = (along: number): Point2 => [a.x + sin * along, a.z + cos * along];
-    const cutter: Cutter = { workWidth: tool.toolWidth, reach: BITE };
+    const cutter: Cutter = { workWidth: work.width ?? tool.toolWidth, reach: BITE };
     const field = world.resource(Fields).list.find((f) => f.id === job.field);
-    markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool), field?.soil === "unbroken" ? field.points : undefined);
+    const marked = markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool), field?.soil === "unbroken" ? field.points : undefined);
     job.along = reached;
+    if (field?.sown === job.sown) work.passed?.(world, job, field, marked);
 }
 
 /** Have the tool's wings out on the field and folded elsewhere, with the tractor standing while they move. */
