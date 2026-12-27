@@ -7,7 +7,7 @@ import { Floors } from "./floors";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
-export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "drill" | "header" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "baler" | "bale-trailer";
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "drill" | "header" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "baler" | "bale-trailer" | "tanker" | "livestock-trailer";
 
 /** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
 export interface Waypoint {

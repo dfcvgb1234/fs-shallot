@@ -8,7 +8,9 @@ import { compose, IDENTITY, type Vec3 } from "./rig";
 import { type Vehicle, VehicleAssets } from "./vehicle";
 
 export * from "./bed";
+export * from "./cargo";
 export * from "./categories";
+export * from "./hold";
 export * from "./models";
 export * from "./stats";
 export * from "./vehicle";

@@ -2,7 +2,9 @@ import type { World } from "@dylanebert/shallot";
 import { type BaleKind, type BaleSize, BALE_SIZES, type Deck, deckCapacity, deckSlot } from "../bales/stack";
 import type { Grain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
+import { GOODS } from "../goods";
 import { type BedSpace, TippingBed } from "./bed";
+import { Hold } from "./hold";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 import { type RigNode, standingHeight, Vehicle, type VehiclePart } from "./vehicle";
 
@@ -918,6 +920,9 @@ export abstract class Baler extends FieldTool {
     }
 }
 
+/** Meters across, up and along of a loaded pallet. */
+export const PALLET: Vec3 = [1.2, 1.1, 1];
+
 /** Carries bales behind a tractor, all of one size, in layers on its deck. */
 export abstract class BaleTrailer extends Implement {
     readonly category = "bale-trailer" as const;
@@ -935,6 +940,8 @@ export abstract class BaleTrailer extends Implement {
     /** how many bales are on it, and which */
     count = 0;
     kind: BaleKind = "medium";
+    /** other goods on it, when there are no bales it picked up or takes to market: on pallets, or bales by their weight */
+    readonly freight: Hold = new Hold("flour", (good) => (this.count === 0 && !this.selfLoading && ["pallet", "bale"].includes(GOODS[good].carried) ? this.cargoCapacity : 0));
 
     override get grossMass(): number {
         return this.mass + this.cargoCapacity;
@@ -952,12 +959,34 @@ export abstract class BaleTrailer extends Implement {
 
     /** How many more of a kind go on: none beside those of another. */
     roomFor(kind: BaleKind): number {
-        return this.count > 0 && this.kind !== kind ? 0 : Math.max(0, this.capacity(kind) - this.count);
+        return this.freight.amount > 0 || (this.count > 0 && this.kind !== kind) ? 0 : Math.max(0, this.capacity(kind) - this.count);
+    }
+
+    /** The bales to be seen on it: its own, or its freight as so many medium ones. */
+    get bales(): { kind: BaleKind; count: number } {
+        const { good, amount } = this.freight;
+        if (amount <= 0 || GOODS[good].carried !== "bale") return { kind: this.kind, count: this.count };
+        return { kind: "medium", count: Math.min(this.capacity("medium"), Math.ceil(amount / BALE_SIZES.medium.mass)) };
     }
 
     /** Where its bales are, in the trailer's frame. */
     balePoses(): Pose[] {
-        return Array.from({ length: this.count }, (_, i): Pose => ({ translation: deckSlot(this.deck, this.kind, i), rotation: IDENTITY, scale: 1 }));
+        const { kind, count } = this.bales;
+        return Array.from({ length: count }, (_, i): Pose => ({ translation: deckSlot(this.deck, kind, i), rotation: IDENTITY, scale: 1 }));
+    }
+
+    /** Where the pallets on it are, in the trailer's frame: the more it carries, the more there are. */
+    palletPoses(): Pose[] {
+        const { good, amount } = this.freight;
+        if (amount <= 0 || GOODS[good].carried !== "pallet") return [];
+        const { floor, middle, length } = this.deck;
+        const rows = Math.max(1, Math.floor(length / (PALLET[2] + 0.1)));
+        const count = Math.min(2 * rows, Math.ceil((amount / this.cargoCapacity) * 2 * rows - 1e-6));
+        return Array.from({ length: count }, (_, i): Pose => ({
+            translation: [(i % 2 ? -0.5 : 0.5) * (PALLET[0] + 0.05), floor + PALLET[1] / 2, middle + ((rows - 1) / 2 - Math.floor(i / 2)) * (PALLET[2] + 0.1)],
+            rotation: IDENTITY,
+            scale: 1,
+        }));
     }
 }
 

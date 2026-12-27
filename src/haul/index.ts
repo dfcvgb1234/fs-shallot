@@ -7,10 +7,11 @@ import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, neares
 import { DREGS, type GrainDock, Market, parkVehicle, Silo, Structures, StructuresPlugin } from "../structures";
 import { MarketPlugin, markets } from "../economy/market";
 import { Terrain } from "../terrain";
-import { type Harvester, type TippingBed, Tractor, Trailer, Truck, VehicleJobs, Vehicles, type Vehicle, VehiclesPlugin, type Waypoint } from "../vehicles";
+import { type Harvester, TippingBed, Tractor, Trailer, Truck, VehicleJobs, Vehicles, type Vehicle, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { angleDelta } from "../vehicles/rig";
 import { driverStays, freeDrivers, lentDrivers } from "../workers";
 import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
+import { GoodsHaul } from "./goods-jobs";
 import { GrainView, syncGrain } from "./view";
 
 /** A combine this full calls for its tank to be emptied where the hauler can pull up without crushing crop. */
@@ -130,6 +131,8 @@ function canCollect(world: World, crop: Grain): boolean {
     const { list } = world.resource(Vehicles);
     const trailers = list.filter((v): v is Trailer => isTrailer(v) && isIdle(v) && fits(v.bed, crop));
     if (list.some((v) => v instanceof Tractor && trailers.some((t) => v.canTow(t)))) return true;
+    // One that is out with other goods comes back empty.
+    if (world.resource(GoodsHaul).jobs.some((job) => job.cargo instanceof TippingBed)) return true;
     return world.resource(Haul).jobs.some((job) => {
         // One at another combine comes back once it can tip that load, though its bed may still be empty.
         const load = job.stage === "loading" && job.combine ? job.combine.crop : grainIn(job.bed);

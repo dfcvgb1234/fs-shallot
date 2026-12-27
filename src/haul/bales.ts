@@ -212,7 +212,7 @@ function spare(world: World, shelter: HayShelter, kind: BaleKind): number {
 
 /** A load worth hauling with an empty trailer from where it is, or null. */
 function findSale(world: World, trailer: BaleTrailer, from: Point2): Sale | null {
-    if (trailer.count > 0) return null;
+    if (trailer.count > 0 || trailer.freight.amount > 0) return null;
     const { jobs } = world.resource(BaleHaul);
     /** Whether more bales may be brought in before long. */
     const coming = (shelter: HayShelter) => openFields(world).length > 0 || jobs.some((job) => job.field !== null || (job.dock === shelter && !job.market));
@@ -397,7 +397,7 @@ export function haulBales(world: World, seconds: number): void {
         // A new map: everyone starts again from where they are kept, with nothing on.
         state.terrainVersion = terrain.version;
         for (const { vehicle, trailer } of state.jobs) shelve(world, { tractor: vehicle, implement: trailer });
-        for (const vehicle of world.resource(Vehicles).list) if (vehicle instanceof BaleTrailer) vehicle.count = 0;
+        for (const vehicle of world.resource(Vehicles).list) if (vehicle instanceof BaleTrailer) vehicle.count = vehicle.freight.amount = 0;
         state.jobs = [];
     }
     /** Send a parked tractor for a trailer; the job keeps what it is for. */

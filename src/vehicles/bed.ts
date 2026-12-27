@@ -1,4 +1,5 @@
-import type { Good } from "../goods";
+import { type Good, GOODS } from "../goods";
+import type { Cargo } from "./hold";
 import { axisAngle, type Quat } from "./rig";
 
 /** Kilograms a liter of the heaviest grain weighs. */
@@ -25,7 +26,7 @@ const TIP_SPEED = 0.14;
 const SLIDE_ANGLE = 0.45;
 
 /** A hinged load bed: the grain or other loose good in it, and the ram that tips it. */
-export class TippingBed {
+export class TippingBed implements Cargo {
     /** liters in it, and of what: a grain or another loose good */
     load = 0;
     good: Good = "wheat";
@@ -59,6 +60,32 @@ export class TippingBed {
 
     get room(): number {
         return Math.max(0, this.capacity - this.load);
+    }
+
+    get amount(): number {
+        return this.load;
+    }
+
+    capacityOf(good: Good): number {
+        return GOODS[good].carried === "bulk" ? this.capacity : 0;
+    }
+
+    roomFor(good: Good): number {
+        return this.load > 0 && this.good !== good ? 0 : Math.max(0, this.capacityOf(good) - this.load);
+    }
+
+    put(good: Good, amount: number): number {
+        const fits = Math.min(amount, this.roomFor(good));
+        if (fits <= 0) return 0;
+        this.good = good;
+        this.load += fits;
+        return fits;
+    }
+
+    take(amount: number): number {
+        const there = Math.max(0, Math.min(amount, this.load));
+        this.load -= there;
+        return there;
     }
 
     /** Liters per second running out over the tailgate now, were there enough grain. */

@@ -15,6 +15,8 @@ export interface Store {
     stockOf(good: Good): number;
     /** how much of a good it holds at most */
     capacityOf(good: Good): number;
+    /** whether a good may be fetched from it for elsewhere; without this, all it has. What a building uses up itself, it keeps */
+    gives?(good: Good): boolean;
     /** how much more of a good goes in now */
     spaceFor(good: Good): number;
     /** Put some of a good in. Returns how much went in. */
@@ -31,8 +33,8 @@ export const isStore = (structure: Structure): structure is StoreDock => "stockO
 /** Every finished store of the player's. */
 export const stores = (world: World): StoreDock[] => world.resource(Structures).list.filter((s): s is StoreDock => isStore(s) && !s.public && s.construction === null);
 
-/** The finished stores with at least so much of a good in them; by default any at all. */
-export const storesWith = (world: World, good: Good, least = 1e-6): StoreDock[] => stores(world).filter((s) => s.goods.includes(good) && s.stockOf(good) >= least);
+/** The finished stores with at least so much of a good in them to be fetched; by default any at all. */
+export const storesWith = (world: World, good: Good, least = 1e-6): StoreDock[] => stores(world).filter((s) => s.goods.includes(good) && (s.gives?.(good) ?? true) && s.stockOf(good) >= least);
 
 /** The finished stores with room for so much of a good; by default any at all. */
 export const storesFor = (world: World, good: Good, least = 1e-6): StoreDock[] => stores(world).filter((s) => s.goods.includes(good) && s.spaceFor(good) >= least);

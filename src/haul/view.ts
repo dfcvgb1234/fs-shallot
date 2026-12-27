@@ -3,8 +3,9 @@ import { boxMaterial } from "../boxes";
 import { GRAINS } from "../fields/crop-types";
 import { type Good, GOODS } from "../goods";
 import { GrainDock, type PartShape, partMesh, Silo, Structures } from "../structures";
-import { Harvester, Trailer, Truck, Vehicles } from "../vehicles";
+import { BaleTrailer, Harvester, PALLET, TippingBed, Trailer, Truck, Vehicles } from "../vehicles";
 import { Haul } from ".";
+import { GoodsHaul } from "./goods-jobs";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, rotate, type Vec3 } from "../vehicles/rig";
 
 /** One piece of grain, or of another loose good, to draw this frame, in world space. */
@@ -109,8 +110,12 @@ export function syncGrain(world: World): void {
         const under = tops.find((t) => Math.hypot(t[0] - from[0], t[2] - from[2]) < 2.5);
         pieces.push(stream(vehicle.crop, from, [from[0], under ? under[1] : root.translation[1], from[2]], 0.3, 0.3, 0));
     }
-    for (const { stage, dock, bed, amount } of jobs) {
-        if (stage !== "filling" || !(dock instanceof Silo) || bed.load >= amount) continue;
+    const filling = [
+        ...jobs.filter((job) => job.stage === "filling"),
+        ...world.resource(GoodsHaul).jobs.flatMap(({ stage, dock, cargo, amount }) => (stage === "loading" && cargo instanceof TippingBed ? [{ dock, bed: cargo, amount }] : [])),
+    ];
+    for (const { dock, bed, amount } of filling) {
+        if (!(dock instanceof Silo) || bed.load >= amount) continue;
         const [x, z] = dock.toWorld(dock.spout[0], dock.spout[2]);
         const mouth = dock.floor + dock.spout[1] - 0.3;
         const under = tops.find((t) => Math.hypot(t[0] - x, t[2] - z) < 4);
@@ -122,6 +127,16 @@ export function syncGrain(world: World): void {
         const tall = Math.min(0.9, Math.cbrt(silo.heap / 1000) * 0.55);
         const [x, z] = silo.toWorld(0, silo.grateZ);
         pieces.push({ good: silo.heapCrop, shape: "dome", at: [x, silo.floor - 0.05, z], size: [tall * 3.6, tall, tall * 2.4], rotation: axisAngle([0, 1, 0], silo.heading) });
+    }
+    // Goods on pallets.
+    for (const vehicle of vehicles) {
+        if (!(vehicle instanceof BaleTrailer)) continue;
+        const poses = vehicle.palletPoses();
+        const root = poses.length ? vehicle.groundPose(world) : null;
+        for (const pose of poses) {
+            const { translation, rotation } = compose(root!, pose);
+            pieces.push({ good: vehicle.freight.good, shape: "box", at: translation, size: PALLET, rotation });
+        }
     }
     draw(world, pieces);
 }
