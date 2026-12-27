@@ -23,6 +23,9 @@ export type StructureKind =
     | "silo"
     | "hay-shelter"
     | "slurry-tank"
+    | "seed-silo"
+    | "fertilizer-silo"
+    | "liquid-tank"
     | "market";
 
 /**

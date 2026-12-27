@@ -30,6 +30,9 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     silo: { cost: 25_000, months: 2 },
     "hay-shelter": { cost: 10_000, months: 1 },
     "slurry-tank": { cost: 20_000, months: 2 },
+    "seed-silo": { cost: 12_000, months: 1 },
+    "fertilizer-silo": { cost: 9_000, months: 1 },
+    "liquid-tank": { cost: 8_000, months: 1 },
     // Not the player's own building: it only has to be put somewhere.
     market: { cost: 0, months: 0 },
 };
