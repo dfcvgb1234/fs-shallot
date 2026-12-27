@@ -48,6 +48,7 @@ import { mowingStatus } from "./fields/mowing";
 import { harvestJobs, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
 import { Intake } from "./planning/intake";
 import { grassKey, grassWork, mowText, swardRows } from "./ui-grass";
+import { contractKey, contractRows } from "./ui-contracts";
 import { sampleRow } from "./ui-overlays";
 import { weatherKey, weatherRows } from "./ui-weather";
 import { irrigationStatus } from "./fields/irrigation";
@@ -572,7 +573,7 @@ function clearAway(world: World, id: number): void {
 }
 
 /** What the machines on a field are doing. */
-function workText(world: World, id: number): string {
+export function workText(world: World, id: number): string {
     const sowing = sowStatus(world, id);
     const till = tillStatus(world, id);
     const harvest = harvestStatus(world, id);
@@ -618,7 +619,7 @@ function harvestText(world: World, id: number, status: Exclude<HarvestStatus, { 
 }
 
 /** For each kind of work being done on a field, a button that sends another machine, and why it can't if so. */
-function helpRows(world: World, id: number): HTMLElement[] {
+export function helpRows(world: World, id: number): HTMLElement[] {
     return world.resource(FieldWorks).flatMap((work) => {
         if (!work.crew(world, id).length) return [];
         const problem = work.helpProblem(world, id);
@@ -637,7 +638,9 @@ function neighbourRows(world: World, field: Field, stats: FieldStats): HTMLEleme
     const now = today(world);
     const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
     close.addEventListener("click", () => selectField(world, 0));
-    const { crop, growth, previous } = field;
+    const { growth, previous } = field;
+    // On stubble nothing grows.
+    const crop = field.bareSince === null ? field.crop : null;
     const land = plotAt(world, ...field.points[0]!);
     const show = element("button", { className: "button show-land", title: "The land this field is on, and what it is worth" }, "Show the land");
     show.addEventListener("click", () => select(world, land && { kind: "plot", id: land.id }));
@@ -648,6 +651,7 @@ function neighbourRows(world: World, field: Field, stats: FieldStats): HTMLEleme
         row("Area", formatArea(stats.area)),
         row("Soil", stats.soil?.texture ?? "None"),
         row("Fertility", `${stats.soil?.fertility ?? 0} / 100`),
+        ...contractRows(world, field),
         ...(land ? [show] : []),
     ];
 }
@@ -675,7 +679,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             const care = field && !field.owner ? TREATMENT_KINDS.map((kind) => `${canTreat(world, kind)}${treatProblem(world, field.id, kind)}${partProblem(world, field, TREATMENTS[kind].good, treatmentNeed(world, field.id, kind))}`).join() : "";
             const lab = field ? unsampledUnder(world, field.points).map((plot) => [plot.sampledAt === undefined ? "" : Math.ceil((plot.sampledAt - today(world)) * DAYS_PER_MONTH), canAfford(world, priceOfSample(plot).cost)]).join() : "";
             const straw = field ? `${baleStatus(world, field.id).state}:${balesOn(world, field.id).length > 0}:${balesProblem(world, field)}:${field.straw ? `${baleProblem(world, field.id)}:${missingToCollect(world)}` : ""}` : "";
-            const problem = `${Math.floor(today(world))}:${field ? grassKey(world, field) : ""}:${straw}:${lab}:${waits}:${help}:${care}:${tools}:${world.resource(Rotations).version}:${field ? weatherKey(world, field) : ""}:${field && !field.owner ? irrigationKey(world, field) : ""}`;
+            const problem = `${Math.floor(today(world))}:${field ? grassKey(world, field) : ""}:${straw}:${lab}:${waits}:${help}:${care}:${tools}:${world.resource(Rotations).version}:${field ? weatherKey(world, field) : ""}:${field && !field.owner ? irrigationKey(world, field) : ""}:${field ? contractKey(world, field) : ""}`;
             const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}:${problem}`;
             // A list that is open, or a name being typed, stays as long as it is this field's.
             if (key === shown || (cardOf === state.selected && field && inUse(node))) return;

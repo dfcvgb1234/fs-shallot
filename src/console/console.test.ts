@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
 import { DepthOfField } from "../depth-of-field";
+import { Land } from "../countryside/land";
 import { Clock, MONTH, today } from "../economy/clock";
 import { Loans } from "../economy/loans";
 import { Money } from "../economy/money";
@@ -128,6 +129,17 @@ test("skip and step hand the clock time to go through", () =>
         run("step 59");
         expect(clock.ahead).toBeCloseTo(1);
         expect(clock.paused).toBe(true);
+    }));
+
+test("contracts makes offers of what neighbours want done, and there are none in the sandbox", () =>
+    withConsole((world, run) => {
+        expect(run("contracts")).toBe("output: There are no contracts here");
+        world.resource(Land).enforced = true;
+        expect(run("contracts")).toBe("output: Nobody has any other work now");
+        const field = createField(world, [[0, 0], [200, 0], [200, 200], [0, 200]], { id: 4000, owner: 1 });
+        plant(world, field.id, "wheat", sowing("wheat", today(world) - 4, 1));
+        expect(run("contracts")).toBe("output: 1 new offer: Fertilize 4.0 ha of wheat");
+        expect(run("contracts now")).toStartWith("error:");
     }));
 
 test("ripen works on the selected field, growing or bare", () =>
