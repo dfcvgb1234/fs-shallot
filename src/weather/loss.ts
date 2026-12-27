@@ -40,7 +40,7 @@ export function wintering(growth: Growth, now: Calendar): boolean {
 export const flattens = (growth: Growth, now: Calendar): boolean => lookAt(growth, now).height >= TALL;
 
 /** Whether the weather can take anything off a crop: not off one that keeps for good, nor off one that is being harvested. */
-export const exposed = (growth: Growth, now: Calendar): boolean => Number.isFinite(growth.spoils) && growth.kept === null && now >= growth.sown;
+export const exposed = (growth: Growth, now: Calendar): boolean => Number.isFinite(growth.sward?.since ?? growth.spoils) && growth.kept === null && now >= growth.sown;
 
 /** What a day would take off a crop, by cause, with its soil this wet and this much snow on it. */
 export function dayLosses(crop: Crop, growth: Growth, now: Calendar, weather: DayWeather, moisture: number, snow: number): WeatherLosses {

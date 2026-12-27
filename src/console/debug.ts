@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { areaAt, Areas, SURFACE_LABELS } from "../areas";
-import { BALE_KINDS } from "../bales";
+import { BALE_GOODS, BALE_KINDS, balesText } from "../bales";
 import { Barriers } from "../barriers";
 import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
@@ -40,10 +40,10 @@ function cropNamed(name: string): Crop {
     return crop;
 }
 
-/** What is in a vehicle that carries grain or straw, e.g. "wheat 4,200 L"; nothing for the others. */
+/** What is in a vehicle that carries grain or bales, e.g. "wheat 4,200 L"; nothing for the others. */
 function loadText(vehicle: Vehicle): string[] {
-    if (vehicle instanceof BaleTrailer) return [vehicle.count ? `${vehicle.count} ${vehicle.kind} bales` : "empty"];
-    if (vehicle instanceof Baler) return [`straw ${whole(vehicle.chamber)} kg`];
+    if (vehicle instanceof BaleTrailer) return [vehicle.count ? balesText(vehicle.count, vehicle) : "empty"];
+    if (vehicle instanceof Baler) return [`${vehicle.good} ${whole(vehicle.chamber)} kg`];
     const { liters, crop } =
         vehicle instanceof Harvester
             ? { liters: vehicle.grain, crop: vehicle.crop }
@@ -232,20 +232,23 @@ export const DEBUG_COMMANDS: Command[] = [
     },
     {
         name: "fill",
-        usage: `[${[...GRAINS, ...BALE_KINDS].join("|")}]`,
-        help: "Fills the selected grain silo, or hay shelter with bales of a size, in place of what is in it",
+        usage: `[${[...GRAINS, ...BALE_KINDS].join("|")}] [hay]`,
+        help: "Fills the selected grain silo, or hay shelter with bales of a size, of straw or hay, in place of what is in it",
         run(world, args) {
-            if (args.length > 1) throw new CommandError("Name one crop.");
             const state = world.resource(Structures);
             const silo = state.list.find((s) => s.id === state.selected);
+            if (args.length > (silo instanceof HayShelter ? 2 : 1)) throw new CommandError("Name one crop.");
             if (silo instanceof HayShelter) {
-                const kind = BALE_KINDS.find((k) => k === (args[0] ?? "medium").toLowerCase());
-                if (!kind) throw new CommandError(`Bales are ${BALE_KINDS.join(", ")}.`);
+                const words = args.map((word) => word.toLowerCase());
+                const good = BALE_GOODS.find((g) => words.includes(g)) ?? "straw";
+                const [size = "medium", more] = words.filter((word) => word !== good);
+                const kind = BALE_KINDS.find((k) => k === size);
+                if (!kind || more) throw new CommandError(`Bales are ${BALE_KINDS.join(", ")}.`);
                 if (silo.construction !== null) return "The hay shelter is still being built";
                 for (const bay of silo.bays) bay.count = 0;
-                while (silo.put(kind));
+                while (silo.put(kind, good));
                 state.version++;
-                return `${silo.name || silo.label}: ${whole(silo.holds(kind))} ${kind} bales`;
+                return `${silo.name || silo.label}: ${balesText(silo.holds(kind, good), { kind, good })}`;
             }
             const named = args[0] === undefined ? null : cropNamed(args[0]);
             if (!(silo instanceof Silo)) return "Select a grain silo first";

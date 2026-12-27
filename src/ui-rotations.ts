@@ -1,7 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { soilKnown } from "./countryside/samples";
-import { monthNames } from "./economy/clock";
-import { CROP_TYPES, CROPS, type Field, Fields } from "./fields";
+import { cropMonths, CROP_TYPES, CROPS, type Field, Fields } from "./fields";
 import { attention, chooseStep, plansText, skipStep } from "./fields/automation";
 import {
     addStep,
@@ -29,7 +28,7 @@ import { deleteButton, element, perHectare } from "./ui-fields";
 
 const stepName = (step: Step) => (step === "fallow" ? "Fallow year" : CROP_TYPES[step].name);
 const stepMonths = (step: Step) =>
-    step === "fallow" ? "The field rests" : `Sow ${monthNames(CROP_TYPES[step].sow, "–", true)} · harvest ${monthNames(CROP_TYPES[step].harvest, "–", true)}`;
+    step === "fallow" ? "The field rests" : cropMonths(step);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Whether a list or a text box in here is in use, which building it anew would take away. */
@@ -94,7 +93,7 @@ export function rotationRows(world: World, field: Field): HTMLElement[] {
                 element("span", { className: "crop-name" }, `${i + 1}. ${stepName(step)}`, ...(i === next ? [element("span", { className: "step-next" }, " · next")] : [])),
                 element("span", { className: "step-marks" }, ...effectTag(rotation.steps, i)),
                 element("span", { className: "crop-months" }, stepMonths(step)),
-                element("span", { className: "crop-yield" }, step === "fallow" || !known ? "" : `${perHectare(groundYield(world, field.id, step) * stepFactor(rotation.steps, i))} L/ha`),
+                element("span", { className: "crop-yield" }, step === "fallow" || !known ? "" : perHectare(groundYield(world, field.id, step) * stepFactor(rotation.steps, i), step)),
             );
             button.addEventListener("click", () => {
                 if (i !== next) chooseStep(world, field, i);
@@ -172,7 +171,7 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
         });
         const bale = element("input", { type: "checkbox", className: "tick rotation-bale", checked: rotation.bale });
         bale.addEventListener("change", () => setBaling(world, id, bale.checked));
-        const straw = element("label", { className: "tick-label", title: "Before the soil is worked, if there is time: with a baler, a self-loading bale trailer and a hay shelter. Maize leaves no straw to bale" }, bale, "Bale straw after each harvest");
+        const straw = element("label", { className: "tick-label", title: "Before the soil is worked, if there is time: with a baler, a self-loading bale trailer and a hay shelter. Maize leaves no straw to bale. Hay is always baled" }, bale, "Bale straw after each harvest");
         return [
             name,
             ...steps.map((step, i) =>

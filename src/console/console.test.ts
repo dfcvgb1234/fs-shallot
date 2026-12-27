@@ -191,6 +191,10 @@ test("fill stacks a hay shelter with bales of one size", () =>
         expect(run("fill large")).toBe("output: Hay shelter 1: 198 large bales");
         expect(run("fill")).toBe("output: Hay shelter 1: 225 medium bales");
         expect([shelter.holds("large"), shelter.roomFor("medium")]).toEqual([0, 0]);
+        expect(run("fill hay")).toBe("output: Hay shelter 1: 225 medium hay bales");
+        expect(run("fill small hay")).toEndWith(" small hay bales");
+        expect(shelter.straw).toBe(0);
+        expect(run("fill hay wheat")).toContain("Bales are small, medium, large.");
         expect(run("fill wheat")).toContain("Bales are small, medium, large.");
     }));
 

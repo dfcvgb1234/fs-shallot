@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { isBaleGood } from "./bales/stack";
 import { formatMoney } from "./economy/money";
 import { priceNow, priceTrend, setSellOrder } from "./economy/market";
 import { isGrain } from "./fields/crop-types";
@@ -13,12 +14,12 @@ const TRENDS = { rising: "▲", falling: "▼", steady: "–" };
 const opened = new WeakMap<Market, MarketGood>();
 
 /** What is sold at a time, to begin with. */
-const usual = (good: MarketGood) => (GOODS[good].unit === "head" ? 10 : isGrain(good) || good === "straw" ? 20_000 : 1000);
+const usual = (good: MarketGood) => (GOODS[good].unit === "head" ? 10 : isGrain(good) || isBaleGood(good) ? 20_000 : 1000);
 const unitNames = { L: "Liters", kg: "Kilograms", head: "Animals" } as const;
 
-/** Whether a market's card lists a good: every grain and straw, and others once the player has some or has sold some here. */
+/** Whether a market's card lists a good: every grain, straw and hay, and others once the player has some or has sold some here. */
 export const listed = (world: World, market: Market, good: MarketGood): boolean =>
-    isGrain(good) || good === "straw" || market.trade[good].order !== null || market.trade[good].bought > 0 || stockOf(world, good) > 0;
+    isGrain(good) || isBaleGood(good) || market.trade[good].order !== null || market.trade[good].bought > 0 || stockOf(world, good) > 0;
 
 /** Rows of a market's card: what it pays for each good, and the sell order for one. `update` keeps the live figures current. */
 export function marketRows(world: World, market: Market): { rows: HTMLElement[]; update(): void } {
@@ -39,7 +40,7 @@ export function marketRows(world: World, market: Market): { rows: HTMLElement[];
     const goods = MARKET_GOODS.map((g) => {
         const price = element("span", { className: "grain-price", title: `For ${amountText(g, lotOf(g))}. It falls as you sell, and recovers over the months` });
         const trend = element("span", {});
-        const store = element("span", { className: "grain-store", title: isGrain(g) ? "In your silos" : g === "straw" ? "In your hay shelters" : "In your stores" });
+        const store = element("span", { className: "grain-store", title: isGrain(g) ? "In your silos" : isBaleGood(g) ? "In your hay shelters" : "In your stores" });
         const button = element("button", { className: "grain-row", title: `Sell ${goodName(g)}` }, element("span", {}, GOODS[g].name), price, trend, store);
         button.dataset.crop = g;
         button.addEventListener("click", () => {

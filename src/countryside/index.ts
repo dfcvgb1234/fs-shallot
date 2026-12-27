@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { isBaleGood } from "../bales/stack";
 import { isGrain } from "../fields/crop-types";
 import { GOODS, MARKET_GOODS } from "../goods";
 import { center, type Point2 } from "../fields/geometry";
@@ -83,8 +84,8 @@ function apply(world: World, key: string, layout: Layout): void {
         market.public = true;
         market.name = name;
         for (const good of MARKET_GOODS) {
-            // Who pays well for the corn straw is cut from has a use for the straw.
-            const share = isGrain(good) ? pays[good] : good === "straw" ? pays.wheat : 0.8 + random() * 0.4;
+            // Who pays well for the corn straw is cut from has a use for the straw, and for hay.
+            const share = isGrain(good) ? pays[good] : isBaleGood(good) ? pays.wheat : 0.8 + random() * 0.4;
             market.trade[good].base = GOODS[good].price * share;
         }
     }

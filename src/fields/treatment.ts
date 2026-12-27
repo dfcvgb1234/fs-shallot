@@ -7,11 +7,12 @@ import { StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
 import { type CareCategory, type CareTool, isCareTool, SelfPropelledSprayer, Tractor, Trailer, type Treatment, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { freeDrivers } from "../workers";
-import { CROP_TYPES, type Field, Fields, FieldsPlugin, lookAt, polygonArea } from ".";
+import { CROP_TYPES, dormant, type Field, Fields, FieldsPlugin, lookAt, polygonArea } from ".";
 import { Baling } from "./baling";
 import { crewStatus, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
-import { beingSown, fieldBusy, Sowing } from "./sowing";
+import { Mowing } from "./mowing";
+import { beingSown, fieldBusy, Sowing, workedOn } from "./sowing";
 import { Tilling } from "./tillage";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
 import { syncTreatments } from "./treatment-view";
@@ -110,6 +111,8 @@ export function untimely(field: Field, treatment: Treatment, now: Calendar, sand
     const { height, ripeness } = lookAt(growth!, now);
     if (!sandbox) {
         if (ripeness > 0) return "The crop is too far on";
+        if (growth!.sward && now >= growth!.ripe) return "Mow it first";
+        if (treatment !== "herbicide" && dormant(growth!, now) && height >= 0.02) return "The grass doesn't grow now";
         if (treatment === "solid" && height > HALF_GROWN) return "The crop is too tall for the spreader";
         if (treatment !== "solid" && height < 0.02) return "Wait until the crop has sprouted";
     }
@@ -142,6 +145,7 @@ function machineProblem(world: World, treatment: Treatment): string | null {
 function occupied(world: World, field: Field): string | null {
     if (!standing(field)) return fieldBusy(world, field.id);
     if (beingSown(world, field.id)) return "Still being sown";
+    if (field.growth!.sward) return (field.straw && "Bale its hay first") || workedOn(world, field.id);
     return harvestStatus(world, field.id).state === "none" ? null : "It is being harvested";
 }
 
@@ -205,9 +209,9 @@ export function cancelTreatment(world: World, id: number): void {
 
 /** Whether a machine can go without keeping it, its tractor or its driver from sowing, soil work, baling, a harvest or hauling. */
 function isSpare(world: World, vehicle: Vehicle): boolean {
-    if (world.resource(Sowing).waiting.length || world.resource(Tilling).waiting.length || world.resource(Baling).waiting.length) return false;
+    if (world.resource(Sowing).waiting.length || world.resource(Tilling).waiting.length || world.resource(Mowing).waiting.length || world.resource(Baling).waiting.length) return false;
     const now = today(world);
-    const ripe = world.resource(Fields).list.some((f) => !f.owner && standing(f) && f.growth!.ripe <= now);
+    const ripe = world.resource(Fields).list.some((f) => !f.owner && standing(f) && !f.growth!.sward && f.growth!.ripe <= now);
     if (!ripe && !world.resource(Harvest).jobs.some((job) => !job.done)) return true;
     // One worker stays to haul the grain and, if a trailer is to do it, a tractor.
     if (isIdle(vehicle) && freeDrivers(world) <= 1) return false;

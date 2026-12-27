@@ -46,7 +46,7 @@ export class GoodTrade {
 
 /**
  * A grain merchant. It buys what is tipped onto its grate, at its own price for each: that differs from
- * market to market, drifts from month to month, and falls for a while after a sale. It takes straw in bales and other
+ * market to market, drifts from month to month, and falls for a while after a sale. It takes straw and hay in bales and other
  * goods off their vehicles as well.
  */
 export class Market extends GrainDock {

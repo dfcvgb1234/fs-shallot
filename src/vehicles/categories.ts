@@ -1,5 +1,5 @@
 import type { World } from "@dylanebert/shallot";
-import { type BaleKind, type BaleSize, BALE_SIZES, type Deck, deckCapacity, deckSlot } from "../bales/stack";
+import { type BaleGood, type BaleKind, type BaleSize, BALE_SIZES, type Deck, deckCapacity, deckSlot, isBaleGood } from "../bales/stack";
 import type { Grain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { GOODS } from "../goods";
@@ -274,7 +274,7 @@ export abstract class Tractor extends Carrier {
     override cruise(i: number): number {
         const speed = super.cruise(i);
         const tool = this.implement;
-        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare || tool instanceof Baler) ? Math.min(speed, tool.workingSpeed) : speed;
+        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare || tool instanceof Baler || tool instanceof Mower) ? Math.min(speed, tool.workingSpeed) : speed;
     }
 }
 
@@ -859,7 +859,7 @@ export const isCareTool = (vehicle: Vehicle): vehicle is CareTool => vehicle ins
 const PICKUP_LIFT = 0.08;
 
 /**
- * Presses the straw a combine left in rows into bales (see `src/fields/baling.ts`). Its pickup runs down the middle
+ * Presses the straw a combine left in rows, or the hay a mower did, into bales (see `src/fields/baling.ts`). Its pickup runs down the middle
  * behind the tractor, so it follows the rows however wide they were cut.
  */
 export abstract class Baler extends FieldTool {
@@ -881,8 +881,9 @@ export abstract class Baler extends FieldTool {
     /** x and z of where a bale comes to lie as it leaves the chute */
     abstract readonly chute: Point2;
 
-    /** kg of straw in the chamber: a bale drops out when there is enough for one */
+    /** kg in the chamber, and of what: a bale drops out when there is enough for one */
     chamber = 0;
+    good: BaleGood = "straw";
     private pickupAngle = 0;
     private flywheelAngle = 0;
     private spin = 0;
@@ -920,10 +921,49 @@ export abstract class Baler extends FieldTool {
     }
 }
 
+/** Meters a mower's cutting bar is raised to turn and on the road. */
+const BAR_LIFT = 0.3;
+
+/** Cuts grass and leaves it in rows to be baled (see `src/fields/mowing.ts`). */
+export abstract class Mower extends FieldTool {
+    readonly category = "mower" as const;
+    override readonly workingSpeed: number = 7;
+    override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
+    readonly folds: boolean = false;
+
+    /** meters it cuts in one pass */
+    abstract readonly cuttingWidth: number;
+    /** z of the cutting bar */
+    abstract readonly bar: number;
+    private reelAngle = 0;
+
+    override get toolWidth(): number {
+        return this.cuttingWidth;
+    }
+
+    override get toolAt(): number {
+        return this.bar;
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        if (this.tractor?.working && !this.tractor.heldUp) this.reelAngle += 14 * step;
+    }
+
+    /** The reel's fingers sweep the grass back over the bar. */
+    protected override nodeMotion(node: RigNode): Quat | null {
+        return node.name === "Reel" ? axisAngle([1, 0, 0], -this.reelAngle) : super.nodeMotion(node);
+    }
+
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return node.name === "Reel" ? [0, BAR_LIFT * this.lift, 0] : super.nodeShift(node);
+    }
+}
+
 /** Meters across, up and along of a loaded pallet. */
 export const PALLET: Vec3 = [1.2, 1.1, 1];
 
-/** Carries bales behind a tractor, all of one size, in layers on its deck. */
+/** Carries bales behind a tractor, all of one size and good, in layers on its deck. */
 export abstract class BaleTrailer extends Implement {
     readonly category = "bale-trailer" as const;
     override readonly width: number = 2.55;
@@ -940,6 +980,7 @@ export abstract class BaleTrailer extends Implement {
     /** how many bales are on it, and which */
     count = 0;
     kind: BaleKind = "medium";
+    good: BaleGood = "straw";
     /** other goods on it, when there are no bales it picked up or takes to market: on pallets, or bales by their weight */
     readonly freight: Hold = new Hold("flour", (good) => (this.count === 0 && !this.selfLoading && ["pallet", "bale"].includes(GOODS[good].carried) ? this.cargoCapacity : 0));
 
@@ -947,7 +988,7 @@ export abstract class BaleTrailer extends Implement {
         return this.mass + this.cargoCapacity;
     }
 
-    /** kg of straw on it */
+    /** kg of straw or hay on it */
     get load(): number {
         return this.count * BALE_SIZES[this.kind].mass;
     }
@@ -957,16 +998,16 @@ export abstract class BaleTrailer extends Implement {
         return deckCapacity(this.deck, kind, this.cargoCapacity);
     }
 
-    /** How many more of a kind go on: none beside those of another. */
-    roomFor(kind: BaleKind): number {
-        return this.freight.amount > 0 || (this.count > 0 && this.kind !== kind) ? 0 : Math.max(0, this.capacity(kind) - this.count);
+    /** How many more of a kind and good go on: none beside those of another. */
+    roomFor(kind: BaleKind, good: BaleGood = "straw"): number {
+        return this.freight.amount > 0 || (this.count > 0 && (this.kind !== kind || this.good !== good)) ? 0 : Math.max(0, this.capacity(kind) - this.count);
     }
 
     /** The bales to be seen on it: its own, or its freight as so many medium ones. */
-    get bales(): { kind: BaleKind; count: number } {
+    get bales(): { kind: BaleKind; good: BaleGood; count: number } {
         const { good, amount } = this.freight;
-        if (amount <= 0 || GOODS[good].carried !== "bale") return { kind: this.kind, count: this.count };
-        return { kind: "medium", count: Math.min(this.capacity("medium"), Math.ceil(amount / BALE_SIZES.medium.mass)) };
+        if (amount <= 0 || !isBaleGood(good)) return { kind: this.kind, good: this.good, count: this.count };
+        return { kind: "medium", good, count: Math.min(this.capacity("medium"), Math.ceil(amount / BALE_SIZES.medium.mass)) };
     }
 
     /** Where its bales are, in the trailer's frame. */
