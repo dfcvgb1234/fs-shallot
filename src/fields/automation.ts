@@ -7,10 +7,15 @@ import { BaleHaulPlugin, collectProblem, collectStatus, missingToCollect } from 
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
 import type { Treatment } from "../vehicles";
+import { needsWater } from "../weather/moisture";
+import { weatherNow } from "../weather/state";
 import { type Crop, CROP_TYPES, type Field, Fields, isGrain, lookAt, sowable } from ".";
 import { baleStatus, BalingPlugin, balingMonths, cancelBaling, missingToBale, startBaling } from "./baling";
 import { crewTimeLeft, FieldWorks } from "./crew";
 import { center } from "./geometry";
+import { cancelIrrigation, irrigateProblem, irrigating, Irrigating, IrrigationPlugin, missingToIrrigate, startIrrigation } from "./irrigation";
+import { refillProblem } from "./refill";
+import { sprinkled } from "./sprinkling";
 import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, missingToHarvest, startHarvest } from "./harvest";
 import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom, type Step } from "./rotation";
 import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing, widestSowing } from "./sowing";
@@ -135,8 +140,21 @@ function care(world: World, field: Field): void {
         if (order.treatment !== wanted && order.spare) cancelTreatment(world, field.id);
         return;
     }
+    if (irrigating(world, field.id) !== null) return;
     if (wanted === null || treatProblem(world, field.id, wanted) !== null) return;
     if (canAfford(world, TO_SPARE * treatmentCost(world, field.id, wanted))) startTreatment(world, field.id, wanted, true);
+}
+
+/** Whether a field's rotation has its crop watered, and it is too dry now, with no sprinklers to see to it. */
+const thirsty = (world: World, field: Field): boolean => rotationOf(world, field)!.irrigate && needsWater(world, field) && !sprinkled(world, field);
+
+/** Have a growing crop watered when it is dry, unless rain does it, with what nothing else needs. */
+function irrigate(world: World, field: Field): void {
+    const due = thirsty(world, field) && weatherNow(world).rain === 0;
+    const order = world.resource(Irrigating).waiting.find((o) => o.field === field.id);
+    if (order) {
+        if (!due && order.spare) cancelIrrigation(world, field.id);
+    } else if (due && irrigateProblem(world, field.id) === null) startIrrigation(world, field.id, true);
 }
 
 /** Send the free combines out: to what spoils first, and of that to what is nearest to one. */
@@ -176,7 +194,10 @@ function helpOut(world: World): void {
 export function runRotations(world: World): void {
     for (const field of world.resource(Fields).list) if (field.rotation) advance(world, field);
     harvestRipe(world);
-    for (const field of world.resource(Fields).list) if (field.rotation && rotationOf(world, field)) care(world, field);
+    for (const field of world.resource(Fields).list) if (field.rotation && rotationOf(world, field)) {
+        care(world, field);
+        irrigate(world, field);
+    }
     helpOut(world);
 }
 
@@ -227,6 +248,13 @@ export function attention(world: World, field: Field): { short: string; full: st
         const problem = missingToTill(world, field);
         return problem === null ? null : { short: field.soil === "unbroken" ? "Can't plough" : "No soil tool", full: problem };
     }
+    if (irrigating(world, field.id) !== null) {
+        const empty = refillProblem(world, field.id);
+        if (empty) return { short: "No water", full: empty };
+    } else if (thirsty(world, field)) {
+        const missing = missingToIrrigate(world);
+        if (missing) return missing;
+    }
     if (step === "fallow" || fieldBusy(world, field.id) !== null || waitsUntil(field, now) > now || !sowable(step, now)) return null;
     const problem = sowProblem(world, field.id, step);
     if (problem === null) return null;
@@ -246,7 +274,7 @@ export function plansText(world: World, field: Field): string {
 
 export const RotationPlugin: Plugin = {
     name: "Rotation",
-    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, BalingPlugin, BaleHaulPlugin],
+    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, IrrigationPlugin, BalingPlugin, BaleHaulPlugin],
     systems: [
         {
             name: "Rotation/Run",

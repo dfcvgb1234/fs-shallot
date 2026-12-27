@@ -45,6 +45,10 @@ import { harvestJobs, type HarvestStatus, harvestProblem, harvestStatus, startHa
 import { Intake } from "./planning/intake";
 import { sampleRow } from "./ui-overlays";
 import { weatherKey, weatherRows } from "./ui-weather";
+import { irrigationStatus } from "./fields/irrigation";
+import { sprinkled } from "./fields/sprinkling";
+import { irrigationKey, irrigationRows, irrigationText } from "./ui-water";
+import { needsWater } from "./weather/moisture";
 import { weatherLoss } from "./weather/loss";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
@@ -244,7 +248,10 @@ function fieldTags(world: World, field: Field): Stamp[] {
     if (beingSown(world, field.id)) return [grain, { text: "Sowing", tone: "busy" }];
     if (harvestStatus(world, field.id).state !== "none") return [grain, { text: "Harvest", tone: "busy" }];
     if (caring.length) return [grain, ...caring];
+    const watering = irrigationStatus(world, field.id).state;
+    if (watering !== "none" && watering !== "returning") return [grain, { text: watering === "waiting" ? "Waiting for a water tanker" : "Watering", tone: "busy" }];
     if (!field.rotation && canTreat(world, "herbicide") && weedCover(field.growth, now) > MANY_WEEDS && untimely(field, "herbicide", now) === null) return [grain, { text: "Weeds", tone: "due", title: "Spray them before they take more of the yield" }];
+    if (!field.rotation && needsWater(world, field) && !sprinkled(world, field)) return [grain, { text: "Dry", tone: "due", title: "The crop loses yield until it gets water" }];
     return [grain, now >= field.growth.ripe ? { text: stageText(field.growth, now), tone: field.rotation ? "busy" : "due" } : { text: "Growing", tone: "growing" }];
 }
 
@@ -559,6 +566,8 @@ function workText(world: World, id: number): string {
     else text = strawText(world, id) || text;
     const care = treatStatus(world, id);
     if (care.state !== "none" && (care.state !== "returning" || !text)) text = treatText(care);
+    const watering = irrigationStatus(world, id);
+    if (watering.state !== "none" && (watering.state !== "returning" || !text)) text = irrigationText(watering);
     for (const { machine, crew } of world.resource(FieldWorks)) {
         const count = crew(world, id).length;
         // "2 combines · driving to the field…"
@@ -649,7 +658,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             const care = field && !field.owner ? TREATMENT_KINDS.map((kind) => `${canTreat(world, kind)}${treatProblem(world, field.id, kind)}`).join() : "";
             const lab = field ? unsampledUnder(world, field.points).map((plot) => [plot.sampledAt === undefined ? "" : Math.ceil((plot.sampledAt - today(world)) * DAYS_PER_MONTH), canAfford(world, priceOfSample(plot).cost)]).join() : "";
             const straw = field ? `${baleStatus(world, field.id).state}:${balesOn(world, field.id).length > 0}:${balesProblem(world, field)}:${field.straw ? `${baleProblem(world, field.id)}:${missingToCollect(world)}` : ""}` : "";
-            const problem = `${Math.floor(today(world))}:${straw}:${lab}:${waits}:${help}:${care}:${tools}:${world.resource(Rotations).version}:${field ? weatherKey(world, field) : ""}`;
+            const problem = `${Math.floor(today(world))}:${straw}:${lab}:${waits}:${help}:${care}:${tools}:${world.resource(Rotations).version}:${field ? weatherKey(world, field) : ""}:${field && !field.owner ? irrigationKey(world, field) : ""}`;
             const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}:${problem}`;
             // A list that is open, or a name being typed, stays as long as it is this field's.
             if (key === shown || (cardOf === state.selected && field && inUse(node))) return;
@@ -703,6 +712,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                     harvestLine = { node: line, id };
                     return [...rotationRows(world, field), line];
                 }
+                const watering = irrigationStatus(world, id).state;
                 const baling = baleStatus(world, id).state;
                 const lying = balesOn(world, id).length > 0;
                 if (lying || (baling !== "none" && baling !== "returning")) {
@@ -720,15 +730,15 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                     ];
                 }
                 const rows = [...rotationRows(world, field), ...(bare && harvest !== "returning" ? [] : growthRows(world, field, stats))];
-                if (sowing !== "none" || till !== "none" || harvest !== "none" || baling !== "none" || care !== "none") {
+                if (sowing !== "none" || till !== "none" || harvest !== "none" || baling !== "none" || care !== "none" || watering !== "none") {
                     const line = element("div", { className: "harvest-status" }, workText(world, id));
-                    if (sowing !== "none" || till !== "none" || baling !== "none" || care !== "none" || harvest !== "done") harvestLine = { node: line, id };
+                    if (sowing !== "none" || till !== "none" || baling !== "none" || care !== "none" || watering !== "none" || harvest !== "done") harvestLine = { node: line, id };
                     rows.push(line);
                     const hold = crop && isGrain(crop) && harvest !== "none" && harvest !== "done" ? haulProblem(world, crop) : null;
                     if (hold) rows.push(element("div", { className: "field-hint muted" }, `${hold}.`));
                 }
                 if (bare) rows.push(...soilWorkRows(world, field));
-                if (bare ? field.soil === "worked" || field.soil === "fine" : !beingSown(world, id) && harvest === "none") rows.push(...careRows(world, field));
+                if (bare ? field.soil === "worked" || field.soil === "fine" : !beingSown(world, id) && harvest === "none") rows.push(...careRows(world, field), ...irrigationRows(world, field));
                 if (field.rotation) {
                     rows.push(...rotationStatus(world, field, bare));
                     if (bare || sowing === "waiting") return rows;

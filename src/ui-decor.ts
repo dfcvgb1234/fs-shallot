@@ -10,6 +10,7 @@ import { SURFACES } from "./terrain";
 import { Planning, planSurface, plannedSurface } from "./planning";
 import { deleteButton, element, formatArea, row, tonnes } from "./ui-fields";
 import { marketRows } from "./ui-market";
+import { isWaterBuilding, waterRows } from "./ui-water";
 import { housingRows } from "./ui-workers";
 import { Workers } from "./workers";
 
@@ -121,6 +122,10 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
                 node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
             } else if (structure instanceof Housing && structure.construction === null) {
                 const { rows, update } = housingRows(world, structure);
+                live = update;
+                node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+            } else if (isWaterBuilding(structure) && structure.construction === null) {
+                const { rows, update } = waterRows(world, structure);
                 live = update;
                 node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
             } else if (structure) node.replaceChildren(...structureRows(world, structure));

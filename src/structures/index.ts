@@ -21,6 +21,7 @@ import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
 import { Housing } from "./housing";
 import { Market } from "./market";
 import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
+import { WATER_BUILDINGS } from "./water";
 import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
 
 export * from "./avoid";
@@ -34,9 +35,10 @@ export * from "./parking";
 export * from "./store";
 export * from "./storehouse";
 export * from "./structure";
+export * from "./water";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, Market];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, ...WATER_BUILDINGS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
@@ -124,6 +126,8 @@ export function placementProblem(world: World, structure: Structure): string | n
     const heights = structure.groundSamples(world);
     if (Math.min(...heights) < 0.1) return "Can't build in water";
     if (Math.max(...heights) - Math.min(...heights) > structure.maxSlope) return "The ground is too steep";
+    const site = structure.siteProblem(world);
+    if (site) return site;
     const roads = planGraph(world);
     const plan = world.resource(Intake);
     const others = [...world.resource(Structures).list, ...plan.structures].filter((s) => s !== structure);

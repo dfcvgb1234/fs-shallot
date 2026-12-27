@@ -348,7 +348,7 @@ test("the report warns of what the days ahead mean for the fields", () =>
         setWeather(world, "clear");
         weatherStep(world);
         pass(world, 0.8, 5);
-        expect(warnings(world).join()).toMatch(/Dry until \d+ \w+ at least: 1 field needs water/);
+        expect(warnings(world).join()).toMatch(/Dry until \d+ \w+ at least: 1 field needs water\. Buy a water tanker in the shop, or build a sprinkler/);
     }));
 
 test("snow that falls whitens the ground, on top of the time of year, but not behind the main menu", () =>

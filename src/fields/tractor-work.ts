@@ -52,7 +52,7 @@ export interface TractorWork<T extends WorkTool> {
     mark?(world: World, tool: T): (value: number, x: number, z: number) => number;
     /** meters across that it marks in a lane, when that isn't the tool's width */
     width?: number;
-    /** called as it drives a lane, with the m² it has just marked */
+    /** called as it drives a lane, with the m² it has just marked, or without a mark been over first */
     passed?(world: World, job: TractorJob<T>, field: Field, marked: number): void;
     /** what it uses up, and where the tool is filled with that */
     supply?: Supply<T>;
@@ -166,7 +166,7 @@ function workBehind<T extends WorkTool>(world: World, work: TractorWork<T>, job:
     else marked = cover(world, job, at(job.along), at(reached), heading, cutter);
     job.along = reached;
     if (!wanted) return;
-    if (work.mark) work.passed?.(world, job, field!, marked);
+    work.passed?.(world, job, field!, marked);
     useSupply(world, work, job, field!, marked);
 }
 

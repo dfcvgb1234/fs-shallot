@@ -47,10 +47,10 @@ export const moistureOf = (world: World, field: Field): number | null => (world.
 /** Whether that is too dry or too wet for a crop. */
 export const moistureState = (level: number): "dry" | "good" | "wet" => (level < DRY ? "dry" : level > WET ? "wet" : "good");
 
-/** Whether something grows on a field that is short of water. */
-export const needsWater = (world: World, field: Field): boolean => {
+/** Whether something grows on a field that is short of water: drier than `below`, and not ripening yet. */
+export const needsWater = (world: World, field: Field, below = DRY): boolean => {
     const level = moistureOf(world, field);
-    return level !== null && level < DRY && field.crop !== null && field.bareSince === null && lookAt(field.growth!, calendarAt(world.resource(Clock).elapsed)).ripeness < 0.5;
+    return level !== null && level < below && field.crop !== null && field.bareSince === null && lookAt(field.growth!, calendarAt(world.resource(Clock).elapsed)).ripeness < 0.5;
 };
 
 /** Give a field, or a share of it, so many millimeters of water: a liter to a square meter each. Returns how wet it is then, or null as `moistureOf` does. */

@@ -14,7 +14,7 @@ export type WeatherLosses = Record<LossCause, number>;
 export const MOST_LOST = 0.5;
 
 /** Below this share of the water it can hold a soil is too dry for a crop, and above the other too wet. */
-export const DRY = 0.33;
+export const DRY = 0.28;
 export const WET = 0.85;
 
 /** Share of its yield a crop loses in a day of the worst of each. */

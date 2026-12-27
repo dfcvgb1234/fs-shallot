@@ -34,6 +34,8 @@ const PATHS = {
     greenhouse: "M4 21V11a8 7 0 0 1 16 0v10zM12 4v17M4 13h16M8 5.5V21M16 5.5V21",
     silo: "M7 21V8a5 4 0 0 1 10 0v13zM7 11h10M7 16h10M4 21h16",
     shelter: "M2 9l10-5 10 5M4 9v12M20 9v12M8 21v-5h8v5zM10 16v-4h4v4",
+    pump: "M4 20.5h12M6.5 20.5V8h5v12.5M9 8V4M5.5 4H14M11.5 11h4a2 2 0 0 1 2 2v1.5M17.5 17.5v2.5",
+    sprinkler: "M12 20.5V10M8 20.5h8M12 10l-3-2M12 10l3-2M6 9a7 7 0 0 0-3 4M18 9a7 7 0 0 1 3 4M8 5a5 5 0 0 0-4 1M16 5a5 5 0 0 1 4 1",
     tank: "M3 8a9 3 0 0 0 18 0 9 3 0 0 0-18 0zM3 8v9a9 3 0 0 0 18 0V8",
     covered: "M2 8l10-4 10 4M4 8v13M20 8v13M10 19v-8h2.5a2.25 2.25 0 0 1 0 4.5H10",
     // Fences and plants
@@ -89,6 +91,9 @@ export const TOOL_ICONS: Partial<Record<Exclude<Tool, null>, IconName>> = {
     silo: "silo",
     "hay-shelter": "shelter",
     "slurry-tank": "tank",
+    "water-tank": "tank",
+    "water-pump": "pump",
+    sprinkler: "sprinkler",
     market: "market",
     hedge: "hedge",
     "wood-fence": "fence",
