@@ -1,0 +1,28 @@
+partdown 3
+part "Livestock trailer: rear lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#a3161a"
+  made by injection_mold
+
+  // Stripes on the boards
+  sketch stripes_on_the_boards_plan on xz(-3570 mm) {
+    s0 = polygon([[785 mm, 480 mm], [830 mm, 480 mm], [935 mm, 720 mm], [890 mm, 720 mm]])
+    s1 = polygon([[875 mm, 480 mm], [920 mm, 480 mm], [1025 mm, 720 mm], [980 mm, 720 mm]])
+    s2 = polygon([[965 mm, 480 mm], [1010 mm, 480 mm], [1115 mm, 720 mm], [1070 mm, 720 mm]])
+    s3 = polygon([[-1115 mm, 480 mm], [-1070 mm, 480 mm], [-965 mm, 720 mm], [-1010 mm, 720 mm]])
+    s4 = polygon([[-1025 mm, 480 mm], [-980 mm, 480 mm], [-875 mm, 720 mm], [-920 mm, 720 mm]])
+    s5 = polygon([[-935 mm, 480 mm], [-890 mm, 480 mm], [-785 mm, 720 mm], [-830 mm, 720 mm]])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  stripes_on_the_boards = extrude(stripes_on_the_boards_plan, 20 mm)
+  // Tail lights
+  sketch tail_lights_plan on xz(-3590 mm) {
+    s0 = rect(180 mm, 90 mm, center: [700 mm, 600 mm])
+    s1 = rect(180 mm, 90 mm, center: [-700 mm, 600 mm])
+    outline = s0 + s1
+  }
+  tail_lights = extrude(tail_lights_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

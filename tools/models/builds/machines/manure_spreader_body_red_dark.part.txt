@@ -19,28 +19,28 @@ part "Manure spreader: dark red frame" {
   }
   side_ribs = extrude(side_ribs_plan, 80 mm)
   // Side ribs
-  sketch side_ribs_2_plan on xz(-2090 mm) {
+  sketch side_ribs_2_plan on xz(-1540 mm) {
     s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
     s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
     outline = s0 + s1
   }
   side_ribs_2 = extrude(side_ribs_2_plan, 80 mm)
   // Side ribs
-  sketch side_ribs_3_plan on xz(260 mm) {
+  sketch side_ribs_3_plan on xz(560 mm) {
     s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
     s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
     outline = s0 + s1
   }
   side_ribs_3 = extrude(side_ribs_3_plan, 80 mm)
   // Side ribs
-  sketch side_ribs_4_plan on xz(1110 mm) {
+  sketch side_ribs_4_plan on xz(1310 mm) {
     s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
     s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
     outline = s0 + s1
   }
   side_ribs_4 = extrude(side_ribs_4_plan, 80 mm)
   // Side ribs
-  sketch side_ribs_5_plan on xz(1960 mm) {
+  sketch side_ribs_5_plan on xz(2060 mm) {
     s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
     s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
     outline = s0 + s1

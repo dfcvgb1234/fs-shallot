@@ -1,0 +1,28 @@
+partdown 3
+part "Disc mower: rear lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#a3161a"
+  made by injection_mold
+
+  // Stripes on the boards
+  sketch stripes_on_the_boards_plan on xz(-1050 mm) {
+    s0 = polygon([[835 mm, 860 mm], [880 mm, 860 mm], [985 mm, 1100 mm], [940 mm, 1100 mm]])
+    s1 = polygon([[925 mm, 860 mm], [970 mm, 860 mm], [1075 mm, 1100 mm], [1030 mm, 1100 mm]])
+    s2 = polygon([[1015 mm, 860 mm], [1060 mm, 860 mm], [1165 mm, 1100 mm], [1120 mm, 1100 mm]])
+    s3 = polygon([[-1165 mm, 860 mm], [-1120 mm, 860 mm], [-1015 mm, 1100 mm], [-1060 mm, 1100 mm]])
+    s4 = polygon([[-1075 mm, 860 mm], [-1030 mm, 860 mm], [-925 mm, 1100 mm], [-970 mm, 1100 mm]])
+    s5 = polygon([[-985 mm, 860 mm], [-940 mm, 860 mm], [-835 mm, 1100 mm], [-880 mm, 1100 mm]])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  stripes_on_the_boards = extrude(stripes_on_the_boards_plan, 20 mm)
+  // Tail lights
+  sketch tail_lights_plan on xz(-1070 mm) {
+    s0 = rect(180 mm, 90 mm, center: [750 mm, 980 mm])
+    s1 = rect(180 mm, 90 mm, center: [-750 mm, 980 mm])
+    outline = s0 + s1
+  }
+  tail_lights = extrude(tail_lights_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

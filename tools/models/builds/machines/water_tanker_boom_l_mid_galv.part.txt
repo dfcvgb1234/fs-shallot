@@ -1,0 +1,39 @@
+partdown 3
+part "Water tanker: boom l mid, galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Bottom chord
+  sketch bottom_chord_plan on xz(-3600 mm) {
+    s0 = rect(66 mm, 66 mm, center: [100 mm, -200 mm])
+  }
+  bottom_chord = extrude(bottom_chord_plan, 3600 mm)
+  // Top chord
+  sketch top_chord_plan on yz(72 mm) {
+    s0 = polygon([[0, 172 mm], [0, 228 mm], [3600 mm, 132 mm], [3600 mm, 76 mm]])
+  }
+  top_chord = extrude(top_chord_plan, 56 mm)
+  // Struts between the chords
+  sketch struts_between_the_chords_plan on yz(85 mm) {
+    s0 = stroke([[0, 200 mm], [360 mm, -200 mm], [720 mm, 180.8 mm], [1080 mm, -200 mm], [1440 mm, 161.6 mm], [1800 mm, -200 mm], [2160 mm, 142.4 mm], [2520 mm, -200 mm], [2880 mm, 123.2 mm], [3240 mm, -200 mm], [3600 mm, 104 mm]], width: 32 mm)
+  }
+  struts_between_the_chords = extrude(struts_between_the_chords_plan, 30 mm)
+  // End posts
+  sketch end_posts_plan on yz(70 mm) {
+    s0 = rect(60 mm, 400 mm, center: [30 mm, 0])
+    s1 = rect(60 mm, 304 mm, center: [3570 mm, -48 mm])
+    outline = s0 + s1
+  }
+  end_posts = extrude(end_posts_plan, 60 mm)
+  // Folding pin
+  folding_pin = tube(along: [[0, 0, -180 mm], [0, 0, 240 mm]], d: 70 mm)
+  // Folding arms
+  sketch folding_arms_plan on xy(-30 mm) {
+    s0 = rect(240 mm, 100 mm, center: [0, 0])
+  }
+  folding_arms = extrude(folding_arms_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

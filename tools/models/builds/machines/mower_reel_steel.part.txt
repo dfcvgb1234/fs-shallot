@@ -1,0 +1,28 @@
+partdown 3
+part "Disc mower: reel, bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Reel tube
+  reel_tube = tube(along: [[-1570 mm, 0, 0], [1570 mm, 0, 0]], d: 200 mm)
+  // Tine bar
+  frame tine_bar_at = place(origin: [-1550 mm, -105.09 mm, 32.51 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch tine_bar_plan on tine_bar_at { outline = rect(50 mm, 50 mm) }
+  tine_bar = extrude(tine_bar_plan, 3100 mm)
+  // Tine bar
+  frame tine_bar_2_at = place(origin: [-1550 mm, 32.51 mm, 105.09 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch tine_bar_2_plan on tine_bar_2_at { outline = rect(50 mm, 50 mm) }
+  tine_bar_2 = extrude(tine_bar_2_plan, 3100 mm)
+  // Tine bar
+  frame tine_bar_3_at = place(origin: [-1550 mm, 105.09 mm, -32.51 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch tine_bar_3_plan on tine_bar_3_at { outline = rect(50 mm, 50 mm) }
+  tine_bar_3 = extrude(tine_bar_3_plan, 3100 mm)
+  // Tine bar
+  frame tine_bar_4_at = place(origin: [-1550 mm, -32.51 mm, -105.09 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch tine_bar_4_plan on tine_bar_4_at { outline = rect(50 mm, 50 mm) }
+  tine_bar_4 = extrude(tine_bar_4_plan, 3100 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

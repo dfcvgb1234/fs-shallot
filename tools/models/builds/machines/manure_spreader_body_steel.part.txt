@@ -37,9 +37,9 @@ part "Manure spreader: bare steel" {
   }
   gate = extrude(gate_plan, 50 mm)
   // Gate ram
-  gate_ram = tube(along: [[655 mm, 3025 mm, 1200 mm], [655 mm, 3025 mm, 2520 mm]], d: 70 mm)
+  gate_ram = tube(along: [[645 mm, 3025 mm, 1200 mm], [645 mm, 3025 mm, 2520 mm]], d: 70 mm)
   // Gate ram
-  gate_ram_2 = tube(along: [[-655 mm, 3025 mm, 1200 mm], [-655 mm, 3025 mm, 2520 mm]], d: 70 mm)
+  gate_ram_2 = tube(along: [[-645 mm, 3025 mm, 1200 mm], [-645 mm, 3025 mm, 2520 mm]], d: 70 mm)
   // Towing eye
   sketch towing_eye_plan on xy(455 mm) {
     s0 = circle(d: 200 mm, center: [0, -4750 mm])

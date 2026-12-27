@@ -1,0 +1,27 @@
+partdown 3
+part "Livestock trailer: red bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#a3221b"
+  made by laser then bend then weld then coat
+
+  // Lower side panels
+  sketch lower_side_panels_plan on xz(-3480 mm) {
+    s0 = rect(50 mm, 700 mm, center: [1220 mm, 1050 mm])
+    s1 = rect(50 mm, 700 mm, center: [-1220 mm, 1050 mm])
+    outline = s0 + s1
+  }
+  lower_side_panels = extrude(lower_side_panels_plan, 6960 mm)
+  // Wheel arches
+  sketch wheel_arches_plan on yz(1300 mm) {
+    s0 = polygon([[1930 mm, 600 mm], [1830 mm, 960 mm], [-280 mm, 960 mm], [-380 mm, 600 mm]])
+  }
+  wheel_arches = cut(wheel_arches_plan, depth: 2600 mm)
+  // Lower front panel
+  sketch lower_front_panel_plan on xz(3450 mm) {
+    s0 = rect(2440 mm, 700 mm, center: [0, 1050 mm])
+  }
+  lower_front_panel = extrude(lower_front_panel_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

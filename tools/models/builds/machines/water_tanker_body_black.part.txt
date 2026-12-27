@@ -1,0 +1,44 @@
+partdown 3
+part "Water tanker: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Filling lid
+  sketch filling_lid_plan on xy(2790 mm) {
+    s0 = circle(d: 600 mm, center: [0, -900 mm])
+  }
+  filling_lid = extrude(filling_lid_plan, 160 mm)
+  // Breather
+  sketch breather_plan on xy(2790 mm) {
+    s0 = circle(d: 180 mm, center: [0, 1200 mm])
+  }
+  breather = extrude(breather_plan, 220 mm)
+  // Mudguard
+  sketch mudguard_plan on yz(740 mm) {
+    s0 = polygon([[593.89 mm, 1076.38 mm], [495.75 mm, 1172.64 mm], [380.89 mm, 1248.18 mm], [253.63 mm, 1300.17 mm], [118.74 mm, 1326.66 mm], [-18.74 mm, 1326.66 mm], [-153.63 mm, 1300.17 mm], [-280.89 mm, 1248.18 mm], [-395.75 mm, 1172.64 mm], [-493.89 mm, 1076.38 mm], [-467.08 mm, 1053.88 mm], [-373.77 mm, 1145.4 mm], [-264.58 mm, 1217.21 mm], [-143.59 mm, 1266.64 mm], [-15.35 mm, 1291.83 mm], [115.35 mm, 1291.83 mm], [243.59 mm, 1266.64 mm], [364.58 mm, 1217.21 mm], [473.77 mm, 1145.4 mm], [567.08 mm, 1053.88 mm]])
+  }
+  mudguard = extrude(mudguard_plan, 480 mm)
+  // Mudguard
+  sketch mudguard_2_plan on yz(740 mm) {
+    s0 = polygon([[1943.89 mm, 1076.38 mm], [1845.75 mm, 1172.64 mm], [1730.89 mm, 1248.18 mm], [1603.63 mm, 1300.17 mm], [1468.74 mm, 1326.66 mm], [1331.26 mm, 1326.66 mm], [1196.37 mm, 1300.17 mm], [1069.11 mm, 1248.18 mm], [954.25 mm, 1172.64 mm], [856.11 mm, 1076.38 mm], [882.92 mm, 1053.88 mm], [976.23 mm, 1145.4 mm], [1085.42 mm, 1217.21 mm], [1206.41 mm, 1266.64 mm], [1334.65 mm, 1291.83 mm], [1465.35 mm, 1291.83 mm], [1593.59 mm, 1266.64 mm], [1714.58 mm, 1217.21 mm], [1823.77 mm, 1145.4 mm], [1917.08 mm, 1053.88 mm]])
+  }
+  mudguard_2 = extrude(mudguard_2_plan, 480 mm)
+  // Mudguard
+  sketch mudguard_3_plan on yz(-1220 mm) {
+    s0 = polygon([[593.89 mm, 1076.38 mm], [495.75 mm, 1172.64 mm], [380.89 mm, 1248.18 mm], [253.63 mm, 1300.17 mm], [118.74 mm, 1326.66 mm], [-18.74 mm, 1326.66 mm], [-153.63 mm, 1300.17 mm], [-280.89 mm, 1248.18 mm], [-395.75 mm, 1172.64 mm], [-493.89 mm, 1076.38 mm], [-467.08 mm, 1053.88 mm], [-373.77 mm, 1145.4 mm], [-264.58 mm, 1217.21 mm], [-143.59 mm, 1266.64 mm], [-15.35 mm, 1291.83 mm], [115.35 mm, 1291.83 mm], [243.59 mm, 1266.64 mm], [364.58 mm, 1217.21 mm], [473.77 mm, 1145.4 mm], [567.08 mm, 1053.88 mm]])
+  }
+  mudguard_3 = extrude(mudguard_3_plan, 480 mm)
+  // Mudguard
+  sketch mudguard_4_plan on yz(-1220 mm) {
+    s0 = polygon([[1943.89 mm, 1076.38 mm], [1845.75 mm, 1172.64 mm], [1730.89 mm, 1248.18 mm], [1603.63 mm, 1300.17 mm], [1468.74 mm, 1326.66 mm], [1331.26 mm, 1326.66 mm], [1196.37 mm, 1300.17 mm], [1069.11 mm, 1248.18 mm], [954.25 mm, 1172.64 mm], [856.11 mm, 1076.38 mm], [882.92 mm, 1053.88 mm], [976.23 mm, 1145.4 mm], [1085.42 mm, 1217.21 mm], [1206.41 mm, 1266.64 mm], [1334.65 mm, 1291.83 mm], [1465.35 mm, 1291.83 mm], [1593.59 mm, 1266.64 mm], [1714.58 mm, 1217.21 mm], [1823.77 mm, 1145.4 mm], [1917.08 mm, 1053.88 mm]])
+  }
+  mudguard_4 = extrude(mudguard_4_plan, 480 mm)
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -2500 mm, 1000 mm], [0, -4450 mm, 760 mm]], d: 110 mm)
+  // Suction coupling
+  suction_coupling = tube(along: [[1080 mm, -2650 mm, 1000 mm], [1200 mm, -2650 mm, 1000 mm]], d: 170 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

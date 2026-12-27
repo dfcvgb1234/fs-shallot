@@ -7,6 +7,9 @@ const quadric = (n: V3, d: number, area: number): Quadric =>
 const distance = (q: Quadric, [x, y, z]: V3) =>
     Math.max(0, q[0]! * x * x + 2 * q[1]! * x * y + 2 * q[2]! * x * z + 2 * q[3]! * x + q[4]! * y * y + 2 * q[5]! * y * z + 2 * q[6]! * y + q[7]! * z * z + 2 * q[8]! * z + q[9]!);
 
+/** The cosine of the most a face may turn when an edge is merged, so that round corners stay round and flat sides flat. */
+const TURN = 0.93;
+
 type Triangle = [V3, V3, V3];
 const normal = (a: V3, b: V3, c: V3): V3 => {
     const [u, v] = [b.map((p, i) => p - a[i]!), c.map((p, i) => p - a[i]!)] as [V3, V3];
@@ -83,7 +86,7 @@ export function simplify(triangles: readonly Triangle[], slack: number, most = 0
             if (face.includes(other)) return false;
             const [was, now] = [normal(...(face.map((w) => points[w]!) as Triangle)), normal(...(face.map((w) => (w === v ? to : points[w]!)) as Triangle))];
             const [l, m] = [Math.hypot(...was), Math.hypot(...now)];
-            return m < 1e-10 ? l > 1e-10 : l > 1e-10 && was[0] * now[0] + was[1] * now[1] + was[2] * now[2] < 0.5 * l * m;
+            return m < 1e-10 ? l > 1e-10 : l > 1e-10 && was[0] * now[0] + was[1] * now[1] + was[2] * now[2] < TURN * l * m;
         });
     while (heap.length && left > most) {
         const { cost, a, b, to, age } = pop();

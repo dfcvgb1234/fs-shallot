@@ -1,0 +1,35 @@
+partdown 3
+part "Disc mower: green bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2f6b45"
+  made by laser then bend then weld then coat
+
+  // Side plate
+  sketch side_plate_plan on yz(1600 mm) {
+    s0 = polygon([[-720 mm, 120 mm], [-720 mm, 550 mm], [-450 mm, 980 mm], [350 mm, 1050 mm], [750 mm, 800 mm], [750 mm, 350 mm], [450 mm, 120 mm]])
+  }
+  side_plate = extrude(side_plate_plan, 60 mm)
+  // Side plate
+  sketch side_plate_2_plan on yz(-1660 mm) {
+    s0 = polygon([[-720 mm, 120 mm], [-720 mm, 550 mm], [-450 mm, 980 mm], [350 mm, 1050 mm], [750 mm, 800 mm], [750 mm, 350 mm], [450 mm, 120 mm]])
+  }
+  side_plate_2 = extrude(side_plate_2_plan, 60 mm)
+  // Hood over the reel
+  sketch hood_over_the_reel_plan on yz(-1630 mm) {
+    s0 = polygon([[-720 mm, 520 mm], [-450 mm, 960 mm], [350 mm, 1030 mm], [750 mm, 780 mm], [750 mm, 740 mm], [350 mm, 990 mm], [-450 mm, 920 mm], [-720 mm, 480 mm]])
+  }
+  hood_over_the_reel = extrude(hood_over_the_reel_plan, 3260 mm)
+  // Swath board
+  sketch swath_board_plan on yz(980 mm) {
+    s0 = polygon([[750 mm, 300 mm], [750 mm, 850 mm], [1000 mm, 850 mm], [1500 mm, 700 mm], [1500 mm, 300 mm]])
+  }
+  swath_board = extrude(swath_board_plan, 40 mm)
+  // Swath board
+  sketch swath_board_2_plan on yz(-1020 mm) {
+    s0 = polygon([[750 mm, 300 mm], [750 mm, 850 mm], [1000 mm, 850 mm], [1500 mm, 700 mm], [1500 mm, 300 mm]])
+  }
+  swath_board_2 = extrude(swath_board_2_plan, 40 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,71 @@
+partdown 3
+part "Livestock trailer: galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Side slats
+  sketch side_slats_plan on xz(-3480 mm) {
+    s0 = rect(40 mm, 140 mm, center: [1220 mm, 1530 mm])
+    s1 = rect(40 mm, 140 mm, center: [1220 mm, 1790 mm])
+    s2 = rect(40 mm, 140 mm, center: [1220 mm, 2050 mm])
+    s3 = rect(40 mm, 140 mm, center: [1220 mm, 2310 mm])
+    s4 = rect(40 mm, 250 mm, center: [1220 mm, 2625 mm])
+    s5 = rect(40 mm, 140 mm, center: [-1220 mm, 1530 mm])
+    s6 = rect(40 mm, 140 mm, center: [-1220 mm, 1790 mm])
+    s7 = rect(40 mm, 140 mm, center: [-1220 mm, 2050 mm])
+    s8 = rect(40 mm, 140 mm, center: [-1220 mm, 2310 mm])
+    s9 = rect(40 mm, 250 mm, center: [-1220 mm, 2625 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9
+  }
+  side_slats = extrude(side_slats_plan, 6960 mm)
+  // Front slats
+  sketch front_slats_plan on xz(3455 mm) {
+    s0 = rect(2440 mm, 140 mm, center: [0, 1530 mm])
+    s1 = rect(2440 mm, 140 mm, center: [0, 1790 mm])
+    s2 = rect(2440 mm, 140 mm, center: [0, 2050 mm])
+    s3 = rect(2440 mm, 140 mm, center: [0, 2310 mm])
+    s4 = rect(2440 mm, 250 mm, center: [0, 2625 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  front_slats = extrude(front_slats_plan, 40 mm)
+  // Roof ribs
+  sketch roof_ribs_plan on xz(-2326.67 mm) {
+    s0 = polygon([[-1260 mm, 2732 mm], [-1000 mm, 2852 mm], [-500 mm, 2912 mm], [500 mm, 2912 mm], [1000 mm, 2852 mm], [1260 mm, 2732 mm], [1200 mm, 2700 mm], [-1200 mm, 2700 mm]])
+  }
+  roof_ribs = extrude(roof_ribs_plan, 40 mm)
+  // Roof ribs
+  sketch roof_ribs_2_plan on xz(-1173.33 mm) {
+    s0 = polygon([[-1260 mm, 2732 mm], [-1000 mm, 2852 mm], [-500 mm, 2912 mm], [500 mm, 2912 mm], [1000 mm, 2852 mm], [1260 mm, 2732 mm], [1200 mm, 2700 mm], [-1200 mm, 2700 mm]])
+  }
+  roof_ribs_2 = extrude(roof_ribs_2_plan, 40 mm)
+  // Roof ribs
+  sketch roof_ribs_3_plan on xz(-20 mm) {
+    s0 = polygon([[-1260 mm, 2732 mm], [-1000 mm, 2852 mm], [-500 mm, 2912 mm], [500 mm, 2912 mm], [1000 mm, 2852 mm], [1260 mm, 2732 mm], [1200 mm, 2700 mm], [-1200 mm, 2700 mm]])
+  }
+  roof_ribs_3 = extrude(roof_ribs_3_plan, 40 mm)
+  // Roof ribs
+  sketch roof_ribs_4_plan on xz(1133.33 mm) {
+    s0 = polygon([[-1260 mm, 2732 mm], [-1000 mm, 2852 mm], [-500 mm, 2912 mm], [500 mm, 2912 mm], [1000 mm, 2852 mm], [1260 mm, 2732 mm], [1200 mm, 2700 mm], [-1200 mm, 2700 mm]])
+  }
+  roof_ribs_4 = extrude(roof_ribs_4_plan, 40 mm)
+  // Roof ribs
+  sketch roof_ribs_5_plan on xz(2286.67 mm) {
+    s0 = polygon([[-1260 mm, 2732 mm], [-1000 mm, 2852 mm], [-500 mm, 2912 mm], [500 mm, 2912 mm], [1000 mm, 2852 mm], [1260 mm, 2732 mm], [1200 mm, 2700 mm], [-1200 mm, 2700 mm]])
+  }
+  roof_ribs_5 = extrude(roof_ribs_5_plan, 40 mm)
+  // Dividing gate
+  sketch dividing_gate_plan on xz {
+    s0 = rect(2440 mm, 100 mm, center: [0, 1000 mm])
+    s1 = rect(2440 mm, 100 mm, center: [0, 1300 mm])
+    s2 = rect(2440 mm, 100 mm, center: [0, 1600 mm])
+    s3 = rect(2440 mm, 100 mm, center: [0, 1900 mm])
+    s4 = rect(2440 mm, 100 mm, center: [0, 2150 mm])
+    s5 = rect(100 mm, 1420 mm, center: [0, 1490 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  dividing_gate = extrude(dividing_gate_plan, 40 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

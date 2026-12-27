@@ -1,0 +1,82 @@
+partdown 3
+part "Feed mixer wagon: dark green parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#204a31"
+  made by laser then bend then weld then coat
+
+  // Rim
+  sketch rim_plan on xy(2560 mm) {
+    s0 = rect(2500 mm, 3450 mm, center: [0, 450 mm], corner: 1150 mm)
+    c0 = rect(2360 mm, 3310 mm, center: [0, 450 mm], corner: 1080 mm)
+    outline = s0 - c0
+  }
+  rim = extrude(rim_plan, 120 mm)
+  // Belt around the tub
+  sketch belt_around_the_tub_plan on xy(1620 mm) {
+    s0 = rect(2120 mm, 2950 mm, center: [0, 450 mm], corner: 950 mm)
+    c0 = rect(2030 mm, 2870 mm, center: [0, 450 mm], corner: 920 mm)
+    outline = s0 - c0
+  }
+  belt_around_the_tub = extrude(belt_around_the_tub_plan, 80 mm)
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-2000 mm) {
+    s0 = rect(120 mm, 240 mm, center: [500 mm, 680 mm])
+    s1 = rect(120 mm, 240 mm, center: [-500 mm, 680 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 3550 mm)
+  // Cross members
+  sketch cross_members_plan on xy(600 mm) {
+    s0 = rect(1500 mm, 160 mm, center: [0, 1900 mm])
+    s1 = rect(1500 mm, 160 mm, center: [0, 1100 mm])
+    s2 = rect(1500 mm, 160 mm, center: [0, -200 mm])
+    s3 = rect(1500 mm, 160 mm, center: [0, -1300 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  cross_members = extrude(cross_members_plan, 230 mm)
+  // Door frame
+  sketch door_frame_plan on xy(980 mm) {
+    s0 = polygon([[-800 mm, -900 mm], [800 mm, -900 mm], [800 mm, -1300 mm], [-800 mm, -1300 mm]])
+  }
+  door_frame = extrude(door_frame_plan, 740 mm)
+  // Conveyor guard
+  sketch conveyor_guard_plan on yz(1190 mm) {
+    s0 = rect(620 mm, 320 mm, center: [-1470 mm, 1040 mm])
+  }
+  conveyor_guard = extrude(conveyor_guard_plan, 60 mm)
+  // Conveyor bracket
+  frame conveyor_bracket_at = place(origin: [500 mm, -1450 mm, 750 mm], z: [0, 0, 1], x: [-1, 0, 0])
+  sketch conveyor_bracket_plan on conveyor_bracket_at { outline = rect(120 mm, 300 mm) }
+  conveyor_bracket = extrude(conveyor_bracket_plan, 170 mm)
+  // Conveyor bracket
+  frame conveyor_bracket_2_at = place(origin: [-500 mm, -1450 mm, 750 mm], z: [0, 0, 1], x: [-1, 0, 0])
+  sketch conveyor_bracket_2_plan on conveyor_bracket_2_at { outline = rect(120 mm, 300 mm) }
+  conveyor_bracket_2 = extrude(conveyor_bracket_2_plan, 170 mm)
+  // Scales arm
+  frame scales_arm_at = place(origin: [620 mm, -1360 mm, 1980 mm], z: [0, 0.97619, -0.21693], x: [-1, 0, 0])
+  sketch scales_arm_plan on scales_arm_at { outline = rect(50 mm, 50 mm) }
+  scales_arm = extrude(scales_arm_plan, 368.78 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [500 mm, -1500 mm, 680 mm], z: [-0.34275, -0.93477, -0.093477], x: [0.93888, -0.34425, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 180 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 1283.74 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-500 mm, -1500 mm, 680 mm], z: [0.34275, -0.93477, -0.093477], x: [0.93888, 0.34425, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 180 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 1283.74 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -2500 mm, 580 mm], z: [0, -0.99251, -0.12216], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 654.9 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-420 mm, -2287.5 mm, 680 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 250 mm)
+  // Light bar arm
+  frame light_bar_arm_at = place(origin: [0, 2120 mm, 700 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch light_bar_arm_plan on light_bar_arm_at { outline = rect(300 mm, 60 mm) }
+  light_bar_arm = extrude(light_bar_arm_plan, 220 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

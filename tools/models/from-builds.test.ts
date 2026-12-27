@@ -4,9 +4,17 @@ import { buildRig } from "../../src/vehicles";
 import type { V3 } from "./shapes";
 import { simplify } from "./simplify";
 
+const TANDEM = ["Wheel_Front_L", "Wheel_Front_R", "Wheel_Rear_L", "Wheel_Rear_R", "Hitch"];
 /** What the game needs of each model from 3D Builds: its size in meters, its lowest point, its most kilobytes, and the parts it turns. */
 const MODELS: [file: string, size: V3, bottom: number, kilobytes: number, nodes: string[]][] = [
     ["manure-spreader", [2.55, 2.6, 8.9], 0, 400, ["Beater_L", "Beater_R", "Wheel_L", "Wheel_R", "Hitch"]],
+    ["water-tanker", [3.27, 3.01, 8], 0, 700, [...["Frame", "L", "L_Mid", "L_Tip", "R", "R_Mid", "R_Tip"].map((name) => `Boom_${name}`), ...TANDEM]],
+    ["mower", [3.37, 1.53, 5.44], 0, 400, ["Reel", "Wheel_L", "Wheel_R", "Hitch"]],
+    ["feed-mixer", [2.5, 2.8, 5.56], 0, 400, ["Auger", "Wheel_L", "Wheel_R", "Hitch"]],
+    ["straw-blower", [2.4, 3.18, 5.74], 0, 400, ["Chute", "Wheel_L", "Wheel_R", "Hitch"]],
+    ["milk-tanker", [2.48, 2.81, 8.41], 0, 400, TANDEM],
+    ["livestock-trailer", [2.55, 2.91, 8.79], 0, 400, ["Ramp", ...TANDEM]],
+    ["pallet", [1.2, 1.14, 0.8], 0, 40, []],
 ];
 
 test.each(MODELS)("%s has its size, stands where it should and has its parts", async (file, size, bottom, kilobytes, names) => {

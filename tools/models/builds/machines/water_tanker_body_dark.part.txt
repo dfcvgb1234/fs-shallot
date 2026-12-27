@@ -1,0 +1,119 @@
+partdown 3
+part "Water tanker: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-2800 mm) {
+    s0 = rect(120 mm, 240 mm, center: [450 mm, 900 mm])
+    s1 = rect(120 mm, 240 mm, center: [-450 mm, 900 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 5450 mm)
+  // Tank saddles
+  sketch tank_saddles_plan on xz(-2080 mm) {
+    s0 = polygon([[-750 mm, 950 mm], [750 mm, 950 mm], [850 mm, 1500 mm], [-850 mm, 1500 mm]])
+  }
+  tank_saddles = extrude(tank_saddles_plan, 240 mm)
+  // Tank saddles
+  sketch tank_saddles_2_plan on xz(1440 mm) {
+    s0 = polygon([[-750 mm, 950 mm], [750 mm, 950 mm], [850 mm, 1500 mm], [-850 mm, 1500 mm]])
+  }
+  tank_saddles_2 = extrude(tank_saddles_2_plan, 240 mm)
+  // Axle
+  axle = tube(along: [[-950 mm, 50 mm, 620 mm], [950 mm, 50 mm, 620 mm]], d: 130 mm)
+  // Spring seats
+  sketch spring_seats_plan on yz(-550 mm) {
+    s0 = rect(500 mm, 220 mm, center: [50 mm, 710 mm])
+  }
+  spring_seats = extrude(spring_seats_plan, 1100 mm)
+  // Axle
+  axle_2 = tube(along: [[-950 mm, 1400 mm, 620 mm], [950 mm, 1400 mm, 620 mm]], d: 130 mm)
+  // Spring seats
+  sketch spring_seats_2_plan on yz(-550 mm) {
+    s0 = rect(500 mm, 220 mm, center: [1400 mm, 710 mm])
+  }
+  spring_seats_2 = extrude(spring_seats_2_plan, 1100 mm)
+  // Mudguard stay
+  frame mudguard_stay_at = place(origin: [500 mm, 50 mm, 950 mm], z: [0.82693, 0, 0.56231], x: [0, 1, 0])
+  sketch mudguard_stay_plan on mudguard_stay_at { outline = rect(50 mm, 50 mm) }
+  mudguard_stay = extrude(mudguard_stay_plan, 604.65 mm)
+  // Mudguard stay
+  frame mudguard_stay_2_at = place(origin: [500 mm, 1400 mm, 950 mm], z: [0.82693, 0, 0.56231], x: [0, 1, 0])
+  sketch mudguard_stay_2_plan on mudguard_stay_2_at { outline = rect(50 mm, 50 mm) }
+  mudguard_stay_2 = extrude(mudguard_stay_2_plan, 604.65 mm)
+  // Mudguard stay
+  frame mudguard_stay_3_at = place(origin: [-500 mm, 50 mm, 950 mm], z: [-0.82693, 0, 0.56231], x: [0, -1, 0])
+  sketch mudguard_stay_3_plan on mudguard_stay_3_at { outline = rect(50 mm, 50 mm) }
+  mudguard_stay_3 = extrude(mudguard_stay_3_plan, 604.65 mm)
+  // Mudguard stay
+  frame mudguard_stay_4_at = place(origin: [-500 mm, 1400 mm, 950 mm], z: [-0.82693, 0, 0.56231], x: [0, -1, 0])
+  sketch mudguard_stay_4_plan on mudguard_stay_4_at { outline = rect(50 mm, 50 mm) }
+  mudguard_stay_4 = extrude(mudguard_stay_4_plan, 604.65 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [450 mm, -2600 mm, 900 mm], z: [-0.25332, -0.94184, -0.22084], x: [0.96568, -0.25973, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 180 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 1539.55 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-450 mm, -2600 mm, 900 mm], z: [0.25332, -0.94184, -0.22084], x: [0.96568, 0.25973, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 180 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 1539.55 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -3850 mm, 580 mm], z: [0, -0.99251, -0.12216], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 654.9 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-390 mm, -3500 mm, 680 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 250 mm)
+  // Pump
+  sketch pump_plan on xz(2400 mm) {
+    s0 = circle(d: 440 mm, center: [0, 1200 mm])
+  }
+  pump = extrude(pump_plan, 500 mm)
+  // Mast
+  frame mast_at = place(origin: [420 mm, 3000 mm, 850 mm], z: [0, 0, 1], x: [-1, 0, 0])
+  sketch mast_plan on mast_at { outline = rect(100 mm, 100 mm) }
+  mast = extrude(mast_plan, 2100 mm)
+  // Mast strut
+  frame mast_strut_at = place(origin: [420 mm, 3000 mm, 2100 mm], z: [0.021103, -0.6331, -0.77378], x: [0.99944, 0.033315, 0])
+  sketch mast_strut_plan on mast_strut_at { outline = rect(70 mm, 70 mm) }
+  mast_strut = extrude(mast_strut_plan, 1421.58 mm)
+  // Mast foot
+  frame mast_foot_at = place(origin: [450 mm, 3050 mm, 900 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch mast_foot_plan on mast_foot_at { outline = rect(100 mm, 200 mm) }
+  mast_foot = extrude(mast_foot_plan, 350 mm)
+  // Boom rest
+  frame boom_rest_at = place(origin: [700 mm, -100 mm, 1500 mm], z: [0.8665, 0, 0.49918], x: [0, 1, 0])
+  sketch boom_rest_plan on boom_rest_at { outline = rect(60 mm, 60 mm) }
+  boom_rest = extrude(boom_rest_plan, 1061.74 mm)
+  // Mast
+  frame mast_2_at = place(origin: [-420 mm, 3000 mm, 850 mm], z: [0, 0, 1], x: [-1, 0, 0])
+  sketch mast_2_plan on mast_2_at { outline = rect(100 mm, 100 mm) }
+  mast_2 = extrude(mast_2_plan, 2100 mm)
+  // Mast strut
+  frame mast_strut_2_at = place(origin: [-420 mm, 3000 mm, 2100 mm], z: [-0.021103, -0.6331, -0.77378], x: [0.99944, -0.033315, 0])
+  sketch mast_strut_2_plan on mast_strut_2_at { outline = rect(70 mm, 70 mm) }
+  mast_strut_2 = extrude(mast_strut_2_plan, 1421.58 mm)
+  // Mast foot
+  frame mast_foot_2_at = place(origin: [-450 mm, 3050 mm, 900 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch mast_foot_2_plan on mast_foot_2_at { outline = rect(100 mm, 200 mm) }
+  mast_foot_2 = extrude(mast_foot_2_plan, 350 mm)
+  // Boom rest
+  frame boom_rest_2_at = place(origin: [-700 mm, -100 mm, 1500 mm], z: [-0.8665, 0, 0.49918], x: [0, -1, 0])
+  sketch boom_rest_2_plan on boom_rest_2_at { outline = rect(60 mm, 60 mm) }
+  boom_rest_2 = extrude(boom_rest_2_plan, 1061.74 mm)
+  // Mast top
+  frame mast_top_at = place(origin: [-470 mm, 3000 mm, 2900 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch mast_top_plan on mast_top_at { outline = rect(100 mm, 100 mm) }
+  mast_top = extrude(mast_top_plan, 940 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-3130 mm) {
+    s0 = rect(1750 mm, 50 mm, center: [0, 850 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

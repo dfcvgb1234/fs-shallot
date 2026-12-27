@@ -1,0 +1,32 @@
+partdown 3
+part "Feed mixer wagon: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Gearbox under the auger
+  sketch gearbox_under_the_auger_plan on xy(360 mm) {
+    s0 = circle(d: 600 mm, center: [0, 450 mm])
+  }
+  gearbox_under_the_auger = extrude(gearbox_under_the_auger_plan, 460 mm)
+  // Axle
+  axle = tube(along: [[-950 mm, 950 mm, 440 mm], [950 mm, 950 mm, 440 mm]], d: 120 mm)
+  // Axle seats
+  sketch axle_seats_plan on yz(-580 mm) {
+    s0 = rect(300 mm, 200 mm, center: [950 mm, 500 mm])
+  }
+  axle_seats = extrude(axle_seats_plan, 1160 mm)
+  // Conveyor trough
+  sketch conveyor_trough_plan on yz(-1050 mm) {
+    s0 = polygon([[-1180 mm, 900 mm], [-1180 mm, 1140 mm], [-1220 mm, 1140 mm], [-1220 mm, 960 mm], [-1720 mm, 960 mm], [-1720 mm, 1140 mm], [-1760 mm, 1140 mm], [-1760 mm, 900 mm]])
+  }
+  conveyor_trough = extrude(conveyor_trough_plan, 2300 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-2160 mm) {
+    s0 = rect(1900 mm, 50 mm, center: [0, 700 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
