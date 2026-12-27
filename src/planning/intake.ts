@@ -6,13 +6,13 @@ import type { Structure, StructureKind } from "../structures/structure";
 import type { Surface } from "../terrain/ground";
 import type { Species } from "../vegetation/placement";
 
-/** What a build tool made, before it is built. */
+/** What a build tool made, before it is built. A road drawn over water comes as several, with the same `group`. */
 export type Spec =
     | { kind: "structure"; structure: StructureKind; position: Point2; heading: number }
     | { kind: "field"; points: Point2[] }
     | { kind: "area"; id: number; surface: Surface; points: Point2[] }
     | { kind: "resurface"; area: number; surface: Surface; points: Point2[] }
-    | { kind: "road"; type: RoadType; points: Point2[]; curve: Set<number> }
+    | { kind: "road"; type: RoadType; points: Point2[]; curve: Set<number>; bridge?: boolean; group?: number }
     | { kind: "barrier"; barrier: Barrier }
     | { kind: "gate"; barrier: number; gate: Gate }
     | { kind: "plant"; species: Species; x: number; z: number; angle: number; scale: number }

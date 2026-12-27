@@ -5,7 +5,7 @@ import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
 import { canAfford, earn, formatMoney, Money, spend } from "../economy/money";
 import { createField, drapedLine, Fields, FieldsPlugin, post, postSize } from "../fields";
 import type { Point2 } from "../fields/geometry";
-import { addRoad, Roads, RoadsPlugin } from "../roads";
+import { addRoad, bridgeBetween, drawDeck, Roads, RoadsPlugin, spanProblem } from "../roads";
 import { addStructure, makeStructure, placementProblem, setConstruction, STRUCTURE_LIST, type Structure, Structures, StructuresPlugin } from "../structures";
 import {
     type Earthwork,
@@ -191,9 +191,12 @@ export function removeItems(world: World, items: readonly PlanItem[]): void {
     changed(world);
 }
 
-/** Take back the last thing drawn into the plan. */
+/** Take back the last thing drawn into the plan: a road with the bridges on it. */
 export function undoPlan(world: World): void {
-    removeItems(world, world.resource(Planning).items.slice(-1));
+    const { items } = world.resource(Planning);
+    const last = items.at(-1);
+    const group = last?.spec.kind === "road" ? last.spec.group : undefined;
+    removeItems(world, items.filter((item) => item === last || (group !== undefined && item.spec.kind === "road" && item.spec.group === group)));
 }
 
 export function discardPlan(world: World): void {
@@ -217,6 +220,8 @@ function itemProblem(world: World, { spec, structure }: PlanItem): string {
     if (structure) return placementProblem(world, structure) ?? "";
     if (spec.kind === "gate" && !barrierOf(world, spec.barrier)) return "Its hedge or fence is gone";
     if (spec.kind === "resurface" && !world.resource(Areas).list.some((a) => a.id === spec.area)) return "The area is gone";
+    const map = shownMap(world);
+    if (spec.kind === "road" && spec.bridge && map) return spanProblem(map, spec.points[0]!, spec.points.at(-1)!);
     return "";
 }
 
@@ -265,7 +270,8 @@ function syncIntake(world: World): void {
     intake.cleared = new Set(works.flatMap((w) => (w.kind === "clear" ? [...w.plants.keys()] : [])));
     const roads = works.filter((w) => w.kind === "road");
     intake.roads = roads.length ? world.resource(Roads).graph.clone() : null;
-    for (const { points, type, curve } of roads) intake.roads!.addRoad(points, type, curve);
+    const map = shownMap(world);
+    for (const { points, type, curve, bridge } of roads) intake.roads!.addRoad(points, type, curve, bridge && map ? bridgeBetween(map, points[0]!, points.at(-1)!) : undefined);
     world.resource(Planning).roadsFor = String(world.resource(Roads).graph.version);
 }
 
@@ -401,7 +407,7 @@ function finish(world: World, { work, structure }: Project): void {
         case "resurface":
             return setSurface(world, work.area, work.surface);
         case "road":
-            addRoad(world, work.type, work.points, work.curve);
+            addRoad(world, work.type, work.points, work.curve, work.bridge);
             return;
         case "barrier":
             return addBarrier(world, work.barrier);
@@ -446,6 +452,7 @@ function draw(world: World, map: Heightmap): void {
             if (closed && points.length > 2) drapedLine(world, map, points.at(-1)!, points[0]!, color, 2);
             if (work.kind !== "road") for (const p of points) post(world, map, p, color, height, 2);
         }
+        if (work.kind === "road" && work.bridge) drawDeck(world, map, work.points, work.type, color, 2);
         const stakes: Iterable<Point2> = work.kind === "clear" ? work.plants.values() : [];
         for (const p of stakes) post(world, map, p, CLEARING, height, 3);
     };

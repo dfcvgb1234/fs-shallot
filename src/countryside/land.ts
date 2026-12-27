@@ -111,6 +111,22 @@ export function landProblem(world: World, points: readonly Point2[], closed = fa
     return hole ? refusal(world, ...hole.points[0]!) : "";
 }
 
+/**
+ * Why a bridge can't stand between two points for want of land, or "": both its ends need ground a road could be on.
+ * The water between may be nobody's, but not someone else's land or land for sale.
+ */
+export function crossingProblem(world: World, a: Point2, b: Point2, roads: RoadGraph): string {
+    const { enforced } = world.resource(Land);
+    if (!enforced) return "";
+    const ends = landProblem(world, [a], false, roads) || landProblem(world, [b], false, roads);
+    if (ends) return ends;
+    const others = along([a, b], false).find(([x, z]) => {
+        const plot = plotAt(world, x, z);
+        return plot !== null && plot.owner !== PLAYER;
+    });
+    return others ? refusal(world, ...others) : "";
+}
+
 /** Where a corner placed at a ground point lands: just outside the player's land, on its edge, so that all of it can be used. */
 export function ontoLand(world: World, x: number, z: number): Point2 {
     if (!world.resource(Land).enforced) return [x, z];

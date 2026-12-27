@@ -73,6 +73,16 @@ const ROAD_COST: Record<RoadType, number> = { "dirt-path": 8, "dirt-road": 20, "
 /** A road of `length` m. */
 export const roadPrice = (type: RoadType, length: number): Price => ({ cost: Math.round(ROAD_COST[type] * length), months: 0.5 + length / 200 });
 
+/** What a bridge costs whatever its length, and for each meter, by the road on it. */
+const BRIDGE_COST: Record<RoadType, [fixed: number, meter: number]> = {
+    "dirt-path": [10_000, 400],
+    "dirt-road": [15_000, 550],
+    "asphalt-path": [17_500, 700],
+    "asphalt-road": [25_000, 1_100],
+};
+/** A bridge of `length` m: many times what road costs, and slow to build. */
+export const bridgePrice = (type: RoadType, length: number): Price => ({ cost: Math.round(BRIDGE_COST[type][0] + BRIDGE_COST[type][1] * length), months: 2 + length / 25 });
+
 /** Euros for a square meter of land that can be farmed, with average soil, and of land that can't. */
 const LAND_COST = 1;
 const ROUGH_COST = 0.1;
