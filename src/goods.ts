@@ -59,7 +59,8 @@ export const seedOf = (crop: Crop): Seed => `${crop}-seed`;
 
 const seeds = Object.fromEntries(
     CROPS.map((crop): [Seed, GoodType] => {
-        const { grain: name, seed, kernels } = CROP_TYPES[crop];
+        const { grain, seed, kernels } = CROP_TYPES[crop];
+        const name = grain === "oats" ? "oat" : grain;
         return [seedOf(crop), { name: `${name[0]!.toUpperCase()}${name.slice(1)} seed`, unit: "L", price: Math.round((seed / SEED_RATE) * 1000), sold: false, carried: "bulk", color: kernels }];
     }),
 ) as Record<Seed, GoodType>;

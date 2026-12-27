@@ -1,5 +1,5 @@
 import type { World } from "@dylanebert/shallot";
-import { type Good, worthOf } from "../goods";
+import { amountText, type Good, goodName, worthOf } from "../goods";
 import { Structures } from ".";
 import type { Dock } from "./dock";
 import type { Structure } from "./structure";
@@ -41,6 +41,12 @@ export const storesFor = (world: World, good: Good, least = 1e-6): StoreDock[] =
 
 /** How much of a good there is in all the stores together. */
 export const stockOf = (world: World, good: Good): number => stores(world).reduce((sum, s) => sum + (s.goods.includes(good) ? s.stockOf(good) : 0), 0);
+
+/** What is in a store, for the player: "1,200 L of wheat seed and 300 L of rye seed", or null when it is empty. */
+export function contentsText(store: Store): string | null {
+    const all = store.goods.filter((good) => store.stockOf(good) >= 1).map((good) => `${amountText(good, store.stockOf(good))} of ${goodName(good)}`);
+    return all.length ? [all.slice(0, -1).join(", "), all.at(-1)!].filter(Boolean).join(" and ") : null;
+}
 
 /** Euros what is in a store is usually worth. */
 export const stockWorth = (store: Store): number => store.goods.reduce((sum, good) => sum + worthOf(good, store.stockOf(good)), 0);
