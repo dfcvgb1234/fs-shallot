@@ -1,7 +1,7 @@
 import type { Color } from "../boxes";
 import { axisAngle } from "../vehicles/rig";
 import { type Grain, GRAINS } from "../fields/crop-types";
-import type { Good } from "../goods";
+import { type Good, GOODS } from "../goods";
 import { BALE_GOODS, BALE_KINDS, BALE_SIZES, type BaleGood, type BaleKind, type Deck, deckCapacity, isBaleGood } from "../bales/stack";
 import { Dock, GrainDock } from "./dock";
 import type { Store } from "./store";
@@ -197,6 +197,8 @@ export class Greenhouse extends Structure {
 
 /** Liters left that count as none. */
 export const DREGS = 1;
+/** How much of a good left counts as none: animals are counted, and the last one matters. */
+export const dregsOf = (good: Good): number => (GOODS[good].unit === "head" ? 1e-6 : DREGS);
 
 /**
  * Corrugated steel grain silo with a cone roof, a ladder and a filling pipe. Grain is tipped onto the grate in
@@ -401,10 +403,10 @@ export class HayShelter extends Dock implements Store {
         return kg;
     }
 
-    /** Whole bales, the smallest first, until that much is out. */
-    takeOut(good: Good, amount: number): number {
+    /** Whole bales, the smallest first, until that much is out, but none that makes it more than `most`. */
+    takeOut(good: Good, amount: number, most = Infinity): number {
         let kg = 0;
-        if (isBaleGood(good)) for (const kind of BALE_KINDS) while (kg < amount && this.take(kind, good)) kg += BALE_SIZES[kind].mass;
+        if (isBaleGood(good)) for (const kind of BALE_KINDS) while (kg < amount && kg + BALE_SIZES[kind].mass <= most && this.take(kind, good)) kg += BALE_SIZES[kind].mass;
         return kg;
     }
 

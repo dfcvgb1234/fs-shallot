@@ -5,7 +5,7 @@ import { Money } from "../economy/money";
 import { assets } from "../economy/net-worth";
 import { type Good, seedOf, worthOf } from "../goods";
 import { Intake } from "../planning/intake";
-import { Farmhouse, LiquidTank, type Parking, SeedSilo, type Structure, Structures, SupplyStore, VehicleBarn } from "../structures";
+import { Farmhouse, FertilizerSilo, LiquidTank, type Parking, SeedSilo, type Structure, Structures, SupplyStore, VehicleBarn } from "../structures";
 import { DEFAULT_SETTINGS, Ground, type Heightmap, RESOLUTION, Terrain } from "../terrain";
 import { MediumSprayer, SmallSeedDrill, SmallSprayer, SmallSpreader, TrackedTractor, type Vehicle, Vehicles } from "../vehicles";
 import { hire, Workers } from "../workers";
@@ -15,9 +15,9 @@ import type { Point2 } from "./geometry";
 import { mowingProblem } from "./mowing";
 import { refillProblem } from "./refill";
 import { assignRotation, createRotation } from "./rotation";
-import { seedNeed, sowProblem, sowStatus, sowStep, startSowing } from "./sowing";
+import { seedNeed, Sowing, sowingWaits, sowProblem, sowStatus, sowStep, startSowing } from "./sowing";
 import { partProblem } from "./supplies";
-import { startTreatment, treatStatus, treatStep } from "./treatment";
+import { startTreatment, Treating, treatingWaits, treatStatus, treatStep } from "./treatment";
 
 interface Farm {
     world: World;
@@ -204,6 +204,20 @@ test("two fields with seed for one: the second waits for more, and says so", () 
         expect(runDry(world, other)).toBeNull();
         until(() => sowStatus(world, field.id).state === "none" && sowStatus(world, other.id).state === "none");
         expect(other.crop).toBe("oats");
+    }));
+
+test("a field that waits for seed, or for what is to go on it, keeps no machine from other work", () =>
+    onFarm([new TrackedTractor(), new SmallSeedDrill()], ({ world, field, put }) => {
+        const silo = stocked(put(new SeedSilo(), [-40, 60], Math.PI / 2), "oats-seed", 200);
+        for (const vehicle of world.resource(Vehicles).list) vehicle.task = "Working";
+        startSowing(world, field.id, "oats");
+        expect(sowingWaits(world)).toBe(true);
+        silo.takeOut("oats-seed", 200);
+        expect([sowingWaits(world), world.resource(Sowing).waiting.length]).toEqual([false, 1]);
+        world.resource(Treating).waiting.push({ field: field.id, treatment: "solid", spare: false });
+        expect(treatingWaits(world)).toBe(false);
+        stocked(put(new FertilizerSilo(), [-40, 20]), "solid-fertilizer", 500);
+        expect(treatingWaits(world)).toBe(true);
     }));
 
 test("a rotation says what seed is missing, sows once it is there, and only mentions what crop care lacks", () =>

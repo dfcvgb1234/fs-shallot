@@ -1,11 +1,11 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { isBaleGood } from "../bales/stack";
+import { BALE_SIZES, isBaleGood } from "../bales/stack";
 import { deliverTo, MarketPlugin, markets } from "../economy/market";
 import { isGrain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { amountText, type Carried, type Good, goodName, GOODS, lotOf, MARKET_GOODS, type MarketGood } from "../goods";
 import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, returnImplement, shelve, unhitch } from "../hitching";
-import { DREGS, isStore, Market, parkVehicle, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
+import { DREGS, dregsOf, HayShelter, isStore, Market, parkVehicle, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
 import { BaleTrailer, type BarnUse, BarnWagon, type Cargo, cargoOf, type Implement, LivestockTrailer, Tanker, TippingBed, Tractor, Trailer, Truck, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
@@ -90,8 +90,11 @@ interface Load {
     amount: number;
 }
 
+/** Whether something is as good as empty. Less than a bale doesn't go back to the shelter: when no barn wants it, it is swept out for the next load. */
+const isEmpty = ({ use, good, amount }: Cargo) => amount <= dregsOf(good) || (use !== undefined && isBaleGood(good) && amount < BALE_SIZES.medium.mass);
+
 /** Whether something can take a load of a good: it is made for it, and empty or with some of the same in it. */
-const takes = (cargo: Cargo, good: Good) => cargo.capacityOf(good) > 0 && (cargo.amount <= DREGS || (cargo.good === good && cargo.roomFor(good) > DREGS));
+const takes = (cargo: Cargo, good: Good) => cargo.capacityOf(good) > 0 && (isEmpty(cargo) || (cargo.good === good && cargo.roomFor(good) > dregsOf(good)));
 
 /** Whether somewhere takes a good from a cargo like this: barns are fed and bedded down by their own wagons, which bring nothing to anyone else. */
 const serves = (cargo: Cargo, to: Destination, good: Good) => (cargo.use ?? null) === wagonFor(to, good);
@@ -102,11 +105,13 @@ const wagonFor = (to: Destination, good: Good): BarnUse | null => (isStore(to) &
 function findLoad(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, at: Point2): Load | null {
     for (const request of wanted) {
         const { good, to } = request;
-        if (cargo.amount > DREGS || !takes(cargo, good) || !serves(cargo, to, good) || !standsYet(world, to)) continue;
+        if (!isEmpty(cargo) || !takes(cargo, good) || !serves(cargo, to, good) || !standsYet(world, to)) continue;
         const whole = GOODS[good].unit === "head" ? (amount: number) => Math.floor(amount + 1e-6) : (amount: number) => amount;
         const capacity = cargo.capacityOf(good);
         const need = whole(request.amount - comingTo(world, to, good));
         if (need < (GOODS[good].unit === "head" ? 1 : DREGS)) continue;
+        // What asks for no more than is left on board has just been brought that.
+        if (cargo.good === good && cargo.amount > dregsOf(good) && need <= cargo.amount + dregsOf(good)) continue;
         // The end of what it wants is worth any trip.
         const least = Math.min(need, to instanceof Market ? capacity / 2 : capacity, request.least ?? Math.min(capacity / 10, 500));
         const from = nearest(sources(world, request).filter((store) => whole(spare(world, store, good)) >= Math.max(least, PIECE[GOODS[good].carried] === 1 ? 1 : DREGS)), at);
@@ -118,13 +123,14 @@ function findLoad(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, a
 /** Somewhere to take what is already on a vehicle: to who asked for it, else to whoever wants it or has room for it. */
 function findPlace(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, at: Point2, first: Destination | null = null): Destination | null {
     const { good, amount } = cargo;
-    if (amount <= DREGS) return null;
+    if (amount <= dregsOf(good)) return null;
     // There has to be room for a tenth of what it keeps, or it would come back for every liter.
     // A barn's wagon brings back to a store what no barn wants any more.
     const fits = (to: Destination) => serves(cargo, to, good) || (cargo.use !== undefined && isStore(to) && wagonFor(to, good) === null);
-    const open = (to: Destination) => standsYet(world, to) && fits(to) && (isStore(to) ? to.goods.includes(good) && to.spaceFor(good) >= Math.max(DREGS, Math.min(amount, to.capacityOf(good) / 10)) : to instanceof Market && GOODS[good].sold);
+    const whole = (to: Destination) => !(to instanceof HayShelter) || amount >= BALE_SIZES.medium.mass;
+    const open = (to: Destination) => standsYet(world, to) && fits(to) && whole(to) && (isStore(to) ? to.goods.includes(good) && to.spaceFor(good) >= Math.max(dregsOf(good), Math.min(amount, to.capacityOf(good) / 10)) : to instanceof Market && GOODS[good].sold);
     if (first && open(first)) return first;
-    return wanted.find((request) => request.good === good && open(request.to))?.to ?? nearest(storesFor(world, good, DREGS).filter(open), at);
+    return wanted.find((request) => request.good === good && open(request.to))?.to ?? nearest(storesFor(world, good, dregsOf(good)).filter(open), at);
 }
 
 /** Whether a vehicle carries goods as this does: not grain that ./index brings home, nor bales. */
@@ -307,16 +313,15 @@ function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: readon
             job.ready += handling * seconds;
             const ask = portion(left);
             if (ask <= 0) return;
-            const got = from.takeOut(good, ask);
-            // A bale more than was asked for goes along as well.
-            if (got > cargo.roomFor(good)) from.putIn(good, got - cargo.roomFor(good));
+            // A bale more than was asked for goes along as well, if it fits.
+            const got = from instanceof HayShelter ? from.takeOut(good, ask, cargo.roomFor(good)) : from.takeOut(good, ask);
             cargo.put(good, got);
             job.ready -= got;
             if (got <= 0) next(world, job, wanted);
             return;
         }
         case "unloading": {
-            const open = cargo.amount > 1e-6 && to !== null && standsYet(world, to) && (!isStore(to) || to.spaceFor(good) > 1e-6);
+            const open = cargo.amount > 1e-6 && to !== null && standsYet(world, to) && (!isStore(to) || to.spaceFor(good) > dregsOf(good));
             if (bed) bed.raised = open;
             if (!open) {
                 job.stage = "lowering";

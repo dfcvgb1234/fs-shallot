@@ -14,11 +14,11 @@ import { crewStatus, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
 import { drawWatering } from "./irrigation-view";
 import { Mowing } from "./mowing";
-import { beingSown, Sowing, workedOn } from "./sowing";
+import { beingSown, sowingWaits, workedOn } from "./sowing";
 import { sprinklingStep } from "./sprinkling";
 import { Tilling } from "./tillage";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
-import { Treating, treating } from "./treatment";
+import { treating, treatingWaits } from "./treatment";
 
 /**
  * Watering a crop that is short of water: a tractor pulls a water tanker over the field, and fills it at a water tank or
@@ -142,7 +142,7 @@ export function cancelIrrigation(world: World, id: number): void {
 
 /** Whether a tractor can go without keeping it or its driver from sowing, soil work, crop care, baling, a harvest or hauling. */
 function isSpare(world: World, tractor: Vehicle): boolean {
-    if ([Sowing, Tilling, Mowing, Baling].some((work) => world.resource(work as typeof Sowing).waiting.length > 0) || world.resource(Treating).waiting.some((order) => !order.spare)) return false;
+    if (sowingWaits(world) || treatingWaits(world) || world.resource(Tilling).waiting.length || world.resource(Mowing).waiting.length || world.resource(Baling).waiting.length) return false;
     const now = today(world);
     const ripe = world.resource(Fields).list.some((f) => !f.owner && standing(f) && !f.growth!.sward && f.growth!.ripe <= now);
     if (!ripe && !world.resource(Harvest).jobs.some((job) => !job.done)) return true;

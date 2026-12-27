@@ -14,7 +14,7 @@ import { crewStatus, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
 import { irrigating } from "./irrigation";
 import { Mowing } from "./mowing";
-import { beingSown, fieldBusy, Sowing, workedOn } from "./sowing";
+import { beingSown, fieldBusy, Sowing, sowingWaits, workedOn } from "./sowing";
 import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
 import { Tilling } from "./tillage";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
@@ -209,9 +209,16 @@ export function cancelTreatment(world: World, id: number): void {
     world.resource(Fields).version++;
 }
 
+/** Whether a field the player had treated waits for a machine: one that waits for what goes on it keeps no machine from other work. */
+export const treatingWaits = (world: World): boolean =>
+    world.resource(Treating).waiting.some(({ field: id, treatment, spare }) => {
+        const field = fieldOf(world, id);
+        return !spare && field !== undefined && !supplyProblem(world, field, TREATMENTS[treatment].good);
+    });
+
 /** Whether a machine can go without keeping it, its tractor or its driver from sowing, soil work, baling, a harvest or hauling. */
 function isSpare(world: World, vehicle: Vehicle): boolean {
-    if (world.resource(Sowing).waiting.length || world.resource(Tilling).waiting.length || world.resource(Mowing).waiting.length || world.resource(Baling).waiting.length) return false;
+    if (sowingWaits(world) || world.resource(Tilling).waiting.length || world.resource(Mowing).waiting.length || world.resource(Baling).waiting.length) return false;
     const now = today(world);
     const ripe = world.resource(Fields).list.some((f) => !f.owner && standing(f) && !f.growth!.sward && f.growth!.ripe <= now);
     if (!ripe && !world.resource(Harvest).jobs.some((job) => !job.done)) return true;

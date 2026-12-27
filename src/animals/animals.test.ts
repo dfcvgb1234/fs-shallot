@@ -290,6 +290,53 @@ test("grown pigs that no market is to buy go before breeding ones", () =>
         expect([sty.herd, sty.penned, market.trade.pigs.order?.left]).toEqual([27, 15, 15]);
     }));
 
+test("an order covers the pens of all barns, and those on the way, before breeding animals are taken", () =>
+    onFarm([new TrackedTractor(), new LivestockHauler()], ({ world, put, until }) => {
+        const [a, b] = [put(new Pigsty(), [40, 0]), put(new Pigsty(), [40, 60])];
+        const market = put(new Market(), [140, 0]);
+        for (const sty of [a, b]) Object.assign(sty, { herd: 20 }).stock.pigs = 10;
+        sendToMarket(world, a, 10);
+        sendToMarket(world, b, 5);
+        expect([b.herd, b.penned, market.trade.pigs.order?.left]).toEqual([20, 10, 15]);
+        // Those that go on the spot weren't sold yet, so the order stands.
+        expect(sellAtOnce(world, b, 5)).toBe(true);
+        expect(market.trade.pigs.order?.left).toBe(15);
+        const hauler = world.resource(Vehicles).list.find((v) => v instanceof LivestockHauler)!;
+        until(() => hauler.hold.amount === 10);
+        a.stock.pigs = 4;
+        sendToMarket(world, a, 4);
+        expect(a.herd).toBe(20);
+    }));
+
+test("the last animal is sold as well: one alone, and one more than the trailer takes", async () => {
+    for (const count of [1, 11])
+        await onFarm([new TrackedTractor(), new LivestockHauler()], ({ world, put, until }) => {
+            const barn = put(new CattleBarn(), [40, 0]);
+            const market = put(new Market(), [140, 0]);
+            barn.herd = 20;
+            sendToMarket(world, barn, count);
+            until(() => market.trade.cattle.order === null && world.resource(GoodsHaul).jobs.length === 0);
+            expect([market.trade.cattle.unpaid, barn.penned, barn.herd]).toEqual([count, 0, 20 - count]);
+        });
+});
+
+test("no straw is lost at a shelter with large bales, and a wagon goes home with less than a bale", () =>
+    onFarm([new TrackedTractor(), new StrawBlower()], ({ world, put, until }) => {
+        const barn = put(new CattleBarn(), [40, 0]);
+        const shelter = put(new HayShelter(), [100, 0]);
+        for (let i = 0; i < 20; i++) shelter.put("large");
+        barn.herd = 1;
+        const blower = world.resource(Vehicles).list.find((v) => v instanceof StrawBlower)!;
+        const { hold } = blower;
+        until(() => hold.amount > 3000 && blower.task!.startsWith("Taking"));
+        expect(shelter.straw + hold.amount).toBe(6000);
+        // The barn fills up meanwhile, but for what leaves less than a bale on the wagon.
+        barn.stock.straw = barn.type.strawRoom - hold.amount + 130;
+        until(() => blower.task === null);
+        expect(hold.amount).toBeGreaterThan(0);
+        expect(hold.amount).toBeLessThan(250);
+    }));
+
 test("in the sandbox animals cost nothing, want for nothing and use nothing up", () =>
     onFarm([], ({ world, put }) => {
         world.resource(Intake).sandbox = true;

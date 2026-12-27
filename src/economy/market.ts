@@ -2,7 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { isGrain } from "../fields/crop-types";
 import { isBaleGood } from "../bales/stack";
 import { GOODS, lotOf, type MarketGood } from "../goods";
-import { DREGS, type GoodTrade, Market, MAX_GLUT, Structures, StructuresPlugin } from "../structures";
+import { dregsOf, type GoodTrade, Market, MAX_GLUT, Structures, StructuresPlugin } from "../structures";
 import { Clock, ClockPlugin, gameDelta, MONTH } from "./clock";
 import { earn } from "./money";
 
@@ -63,7 +63,7 @@ export function deliverTo(market: Market, good: MarketGood, amount: number): voi
     trade.unpaid += amount;
     if (!trade.order) return;
     trade.order.left -= amount;
-    if (trade.order.left <= DREGS) trade.order = null;
+    if (trade.order.left <= dregsOf(good)) trade.order = null;
 }
 
 /** Move prices along by `seconds` of game time, and pay for what came in. */

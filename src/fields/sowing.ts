@@ -19,7 +19,7 @@ import { Mowing, mowingOn } from "./mowing";
 import { yieldFactor } from "./rotation";
 import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
 import { soilFactor, Tilling, tillStatus } from "./tillage";
-import { fertilizerFactor, treating, Treating } from "./treatment";
+import { fertilizerFactor, treating, treatingWaits } from "./treatment";
 import { weedPressure } from "./weeds";
 import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
 
@@ -194,6 +194,13 @@ export function cancelSowing(world: World, id: number): void {
 
 const pickSower = (world: World, field: Field) => pickTractor(world, field, world.resource(Sowing).jobs, isDrill);
 
+/** Whether a field waits for a tractor to sow it: one that waits for seed keeps no machine from other work. */
+export const sowingWaits = (world: World): boolean =>
+    world.resource(Sowing).waiting.some((order) => {
+        const field = world.resource(Fields).list.find((f) => f.id === order.field);
+        return field !== undefined && !supplyProblem(world, field, seedOf(order.crop));
+    });
+
 /** Send tractors to the fields that wait, first come first served. */
 function dispatch(world: World): void {
     const state = world.resource(Sowing);
@@ -247,8 +254,8 @@ const SowWork: FieldWork = {
         return true;
     },
     spare(world) {
-        const { jobs, waiting } = world.resource(Sowing);
-        if (waiting.length || world.resource(Tilling).waiting.length || world.resource(Mowing).waiting.length || world.resource(Baling).waiting.length || world.resource(Treating).waiting.some((order) => !order.spare)) return false;
+        const { jobs } = world.resource(Sowing);
+        if (sowingWaits(world) || world.resource(Tilling).waiting.length || world.resource(Mowing).waiting.length || world.resource(Baling).waiting.length || treatingWaits(world)) return false;
         if (jobs.some((job) => canGoOn(world, job))) return true;
         const idle = world.resource(Vehicles).list.filter(isIdle);
         const tractors = idle.filter((v): v is Tractor => v instanceof Tractor);

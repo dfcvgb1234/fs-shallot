@@ -3,11 +3,11 @@ import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
 import { MarketPlugin, markets, priceNow, setSellOrder } from "../economy/market";
 import { earn, shortage, spend } from "../economy/money";
 import { amountText, type Good, goodName, GOODS, type MarketGood, worthOf } from "../goods";
-import { carrierProblem, comingTo, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, KeptGoods, requestProblem, sellProblem } from "../haul/goods";
+import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, KeptGoods, requestProblem, sellProblem } from "../haul/goods";
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
 import { freeStock } from "../production";
-import { type Market, storesWith, Structures, StructuresPlugin } from "../structures";
+import { Market, storesWith, Structures, StructuresPlugin } from "../structures";
 import { AnimalBarn, MANURE_REACH } from "./barn";
 import { ManureStore } from "./buildings";
 import { AT_ONCE, BREEDS_FROM, CARE, givingAt } from "./herds";
@@ -196,10 +196,13 @@ export function buyAnimals(world: World, barn: AnimalBarn, count: number): boole
     return true;
 }
 
-/** Animals in a barn's pen that no market is to buy yet. */
+/** Animals in a barn's pen that no market is to buy yet. Orders are for those of any barn, and for those already on their way. */
 function unsold(world: World, barn: AnimalBarn): number {
-    const orders = markets(world).reduce((sum, market) => sum + (market.trade[barn.animal].order?.left ?? 0), 0);
-    return Math.max(0, barn.penned - orders);
+    const { animal } = barn;
+    const orders = markets(world).reduce((sum, market) => sum + (market.trade[animal].order?.left ?? 0), 0);
+    const sent = world.resource(GoodsHaul).jobs.reduce((sum, { to, cargo }) => sum + (to instanceof Market && cargo.good === animal ? cargo.amount : 0), 0);
+    const penned = animalBarns(world).reduce((sum, other) => sum + (other.animal === animal ? other.penned : 0), 0);
+    return Math.min(barn.penned, Math.max(0, penned + sent - orders));
 }
 
 /** The market that pays most for a barn's animals now, or null. */

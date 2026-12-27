@@ -16,11 +16,11 @@ import { type Lane, resized, STRAW_WIDTH } from "./field-work";
 import { Harvest } from "./harvest";
 import { irrigating } from "./irrigation";
 import { waitOutRain } from "./rain";
-import { beingSown, Sowing } from "./sowing";
+import { beingSown, sowingWaits } from "./sowing";
 import { hasSward, mown } from "./sward";
 import { Tilling } from "./tillage";
 import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
-import { treating, Treating } from "./treatment";
+import { treating, treatingWaits } from "./treatment";
 import { weedLoss } from "./weeds";
 
 /**
@@ -219,8 +219,8 @@ export const MowWork: FieldWork = {
     },
     spare(world) {
         const { jobs, waiting } = world.resource(Mowing);
-        if (tooWetToCut(world) || waiting.length || [Sowing, Tilling, Baling].some((kind) => world.resource<{ waiting: readonly unknown[] }>(kind).waiting.length > 0)) return false;
-        if (world.resource(Treating).waiting.some((order) => !order.spare)) return false;
+        if (tooWetToCut(world) || waiting.length || sowingWaits(world) || [Tilling, Baling].some((kind) => world.resource<{ waiting: readonly unknown[] }>(kind).waiting.length > 0)) return false;
+        if (treatingWaits(world)) return false;
         if (jobs.some((job) => canGoOn(world, job))) return true;
         const idle = world.resource(Vehicles).list.filter(isIdle);
         const mowers = idle.filter(isMower);
