@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { type BaleKind, type BaleSize, BALE_SIZES, type Deck, deckCapacity, deckSlot } from "../bales/stack";
 import type { Crop } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { type BedSpace, TippingBed } from "./bed";
@@ -264,14 +265,14 @@ export abstract class Tractor extends Carrier {
 
     /** Whether it is strong enough for something. A header is no load: only a combine takes one. */
     canTow(implement: Implement): boolean {
-        return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth;
+        return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth && implement.powerNeeded <= this.power;
     }
 
-    /** It works no faster than its tool can. */
+    /** It works no faster than its implement can. */
     override cruise(i: number): number {
         const speed = super.cruise(i);
         const tool = this.implement;
-        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare) ? Math.min(speed, tool.workingSpeed) : speed;
+        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare || tool instanceof Baler) ? Math.min(speed, tool.workingSpeed) : speed;
     }
 }
 
@@ -302,6 +303,8 @@ export abstract class Implement extends Vehicle {
     /** kg empty */
     abstract readonly mass: number;
     readonly mounted: boolean = false;
+    /** horsepower the tractor has to have to drive it, for one that takes power from it */
+    readonly powerNeeded: number = 0;
 
     /** what takes it along */
     tractor: Carrier | null = null;
@@ -849,6 +852,114 @@ export abstract class SelfPropelledSprayer extends Vehicle {
 /** What puts something on a field, whether a tractor takes it along or it drives itself. */
 export type CareTool = CropCare | SelfPropelledSprayer;
 export const isCareTool = (vehicle: Vehicle): vehicle is CareTool => vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer;
+
+/** Meters a baler's pickup is raised to turn and on the road. */
+const PICKUP_LIFT = 0.08;
+
+/**
+ * Presses the straw a combine left in rows into bales (see `src/fields/baling.ts`). Its pickup runs down the middle
+ * behind the tractor, so it follows the rows however wide they were cut.
+ */
+export abstract class Baler extends FieldTool {
+    readonly category = "baler" as const;
+    override readonly workingSpeed: number = 4;
+    override readonly width: number = 2.6;
+    override readonly length: number = 8;
+    override readonly height: number = 2.8;
+    override readonly color: [number, number, number] = [0.21, 0.49, 0.17];
+    readonly folds: boolean = false;
+
+    /** meters of the ground it gathers from in one pass */
+    abstract readonly pickupWidth: number;
+    /** z of the pickup */
+    abstract readonly pickupAt: number;
+    abstract override readonly powerNeeded: number;
+    /** the size of the bales it makes */
+    abstract readonly bales: BaleKind;
+    /** x and z of where a bale comes to lie as it leaves the chute */
+    abstract readonly chute: Point2;
+
+    /** kg of straw in the chamber: a bale drops out when there is enough for one */
+    chamber = 0;
+    private pickupAngle = 0;
+    private flywheelAngle = 0;
+    private spin = 0;
+
+    get bale(): BaleSize {
+        return BALE_SIZES[this.bales];
+    }
+
+    override get toolWidth(): number {
+        return this.pickupWidth;
+    }
+
+    override get toolAt(): number {
+        return this.pickupAt;
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        const on = this.tractor?.working && !this.tractor.holding ? step : -step;
+        this.spin = Math.max(0, Math.min(1, this.spin + on / 2));
+        this.pickupAngle += 7 * this.spin * step;
+        this.flywheelAngle += 16 * this.spin * step;
+    }
+
+    /** The pickup's tines come up at the front, so its bottom runs forward. */
+    protected override nodeMotion(node: RigNode): Quat | null {
+        if (node.name === "Pickup") return axisAngle([1, 0, 0], -this.pickupAngle);
+        if (node.name === "Flywheel") return axisAngle([0, 0, 1], this.flywheelAngle);
+        if (node.name.startsWith("Gauge")) return axisAngle([1, 0, 0], this.odometer / node.radius);
+        return super.nodeMotion(node);
+    }
+
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return node.name === "Pickup" || node.name.startsWith("Gauge") ? [0, PICKUP_LIFT * this.lift, 0] : super.nodeShift(node);
+    }
+}
+
+/** Carries bales behind a tractor, all of one size, in layers on its deck. */
+export abstract class BaleTrailer extends Implement {
+    readonly category = "bale-trailer" as const;
+    override readonly width: number = 2.55;
+    override readonly length: number = 9.7;
+    override readonly height: number = 2.4;
+
+    /** where the bales stand */
+    abstract readonly deck: Deck;
+    /** most cargo it carries, kg */
+    abstract readonly cargoCapacity: number;
+    /** whether it picks bales up off a field by itself */
+    readonly selfLoading: boolean = false;
+
+    /** how many bales are on it, and which */
+    count = 0;
+    kind: BaleKind = "medium";
+
+    override get grossMass(): number {
+        return this.mass + this.cargoCapacity;
+    }
+
+    /** kg of straw on it */
+    get load(): number {
+        return this.count * BALE_SIZES[this.kind].mass;
+    }
+
+    /** How many bales of a kind it takes. */
+    capacity(kind: BaleKind = this.kind): number {
+        return deckCapacity(this.deck, kind, this.cargoCapacity);
+    }
+
+    /** How many more of a kind go on: none beside those of another. */
+    roomFor(kind: BaleKind): number {
+        return this.count > 0 && this.kind !== kind ? 0 : Math.max(0, this.capacity(kind) - this.count);
+    }
+
+    /** Where its bales are, in the trailer's frame. */
+    balePoses(): Pose[] {
+        return Array.from({ length: this.count }, (_, i): Pose => ({ translation: deckSlot(this.deck, this.kind, i), rotation: IDENTITY, scale: 1 }));
+    }
+}
 
 /** Carries harvested goods from the field to storage on roads. */
 export abstract class Truck extends Vehicle {

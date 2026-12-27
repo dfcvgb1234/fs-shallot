@@ -1,0 +1,139 @@
+import { MeshInstance, MeshMaterial, Meshes, type MeshHandle, type Plugin, Transform, type World } from "@dylanebert/shallot";
+import { boxMaterial, type Color } from "../boxes";
+import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
+import { HayShelter, Structures, StructuresPlugin } from "../structures";
+import { Terrain } from "../terrain";
+import { BaleTrailer, standingHeight, Vehicles, VehiclesPlugin } from "../vehicles";
+import { axisAngle, compose, type Pose } from "../vehicles/rig";
+import { BALE_KINDS, BALE_SIZES, type BaleKind, Bales, deckSlot, visibleSlots } from ".";
+
+/** Draws the bales there are: on fields near the camera, on trailers and in shelters. */
+
+const STRAW_COLOR: Color = [0.8, 0.62, 0.27];
+/** Meters from what the camera looks at within which a kind of bale is drawn, as a share of how far away the camera is, and at least. */
+const RANGE: Record<BaleKind, number> = { small: 2.5, medium: 5, large: 5 };
+const NEAREST = 160;
+/** Most bales drawn of one kind. */
+const MOST = 6000;
+
+/** Entities that draw the bales, reused from frame to frame. */
+const BaleView = { create: () => ({ pools: new Map<BaleKind, number[]>(), shown: new Map<BaleKind, number>(), meshes: new Map<BaleKind, MeshHandle>(), lying: { key: "", poses: new Map<BaleKind, Pose[]>() } }) };
+
+/** A bale: a box with its edges taken off, and the strings around it standing out a little. */
+export function baleMesh(kind: BaleKind): { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } {
+    const { width, height, length } = BALE_SIZES[kind];
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    /** A ring of the bale's outline at z, `inset` from its full size. */
+    const cut = Math.min(width, height) * 0.09;
+    const ring = (z: number, inset: number): [number, number, number][] => {
+        const [x, y] = [width / 2 - inset, height / 2 - inset];
+        return ([[x - cut, -y], [x, -y + cut], [x, y - cut], [x - cut, y], [-x + cut, y], [-x, y - cut], [-x, -y + cut], [-x + cut, -y]] as const).map(([a, b]) => [a, b, z]);
+    };
+    const face = (points: readonly (readonly [number, number, number])[]) => {
+        const [a, b, c] = [points[0]!, points[1]!, points[2]!];
+        const [u, v] = [b.map((n, i) => n - a[i]!), c.map((n, i) => n - a[i]!)] as [number[], number[]];
+        const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+        const l = Math.hypot(...n) || 1;
+        const base = vertices.length / 8;
+        for (const p of points) vertices.push(...p, 0, n[0]! / l, n[1]! / l, n[2]! / l, 0);
+        for (let i = 1; i + 1 < points.length; i++) indices.push(base, base + i, base + i + 1);
+    };
+    // Along the bale: its ends taken in, and shallow waists where the wads press apart.
+    const wads = kind === "small" ? 3 : 5;
+    const rings = [ring(-length / 2, cut * 0.8)];
+    for (let i = 0; i < wads; i++) {
+        const [from, to] = [-length / 2 + (i * length) / wads, -length / 2 + ((i + 1) * length) / wads];
+        const edge = length / wads / 6;
+        rings.push(ring(from + edge, 0), ring(to - edge, 0));
+        if (i + 1 < wads) rings.push(ring(to, cut * 0.35));
+    }
+    rings.push(ring(length / 2, cut * 0.8));
+    for (let r = 0; r + 1 < rings.length; r++)
+        for (let i = 0; i < 8; i++) {
+            const [a, b] = [rings[r]!, rings[r + 1]!];
+            face([a[i]!, a[(i + 1) % 8]!, b[(i + 1) % 8]!, b[i]!]);
+        }
+    face([...rings[0]!].reverse());
+    face(rings.at(-1)!);
+    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
+}
+
+function draw(world: World, kind: BaleKind, poses: readonly Pose[]): void {
+    const view = world.resource(BaleView);
+    const transform = world.storage(Transform);
+    let pool = view.pools.get(kind);
+    if (!pool) {
+        view.pools.set(kind, (pool = []));
+        view.meshes.set(kind, world.resource(Meshes).add({ name: `${kind} bale`, ...baleMesh(kind) }));
+    }
+    const count = Math.min(MOST, poses.length);
+    // One of each is made at once, so its pipeline compiles at start.
+    while (pool.length < Math.max(1, count)) {
+        const entity = world.create();
+        world.add(entity, Transform);
+        world.add(entity, MeshInstance, { mesh: view.meshes.get(kind)! });
+        world.add(entity, MeshMaterial, boxMaterial(world, STRAW_COLOR, 1, 0.95));
+        pool.push(entity);
+    }
+    for (let i = 0; i < count; i++) {
+        const { translation, rotation } = poses[i]!;
+        transform.translation.set(pool[i]!, ...translation);
+        transform.rotation.set(pool[i]!, ...rotation);
+        transform.scale.set(pool[i]!, 1, 1, 1);
+    }
+    const before = view.shown.get(kind) ?? pool.length;
+    for (let i = count; i < Math.max(before, 1) && i < pool.length; i++) transform.translation.set(pool[i]!, 0, -1000, 0);
+    view.shown.set(kind, count);
+}
+
+/** Where the bales on fields near the camera are. They lie still, so this is only worked out again when something changed. */
+function lying(world: World): Map<BaleKind, Pose[]> {
+    const view = world.resource(BaleView);
+    const { onFields, version } = world.resource(Bales);
+    const { focusX, focusZ, shownDistance } = world.resource(RtsCamera);
+    const terrain = world.resource(Terrain);
+    const step = Math.max(20, shownDistance / 6);
+    const [cx, cz] = [Math.round(focusX / step) * step, Math.round(focusZ / step) * step];
+    const away = 2 ** Math.round(Math.log2(Math.max(1, shownDistance)));
+    const key = `${version}:${terrain.version}:${terrain.settled}:${cx}:${cz}:${away}`;
+    if (key === view.lying.key) return view.lying.poses;
+    const poses = new Map(BALE_KINDS.map((kind) => [kind, [] as Pose[]]));
+    for (const bales of onFields.values())
+        for (const { kind, at, heading } of bales) {
+            const range = Math.max(NEAREST, away * RANGE[kind]);
+            if (Math.abs(at[0] - cx) > range || Math.abs(at[1] - cz) > range) continue;
+            poses.get(kind)!.push({ translation: [at[0], standingHeight(world, ...at) + BALE_SIZES[kind].height / 2 - 0.02, at[1]], rotation: axisAngle([0, 1, 0], heading), scale: 1 });
+        }
+    view.lying = { key, poses };
+    return poses;
+}
+
+/** Draw all the bales there are to see. */
+export function syncBales(world: World): void {
+    const all = new Map<BaleKind, Pose[]>([...lying(world)].map(([kind, poses]) => [kind, [...poses]]));
+    for (const vehicle of world.resource(Vehicles).list) {
+        if (!(vehicle instanceof BaleTrailer) || !vehicle.count) continue;
+        const root = vehicle.groundPose(world);
+        for (const pose of vehicle.balePoses()) all.get(vehicle.kind)!.push(compose(root, pose));
+    }
+    const { focusX, focusZ, shownDistance } = world.resource(RtsCamera);
+    for (const shelter of world.resource(Structures).list) {
+        if (!(shelter instanceof HayShelter) || Math.hypot(shelter.position[0] - focusX, shelter.position[1] - focusZ) > Math.max(NEAREST, shownDistance * 5)) continue;
+        const rotation = axisAngle([0, 1, 0], shelter.heading);
+        for (const { deck, x, kind, count } of shelter.bays)
+            for (const i of visibleSlots(deck, kind, count)) {
+                const [dx, y, z] = deckSlot(deck, kind, i);
+                const [wx, wz] = shelter.toWorld(x + dx, z);
+                all.get(kind)!.push({ translation: [wx, shelter.floor + y, wz], rotation, scale: 1 });
+            }
+    }
+    for (const [kind, poses] of all) draw(world, kind, poses);
+}
+
+export const BalesPlugin: Plugin = {
+    name: "Bales",
+    dependencies: [VehiclesPlugin, StructuresPlugin, RtsCameraPlugin],
+    initialize: syncBales,
+    systems: [{ name: "Bales/Draw", update: syncBales }],
+};

@@ -194,8 +194,12 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
     }
 }
 
-/** Bits of a cover cell: the id of the field on it (0 = none), whether a crop was sown there, and whether it is cut. CUT alone is a seedbed. */
-export const FIELD_ID = 0x3fff;
+/**
+ * Bits of a cover cell: the id of the field on it (0 = none), whether a row of straw lies there, whether a crop was sown there, and
+ * whether it is cut. CUT alone is a seedbed. Straw lies on cut ground only.
+ */
+export const FIELD_ID = 0x1fff;
+export const STRAW = 0x2000;
 export const CROP = 0x4000;
 export const CUT = 0x8000;
 
@@ -307,7 +311,7 @@ export class OverlayColors {
 /** The ground's cover: fields and crops, surfaced areas, and distances to the nearest asphalt and dirt road edges. */
 export const Ground = {
     create: () => ({
-        /** FIELD_ID | CROP | CUT per cell; written by the Fields and Harvest plugins */
+        /** FIELD_ID | STRAW | CROP | CUT per cell; written by the Fields and Harvest plugins */
         cover: new PagedGrid<Uint16Array<ArrayBuffer>>("ground cover", Uint16Array, "r16uint", 1, 0),
         /** what grows on each field; written by the Fields plugin */
         looks: new FieldLooks(),

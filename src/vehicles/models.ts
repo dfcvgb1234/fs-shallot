@@ -1,6 +1,8 @@
-import { axisAngle, type Quat, type Vec3 } from "./rig";
+import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "./rig";
 import type { RigNode } from "./vehicle";
-import { Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck } from "./categories";
+import type { BaleKind, Deck } from "../bales/stack";
+import type { Point2 } from "../fields/geometry";
+import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -481,6 +483,179 @@ export class LargeSprayer extends SelfPropelledSprayer {
     readonly boom = -3.72;
 }
 
+// Balers in three sizes and the trailers for what they make (`public/models/`, in meters, with a `Hitch` node at the
+// drawbar). A baler's `Pickup` and `Flywheel` nodes turn as it works.
+
+/** Makes small bales a person can lift. Its chamber runs along the left, fed from the pickup beside it. */
+export class SmallBaler extends Baler {
+    readonly model = "Small baler";
+    override readonly asset = "models/baler-small.glb";
+    override readonly width = 3.5;
+    override readonly length = 6;
+    override readonly height = 1.5;
+    override readonly color: [number, number, number] = [0.7, 0.13, 0.11];
+    readonly drawbar: Vec3 = [0, 0.49, 3.1];
+    readonly axle = -0.32;
+    readonly mass = 2100;
+    override readonly workingSpeed = 2.5;
+    readonly pickupWidth = 1.8;
+    readonly pickupAt = 1;
+    readonly powerNeeded = 45;
+    readonly bales: BaleKind = "small";
+    readonly chute: Point2 = [1.18, -3.6];
+}
+
+/** An older large square baler: a tall square hood, and an open chamber with an arch over it. */
+export class MediumBaler extends Baler {
+    readonly model = "Medium baler";
+    override readonly asset = "models/baler-medium.glb";
+    override readonly width = 2.5;
+    override readonly length = 8.7;
+    override readonly height = 2.72;
+    readonly drawbar: Vec3 = [0, 0.49, 4.45];
+    readonly axle = -1;
+    readonly mass = 6500;
+    override readonly workingSpeed = 3.5;
+    readonly pickupWidth = 1.83;
+    readonly pickupAt = 1.55;
+    readonly powerNeeded = 120;
+    readonly bales: BaleKind = "medium";
+    readonly chute: Point2 = [0, -5.5];
+}
+
+/** A large square baler that presses heavier bales, faster, behind a stronger tractor. */
+export class LargeBaler extends Baler {
+    readonly model = "Large baler";
+    override readonly asset = "models/baler-large.glb";
+    override readonly width = 3;
+    override readonly length = 10.1;
+    override readonly height = 3.04;
+    override readonly color: [number, number, number] = [0.81, 0.57, 0.13];
+    readonly drawbar: Vec3 = [0, 0.49, 5];
+    readonly axle = -1.35;
+    readonly mass = 9400;
+    override readonly workingSpeed = 5;
+    readonly pickupWidth = 2.35;
+    readonly pickupAt = 1.95;
+    readonly powerNeeded = 200;
+    readonly bales: BaleKind = "large";
+    readonly chute: Point2 = [0, -6.2];
+}
+
+/** Seconds the arm takes to put a bale on the bed. */
+const ARM_TIME = 1.6;
+/** Radians it turns to do so, about its hinge on the left rail. */
+const ARM_TURN = 2.6;
+const ARM_HINGE: Vec3 = [1.32, 1, 2.35];
+/** Radians the bed tips to for the bales to be set down, and per second on the way. */
+const BED_TIP = 0.35;
+const BED_SPEED = 0.15;
+
+/**
+ * Picks bales up off the field: its arm (the `Arm` node) slides out on the left, takes each one as the trailer drives
+ * past it, and turns it over onto the bed. The bed (`Bed`) tips to set them down.
+ */
+export class SelfLoadingBaleTrailer extends BaleTrailer {
+    readonly model = "Self-loading bale trailer";
+    override readonly asset = "models/bale-loader.glb";
+    override readonly width = 2.6;
+    override readonly length = 7.9;
+    override readonly height = 3;
+    override readonly color: [number, number, number] = [0.12, 0.31, 0.56];
+    readonly drawbar: Vec3 = [0, 0.49, 5.35];
+    readonly axle = -1.3;
+    readonly mass = 5000;
+    readonly cargoCapacity = 9000;
+    readonly deck: Deck = { width: 2.4, length: 7.2, height: 3.2, floor: 1.2, middle: -0.2 };
+    override readonly selfLoading = true;
+    /** x and z of the middle of a bale the arm takes */
+    readonly reach: Point2 = [2.08, 2.35];
+
+    /** set by the job: whether the arm is to be out */
+    collecting = false;
+    /** set to tip the bed */
+    raised = false;
+    /** radians it is tipped now, and when it is all the way up */
+    tip = 0;
+    readonly tipped = BED_TIP;
+    /** 0 stowed under the bed, 1 out beside it */
+    armOut = 0;
+    /** how far the bale on the arm is on its way up, or null with none on it */
+    private swing: number | null = null;
+    /** how far the empty arm is up, 0..1 */
+    private arm = 0;
+
+    /** Whether the arm is where it is to be, and has nothing on it. */
+    get ready(): boolean {
+        return this.swing === null && this.arm === 0 && this.armOut === (this.collecting ? 1 : 0);
+    }
+
+    /** Take a bale off the ground beside it. */
+    pickUp(kind: BaleKind): void {
+        this.kind = kind;
+        this.count++;
+        this.swing = 0;
+    }
+
+    override place(at: Point2, heading = 0): this {
+        this.collecting = this.raised = false;
+        this.armOut = this.arm = this.tip = 0;
+        this.swing = null;
+        return super.place(at, heading);
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        if (this.swing !== null) {
+            this.arm = this.swing = Math.min(1, this.swing + step / ARM_TIME);
+            if (this.swing === 1) this.swing = null;
+        } else this.arm = Math.max(0, this.arm - step / (ARM_TIME * 0.6));
+        const out = this.collecting ? 1 : 0;
+        if (this.arm === 0) this.armOut += Math.max(-step / 2, Math.min(step / 2, out - this.armOut));
+        this.tip = Math.max(0, Math.min(BED_TIP, this.tip + (this.raised ? BED_SPEED : -BED_SPEED) * step));
+    }
+
+    private get turned(): Quat {
+        return axisAngle([0, 0, 1], ARM_TURN * this.arm);
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        if (node.name === "Arm") return this.turned;
+        if (node.name === "Bed") return axisAngle([1, 0, 0], -this.tip);
+        return super.nodeMotion(node);
+    }
+
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return node.name === "Arm" ? [-0.95 * (1 - this.armOut), -0.02, 0] : super.nodeShift(node);
+    }
+
+    /** The last one may still be on the arm; the rest lie on the bed, however it is tipped. */
+    override balePoses(): Pose[] {
+        const back: Vec3 = [0, 1.1, -3.8];
+        const bed: Pose = { translation: back, rotation: axisAngle([1, 0, 0], -this.tip), scale: 1 };
+        const poses = super.balePoses().map((pose) => (this.tip === 0 ? pose : compose(bed, { ...pose, translation: [pose.translation[0], pose.translation[1] - back[1], pose.translation[2] - back[2]] })));
+        if (this.swing === null || poses.length === 0) return poses;
+        const held: Vec3 = [this.reach[0] - ARM_HINGE[0], 0.15 + 0.4 - ARM_HINGE[1], 0];
+        poses[poses.length - 1] = compose({ translation: ARM_HINGE, rotation: this.turned, scale: 1 }, { translation: held, rotation: IDENTITY, scale: 1 });
+        return poses;
+    }
+}
+
+/** A plain flat trailer with a board at each end: takes bales by road. */
+export class FlatBaleTrailer extends BaleTrailer {
+    readonly model = "Bale trailer";
+    override readonly asset = "models/bale-trailer.glb";
+    override readonly width = 2.6;
+    override readonly length = 9.8;
+    override readonly height = 2.4;
+    override readonly color: [number, number, number] = [0.7, 0.13, 0.11];
+    readonly drawbar: Vec3 = [0, 0.49, 6.2];
+    readonly axle = -1.5;
+    readonly mass = 3500;
+    readonly cargoCapacity = 10000;
+    readonly deck: Deck = { width: 2.4, length: 9.6, height: 3.2, floor: 1.05, middle: 0 };
+}
+
 /** Every vehicle model, for menus and lookups. */
 export const VEHICLE_MODELS = [
     CombineHarvester,
@@ -513,6 +688,11 @@ export const VEHICLE_MODELS = [
     SmallSprayer,
     MediumSprayer,
     LargeSprayer,
+    SmallBaler,
+    MediumBaler,
+    LargeBaler,
+    SelfLoadingBaleTrailer,
+    FlatBaleTrailer,
     GrainHeader,
     DraperHeader,
 ] as const;
@@ -550,4 +730,9 @@ export const SHOP = [
     SmallSprayer,
     MediumSprayer,
     LargeSprayer,
+    SmallBaler,
+    MediumBaler,
+    LargeBaler,
+    SelfLoadingBaleTrailer,
+    FlatBaleTrailer,
 ] as const;

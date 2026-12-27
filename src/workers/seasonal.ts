@@ -3,10 +3,12 @@ import { Clock, MONTH, today } from "../economy/clock";
 import { SEASONAL_TERM } from "../economy/prices";
 import { ownFields, shareLeft } from "../fields";
 import { unfinished } from "../fields/crew";
+import { Baling } from "../fields/baling";
 import { Harvest, harvestStatus, missingToHarvest } from "../fields/harvest";
 import { Sowing } from "../fields/sowing";
 import { Tilling } from "../fields/tillage";
 import { Treating } from "../fields/treatment";
+import { collecting } from "../haul/bales";
 import { RelocatePlugin } from "../relocate";
 import type { Housing, SeasonalStep } from "../structures";
 import { VehicleJobs, VehiclesPlugin } from "../vehicles";
@@ -31,7 +33,8 @@ export function activeSteps(world: World): SeasonalStep[] {
         cultivating: () => under(world.resource(Tilling)),
         sowing: () => under(world.resource(Sowing)),
         treating: () => under(world.resource(Treating)),
-        harvesting: () => harvestDue(world),
+        // Bringing in the straw is part of the harvest.
+        harvesting: () => harvestDue(world) || under(world.resource(Baling)) || collecting(world),
     };
     return SEASONAL_STEPS.filter((step) => due[step]());
 }

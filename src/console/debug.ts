@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { areaAt, Areas, SURFACE_LABELS } from "../areas";
+import { BALE_KINDS } from "../bales";
 import { Barriers } from "../barriers";
 import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
@@ -10,13 +11,14 @@ import { harvestStatus } from "../fields/harvest";
 import { weedCover } from "../fields/weeds";
 import { beingSown, expectedYield } from "../fields/sowing";
 import { Haul } from "../haul";
+import { BaleHaul } from "../haul/bales";
 import { MapDebug, roadNetworks } from "../map-debug";
 import { RtsCamera, snapPose } from "../rts-camera";
 import { ROAD_TYPES, Roads } from "../roads";
-import { Silo, Structures } from "../structures";
+import { HayShelter, Silo, Structures } from "../structures";
 import { fertility, slopeAt, soilAt, soilNoise, textureClass } from "../terrain/soil";
 import { heightAt, RESOLUTION, Terrain } from "../terrain";
-import { Harvester, Implement, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
+import { Baler, BaleTrailer, Harvester, Implement, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
 import { type Command, CommandError, toggleCommand } from ".";
 
 /** Game frames `step` counts in. */
@@ -36,8 +38,10 @@ function cropNamed(name: string): Crop {
     return crop;
 }
 
-/** What is in a vehicle that carries grain, e.g. "wheat 4,200 L"; nothing for the others. */
+/** What is in a vehicle that carries grain or straw, e.g. "wheat 4,200 L"; nothing for the others. */
 function loadText(vehicle: Vehicle): string[] {
+    if (vehicle instanceof BaleTrailer) return [vehicle.count ? `${vehicle.count} ${vehicle.kind} bales` : "empty"];
+    if (vehicle instanceof Baler) return [`straw ${whole(vehicle.chamber)} kg`];
     const { liters, crop } =
         vehicle instanceof Harvester
             ? { liters: vehicle.grain, crop: vehicle.crop }
@@ -126,7 +130,7 @@ export const DEBUG_COMMANDS: Command[] = [
                 `Fields: ${fields.length}, ${hectares.toFixed(1)} ha, ${fields.filter((f) => f.crop).length} with a crop`,
                 `Buildings: ${world.resource(Structures).list.length} · ground areas: ${world.resource(Areas).list.length} · fences and hedges: ${world.resource(Barriers).list.length}`,
                 `Roads: ${graph.roads.size}, ${(meters / 1000).toFixed(2)} km, ${graph.nodes.size} points, ${graph.edges.size} links, ${roadNetworks(graph).count} separate networks`,
-                `Vehicles: ${vehicles.length}, ${vehicles.filter((v) => v.task).length} at work · hauling jobs: ${world.resource(Haul).jobs.length}`,
+                `Vehicles: ${vehicles.length}, ${vehicles.filter((v) => v.task).length} at work · hauling jobs: ${world.resource(Haul).jobs.length + world.resource(BaleHaul).jobs.length}`,
             ].join("\n");
         },
     },
@@ -209,13 +213,22 @@ export const DEBUG_COMMANDS: Command[] = [
     },
     {
         name: "fill",
-        usage: `[${CROPS.join("|")}]`,
-        help: "Fills the selected grain silo, in place of what is in it",
+        usage: `[${[...CROPS, ...BALE_KINDS].join("|")}]`,
+        help: "Fills the selected grain silo, or hay shelter with bales of a size, in place of what is in it",
         run(world, args) {
             if (args.length > 1) throw new CommandError("Name one crop.");
-            const named = args[0] === undefined ? null : cropNamed(args[0]);
             const state = world.resource(Structures);
             const silo = state.list.find((s) => s.id === state.selected);
+            if (silo instanceof HayShelter) {
+                const kind = BALE_KINDS.find((k) => k === (args[0] ?? "medium").toLowerCase());
+                if (!kind) throw new CommandError(`Bales are ${BALE_KINDS.join(", ")}.`);
+                if (silo.construction !== null) return "The hay shelter is still being built";
+                for (const bay of silo.bays) bay.count = 0;
+                while (silo.put(kind));
+                state.version++;
+                return `${silo.name || silo.label}: ${whole(silo.holds(kind))} ${kind} bales`;
+            }
+            const named = args[0] === undefined ? null : cropNamed(args[0]);
             if (!(silo instanceof Silo)) return "Select a grain silo first";
             if (silo.construction !== null) return "The silo is still being built";
             const crop = named ?? silo.holds ?? "wheat";

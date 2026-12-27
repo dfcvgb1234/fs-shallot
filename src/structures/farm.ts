@@ -1,7 +1,8 @@
 import type { Color } from "../boxes";
 import { axisAngle } from "../vehicles/rig";
 import type { Crop } from "../fields/crop-types";
-import { GrainDock } from "./dock";
+import { BALE_KINDS, BALE_SIZES, type BaleKind, type Deck, deckCapacity } from "../bales/stack";
+import { Dock, GrainDock } from "./dock";
 import { Housing, type SeasonalStep } from "./housing";
 import { gableRoof, Structure, type StructurePart } from "./structure";
 
@@ -16,7 +17,6 @@ const PANE: Color = [0.24, 0.33, 0.4];
 const CONCRETE: Color = [0.5, 0.48, 0.44];
 const STEEL: Color = [0.58, 0.61, 0.63];
 const DARK_STEEL: Color = [0.33, 0.36, 0.39];
-const STRAW: Color = [0.8, 0.64, 0.3];
 const SHADE: Color = [0.1, 0.08, 0.07];
 
 /** A floor slab `border` wider than the walls, on a plinth that reaches into the ground. */
@@ -311,12 +311,77 @@ export class Silo extends GrainDock {
     }
 }
 
-/** Open-sided shelter stacked with bales. */
-export class HayShelter extends Structure {
+/** One of a shelter's bays, between its posts: bales of one size are stacked in it. */
+export interface BaleBay {
+    readonly deck: Deck;
+    /** x of its middle */
+    readonly x: number;
+    kind: BaleKind;
+    count: number;
+}
+
+/** kg of straw that goes in one bay, at most. */
+const BAY_CAPACITY = 20_000;
+
+/** Open-sided shelter that bales are stacked in: each of its bays takes one size. */
+export class HayShelter extends Dock {
     readonly kind = "hay-shelter" as const;
     readonly label = "Hay shelter";
     readonly width = 15;
     readonly depth = 9;
+
+    readonly bays: readonly BaleBay[] = [0, -1, 1].map((i) => ({
+        deck: { width: 4.3, length: 7.4, height: 4.3, floor: 0.03, middle: 0 },
+        x: i * 4.9,
+        kind: "medium" as const,
+        count: 0,
+    }));
+
+    protected get stopZ(): number {
+        return this.depth / 2 + 0.6;
+    }
+
+    get spot(): string {
+        return "the hay shelter";
+    }
+
+    /** How many bales of a size are in it. */
+    holds(kind: BaleKind): number {
+        return this.bays.reduce((sum, bay) => sum + (bay.kind === kind ? bay.count : 0), 0);
+    }
+
+    /** kg of straw in it. */
+    get straw(): number {
+        return BALE_KINDS.reduce((sum, kind) => sum + this.holds(kind) * BALE_SIZES[kind].mass, 0);
+    }
+
+    /** kg it could hold of a size, were it all for that. */
+    capacity(kind: BaleKind): number {
+        return this.bays.reduce((sum, { deck }) => sum + deckCapacity(deck, kind, BAY_CAPACITY) * BALE_SIZES[kind].mass, 0);
+    }
+
+    /** How many more bales of a size go in: beside others of that size, or in an empty bay. */
+    roomFor(kind: BaleKind): number {
+        return this.bays.reduce((sum, bay) => sum + (bay.count === 0 || bay.kind === kind ? deckCapacity(bay.deck, kind, BAY_CAPACITY) - bay.count : 0), 0);
+    }
+
+    /** Stack a bale in it. Returns whether there was room. */
+    put(kind: BaleKind): boolean {
+        const fits = (bay: BaleBay) => bay.count < deckCapacity(bay.deck, kind, BAY_CAPACITY);
+        const bay = this.bays.find((b) => b.count > 0 && b.kind === kind && fits(b)) ?? this.bays.find((b) => b.count === 0);
+        if (!bay) return false;
+        bay.kind = kind;
+        bay.count++;
+        return true;
+    }
+
+    /** Take a bale out of it: from the bay with the fewest of that size, so one is soon free. Returns whether there was one. */
+    take(kind: BaleKind): boolean {
+        const [bay] = this.bays.filter((b) => b.count > 0 && b.kind === kind).sort((a, b) => a.count - b.count);
+        if (!bay) return false;
+        bay.count--;
+        return true;
+    }
 
     parts(): StructurePart[] {
         const { width: w, depth: d } = this;
@@ -329,17 +394,7 @@ export class HayShelter extends Structure {
             for (const side of [-1, 1])
                 parts.push({ offset: [-w / 2 + 0.15 + (i * (w - 0.3)) / 3, h / 2, side * (d / 2 - 0.15)], size: [0.3, h, 0.3], color: TIMBER });
         for (const side of [-1, 1]) parts.push({ offset: [0, h - 0.15, side * (d / 2 - 0.15)], size: [w, 0.3, 0.2], color: TIMBER });
-        // Square bales, 2.4 × 1.2 × 1.2 m, the stack stepping down toward the front.
-        for (let layer = 0; layer < 3; layer++)
-            for (let i = 0; i < 5; i++)
-                for (let k = 0; k < 5 - layer * 2; k++) {
-                    const shade = 0.9 + (((i * 7 + k * 3 + layer * 5) % 4) / 4) * 0.2;
-                    parts.push({
-                        offset: [-5.2 + i * 2.6, 0.62 + layer * 1.24, -3.1 + k * 1.27],
-                        size: [2.45, 1.18, 1.2],
-                        color: STRAW.map((c) => Math.round(Math.min(1, c * shade) * 100) / 100) as Color,
-                    });
-                }
+        // The bales in it are drawn with all the others (see ../bales/view).
         return parts;
     }
 }
@@ -376,5 +431,5 @@ export class SlurryTank extends Structure {
     }
 }
 
-/** Buildings and storage. Workers live in the farmhouse and the cabin, and the silo stores grain; the rest make a farm. */
+/** Buildings and storage. Workers live in the farmhouse and the cabin, the silo stores grain and the hay shelter bales; the rest make a farm. */
 export const FARM_BUILDINGS = [Farmhouse, WorkersCabin, LivestockBarn, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;

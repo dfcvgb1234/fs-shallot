@@ -12,38 +12,41 @@ const STEEL: Color = [0.58, 0.61, 0.63];
 const GOLD: Color = [0.88, 0.66, 0.2];
 const STRIPE: Color = [0.7, 0.16, 0.12];
 
+/** Euros for 1,000 kg of straw at the usual price. */
+export const STRAW_PRICE = 600;
+
 /** How far, at most, a market's price falls for what it was just sold. */
 export const MAX_GLUT = 0.4;
 
-/** What a market was asked to buy: this many liters more, or Infinity to go on for good. */
+/** What a market was asked to buy: this many liters (of straw, kg) more, or Infinity to go on for good. */
 export interface SellOrder {
     left: number;
 }
 
-/** What a market pays for one grain, and what it was asked to buy of it. How the price moves is in ../economy/market. */
+/** What a market pays for one good, and what it was asked to buy of it. How the price moves is in ../economy/market. */
 export class GrainTrade {
-    /** euros per 1,000 L it pays in a normal month: within 20% of the usual price */
+    /** euros per 1,000 L (of straw, per 1,000 kg) it pays in a normal month: within 20% of the usual price */
     base: number;
     /** share this month's price is above or below that, at its start and at its end */
     drift = 0;
     nextDrift = 0;
-    /** share the price is down for grain sold here lately */
+    /** share the price is down for what was sold here lately */
     glut = 0;
     order: SellOrder | null = null;
-    /** liters taken in and not paid for yet */
+    /** liters, or kg, taken in and not paid for yet */
     unpaid = 0;
-    /** liters bought, and euros paid for them, in all */
+    /** liters, or kg, bought, and euros paid for them, in all */
     bought = 0;
     paid = 0;
 
-    constructor(crop: Crop) {
-        this.base = CROP_TYPES[crop].price * (0.8 + Math.random() * 0.4);
+    constructor(price: number) {
+        this.base = price * (0.8 + Math.random() * 0.4);
     }
 }
 
 /**
  * A grain merchant. It buys what is tipped onto its grate, at its own price for each grain: that differs from
- * market to market, drifts from month to month, and falls for a while after a sale.
+ * market to market, drifts from month to month, and falls for a while after a sale. It takes baled straw as well.
  */
 export class Market extends GrainDock {
     readonly kind = "market" as const;
@@ -52,7 +55,9 @@ export class Market extends GrainDock {
     readonly depth = 11;
 
     /** its business in each grain, apart from the others */
-    readonly trade = Object.fromEntries(CROPS.map((crop) => [crop, new GrainTrade(crop)])) as Record<Crop, GrainTrade>;
+    readonly trade = Object.fromEntries(CROPS.map((crop) => [crop, new GrainTrade(CROP_TYPES[crop].price)])) as Record<Crop, GrainTrade>;
+    /** and in straw, in bales of any size */
+    readonly straw = new GrainTrade(STRAW_PRICE);
 
     get room(): number {
         return Infinity;

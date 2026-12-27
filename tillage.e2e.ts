@@ -70,6 +70,10 @@ test("a harvested field's soil is worked from its card", async ({ page }) => {
     await skip(1);
     await until(frames, ground).toEqual(["Ground Stubble"]);
     expect(await texts(page, ".till")).toEqual(["Plough · +10%", "Cultivate · +5%", "Harrow · +3%"]);
+    // The straw lies in rows, but there is nothing here to bale it with.
+    expect((await texts(page, ".stat-row")).filter((row) => row.startsWith("Straw"))[0]).toMatch(/^Straw \d(\.\d)? t in rows$/);
+    expect(await page.evaluate(() => document.querySelector<HTMLButtonElement>(".bale")!.disabled)).toBe(true);
+    expect(await texts(page, ".field-hint")).toContain("Buy a baler in the shop.");
     await shot("stubble-card");
     // The sandbox has no harrow, and does without.
     await click(page, ".till", "Harrow");

@@ -1,4 +1,4 @@
-import { CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Plough, SelfPropelledSprayer, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
+import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Plough, SelfPropelledSprayer, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -16,6 +16,8 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     spreader: "Fertilizer spreader",
     sprayer: "Field sprayer",
     "self-propelled": "Self-propelled sprayer",
+    baler: "Baler",
+    "bale-trailer": "Bale trailer",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -68,6 +70,22 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Working width", `${vehicle.workingWidth} m`],
             ["Next crop's yield", `+${whole(TILLAGE_GAIN[vehicle.category] * 100)}%`],
             [vehicle instanceof Plough ? "Furrows" : vehicle instanceof DiscHarrow ? "Discs" : "Tines", `${vehicle.tools}`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof Baler) {
+        const { height, width, length, mass } = vehicle.bale;
+        return [
+            ["Pickup width", `${vehicle.pickupWidth} m`],
+            ["Bales", `${height} × ${width} × ${length} m, ${whole(mass)} kg`],
+            ["Power needed", `${whole(vehicle.powerNeeded)} hp`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    }
+    if (vehicle instanceof BaleTrailer)
+        return [
+            ["Cargo capacity", `${whole(vehicle.cargoCapacity)} kg`],
+            ["Bales it holds", `${whole(vehicle.capacity("small"))} small, ${vehicle.capacity("medium")} medium or ${vehicle.capacity("large")} large`],
+            ["Loads", vehicle.selfLoading ? "By itself, off the field" : "At a hay shelter"],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer)

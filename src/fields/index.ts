@@ -26,6 +26,7 @@ import {
     post,
     postSize,
 } from "./outline";
+import type { Lane } from "./field-work";
 import { goToStep, nextStep } from "./rotation";
 import { type FieldStats, fieldStats } from "./stats";
 import { weedCover } from "./weeds";
@@ -34,6 +35,15 @@ export * from "./crop-types";
 export * from "./geometry";
 export * from "./outline";
 export * from "./stats";
+
+/** The straw a harvest left on a field, in rows. */
+export interface Straw {
+    /** kg still lying there, and how many cells of the ground it lies on */
+    kg: number;
+    cells: number;
+    /** the rows: the combines' lanes, as far as the field goes */
+    rows: Lane[];
+}
 
 export interface Field {
     id: number;
@@ -61,6 +71,8 @@ export interface Field {
     workedBy: Exclude<TillageCategory, "seedbed"> | null;
     /** what this crop, or on a bare field the next, was fertilized with (see ./treatment) */
     fertilized: Exclude<Treatment, "herbicide"> | null;
+    /** what lies on the stubble to be baled, until it is, or worked into the soil */
+    straw: Straw | null;
     /** id of the rotation it follows (see ./rotation), or 0 when it is worked by hand, and the step that comes next */
     rotation: number;
     step: number;
@@ -173,6 +185,7 @@ export function createField(world: World, points: readonly Point2[], { id = 0, o
         soil,
         workedBy: null,
         fertilized: null,
+        straw: null,
         rotation: 0,
         step: 0,
         sowBy: null,
@@ -228,7 +241,7 @@ export function plant(world: World, id: number, crop: Crop | null, growth: Growt
     if (!field) return;
     // The fertilizer went to the crop that stood there; on bare ground it waits for the next.
     if (field.crop && field.bareSince === null) field.fertilized = null;
-    Object.assign(field, { crop, growth, note: "", soil: "worked", workedBy: null });
+    Object.assign(field, { crop, growth, note: "", soil: "worked", workedBy: null, straw: null });
     if (crop) {
         // Its rotation goes on to what comes after this.
         if (nextStep(world, field) === crop) goToStep(world, field, field.step + 1);
@@ -429,7 +442,7 @@ export const FieldsPlugin: Plugin = {
                     for (const field of state.list) {
                         if (field.growth?.drilled) setCrop(world, field.id, null);
                         // The rest stands again, cut or not.
-                        else if (field.crop) Object.assign(field, { bareSince: null, soil: "worked", workedBy: null });
+                        else if (field.crop) Object.assign(field, { bareSince: null, soil: "worked", workedBy: null, straw: null });
                     }
                     state.rasterDirty = true;
                     state.stats.clear();

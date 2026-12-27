@@ -8,6 +8,7 @@ import { Terrain } from "../terrain";
 import { type CareCategory, type CareTool, isCareTool, SelfPropelledSprayer, Tractor, Trailer, type Treatment, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { freeDrivers } from "../workers";
 import { CROP_TYPES, type Field, Fields, FieldsPlugin, lookAt, polygonArea } from ".";
+import { Baling } from "./baling";
 import { crewStatus, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
 import { beingSown, fieldBusy, Sowing } from "./sowing";
@@ -202,9 +203,9 @@ export function cancelTreatment(world: World, id: number): void {
     world.resource(Fields).version++;
 }
 
-/** Whether a machine can go without keeping it, its tractor or its driver from sowing, soil work, a harvest or hauling. */
+/** Whether a machine can go without keeping it, its tractor or its driver from sowing, soil work, baling, a harvest or hauling. */
 function isSpare(world: World, vehicle: Vehicle): boolean {
-    if (world.resource(Sowing).waiting.length || world.resource(Tilling).waiting.length) return false;
+    if (world.resource(Sowing).waiting.length || world.resource(Tilling).waiting.length || world.resource(Baling).waiting.length) return false;
     const now = today(world);
     const ripe = world.resource(Fields).list.some((f) => !f.owner && standing(f) && f.growth!.ripe <= now);
     if (!ripe && !world.resource(Harvest).jobs.some((job) => !job.done)) return true;
