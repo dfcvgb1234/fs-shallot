@@ -46,6 +46,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![plan](docs/plan.png) | ![construction](docs/construction.png) |
 
+| A bridge on a public road | Buying the first plot | An auction |
+| --- | --- | --- |
+| ![bridge](docs/bridge.png) | ![land](docs/land.png) | ![auction](docs/auction.png) |
+
 | Filling up at the silo | Selling at a market |
 | --- | --- |
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
