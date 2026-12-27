@@ -30,6 +30,8 @@ export * from "./filter";
 export * from "./housing";
 export * from "./market";
 export * from "./parking";
+export * from "./store";
+export * from "./storehouse";
 export * from "./structure";
 
 /** Every structure the build menu offers. */

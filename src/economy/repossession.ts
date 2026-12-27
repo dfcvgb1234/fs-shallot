@@ -9,7 +9,7 @@ import { Vehicles } from "../vehicles";
 import { vacate } from "../workers";
 import { today } from "./clock";
 import { refund } from "./money";
-import { grainValue, structureValue, vehicleValue } from "./net-worth";
+import { goodsValue, structureValue, vehicleValue } from "./net-worth";
 
 /** What the bank gets for what it sells, as a share of its value: it doesn't wait for the best price. */
 export const SALE_SHARE = 0.7;
@@ -24,7 +24,7 @@ function occupied(world: World, structure: Structure): boolean {
 function sellStructure(world: World, structure: Structure, loan: number): void {
     const now = today(world);
     const inside = structure instanceof Parking ? structure.bays.flatMap((vehicle) => vehicle ?? []).map((v) => ({ loan: v.loan ?? loan, value: vehicleValue(v, now) })) : [];
-    const own = { loan: structure.loan ?? loan, value: structureValue(structure) + grainValue(structure) };
+    const own = { loan: structure.loan ?? loan, value: structureValue(structure) + goodsValue(structure) };
     // What is on order for it is called off, and paid back by this.
     deleteStructure(world, structure.id);
     for (const { loan, value } of [own, ...inside]) refund(world, value * SALE_SHARE, loan);

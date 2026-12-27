@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { type BaleKind, type BaleSize, BALE_SIZES, type Deck, deckCapacity, deckSlot } from "../bales/stack";
-import type { Crop } from "../fields/crop-types";
+import type { Grain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { type BedSpace, TippingBed } from "./bed";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
@@ -137,7 +137,7 @@ export abstract class Harvester extends Carrier {
 
     /** liters of grain in the tank, and of which crop */
     grain = 0;
-    crop: Crop = "wheat";
+    crop: Grain = "wheat";
     /** set while emptying the tank: the unloading auger swings out to the left */
     unloading = false;
     /** 0 folded along the body, 1 swung out */

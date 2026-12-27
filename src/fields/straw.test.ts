@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createApp } from "@dylanebert/shallot";
 import { FIRST_FIELD } from "../countryside/neighbours";
-import { grainValue } from "../economy/net-worth";
+import { goodsValue } from "../economy/net-worth";
 import { HayShelter } from "../structures/farm";
 import { DEFAULT_SETTINGS, type Heightmap, RESOLUTION } from "../terrain/generate";
 import { CROP, CUT, FIELD_ID, Ground, STRAW } from "../terrain/ground";
@@ -40,9 +40,9 @@ test("straw lies on a field without its cells becoming another's, until the soil
 test("every crop but maize leaves straw, and what is stored of it is worth something", () => {
     expect([strawOf("wheat") > 0, strawOf("oats") > 0, strawOf("maize")]).toEqual([true, true, 0]);
     const shelter = new HayShelter();
-    expect(grainValue(shelter)).toBe(0);
+    expect(goodsValue(shelter)).toBe(0);
     for (let i = 0; i < 4; i++) shelter.put("medium");
     // A ton of it: something less than it sells for.
-    expect(grainValue(shelter)).toBeGreaterThan(300);
-    expect(grainValue(shelter)).toBeLessThan(600);
+    expect(goodsValue(shelter)).toBeGreaterThan(300);
+    expect(goodsValue(shelter)).toBeLessThan(600);
 });

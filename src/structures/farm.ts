@@ -1,8 +1,10 @@
 import type { Color } from "../boxes";
 import { axisAngle } from "../vehicles/rig";
-import type { Crop } from "../fields/crop-types";
+import { type Grain, GRAINS } from "../fields/crop-types";
+import type { Good } from "../goods";
 import { BALE_KINDS, BALE_SIZES, type BaleKind, type Deck, deckCapacity } from "../bales/stack";
 import { Dock, GrainDock } from "./dock";
+import type { Store } from "./store";
 import { Housing, type SeasonalStep } from "./housing";
 import { gableRoof, Structure, type StructurePart } from "./structure";
 
@@ -238,7 +240,8 @@ export const DREGS = 1;
  * Corrugated steel grain silo with a cone roof, a ladder and a filling pipe. Grain is tipped onto the grate in
  * front of it, and drains into the store; a spout over the same place loads vehicles from it.
  */
-export class Silo extends GrainDock {
+export class Silo extends GrainDock implements Store {
+    readonly goods: readonly Good[] = GRAINS;
     readonly kind = "silo" as const;
     readonly label = "Grain silo";
     readonly width = 7;
@@ -250,24 +253,48 @@ export class Silo extends GrainDock {
 
     /** liters in store, and of which crop: it keeps to one until it is empty */
     grain = 0;
-    crop: Crop = "wheat";
+    crop: Grain = "wheat";
 
     get room(): number {
         return Math.max(0, this.capacity - this.grain - this.heap);
     }
 
     /** The crop it holds, or null while it is empty. */
-    get holds(): Crop | null {
+    get holds(): Grain | null {
         return this.grain > DREGS ? this.crop : this.heap > 0 ? this.heapCrop : null;
     }
 
-    accepts(crop: Crop): boolean {
+    accepts(crop: Grain): boolean {
         return this.holds === null || this.holds === crop;
     }
 
-    protected take(liters: number, crop: Crop): void {
+    protected take(liters: number, crop: Grain): void {
         this.grain += liters;
         this.crop = crop;
+    }
+
+    stockOf(good: Good): number {
+        return this.crop === good ? this.grain : 0;
+    }
+
+    capacityOf(good: Good): number {
+        return this.accepts(good as Grain) ? this.capacity : 0;
+    }
+
+    spaceFor(good: Good): number {
+        return this.accepts(good as Grain) ? this.room : 0;
+    }
+
+    putIn(good: Good, amount: number): number {
+        const fits = Math.min(amount, this.spaceFor(good));
+        if (fits > 0) this.take(fits, good as Grain);
+        return fits;
+    }
+
+    takeOut(good: Good, amount: number): number {
+        const there = Math.min(amount, this.stockOf(good));
+        this.grain -= there;
+        return there;
     }
 
     /** The mouth of the spout, in the silo's frame: over the bed of a vehicle backed up to the grate. */
@@ -324,7 +351,8 @@ export interface BaleBay {
 const BAY_CAPACITY = 20_000;
 
 /** Open-sided shelter that bales are stacked in: each of its bays takes one size. */
-export class HayShelter extends Dock {
+export class HayShelter extends Dock implements Store {
+    readonly goods: readonly Good[] = ["straw"];
     readonly kind = "hay-shelter" as const;
     readonly label = "Hay shelter";
     readonly width = 15;
@@ -381,6 +409,33 @@ export class HayShelter extends Dock {
         if (!bay) return false;
         bay.count--;
         return true;
+    }
+
+    stockOf(good: Good): number {
+        return good === "straw" ? this.straw : 0;
+    }
+
+    capacityOf(good: Good): number {
+        return good === "straw" ? this.capacity("medium") : 0;
+    }
+
+    spaceFor(good: Good): number {
+        return good === "straw" ? this.roomFor("medium") * BALE_SIZES.medium.mass : 0;
+    }
+
+    /** As many medium bales as that makes. */
+    putIn(good: Good, amount: number): number {
+        const { mass } = BALE_SIZES.medium;
+        let kg = 0;
+        while (good === "straw" && kg + mass <= amount && this.put("medium")) kg += mass;
+        return kg;
+    }
+
+    /** Whole bales, the smallest first, until that much is out. */
+    takeOut(good: Good, amount: number): number {
+        let kg = 0;
+        if (good === "straw") for (const kind of BALE_KINDS) while (kg < amount && this.take(kind)) kg += BALE_SIZES[kind].mass;
+        return kg;
     }
 
     parts(): StructurePart[] {

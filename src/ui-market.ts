@@ -1,44 +1,49 @@
 import type { World } from "@dylanebert/shallot";
 import { formatMoney } from "./economy/money";
-import { priceNow, priceTrend, setSellOrder, setStrawOrder } from "./economy/market";
-import { type Crop, CROPS, grainName } from "./fields";
-import { onTheWay, saleProblem } from "./haul";
-import { strawOnTheWay, strawProblem } from "./haul/bales";
-import { HayShelter, type Market, Silo, Structures } from "./structures";
+import { priceNow, priceTrend, setSellOrder } from "./economy/market";
+import { isGrain } from "./fields/crop-types";
+import { amountText, goodName, GOODS, lotOf, MARKET_GOODS, type MarketGood } from "./goods";
+import { comingTo, sellProblem } from "./haul/goods";
+import { type Market, stockOf } from "./structures";
 import { element, row } from "./ui-fields";
 
-/** What a market buys. */
-type Good = Crop | "straw";
-const GOODS: readonly Good[] = [...CROPS, "straw"];
-
-const goodName = (good: Good) => (good === "straw" ? "Straw" : grainName(good));
-/** An amount of a good: straw is weighed, in kg. */
-const amountText = (good: Good, v: number) => `${Math.round(v).toLocaleString("en")} ${good === "straw" ? "kg" : "L"}`;
 const TRENDS = { rising: "▲", falling: "▼", steady: "–" };
 
 /** The good each market's card has open. */
-const opened = new WeakMap<Market, Good>();
+const opened = new WeakMap<Market, MarketGood>();
 
-/** Rows of a market's card: what it pays for every grain and for straw, and the sell order for one. `update` keeps the live figures current. */
+/** What is sold at a time, to begin with. */
+const usual = (good: MarketGood) => (GOODS[good].unit === "head" ? 10 : isGrain(good) || good === "straw" ? 20_000 : 1000);
+const unitNames = { L: "Liters", kg: "Kilograms", head: "Animals" } as const;
+
+/** Whether a market's card lists a good: every grain and straw, and others once the player has some or has sold some here. */
+export const listed = (world: World, market: Market, good: MarketGood): boolean =>
+    isGrain(good) || good === "straw" || market.trade[good].order !== null || market.trade[good].bought > 0 || stockOf(world, good) > 0;
+
+/** Rows of a market's card: what it pays for each good, and the sell order for one. `update` keeps the live figures current. */
 export function marketRows(world: World, market: Market): { rows: HTMLElement[]; update(): void } {
-    const stored = (good: Good) =>
-        world.resource(Structures).list.reduce((sum, s) => sum + (good === "straw" ? (s instanceof HayShelter ? s.straw : 0) : s instanceof Silo && s.holds === good ? s.grain : 0), 0);
-    const tradeOf = (good: Good) => (good === "straw" ? market.straw : market.trade[good]);
-    const setOrder = (amount: number) => (good === "straw" ? setStrawOrder(world, market, amount) : setSellOrder(world, market, good, amount));
+    const stored = (good: MarketGood) => stockOf(world, good);
+    const tradeOf = (good: MarketGood) => market.trade[good];
+    const setOrder = (amount: number) => setSellOrder(world, market, good, amount);
+    const show = (g: MarketGood) => {
+        // An amount that was typed stays for what is sold in the like.
+        if (usual(g) !== usual(good)) amount.value = String(usual(g));
+        opened.set(market, (good = g));
+    };
     // To begin with, the one there is most of.
-    let good = opened.get(market) ?? GOODS.reduce((best, g) => (stored(g) > stored(best) ? g : best));
+    let good = opened.get(market) ?? MARKET_GOODS.reduce((best, g) => (stored(g) / lotOf(g) > stored(best) / lotOf(best) ? g : best));
 
     const write = (node: HTMLElement, text: string) => {
         if (node.textContent !== text) node.textContent = text;
     };
-    const goods = GOODS.map((g) => {
-        const price = element("span", { className: "grain-price", title: `For ${amountText(g, 1000)}. It falls as you sell, and recovers over the months` });
+    const goods = MARKET_GOODS.map((g) => {
+        const price = element("span", { className: "grain-price", title: `For ${amountText(g, lotOf(g))}. It falls as you sell, and recovers over the months` });
         const trend = element("span", {});
-        const store = element("span", { className: "grain-store", title: g === "straw" ? "In your hay shelters" : "In your silos" });
-        const button = element("button", { className: "grain-row", title: `Sell ${goodName(g).toLowerCase()}` }, element("span", {}, goodName(g)), price, trend, store);
+        const store = element("span", { className: "grain-store", title: isGrain(g) ? "In your silos" : g === "straw" ? "In your hay shelters" : "In your stores" });
+        const button = element("button", { className: "grain-row", title: `Sell ${goodName(g)}` }, element("span", {}, GOODS[g].name), price, trend, store);
         button.dataset.crop = g;
         button.addEventListener("click", () => {
-            opened.set(market, (good = g));
+            show(g);
             update();
         });
         return { good: g, price, trend, store, button };
@@ -47,7 +52,7 @@ export function marketRows(world: World, market: Market): { rows: HTMLElement[];
     const title = element("div", { className: "card-section" });
     const sold = element("span", {});
     const status = element("div", { className: "field-hint market-status" });
-    const amount = element("input", { className: "control-input market-amount", type: "number", min: "1000", step: "1000", value: "20000" });
+    const amount = element("input", { className: "control-input market-amount", type: "number", min: "1", step: String(usual(good) / 20), value: String(usual(good)) });
     const unit = element("span", { className: "muted" });
     const sell = element("button", { className: "button primary market-sell" }, "Sell");
     const order = () => {
@@ -63,7 +68,11 @@ export function marketRows(world: World, market: Market): { rows: HTMLElement[];
     const stop = element("button", { className: "button market-stop", title: "Send no more loads. Those on the road are still sold" }, "Stop");
     stop.addEventListener("click", () => setOrder(0));
 
+    const list = element("div", {});
     const update = () => {
+        const buttons = goods.filter((g) => listed(world, market, g.good)).map((g) => g.button);
+        // Only when there are others, so that a click isn't lost.
+        if (buttons.length !== list.children.length || buttons.some((button, i) => list.children[i] !== button)) list.replaceChildren(...buttons);
         for (const g of goods) {
             const trade = tradeOf(g.good);
             write(g.price, formatMoney(priceNow(world, trade)));
@@ -77,13 +86,13 @@ export function marketRows(world: World, market: Market): { rows: HTMLElement[];
         const trade = tradeOf(good);
         keep.classList.toggle("active", trade.order?.left === Infinity);
         stop.disabled = !trade.order;
-        write(title, `Sell ${goodName(good).toLowerCase()}`);
-        write(unit, good === "straw" ? "kg" : "L");
-        amount.title = good === "straw" ? "Kilograms to sell, in whole bales" : "Liters to sell";
+        write(title, `Sell ${goodName(good)}`);
+        write(unit, GOODS[good].unit);
+        amount.title = `${unitNames[GOODS[good].unit]} to sell${GOODS[good].carried === "bale" ? ", in whole bales" : ""}`;
         write(sold, trade.bought > 0 ? `${amountText(good, trade.bought)} for ${formatMoney(trade.paid)}` : "Nothing yet");
-        const coming = good === "straw" ? strawOnTheWay(world, market) : onTheWay(world, market, good);
+        const coming = comingTo(world, market, good);
         const wanted = trade.order ? (trade.order.left === Infinity ? "Selling all there is" : `${amountText(good, trade.order.left)} still to sell`) : coming > 0 ? "Last load" : "";
-        const problem = good === "straw" ? strawProblem(world, market) : saleProblem(world, market, good);
+        const problem = sellProblem(world, market, good);
         write(status, [wanted, coming > 0 ? `${amountText(good, coming)} on the way` : "", problem ?? ""].filter(Boolean).join(" · "));
         status.hidden = !status.textContent;
     };
@@ -91,7 +100,7 @@ export function marketRows(world: World, market: Market): { rows: HTMLElement[];
     return {
         rows: [
             element("div", { className: "card-section" }, "Prices for 1,000 L or kg, and your stock"),
-            ...goods.map((g) => g.button),
+            list,
             title,
             row("Sold here", sold),
             element("div", { className: "market-order" }, amount, unit, sell, keep, stop),

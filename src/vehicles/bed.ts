@@ -1,4 +1,4 @@
-import type { Crop } from "../fields/crop-types";
+import type { Good } from "../goods";
 import { axisAngle, type Quat } from "./rig";
 
 /** Kilograms a liter of the heaviest grain weighs. */
@@ -24,11 +24,11 @@ const TIP_SPEED = 0.14;
 /** Grain starts to slide past this angle, and runs at its full rate from full tip. */
 const SLIDE_ANGLE = 0.45;
 
-/** A hinged load bed: the grain in it, and the ram that tips it. */
+/** A hinged load bed: the grain or other loose good in it, and the ram that tips it. */
 export class TippingBed {
-    /** liters of grain, and of which crop */
+    /** liters in it, and of what: a grain or another loose good */
     load = 0;
-    crop: Crop = "wheat";
+    good: Good = "wheat";
     /** set to raise the bed, clear to lower it */
     raised = false;
     /** radians it is tipped now */
