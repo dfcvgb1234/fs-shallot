@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
 import { DepthOfField } from "../depth-of-field";
 import { Clock, MONTH, today } from "../economy/clock";
+import { Loans } from "../economy/loans";
 import { Money } from "../economy/money";
 import { createField, Fields, plant, sowing } from "../fields";
 import { FrameStats } from "../frame-stats";
@@ -63,6 +64,15 @@ test("money and speed change by what is given, and not by nonsense", () =>
         expect(money.balance).toBe(1300);
         run("money -99999");
         expect(money.balance).toBe(0);
+        // Below zero, adding adds just that, and there is nothing to take away.
+        money.balance = -1000;
+        run("money 300");
+        run("money -500");
+        expect(money.balance).toBe(-700);
+
+        expect(run("score 500")).toBe("output: Credit score: 500");
+        expect(world.resource(Loans).score).toBe(500);
+        for (const bad of ["score", "score 299", "score 851", "score good"]) expect(run(bad)).toStartWith("error:");
 
         clock.paused = true;
         run("speed 10");

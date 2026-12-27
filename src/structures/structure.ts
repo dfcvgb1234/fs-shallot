@@ -79,6 +79,8 @@ export abstract class Structure {
     construction: number | null = null;
     /** came with the map: nobody's to pull down */
     public = false;
+    /** the loan it was built on, if any */
+    loan?: number;
 
     abstract parts(): StructurePart[];
 

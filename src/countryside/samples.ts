@@ -1,6 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { today } from "../economy/clock";
-import { canAfford, formatMoney, Money, spend } from "../economy/money";
+import { shortage, spend } from "../economy/money";
 import { type Price, samplePrice } from "../economy/prices";
 import { Fields } from "../fields";
 import { type Point2, polygonArea } from "../fields/geometry";
@@ -35,9 +35,7 @@ export function sampleProblem(world: World, id: number): string | null {
     if (!plot) return "That land is gone";
     if (plot.owner !== PLAYER) return "It isn't your land";
     if (plot.sampledAt !== undefined) return "It has been sampled already";
-    const { cost } = priceOfSample(plot);
-    if (!canAfford(world, cost)) return `You are ${formatMoney(cost - world.resource(Money).balance)} short`;
-    return null;
+    return shortage(world, priceOfSample(plot).cost);
 }
 
 /** What is known about the soil changed: cards of land and fields show it. */

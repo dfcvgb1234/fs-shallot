@@ -1,13 +1,15 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
-import { askedPrice, attend, type Auction, Auctions, leaveAuction, playerBid, winner } from "./countryside/auction";
+import { askedPrice, attend, type Auction, Auctions, bidProblem, leaveAuction, mayLeave, playerBid, settleAuction, winner } from "./countryside/auction";
 import { ownerName, PLAYER, plotOf } from "./countryside/land";
 import { ownerColor } from "./countryside/land-view";
 import { DAYS_PER_MONTH, monthText, today } from "./economy/clock";
+import { borrowable } from "./economy/loans";
 import { canAfford, formatMoney, Money } from "./economy/money";
 import { center, CROP_TYPES, fieldAt, polygonArea } from "./fields";
 import { RtsCamera } from "./rts-camera";
 import { element, formatArea, row } from "./ui-fields";
+import { loanButton, loanFits } from "./ui-loan";
 
 /** Seconds the news of how an auction went stays up. */
 const NEWS_FOR = 12;
@@ -90,11 +92,23 @@ export function auctionWindow(world: World): { node: HTMLElement; update(): void
     const status = element("div", { className: "auction-status", role: "status" });
     const bids = element("div", { className: "list-rows auction-bids" });
     const bid = element("button", { className: "button primary auction-bid" });
+    const pay = element("button", { className: "button primary auction-pay" });
+    pay.addEventListener("click", () => settleAuction(world));
+    const loan = loanButton(world, () => {
+        const { plot, amount } = state.owed!;
+        return {
+            label: `plot ${plot}`,
+            kind: "property",
+            cost: () => amount,
+            problem: () => (state.owed ? null : "It is paid for"),
+            buy: (id) => settleAuction(world, id),
+        };
+    });
     const leave = element("button", { className: "button auction-leave" }, "Leave");
     const note = element("div", { className: "field-hint muted auction-balance" });
     bid.addEventListener("click", () => playerBid(world));
     leave.addEventListener("click", () => leaveAuction(world));
-    const node = element("div", { className: "sheet auction-window", hidden: true }, element("div", { className: "card-head" }, title), facts, price, status, bids, bid, leave, note);
+    const node = element("div", { className: "sheet auction-window", hidden: true }, element("div", { className: "card-head" }, title), facts, price, status, bids, bid, pay, loan, leave, note);
     let shown = "";
     let factsOf: Auction | null = null;
     return {
@@ -124,12 +138,20 @@ export function auctionWindow(world: World): { node: HTMLElement; update(): void
             status.classList.toggle("won", winner(live) === PLAYER);
             bids.replaceChildren(...live.bids.slice(0, 5).map(({ who, amount }) => element("div", { className: "auction-line" }, whoRow(world, who), element("span", { className: "field-size" }, formatMoney(amount)))));
             const asked = askedPrice(live);
-            const able = canAfford(world, asked);
+            const problem = bidProblem(world, live);
+            const { owed } = state;
             bid.hidden = live.over;
-            leave.hidden = !live.over;
-            bid.disabled = !able || live.leader === PLAYER;
+            leave.hidden = !mayLeave(world);
+            pay.hidden = !owed;
+            loan.hidden = !owed || !loanFits(world, owed.amount);
+            if (owed) {
+                pay.textContent = `Pay ${formatMoney(owed.amount)}`;
+                pay.disabled = !canAfford(world, owed.amount);
+            }
+            bid.disabled = problem !== null || live.leader === PLAYER;
             bid.textContent = live.leader === PLAYER ? "You lead" : `Bid ${formatMoney(asked)}`;
-            note.textContent = able || live.over ? `You have ${formatMoney(money.balance)}.` : `You have ${formatMoney(money.balance)}: not enough to bid.`;
+            const have = `You have ${formatMoney(money.balance)}, and can borrow ${formatMoney(borrowable(world))}`;
+            note.textContent = problem && !live.over ? `${have}. ${problem}.` : `${have}.`;
         },
     };
 }

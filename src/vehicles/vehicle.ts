@@ -122,6 +122,10 @@ export abstract class Vehicle {
     travelled = 0;
     /** the parking and bay the vehicle is kept in */
     home: { parking: number; bay: number } | null = null;
+    /** the date it was delivered, for what it is still worth */
+    boughtAt = 0;
+    /** the loan it was bought on, if any */
+    loan?: number;
     /** what it is doing, for display; null when parked */
     task: string | null = null;
     /** a job is running the vehicle, so it is not parked when it stops at the end of a path */

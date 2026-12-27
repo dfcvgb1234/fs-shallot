@@ -3,7 +3,7 @@ import { Clock, MONTH } from "../economy/clock";
 import { canAfford, formatMoney, spend } from "../economy/money";
 import { NOTICE, SEASONAL_TERM, UNPAID_LIMIT, WAGES } from "../economy/prices";
 import { Intake } from "../planning/intake";
-import { type FarmWorker, Housing, Structures, type WorkerKind } from "../structures";
+import { type FarmWorker, Housing, type SeasonalStep, Structures, type WorkerKind } from "../structures";
 import { Harvester, Implement, type Vehicle, Vehicles } from "../vehicles";
 
 /**
@@ -125,6 +125,19 @@ export function dismiss(world: World, worker: FarmWorker): void {
     worker.leaving = true;
     worker.owed += NOTICE * wageOf(world, worker.kind);
     world.resource(Workers).version++;
+}
+
+/** Have everyone in a house leave, and hire nobody for it: it is to be sold. */
+export function vacate(world: World, house: Housing): void {
+    for (const step of Object.keys(house.wanted ?? {}) as SeasonalStep[]) house.wanted![step] = 0;
+    for (const worker of house.residents) {
+        if (worker.leaving) continue;
+        if (worker.kind === "permanent") dismiss(world, worker);
+        else {
+            worker.leaving = true;
+            world.resource(Workers).version++;
+        }
+    }
 }
 
 /** Add up a worker's wage to a date. */

@@ -262,8 +262,12 @@ function mapPage(world: World): Page {
     const dice = element("button", { className: "button dice", title: "Another seed" }, icon("dice"), "Random");
     dice.addEventListener("click", () => draftMap(world, { seed: randomSeed() }));
 
-    const sliders: { key: keyof MapDraft; show(value: number): void }[] = [];
-    const slider = (key: keyof MapDraft, spec: Omit<Slider, "key">) => {
+    const repossession = switchRow("The bank takes back what isn't paid for", (on) => (state.draft.repossession = on));
+    repossession.node.classList.add("repossession");
+
+    type SliderKey = Exclude<keyof MapDraft, "repossession">;
+    const sliders: { key: SliderKey; show(value: number): void }[] = [];
+    const slider = (key: SliderKey, spec: Omit<Slider, "key">) => {
         const row = sliderRow(spec, (value) => {
             state.draft[key] = value;
             // It is no longer the preset.
@@ -288,6 +292,9 @@ function mapPage(world: World): Page {
         element("label", { className: "row" }, element("span", {}, "Size"), size),
         element("label", { className: "row" }, element("span", {}, "Preset"), preset),
         element("div", { className: "row" }, element("span", {}, "Seed"), element("span", { className: "seed-row" }, seed, dice)),
+        section("Rules"),
+        repossession.node,
+        element("div", { className: "hint" }, "Leave a loan overdue for three months, and what it paid for is sold. Without this you only lose credit."),
         section("Plants"),
         ...plants,
         section("Landscape"),
@@ -320,6 +327,7 @@ function mapPage(world: World): Page {
             if (state.version === shownDraft) return;
             shownDraft = state.version;
             const { draft } = state;
+            repossession.input.checked = draft.repossession;
             size.value = String(draft.size);
             seed.value = seedText();
             const is = Object.entries(PRESETS).find(([, values]) => Object.entries(values).every(([k, value]) => draft[k as keyof MapDraft] === value));

@@ -5,8 +5,9 @@ import { vehiclePrice } from "./economy/prices";
 import { Intake } from "./planning/intake";
 import { closeShop, Shop } from "./shop";
 import { Preview } from "./shop-preview";
-import { type BayRef, filterText, type Model, openBays, orderProblem, orderVehicle, PLURALS, Structures } from "./structures";
+import { type BayRef, filterText, type Model, openBays, orderProblem, orderVehicle, PLURALS, spaceProblem, Structures } from "./structures";
 import { element, row } from "./ui-fields";
+import { loanButton, loanFits } from "./ui-loan";
 import { SHOP, vehicleStats } from "./vehicles";
 
 /** What the choice of a bay calls it. */
@@ -60,16 +61,29 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     });
     /** what was last bought, and where it goes */
     let bought = "";
-    buy.addEventListener("click", () => {
-        const vehicle = new shop.Model();
-        const ref = orderVehicle(world, shop.Model, shop.bay);
-        if (!ref) return;
+    const order = (Model: Model, bay: BayRef | null, loan?: number): boolean => {
+        const vehicle = new Model();
+        const ref = orderVehicle(world, Model, bay, Math.random, loan);
+        if (!ref) return false;
         const { months } = vehiclePrice(vehicle);
         const name = ref.parking.bayCount > 1 ? `bay ${ref.bay + 1} of ${ref.parking.name}` : ref.parking.name;
         bought = `${vehicle.model} ${sandbox || months === 0 ? "delivered to" : "ordered for"} ${name}.`;
         // That bay is taken now: the next one goes wherever it suits.
         shop.bay = null;
         shop.version++;
+        return true;
+    };
+    buy.addEventListener("click", () => order(shop.Model, shop.bay));
+    const loan = loanButton(world, () => {
+        const { Model, bay } = shop;
+        const vehicle = new Model();
+        return {
+            label: `a ${vehicle.model.toLowerCase()}`,
+            kind: "machine",
+            cost: () => vehiclePrice(vehicle).cost,
+            problem: () => spaceProblem(world, Model, bay),
+            buy: (id) => order(Model, bay, id),
+        };
     });
     const thanks = element("div", { className: "field-hint shop-bought" });
 
@@ -85,7 +99,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             element("label", { className: "row shop-place" }, element("span", {}, "Keep it in"), place),
             problemLine,
             thanks,
-            buy,
+            element("div", { className: "shop-buttons" }, loan, buy),
         ),
     );
     node.hidden = true;
@@ -139,6 +153,8 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             buy.textContent = sandbox ? "Get it" : `Buy · ${formatMoney(cost)} · ${months > 0 ? `arrives in ${durationText(months)}` : "arrives at once"}`;
             buy.disabled = problem !== null;
             buy.title = problem ?? "";
+            loan.hidden = !loanFits(world, cost);
+            loan.disabled = spaceProblem(world, shop.Model, shop.bay) !== null;
         },
     };
 }
