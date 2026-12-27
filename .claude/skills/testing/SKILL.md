@@ -33,6 +33,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | terrain tools | `terrain-tools` (5 min) | |
 | fields, crops, soil, harvest | `fields`, `seasons` | `overlays` for soil samples |
 | tillage, drills, headers, implements | the one of that name | `tillage` |
+| straw, balers, bales, hay shelter | `baling`, `baling-rotation` | `tillage`, `rotations`, `hauling` for the cards |
 | several machines, rotations | `crew`, `rotation` | `crew`, `rotations` |
 | hauling, silos, markets | `hauling` | `hauling` |
 | prices, planning, orders | `economy` | `economy` |

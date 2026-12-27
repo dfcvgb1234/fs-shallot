@@ -38,6 +38,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- |
 | ![tillage](docs/tillage.png) |
 
+| Baling | Collecting the bales | The hay shelter |
+| --- | --- | --- |
+| ![baling](docs/baling.png) | ![collecting](docs/collecting.png) | ![shelter](docs/hay-shelter.png) |
+
 | Spring | Summer | Autumn | Winter |
 | --- | --- | --- | --- |
 | ![spring](docs/spring.png) | ![summer](docs/summer.png) | ![autumn](docs/autumn.png) | ![winter](docs/winter.png) |
@@ -76,12 +80,12 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - A combine that stands still with a full tank **lends its driver** to the truck or tractor that empties it, and drives on when somebody is free again. That is how a farmer alone gets the harvest in, one machine at a time.
     - The sandbox needs no workers.
   - **Loans**: machines, land and building plans of €5,000 or more can be bought with **Buy with a loan…**, beside the usual button. Choose monthly, quarterly or yearly installments and one of four lengths: 1, 3, 5 or 7 years for machines, 5, 10, 15 or 20 for land and plans. Each shows its interest rate, its installments, how the first one splits into interest and repayment, and what you pay in all. The rate you sign for stays. Seed and soil samples are paid at once.
-  - **What you can borrow** goes by your net worth: money, land, machines (less each year), buildings and stored grain, less what you owe. All your debt may be 40% to 65% of all you have, by your credit score. The same net worth gives a **credit line**: your money can go below zero by 5% to 15% of it, for anything you buy, and for wages and seed that a rotation sows by itself too. It shows in red, and costs interest every month.
+  - **What you can borrow** goes by your net worth: money, land, machines (less each year), buildings and stored grain and straw, less what you owe. All your debt may be 40% to 65% of all you have, by your credit score. The same net worth gives a **credit line**: your money can go below zero by 5% to 15% of it, for anything you buy, and for wages and seed that a rotation sows by itself too. It shows in red, and costs interest every month.
   - **Credit score**, 300 to 850: installments paid on time raise it; missed ones and months that end below zero lower it. A lower score makes new loans and the credit line dearer and smaller. Installments aren't paid while your money is below zero: each month one is overdue counts as a miss, with a late fee, and it is paid as soon as your money allows. After three misses the bank lends no more until you catch up.
   - **Repossession**: a month after the third miss, the bank sells what that loan paid for, at 70% of its value, until the overdue installments are covered. The money pays the loan down, and anything over is yours. A building goes with the machines in it, and land with the buildings and fields on it. Workers who live there are given notice first. Turn this off under **Rules** when you start a new game.
   - **Bank** (in the dock) shows your net worth, score, what you can still borrow, and your loans, which can be paid off early. Stopping work or losing an order bought on a loan pays that loan down first.
   - **Markets** come with the map, beside its roads, and can't be removed; only in the sandbox can you place your own. Each has its own price for every grain, which drifts from month to month. It falls as you sell that grain there, by up to 40%, and recovers over the following months; the other grains' prices don't change.
-  - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first.
+  - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first. **Straw** is sold the same way, by weight and in whole bales, for about €600 per 1,000 kg: a tractor takes a plain **bale trailer** to a hay shelter, where it is loaded, and to the market.
   - All prices and times are in `src/economy/prices.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
 - **Countryside**: every map comes with roads, bridges, markets, and land divided into plots, all worked out from its seed, so a seed always gives the same map.
   - **Roads** join up the farmable land, main ones of asphalt and side ones of dirt. They are public: join your own roads to them, but they can't be changed or removed. Where one meets a river it crosses on a **bridge**.
@@ -126,6 +130,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - A bare field begins with the crop that can be sown soonest, and one with a crop from the rotation on it with what comes after that. The card shows the steps: click another to make it the next, or **Skip this crop**.
     - Without money, machines or a free worker a field keeps trying while the sowing months last. A crop that can't be sown in time is left out, and the rotation goes on. The list has a red stamp on fields that need you: "No seed drill", "Can't afford seed", "Can't store maize".
     - Ripe fields that spoil first are cut first, then those nearest a free combine. Machines that no field waits for help on fields being worked, where the most is left first, if that saves at least a minute; one tractor stays free for a grain trailer while there is a harvest.
+    - **Bale straw after each harvest** is a choice for each rotation, off to begin with. The straw is then baled and brought in before the soil is worked. When there is no baler, self-loading trailer or shelter, or too little time left to sow, it is left out, and the field's card says so.
     - After a harvest the stubble is worked at once, with the tool that adds most to the next crop and still leaves time to sow it, and then made a seedbed if you have the tool and there is time. A field in stubble with nothing to work it stops there, with the stamp "No soil tool".
   - **Working the soil**: a harvest leaves stubble, and nothing can be sown in it until a plough, a stubble cultivator or a disc harrow has been over it. The field's card has a button for each kind you have. New ground takes a plough. Fields a crop was cleared off or lost on are ready to be sown.
 
@@ -137,6 +142,15 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     | Seedbed cultivator | soil that is worked | +5% more | 22 km/h |
 
     The nearest idle tractor fetches the widest free tool of the kind that it can pull, and goes straight on to the next field that waits for one. A tool with wings opens them where the first lane begins and folds them before it leaves the field. While all are busy the field waits: **Cancel** takes it out of the queue. The sandbox can sow in stubble, and works the soil at once where there is no machine for it. The numbers are `TILLAGE_GAIN` in `src/vehicles/categories.ts`.
+  - **Baling straw**: a combine leaves its straw in rows, about 4 t from a good hectare; only maize leaves none worth baling. **Bale straw** on the field's card has the nearest idle tractor fetch a baler and follow the combine's rows, dropping a bale whenever it has the straw for one. Straw too little for a bale stays in the baler for the next field. Baling is up to you: working the soil turns the straw under, which costs nothing.
+
+    | | pickup | bales (h × w × l) | speed at work | needs |
+    | --- | --- | --- | --- | --- |
+    | Small baler | 1.8 m | 0.36 × 0.46 × 1.2 m, 26 kg | 9 km/h | 45 hp |
+    | Medium baler | 1.83 m | 0.8 × 0.8 × 2.4 m, 250 kg | 13 km/h | 120 hp |
+    | Large baler | 2.35 m | 0.7 × 0.8 × 2.4 m, 300 kg | 18 km/h | 200 hp |
+
+    Then a tractor with a **self-loading bale trailer** comes for the bales by itself, lifts each onto its bed with the arm at its side, and takes them to the nearest hay shelter with room. Nothing can be done on the field until they are off it; the card says what is missing, and **Clear bales**, pressed twice, throws them away.
   - **What grew before** counts on every field: a crop that follows itself gives 15% less, and one sown after the field has lain bare for 11 months gives 25% more. The numbers are in `src/fields/rotation.ts`.
   - **Sowing**: **Sow** pays for the seed and has the nearest idle tractor fetch the widest free seed drill it can pull (buy both in the shop). The 8 m and 15 m drills fold for the road: the tractor stops at the edge of the field while the wings swing out, and again before it leaves. All of them are lowered in the lanes and raised to turn. While all are busy the field waits its turn: **Cancel sowing** takes it out of the queue and pays the seed back, and so does a season that ends first. A tractor on its way back with the drill goes straight on to a field that waits. The crop comes up where the drill has driven, on dry, gentle ground: not in water, on beaches, rock and steep banks. Work started in time may finish late. A tractor with the 4 m drill sows about 3 ha in the two months a crop allows; the wider drills sow more.
   - **Growing**: crops sprout, grow, turn and ripen with the calendar; winter crops stay short until spring. After its harvest months a crop loses its yield over two months, and is then lost. What a combine has started on loses nothing more. **Plough under**, pressed twice, clears a crop.
@@ -148,6 +162,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - Trailers and tractors belong to nobody in particular: the nearest idle tractor takes the nearest free trailer it can pull, and brings it back when there is nothing more to haul. The trailer holds about 12,000 L and the truck about 17,000 L.
   - A silo holds 300,000 L of one grain: the first that arrives, until it is empty again. Click it to see what is in it. Haulers never mix grains either, so each grain you grow needs a silo; the field's card says when one is missing. One vehicle uses the grate at a time, others wait beside it. Leave about 40 m clear in front of a silo, barn or parking space: a trailer needs a straight run to reverse in.
   - Without a silo, haulers bring their load home and deliver it once there is one. Without a hauler, a small field is still finished and the grain stays in the combine, but a combine whose tank fills up in the field waits there until you buy one; the field's card says what is missing.
+- **Hay shelter**: holds up to 60 t of straw in three bays, each for bales of one size until it is empty. Click it to see what is in it. Like a silo it needs about 40 m clear in front for a trailer to reverse in.
 - **Combine headers**: the medium combine takes headers up to 10.5 m, the large one up to 13 m; each fetches the widest free one it can take. The grain header cuts 9.3 m and fits both, the draper header cuts 12.2 m and fits only the large one. The field's card says when a header is missing. Each needs a **Header space** (14 × 7 m) with about 30 m clear in front, where it stands with its back to the front. The small combine keeps the header it has.
 - **Vehicle paths** (`paths` in the console): shows where every vehicle is going, for debugging. Each has its own color: a line along the way it has left, a post at each waypoint with its number and what it is for ("Leave the dirt road", "Go round Grain silo 2", "Stop under the unloading auger"), and a taller post at the one it is driving to. Reversing is red. The list on the left gives every waypoint with the meters left to it. Labels that would overlap are left out, the sooner ones staying; zoom in to see them all.
 - **Console** (the key left of **1**, `½` or `` ` ``, or **F2**): opens over the top of the window for debugging and cheats; the same key or **Esc** closes it. **↑/↓** bring back earlier lines and **Tab** completes a command. On/off commands flip when you say neither.
@@ -173,10 +188,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `skip <months>` | goes ahead in time, about a second and a half a month; everything still happens on the way |
   | `step [frames]` | pauses, and lets one frame pass, or some |
   | `ripen [crop]` | makes the selected field's crop ripe, or puts a ripe one there |
-  | `fill [crop]` | fills the selected grain silo |
+  | `fill [crop]` | fills the selected grain silo; a hay shelter takes `small`, `medium` or `large` bales |
   | `goto <x> <z>` | looks at a place, given as `where` tells it |
 
-- **Farm buildings**: farmhouse, workers' cabin, livestock barn, shed, greenhouse, grain silo, hay shelter and slurry tank. They are placed and turned like the vehicle barn. Workers live in the farmhouse and the cabin, and the grain silo stores grain (see above); the others are scenery only.
+- **Farm buildings**: farmhouse, workers' cabin, livestock barn, shed, greenhouse, grain silo, hay shelter and slurry tank. They are placed and turned like the vehicle barn. Workers live in the farmhouse and the cabin, the grain silo stores grain and the hay shelter bales (see above); the others are scenery only.
 - **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
 - **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
 - Decorations last for the session, like fields and roads, and vehicles don't steer around them, except buildings: off the roads they go round those.
@@ -212,10 +227,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - They follow the terrain tools: plants and grass ride the ground while you shape it. When the stroke ends, plants left under water, on sand or on banks that are too steep are removed, and land raised out of the water grows its own.
   - Grass is drawn around the camera and thins out with distance, so its cost doesn't depend on the map size. Distant forests are drawn with fewer, larger and simpler trees for the same reason, and bushes stop at about 700 m.
 - **Vehicles**: every machine is a `Vehicle`, with standard values for top speed, working speed, acceleration, braking, turn speed, size and fuel. It drives a list of waypoints, slowing for corners and for its stop, and slows to working speed on working stretches. Category classes extend it with their own standards:
-  - `Implement`: what a tractor tows, with a drawbar and axle but no engine; couple it with `tractor.couple(implement)`. A `mounted` one hangs rigidly on the tractor instead, which lifts it. `Trailer` adds a load space and tipping bed. `FieldTool` is what works a field: it is let down in the lanes and has wings it folds (`unfold`, set by the job); `Drill` adds a sowing width to it, and `Tillage` (`Plough`, `Cultivator`, `DiscHarrow`, `SeedbedCultivator`) a working width. `Header` is what goes on the front of a combine: it stands `noseIn` in its bay and sits rigidly on the feeder.
+  - `Implement`: what a tractor tows, with a drawbar and axle but no engine; couple it with `tractor.couple(implement)`. A `mounted` one hangs rigidly on the tractor instead, which lifts it. `Trailer` adds a load space and tipping bed. `FieldTool` is what works a field: it is let down in the lanes and has wings it folds (`unfold`, set by the job); `Drill` adds a sowing width to it, and `Tillage` (`Plough`, `Cultivator`, `DiscHarrow`, `SeedbedCultivator`) a working width, and `Baler` a pickup, a chamber and the size of its bales. `BaleTrailer` carries bales on a flat bed. `Header` is what goes on the front of a combine: it stands `noseIn` in its bay and sits rigidly on the feeder.
   - `Carrier`: what takes an implement along, with a `hitch` and the coupling. `Tractor` and `Harvester` extend it; `canTow` says which implements each takes.
   - `Harvester`: harvest width, grain tank, unload rate (and a header part as wide as the cut). With a `maxHeaderWidth` its headers come off: it then cuts as wide as the one that is on (`cutWidth`), and raises it on the `Feeder` to drive.
-  - `Tractor`: engine power, tow capacity, widest implement.
+  - `Tractor`: engine power, tow capacity, widest implement. A baler also takes a minimum of power (`powerNeeded`).
   - `Truck`: cargo mass and volume, unload rate.
   - `Support`: service range, supply capacity and rate.
 
@@ -293,13 +308,19 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/map-debug/index.ts` | `MapDebugPlugin`: the road network and building bounds drawn on the map |
 | `src/ui-console.ts` | the console's window and keys |
 | `src/ui-paths.ts` | the waypoint labels and the list of vehicle paths |
+| `src/haul/trips.ts` | what everything that hauls shares: the way along the roads, and taking turns at a dock |
+| `src/haul/bales.ts` | `BaleHaulPlugin`: collecting bales off the fields into hay shelters, and taking them to markets that buy straw |
+| `src/bales/stack.ts` | the sizes of bales, and how they are stacked on a trailer or in a shelter |
+| `src/bales/rows.ts` | the rows that bales lie in on a field, and the way past them |
+| `src/bales/index.ts`, `view.ts` | `Bales`: what lies on the fields; `BalesPlugin` draws every bale there is |
 | `src/haul/view.ts` | draws the grain in beds, on the grate and falling |
 | `src/fields/field-work.ts` | what harvesting, sowing and working the soil share: lanes over a field, the trip there and back, marking the ground worked |
 | `src/fields/crew.ts` | several machines on one field: dividing it between them, their progress together, and `FieldWorks`, the list of kinds of field work that can be shared |
 | `src/fields/harvest.ts` | `HarvestPlugin`: the harvest job for a `Harvester` vehicle, and cutting the crop in the ground cover |
 | `src/fields/sowing.ts` | `SowingPlugin`: seed cost, expected yield, and what the seed drill leaves behind it |
 | `src/fields/tillage.ts` | `TillagePlugin`: orders to break new ground and work a field's soil, which tool a rotation takes, and what it adds to the yield |
-| `src/fields/tractor-work.ts` | a tractor's job with a seed drill or a soil tool: fetching it, the lanes, going on to the next field, and bringing it back |
+| `src/fields/baling.ts` | `BalingPlugin`: orders to bale a field's straw, and dropping the bales |
+| `src/fields/tractor-work.ts` | a tractor's job with a seed drill, a soil tool or a baler: fetching it, the lanes, going on to the next field, and bringing it back |
 | `src/fields/grain-material.ts` | crop shader (TypeGPU): procedural stalks, ears and maize leaves on cut-out cards, with wind sway; stands them on the ground where a crop grows, as high and ripe as it is |
 | `src/seasons.ts` | how the land looks at a date: snow, autumn leaves, bare trees, dull and fresh grass |
 | `src/areas/index.ts` | `AreasPlugin`: drawing, selecting, resurfacing and deleting ground areas |
@@ -329,8 +350,8 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/structures/avoid.ts` | `avoidBuildings`: the shortest way round the buildings a path would cut through |
 | `src/structures/farm.ts` | the farm buildings: farmhouse, workers' cabin, livestock barn, shed, greenhouse, silo, hay shelter and slurry tank |
 | `src/structures/housing.ts` | `Housing`: a building workers live in, and what is known of each of them |
-| `src/structures/dock.ts` | `GrainDock`: the grate in front of a silo or market, and tipping at it |
-| `src/structures/market.ts` | `Market`: its building, and its price and sell order for each grain |
+| `src/structures/dock.ts` | `Dock`: what vehicles back up to; `GrainDock`: the grate in front of a silo or market, and tipping at it |
+| `src/structures/market.ts` | `Market`: its building, and its price and sell order for each grain and for straw |
 | `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, ordering, delivering and parking vehicles |
 | `src/barriers/pieces.ts` | splits a hedge or fence line into pieces, with its gates and the gaps at roads and buildings |
 | `src/barriers/meshes.ts` | the hedge, fence and gate meshes |
@@ -376,6 +397,8 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `public/models/header-medium.glb`, `header-large.glb` | their headers: `Reel`, `Header_Auger`, `Hitch` |
 | `public/models/tractor-medium.glb`, `tractor-large.glb` | the larger tractors: body, wheels or tracks, `Hitch`; the large one with a steering `Frame_Front` |
 | `public/models/plough-*.glb`, `cultivator-*.glb`, `disc-*.glb`, `seedbed-*.glb` | the soil tools, `small`, `medium` and `large`: body, wheels on the trailed ones, folded `Wing_…` nodes hinged where they open, `Hitch` |
+| `public/models/baler-*.glb` | the balers, `small`, `medium` and `large`: body, wheels, turning `Pickup` and `Flywheel`, `Hitch` |
+| `public/models/bale-loader.glb`, `bale-trailer.glb` | the self-loading bale trailer: body, wheels, `Arm`, tipping `Bed`, `Hitch`; and the flat one |
 | `public/models/drill-*.glb` | the seed drills, `small`, `medium` and `large`: body, wheels on the trailed ones, `Wing_…` nodes drawn folded, `Hitch` |
 | `public/models/truck.glb` | the low-poly grain truck: body, wheels, tipping `Bed` and `Tailgate` |
 | `public/models/trailer.glb` | the low-poly tandem grain trailer: body, wheels, tipping `Bed` and `Tailgate`, `Hitch` |
@@ -412,6 +435,8 @@ bun test ./tests/overlays.node.ts  # soil types and crop yields over sampled lan
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
 bun test ./tests/seasons.node.ts   # a farm year: sows with the drill, harvests in time and too late, and keeps grains apart
 bun test ./tests/tillage.node.ts   # ploughs, harrows and prepares a seedbed, with wings opening on the field, and sows in it
+bun test ./tests/baling.node.ts    # bales a field with each baler, brings the bales in, and sells them to a market
+bun test ./tests/baling-rotation.node.ts  # a rotation has its straw baled, or goes on without; a full shelter, and orders taken back
 bun test ./tests/parking.node.ts   # builds a row of spaces, buys into them by filter, sows with a fetched drill, and moves machines when filters change
 bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road
 bun test ./tests/depth-of-field.node.ts  # compares frames with depth of field on and off: focus, distance, foreground, overview

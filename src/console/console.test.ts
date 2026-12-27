@@ -10,7 +10,7 @@ import { MapDebug } from "../map-debug";
 import { PathDebug } from "../path-debug";
 import { Planning } from "../planning";
 import { RtsCamera } from "../rts-camera";
-import { Silo, Structures } from "../structures";
+import { HayShelter, Silo, Structures } from "../structures";
 import { Terrain } from "../terrain";
 import { CombineHarvester, Vehicles } from "../vehicles";
 import { complete, Console, execute, MOST_LINES } from ".";
@@ -167,6 +167,18 @@ test("fill works on the selected silo, and keeps grains apart on its grate", () 
         silo.receive(500, "oats");
         expect(run("fill wheat")).toContain("There is still oats on its grate");
         expect(silo.grain).toBe(0);
+    }));
+
+test("fill stacks a hay shelter with bales of one size", () =>
+    withConsole((world, run) => {
+        const shelter = Object.assign(new HayShelter(), { id: 4, name: "Hay shelter 1" });
+        const state = world.resource(Structures);
+        state.list.push(shelter);
+        state.selected = 4;
+        expect(run("fill large")).toBe("output: Hay shelter 1: 198 large bales");
+        expect(run("fill")).toBe("output: Hay shelter 1: 225 medium bales");
+        expect([shelter.holds("large"), shelter.roomFor("medium")]).toEqual([0, 0]);
+        expect(run("fill wheat")).toContain("Bales are small, medium, large.");
     }));
 
 test("goto moves the camera within the map; vehicles and stats tell what there is", () =>
