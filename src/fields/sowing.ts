@@ -246,7 +246,7 @@ const SowWork: FieldWork = {
 };
 
 /** Move the sowing along: called after each stretch of driving. */
-export function sowStep(world: World): void {
+export function sowStep(world: World, seconds = 0): void {
     const state = world.resource(Sowing);
     const terrain = world.resource(Terrain);
     if (state.terrainVersion !== terrain.version) {
@@ -257,7 +257,7 @@ export function sowStep(world: World): void {
         state.jobs = [];
     }
     if (state.waiting.length) dispatch(world);
-    state.jobs = stepJobs(world, WORK, state.jobs);
+    state.jobs = stepJobs(world, WORK, state.jobs, seconds);
 }
 
 export const SowingPlugin: Plugin = {

@@ -253,7 +253,7 @@ const WORK: TractorWork<CareTool> = {
 };
 
 /** Move the treatments along: called after each stretch of driving. */
-export function treatStep(world: World): void {
+export function treatStep(world: World, seconds = 0): void {
     const state = world.resource(Treating);
     const terrain = world.resource(Terrain);
     if (state.terrainVersion !== terrain.version) {
@@ -264,7 +264,7 @@ export function treatStep(world: World): void {
         state.jobs = [];
     }
     if (state.waiting.length) dispatch(world);
-    state.jobs = stepJobs(world, WORK, state.jobs);
+    state.jobs = stepJobs(world, WORK, state.jobs, seconds);
 }
 
 export const TreatmentPlugin: Plugin = {

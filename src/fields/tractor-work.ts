@@ -7,6 +7,7 @@ import { type Field, Fields } from ".";
 import { type Machine, setOutOn, type Share } from "./crew";
 import { type Cutter, type Departure, leaving, markSwath, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
+import { beginRefill, endRefill, isLow, type Refill, refillDeparture, type Supply, stepRefill, useSupply } from "./refill";
 
 /**
  * What sowing, working the soil, baling and looking after a crop share: a tractor fetches a tool from its bay, pulls it over a field or its share
@@ -30,6 +31,13 @@ export interface TractorJob<T extends WorkTool = WorkTool> extends Share {
     /** the lane it is in, and how far along it is worked */
     lane: number;
     along: number;
+    /** meters into the first of its lanes that were worked before it went to fill up, or null */
+    resumeAt: number | null;
+    /** its trip to fill up, and how much it used on the ground that it hadn't got, to make up for */
+    refill: Refill | null;
+    lack: number;
+    /** the ground cells it was over, where the work has a supply but marks nothing; shared with who helps it */
+    covered: Set<number>;
     /** whether its lanes are behind it, or no longer wanted */
     cleared: boolean;
 }
@@ -46,6 +54,8 @@ export interface TractorWork<T extends WorkTool> {
     width?: number;
     /** called as it drives a lane, with the m² it has just marked */
     passed?(world: World, job: TractorJob<T>, field: Field, marked: number): void;
+    /** what it uses up, and where the tool is filled with that */
+    supply?: Supply<T>;
     /** called once a job's lanes are all worked */
     finish?(world: World, job: TractorJob<T>, field: Field): void;
 }
@@ -101,14 +111,22 @@ export function pickTractor<T extends WorkTool>(world: World, field: Field, jobs
 
 /** Give a tractor its share of a field and send it off, for the tool first if it hasn't one on. Returns the jobs there are then. */
 export function sendTractor<T extends WorkTool>(world: World, work: TractorWork<T>, jobs: readonly TractorJob<T>[], field: Field, { vehicle, tool, last }: TractorRig<T>, share: Share): TractorJob<T>[] {
-    const job: TractorJob<T> = { ...share, vehicle, tool, sown: field.sown, lane: -1, along: 0, cleared: false };
+    const job: TractorJob<T> = { ...share, vehicle, tool, sown: field.sown, lane: -1, along: 0, resumeAt: null, refill: null, lack: 0, covered: jobs.find((other) => other.field === field.id && other.sown === field.sown && !other.cleared)?.covered ?? new Set(), cleared: false };
     const rig = hitched(job);
     if (last || !rig) {
         tool.task = work.task(tool, field);
         vehicle.engaged = true;
-        setOut(world, work, job, field, last ? { from: vehicle.position, exit: [] } : leaving(vehicle, job.berth));
+        goTo(world, work, job, field, last ? "open" : "bay");
     } else fetchImplement(world, rig, work.task(tool, field));
     return [...jobs.filter((other) => other !== last), job];
+}
+
+/** Set out for the field from the bay or where it is, or first for somewhere to fill the tool up. */
+function goTo<T extends WorkTool>(world: World, work: TractorWork<T>, job: TractorJob<T>, field: Field, at: "bay" | "open"): void {
+    const { vehicle, berth } = job;
+    if (!isLow(world, work, job, field)) return setOut(world, work, job, field, at === "bay" ? leaving(vehicle, berth) : { from: vehicle.position, exit: [] });
+    vehicle.drive([]);
+    beginRefill(world, job, at);
 }
 
 /** Drive to the field with the tool on, work the job's share of it, and back to where the tool is kept. */
@@ -117,6 +135,7 @@ function setOut<T extends WorkTool>(world: World, work: TractorWork<T>, job: Tra
     setOutOn(world, field, job, work.verb(tool), departure);
     vehicle.task = work.task(tool, field);
     vehicle.onMove = (from, to) => workBehind(world, work, job, from, to);
+    job.lane = -1;
     if (tool.folds) vehicle.stopAt = job.workFrom;
 }
 
@@ -126,7 +145,7 @@ function workBehind<T extends WorkTool>(world: World, work: TractorWork<T>, job:
     const i = tractor.target;
     if (i < job.workFrom || i >= job.workTo) return;
     job.worked += Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (!tractor.path[i]!.working || !work.mark) return;
+    if (!tractor.path[i]!.working || (!work.mark && !work.supply)) return;
     const [a, b] = [tractor.path[i - 1]!, tractor.path[i]!];
     const heading = Math.atan2(b.x - a.x, b.z - a.z);
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
@@ -134,43 +153,71 @@ function workBehind<T extends WorkTool>(world: World, work: TractorWork<T>, job:
     const reached = (x - a.x) * sin + (z - a.z) * cos;
     if (job.lane !== i) {
         job.lane = i;
-        job.along = Math.min(0, reached);
+        // Where it left off to fill up, the lane goes on.
+        job.along = i === job.workFrom + 1 && job.resumeAt !== null ? job.resumeAt : Math.min(0, reached);
     }
     if (reached <= job.along) return;
     const at = (along: number): Point2 => [a.x + sin * along, a.z + cos * along];
     const cutter: Cutter = { workWidth: work.width ?? tool.toolWidth, reach: BITE };
     const field = world.resource(Fields).list.find((f) => f.id === job.field);
-    const marked = markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool), field?.soil === "unbroken" ? field.points : undefined);
+    const wanted = field?.sown === job.sown;
+    let marked = 0;
+    if (work.mark) marked = markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool), field?.soil === "unbroken" ? field.points : undefined);
+    else marked = cover(world, job, at(job.along), at(reached), heading, cutter);
     job.along = reached;
-    if (field?.sown === job.sown) work.passed?.(world, job, field, marked);
+    if (!wanted) return;
+    if (work.mark) work.passed?.(world, job, field!, marked);
+    useSupply(world, work, job, field!, marked);
+}
+
+/** The m² under a tool that nobody of the crew has been over yet. */
+function cover(world: World, job: TractorJob, from: Point2, to: Point2, heading: number, cutter: Cutter): number {
+    const { covered } = job;
+    const before = covered.size;
+    markSwath(world, job.field, from, to, heading, cutter, (value, x, z) => {
+        covered.add(Math.round(x * 2) * 1_000_003 + Math.round(z * 2));
+        return value;
+    });
+    return covered.size - before;
 }
 
 /** Have the tool's wings out on the field and folded elsewhere, with the tractor standing while they move. */
-function foldWings({ vehicle: tractor, tool, stage, workFrom, workTo }: TractorJob): void {
-    if (stage !== "working" || !tool.folds) return;
+function foldWings({ vehicle: tractor, tool, stage, refill, workFrom, workTo }: TractorJob): void {
+    if (stage !== "working" || refill || !tool.folds) return;
     tool.unfold = tractor.target >= workFrom && tractor.target < workTo;
     tractor.holding = !tool.ready;
     if (tool.unfold) tractor.stopAt = workTo;
 }
 
-/** Send a machine that drives itself back to its bay from where it is. */
-function goHome(world: World, { vehicle, berth }: TractorJob): void {
+/** Send a machine that drives itself back to its bay. */
+function goHome(world: World, { vehicle, berth }: TractorJob, { from, exit }: Departure): void {
     vehicle.task = "Returning to its space";
     vehicle.onMove = null;
-    vehicle.drive(wayHome(world, vehicle, vehicle.position, berth));
+    vehicle.drive([...exit, ...wayHome(world, vehicle, from, berth)]);
+}
+
+/** Its field was cleared or deleted: have a machine take its tool back from where it is. */
+function bringBack(world: World, job: TractorJob): void {
+    const rig = hitched(job);
+    const departure = refillDeparture(job);
+    job.cleared = true;
+    job.workFrom = job.workTo = 0;
+    if (rig) returnImplement(world, rig, departure);
+    else goHome(world, job, departure);
 }
 
 /** Put the machines of every job in their bays at once. */
 export function shelveJobs(world: World, jobs: readonly TractorJob[]): void {
     for (const job of jobs) {
+        endRefill(world, job);
         const rig = hitched(job);
         if (rig) shelve(world, rig);
         else parkVehicle(world, job.vehicle);
     }
 }
 
-/** Move jobs along: called after each stretch of driving. Returns those that go on. */
-export function stepJobs<T extends WorkTool>(world: World, work: TractorWork<T>, jobs: TractorJob<T>[]): TractorJob<T>[] {
+/** Move jobs along: called after each stretch of driving, that took so many seconds. Returns those that go on. */
+export function stepJobs<T extends WorkTool>(world: World, work: TractorWork<T>, jobs: TractorJob<T>[], seconds = 0): TractorJob<T>[] {
     const fields = world.resource(Fields);
     for (const job of jobs) {
         const { vehicle: tractor } = job;
@@ -179,22 +226,38 @@ export function stepJobs<T extends WorkTool>(world: World, work: TractorWork<T>,
         const wanted = field?.sown === job.sown;
         if (job.stage === "working" && job.workTo > 0 && !job.cleared) {
             if (!wanted) {
-                // The field was cleared or deleted: bring the tool back.
-                job.cleared = true;
-                job.workFrom = job.workTo = 0;
-                if (rig) returnImplement(world, rig, { from: tractor.position, exit: [] });
-                else goHome(world, job);
+                bringBack(world, job);
+                endRefill(world, job);
             } else if (tractor.target >= job.workTo) {
                 job.cleared = true;
+                // It got to the end after all.
+                if (job.refill) tractor.holding = false;
+                endRefill(world, job);
                 work.finish?.(world, job, field!);
             }
+        }
+        if (job.refill) {
+            if (!wanted) {
+                // From its bay it needs no way back.
+                const parked = job.refill.at === "bay";
+                if (!parked) bringBack(world, job);
+                endRefill(world, job);
+                job.stage = "working";
+                job.cleared = true;
+            } else if (stepRefill(world, work, job, field!, seconds)) {
+                const departure = refillDeparture(job);
+                endRefill(world, job);
+                setOut(world, work, job, field!, departure);
+                fields.version++;
+                continue;
+            } else continue;
         }
         foldWings(job);
         if (tractor.moving) continue;
         if (rig && job.stage === "fetching") {
             rig.tractor.couple(rig.implement);
             job.stage = "working";
-            if (wanted) setOut(world, work, job, field!, leaving(tractor, job.berth));
+            if (wanted) goTo(world, work, job, field!, "bay");
         } else if (rig && job.stage === "working") {
             job.stage = "parking";
             unhitch(world, rig);
