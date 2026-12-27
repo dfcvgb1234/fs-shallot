@@ -7,9 +7,11 @@ import { Console } from "./console";
 import { DepthOfField } from "./depth-of-field";
 import { Dock, DockPlugin } from "./dock";
 import { Clock } from "./economy/clock";
+import { Loans } from "./economy/loans";
 import { Fields } from "./fields";
 import { FrameStats } from "./frame-stats";
 import { newWorld } from "./game";
+import { LoanDesk } from "./loan-desk";
 import { currentLand, type MapChoice, startOver } from "./new-game";
 import { Auctions } from "./countryside/auction";
 import { Land } from "./countryside/land";
@@ -32,7 +34,7 @@ export const Settings = {
     create: () => ({
         open: false,
         page: "graphics" as SettingsPage,
-        draft: { ...DEFAULT_SETTINGS, trees: 0, bushes: 0 } as MapDraft,
+        draft: { ...DEFAULT_SETTINGS, trees: 0, bushes: 0, repossession: true } as MapDraft,
         /** goes up when the draft or the page changes other than by its own controls */
         version: 0,
         /** whether the game was paused before the menu paused it */
@@ -81,10 +83,11 @@ export const createProblem = (world: World): string | null => (world.resource(Pl
 
 /** Make the drafted map, unless it is the one there is. */
 export function applyDraft(world: World): void {
-    const { trees, bushes, ...terrain } = world.resource(Settings).draft;
+    const { trees, bushes, repossession, ...terrain } = world.resource(Settings).draft;
     const { settings } = world.resource(Terrain);
     const moved = terrain.seed !== settings.seed;
     setVegetation(world, { trees, bushes });
+    world.resource(Loans).repossession = repossession;
     if (Object.entries(terrain).every(([key, value]) => settings[key as keyof TerrainSettings] === value)) return;
     requestRegenerate(world, terrain, 0);
     // Somewhere else: look at where it starts.
@@ -157,6 +160,7 @@ function busy(world: World): boolean {
     return (
         world.resource(Build).tool !== null ||
         world.resource(Shop).open ||
+        world.resource(LoanDesk).request !== null ||
         world.resource(Console).open ||
         [Fields, Roads, Structures, Areas, Barriers, Vehicles, Land].some((kind) => world.resource(kind as typeof Fields).selected !== 0)
     );

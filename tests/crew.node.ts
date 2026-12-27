@@ -5,7 +5,7 @@ import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, MONTH, nextMonth, today } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
-import { createField, deleteField, type Field, setCrop } from "../src/fields";
+import { createField, deleteField, type Field, Fields, setCrop } from "../src/fields";
 import { runRotations } from "../src/fields/automation";
 import { countCells } from "../src/fields/cover";
 import { type FieldWork, FieldWorks } from "../src/fields/crew";
@@ -14,10 +14,11 @@ import { assignRotation, createRotation } from "../src/fields/rotation";
 import { beingSown, Sowing, sowStatus, startSowing } from "../src/fields/sowing";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
-import { addStructure, buyVehicle, type Parking, type Silo } from "../src/structures";
+import { addStructure, buyVehicle, type Housing, type Parking, type Silo, Structures } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, GrainHeader, GrainTruck, type Harvester, MediumCombine, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
-import { placeBarnNear, placeNear } from "./structures-helpers";
+import { CombineHarvester, GrainHeader, GrainTruck, type Harvester, Implement, MediumCombine, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
+import { hire } from "../src/workers";
+import { placeBarnNear, placeNear, staff } from "./structures-helpers";
 
 // Several machines on one field, in the full game. How a field is divided is checked in src/fields/crew.test.ts.
 // Run by path: `bun test ./tests/crew.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -29,6 +30,7 @@ let field: Field;
 let combines: Harvester[];
 let harvesting: FieldWork;
 let sowing: FieldWork;
+let houses: Housing[];
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
@@ -42,6 +44,7 @@ beforeAll(async () => {
     field = createField(world, [[-60, -50], [60, -50], [60, 50], [-60, 50]])!;
     world.step(1 / 60);
     combines = [110, 110].map((from) => buyVehicle(world, placeBarnNear(world, [0, 0], from), CombineHarvester)! as Harvester);
+    houses = staff(world, 6);
 });
 afterAll(() => app?.dispose());
 
@@ -276,4 +279,37 @@ test("one truck empties two combines on the same field, and all of the grain get
     // 1.2 ha at a liter a square meter, less what is lost to a tank running over.
     console.info(`${silo.grain.toFixed(0)} L in the silo`);
     expect(silo.grain).toBeGreaterThan(11_500);
+});
+
+test("a farmer alone empties the combine too, one machine at a time, and a worker takes a second one out", () => {
+    const { world } = app;
+    for (const house of houses) house.residents.length = 0;
+    const silo = world.resource(Structures).list.find((s) => s.kind === "silo") as Silo;
+    combines[2]!.task = null;
+    combines[2]!.engaged = false;
+    until(idle);
+    silo.grain = silo.heap = 0;
+    const last = world.resource(Fields).list.at(-1)!;
+    replant(last);
+    for (const combine of combines) Object.assign(combine, { grainTankCapacity: 5000 });
+    expect(startHarvest(world, last.id)).toBe(true);
+    expect(harvesting.helpProblem(world, last.id)).toBe("No worker is free");
+    let most = 0;
+    until(() => {
+        most = Math.max(most, world.resource(Vehicles).list.filter((v) => !(v instanceof Implement) && v.speed > 0).length);
+        return state(last) === "done" && idle();
+    }, 8000);
+    expect(most).toBe(1);
+    expect(share(last, CUT)).toBe(1);
+    console.info(`alone: ${silo.grain.toFixed(0)} L in the silo`);
+    expect(silo.grain).toBeGreaterThan(11_500);
+
+    replant(last);
+    startHarvest(world, last.id);
+    world.step(1 / 60);
+    expect(harvesting.sendHelp(world, last.id)).toBe(false);
+    expect(hire(world, houses[0]!, "permanent")).not.toBeNull();
+    expect(harvesting.sendHelp(world, last.id)).toBe(true);
+    until(() => state(last) === "done" && idle(), 8000);
+    expect(share(last, CUT)).toBe(1);
 });

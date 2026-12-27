@@ -1,7 +1,8 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { setInputEnabled } from "@dylanebert/shallot/input";
 import { type Calendar, Clock, ClockPlugin, today } from "../economy/clock";
-import { canAfford, spend } from "../economy/money";
+import { borrowProblem } from "../economy/loans";
+import { canAfford, formatMoney, spend } from "../economy/money";
 import { type Field, Fields } from "../fields";
 import { center, type Point2, pointInPolygon } from "../fields/geometry";
 import { Land, ownerName, ownPlots, PLAYER, type Plot, plotOf } from "./land";
@@ -89,6 +90,8 @@ export const Auctions = {
         coming: null as { plot: number; seller: number; at: Calendar; attending: boolean } | null,
         /** the one the player is at */
         live: null as Auction | null,
+        /** what the player won and has yet to pay for */
+        owed: null as { plot: number; seller: number; amount: number } | null,
         /** whether game time was already stopped when it began */
         paused: false,
         /** the menu is open over it: nobody bids meanwhile */
@@ -170,23 +173,42 @@ export function handOver(world: World, plot: Plot, to: number): void {
     world.resource(Land).version++;
 }
 
-/** Settle an auction that is over. */
+/** What a bid that won comes to, for the news. */
+const wonText = (plot: number, amount: number) => `Plot ${plot} is yours for ${formatMoney(amount)}`;
+
+/** Whether the player could pay an amount in one way or the other. */
+const canPay = (world: World, amount: number) => canAfford(world, amount) || borrowProblem(world, amount) === null;
+
+/** Pay for the land the player won, on a `loan` or not. Returns whether it is theirs now. */
+export function settleAuction(world: World, loan?: number): boolean {
+    const state = world.resource(Auctions);
+    const plot = state.owed && plotOf(world, state.owed.plot);
+    if (!state.owed || !plot || !spend(world, state.owed.amount)) return false;
+    handOver(world, plot, PLAYER);
+    plot.loan = loan;
+    state.news = wonText(plot.id, state.owed.amount);
+    state.owed = null;
+    state.version++;
+    return true;
+}
+
+/** End an auction that is over: a neighbour pays at once, the player chooses how (see `settleAuction`). */
 function conclude(world: World, a: Auction): void {
     const state = world.resource(Auctions);
     const plot = plotOf(world, a.plot);
     const to = winner(a);
-    const sold = plot && to !== null && (to !== PLAYER || spend(world, a.bid));
-    if (sold) handOver(world, plot, to);
-    const price = `€${a.bid.toLocaleString("en")}`;
-    state.news = !sold ? `Plot ${a.plot} wasn't sold: ${ownerName(world, a.seller)} keeps it` : to === PLAYER ? `Plot ${a.plot} is yours for ${price}` : `${ownerName(world, to)} bought plot ${a.plot} for ${price}`;
+    const sold = plot && to !== null;
+    if (sold && to === PLAYER) state.owed = { plot: a.plot, seller: a.seller, amount: a.bid };
+    else if (sold) handOver(world, plot, to);
+    state.news = !sold ? `Plot ${a.plot} wasn't sold: ${ownerName(world, a.seller)} keeps it` : to === PLAYER ? wonText(a.plot, a.bid) : `${ownerName(world, to)} bought plot ${a.plot} for ${formatMoney(a.bid)}`;
     state.next = today(world) + between(state.random);
     state.version++;
 }
 
-/** The player bids what is asked. */
+/** The player bids what is asked, if they can pay it, on a loan or not. */
 export function playerBid(world: World): boolean {
     const { live } = world.resource(Auctions);
-    if (!live || !canAfford(world, askedPrice(live)) || !placeBid(live, PLAYER)) return false;
+    if (!live || !canPay(world, askedPrice(live)) || !placeBid(live, PLAYER)) return false;
     live.wait = 1.5 + world.resource(Auctions).random() * 1.5;
     world.resource(Auctions).version++;
     return true;
@@ -217,11 +239,20 @@ export function holdAuction(world: World): void {
     clock.ahead = 0;
 }
 
+/** Why the player can't bid what is asked, or null. */
+export const bidProblem = (world: World, a: Auction): string | null => (canPay(world, askedPrice(a)) ? null : "You can't pay or borrow enough to bid");
+
+/** Whether the player may go: not before it is over, nor without paying for what they won, if they can. */
+export function mayLeave(world: World): boolean {
+    const { live, owed } = world.resource(Auctions);
+    return !!live?.over && !(owed && canPay(world, owed.amount));
+}
+
 /** Leave an auction that is over; the game goes on. */
 export function leaveAuction(world: World): void {
     const state = world.resource(Auctions);
-    if (!state.live?.over) return;
-    state.live = null;
+    if (!mayLeave(world)) return;
+    state.live = state.owed = null;
     // The player has seen how it went.
     state.news = "";
     state.version++;

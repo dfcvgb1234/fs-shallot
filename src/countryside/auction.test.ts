@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
 import { Clock, MONTH, today } from "../economy/clock";
+import { makeOffer, mostDebt } from "../economy/credit";
+import { buyOnLoan, Loans } from "../economy/loans";
 import { Money } from "../economy/money";
 import { createField, Fields, ownFields, plant, standingRipe } from "../fields";
 import { DEFAULT_SETTINGS, generateHeightmap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
-import { announce, askedPrice, attend, type Auction, AuctionPlugin, Auctions, type Bidder, leaveAuction, makeAuction, placeBid, playerBid, tickAuction, winner } from "./auction";
-import { Land, PLAYER, type Plot } from "./land";
+import { announce, askedPrice, attend, type Auction, AuctionPlugin, Auctions, type Bidder, leaveAuction, makeAuction, mayLeave, placeBid, playerBid, settleAuction, tickAuction, winner } from "./auction";
+import { Land, PLAYER, type Plot, plotOf } from "./land";
 
 const map = generateHeightmap({ ...DEFAULT_SETTINGS, size: 1024 });
 const PRICE = 100_000;
@@ -125,6 +127,12 @@ describe("land for sale", () => {
             }
             expect(winner(live)).toBe(PLAYER);
             expect(world.resource(Clock).elapsed).toBe(at);
+            // It is theirs once they have chosen how to pay.
+            expect([money.balance, mayLeave(world)]).toEqual([500_000, false]);
+            leaveAuction(world);
+            expect(state.live).toBe(live);
+            expect(settleAuction(world)).toBe(true);
+            expect(settleAuction(world)).toBe(false);
             expect(money.balance).toBe(500_000 - live.bid);
             const won = plots.find((p) => p.id === live.plot)!;
             expect(won.owner).toBe(PLAYER);
@@ -135,14 +143,32 @@ describe("land for sale", () => {
             expect([state.live, world.resource(Clock).paused]).toEqual([null, false]);
         }));
 
-    test("the player can't bid more than they have", () =>
+    test("the player can bid what they could borrow, and no more", () =>
         withWorld((world, step) => {
             announce(world);
             attend(world, true);
             step(1.01);
             const live = world.resource(Auctions).live!;
-            world.resource(Money).balance = askedPrice(live) - 1;
+            const money = world.resource(Money);
+            const { score } = world.resource(Loans);
+            // The least net worth that carries it.
+            const least = askedPrice(live) / mostDebt(1, score);
+            expect(least).toBeLessThan(askedPrice(live));
+            money.balance = least * 0.99;
             expect(playerBid(world)).toBe(false);
             expect(live.leader).not.toBe(PLAYER);
+            money.balance = least * 1.01;
+            expect(playerBid(world)).toBe(true);
+            live.bidders = [];
+            live.reserve = 0;
+            for (let i = 0; i < 100 && !live.over; i++) step(0, 1);
+            // There isn't the cash for it, so only a loan will do.
+            expect(settleAuction(world)).toBe(false);
+            const { list } = world.resource(Loans);
+            expect(buyOnLoan(world, makeOffer("property", live.bid, 10, 1, score), "land", (loan) => settleAuction(world, loan))).toBe(true);
+            expect(list).toHaveLength(1);
+            expect([plotOf(world, live.plot)!.owner, plotOf(world, live.plot)!.loan]).toEqual([PLAYER, list[0]!.id]);
+            expect(money.balance).toBeCloseTo(least * 1.01, 6);
+            expect(mayLeave(world)).toBe(true);
         }));
 });

@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { leavePlanning, setTool } from "./build";
 import { durationText } from "./economy/clock";
-import { formatMoney, Money } from "./economy/money";
+import { formatMoney, Money, spendable } from "./economy/money";
 import {
     cancelProject,
     confirmPlan,
@@ -9,6 +9,7 @@ import {
     discardPlan,
     planCost,
     planJobs,
+    planProblem,
     Planning,
     type Project,
     refundFor,
@@ -18,6 +19,7 @@ import {
 } from "./planning";
 import { confirmRemoval, removalAsked } from "./removal";
 import { element } from "./ui-fields";
+import { loanButton, loanFits } from "./ui-loan";
 
 const priceText = (cost: number) => (cost > 0 ? formatMoney(cost) : "Free");
 /** Months left of a project, once it has started. */
@@ -44,6 +46,21 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
         setTool(world, null);
         if (confirmPlan(world)) leavePlanning(world);
     });
+    const loan = loanButton(world, () => {
+        setTool(world, null);
+        const jobs = planJobs(world);
+        return {
+            label: jobs.length === 1 ? `the ${jobs[0]!.label.toLowerCase()}` : `a plan of ${jobs.length} jobs`,
+            kind: "property",
+            cost: () => planCost(world),
+            problem: () => (planning.active ? planProblem(world) : "The plan is closed"),
+            buy(id) {
+                const built = confirmPlan(world, id);
+                if (built) leavePlanning(world);
+                return built;
+            },
+        };
+    });
     const plan = element(
         "div",
         { className: "plan-panel" },
@@ -54,6 +71,7 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
         element("div", { className: "stat-row" }, element("span", { className: "stat-label" }, "Money left after"), rest),
         problem,
         element("div", { className: "plan-actions" }, undo, discard, confirm),
+        loan,
     );
 
     const projects = element("div", { className: "plan-list" });
@@ -89,17 +107,20 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
                                 element("span", { className: "plan-name" }, job.label, ...(job.detail ? [element("span", { className: "muted" }, ` ${job.detail}`)] : [])),
                                 element("span", { className: "plan-cost" }, priceText(job.price.cost)),
                                 remove,
-                                element("span", { className: "plan-note" }, wrong || (job.price.months > 0 ? durationText(job.price.months) : "Ready at once")),
+                                element("span", { className: "plan-note" }, wrong || (job.work.kind === "field" ? "Ploughed by your tractor" : job.price.months > 0 ? durationText(job.price.months) : "Ready at once")),
                             );
                         }),
                     );
                     total.textContent = formatMoney(cost);
                     rest.textContent = formatMoney(money.balance - cost);
-                    rest.classList.toggle("short", money.balance < cost);
+                    rest.classList.toggle("short", Math.round(money.balance - cost) < 0);
+                    rest.title = money.balance < cost && spendable(world) >= cost ? "Below zero you are on your credit line, and pay interest" : "";
                     problem.textContent = jobs.length ? (why ?? "") : "";
                     problem.hidden = !problem.textContent;
                     confirm.disabled = why !== null;
                     confirm.title = why ?? "Pay and start building";
+                    loan.hidden = !loanFits(world, cost);
+                    loan.disabled = planProblem(world) !== null;
                     undo.disabled = discard.disabled = planning.items.length === 0;
                     discard.textContent = asked ? "Sure?" : "Discard";
                 }

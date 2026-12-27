@@ -29,7 +29,7 @@ const nameOf = (crop: Crop) => CROP_TYPES[crop].name;
 const waitsUntil = (field: Field, now: Calendar) => Math.max(now, field.notBefore ?? 0);
 
 /**
- * Have a bare field's soil worked before its next crop: the stubble as soon as it is left, then a seedbed if there is
+ * Have a bare field's soil worked before its next crop: new ground and stubble as soon as there is any, then a seedbed if there is
  * time for it. An order still waiting is changed when time runs short for its tool. Returns whether sowing has to wait.
  */
 function prepare(world: World, field: Field, step: Step): boolean {
@@ -147,10 +147,10 @@ export function attention(world: World, field: Field): { short: string; full: st
         const haul = haulProblem(world, field.crop);
         return haul === null ? null : { short: `Can't store ${CROP_TYPES[field.crop].grain}`, full: haul };
     }
-    if (field.soil === "stubble" && fieldBusy(world, field.id) === null && !world.resource(Intake).sandbox) {
+    if ((field.soil === "stubble" || field.soil === "unbroken") && fieldBusy(world, field.id) === null && !world.resource(Intake).sandbox) {
         // With a tool it is only a moment until it is ordered.
-        const problem = missingToTill(world);
-        return problem === null ? null : { short: "No soil tool", full: problem };
+        const problem = missingToTill(world, field);
+        return problem === null ? null : { short: field.soil === "unbroken" ? "Can't plough" : "No soil tool", full: problem };
     }
     if (step === "fallow" || fieldBusy(world, field.id) !== null || waitsUntil(field, now) > now || !sowable(step, now)) return null;
     const problem = sowProblem(world, field.id, step);

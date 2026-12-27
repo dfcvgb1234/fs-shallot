@@ -6,7 +6,6 @@ import {
     bridgePrice,
     CLEAR_COST,
     earthworksPrice,
-    fieldPrice,
     GATE_PRICE,
     PLANT_MONTHS,
     plantCost,
@@ -100,7 +99,8 @@ export function jobsOf(items: readonly PlanItem[], earth: Float32Array | null, s
                 add(labels.structure(spec.structure), "", STRUCTURE_PRICES[spec.structure]);
                 break;
             case "field":
-                add("Field", hectares(polygonArea(spec.points)), fieldPrice(polygonArea(spec.points)));
+                // The player's own tractor and plough make it (see `finish` in ./index).
+                add("Field", hectares(polygonArea(spec.points)), { cost: 0, months: 0 });
                 break;
             case "area":
                 add(labels.surface(spec.surface), hectares(polygonArea(spec.points)), areaPrice(spec.surface, polygonArea(spec.points)));

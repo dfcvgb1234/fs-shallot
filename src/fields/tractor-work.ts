@@ -2,6 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import { berthOf, canTurnBack, fetchImplement, findRig, nearest, returnImplement, shelve, unhitch } from "../hitching";
 import { parkVehicle } from "../structures";
 import { type FieldTool, Tractor, type Vehicle } from "../vehicles";
+import { driverStays } from "../workers";
 import { type Field, Fields } from ".";
 import { type Machine, setOutOn, type Share } from "./crew";
 import { type Cutter, type Departure, leaving, markSwath } from "./field-work";
@@ -48,13 +49,13 @@ export interface TractorRig<T extends FieldTool> extends Machine {
 }
 
 /** Whether a tractor is bringing its tool back, its field done with, and can still go on to another field with it. */
-export const canGoOn = (job: TractorJob): boolean => job.stage === "working" && job.cleared && canTurnBack(job.vehicle);
+export const canGoOn = (world: World, job: TractorJob): boolean => job.stage === "working" && job.cleared && canTurnBack(job.vehicle) && driverStays(world, job.vehicle);
 
 /** The free tractor nearest a field, with the widest tool of a kind it can pull, or null. */
 export function pickTractor<T extends FieldTool>(world: World, field: Field, jobs: readonly TractorJob<T>[], match: (vehicle: Vehicle) => vehicle is T): TractorRig<T> | null {
     const middle = center(field.points);
     // One that is bringing such a tool back anyway goes straight on.
-    const passing = jobs.filter((job) => match(job.tool) && canGoOn(job));
+    const passing = jobs.filter((job) => match(job.tool) && canGoOn(world, job));
     const near = nearest(passing.map((job) => job.vehicle), middle);
     const last = passing.find((job) => job.vehicle === near) ?? null;
     const rig = last ? { tractor: last.vehicle, implement: last.tool } : findRig<T>(world, middle, match, ({ toolWidth }) => toolWidth);
@@ -110,7 +111,8 @@ function workBehind<T extends FieldTool>(world: World, work: TractorWork<T>, job
     if (reached <= job.along) return;
     const at = (along: number): Point2 => [a.x + sin * along, a.z + cos * along];
     const cutter: Cutter = { workWidth: tool.toolWidth, reach: BITE };
-    markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool));
+    const field = world.resource(Fields).list.find((f) => f.id === job.field);
+    markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool), field?.soil === "unbroken" ? field.points : undefined);
     job.along = reached;
 }
 

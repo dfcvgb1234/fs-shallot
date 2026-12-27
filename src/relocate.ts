@@ -8,6 +8,7 @@ import { SowingPlugin } from "./fields/sowing";
 import { TillagePlugin } from "./fields/tillage";
 import { Terrain } from "./terrain";
 import { type Carrier, Implement, type Vehicle, VehicleJobs, VehiclesPlugin } from "./vehicles";
+import { freeDrivers } from "./workers";
 
 /** A machine on its way to another bay, because the one it had is not meant for it any more. */
 interface Move {
@@ -36,8 +37,9 @@ function bayFor(world: World, vehicle: Vehicle, from: Point2): BayRef | null {
         .reduce<BayRef | null>((best, ref) => (!best || far(ref) < far(best) ? ref : best), null);
 }
 
-/** Send an idle machine that is misplaced to a bay that takes it, if there is one and, for an implement, a tractor. */
+/** Send an idle machine that is misplaced to a bay that takes it, if there is one, somebody to drive and, for an implement, a tractor. */
 function relocate(world: World, vehicle: Vehicle): void {
+    if (freeDrivers(world) <= 0) return;
     const bay = bayFor(world, vehicle, vehicle.position);
     if (!bay) return;
     const { list } = world.resource(Moves);

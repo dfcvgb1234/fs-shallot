@@ -1,6 +1,8 @@
 import type { World } from "@dylanebert/shallot";
 import { DepthOfField } from "../depth-of-field";
 import { Clock, SPEEDS } from "../economy/clock";
+import { BEST_SCORE, WORST_SCORE } from "../economy/credit";
+import { Loans } from "../economy/loans";
 import { earn, formatMoney, Money } from "../economy/money";
 import { FrameStats } from "../frame-stats";
 import { newWorld } from "../game";
@@ -73,8 +75,21 @@ const COMMANDS: Command[] = [
         run(world, args) {
             if (args.length !== 1 || !/^[+-]?\d{1,12}$/.test(args[0]!)) throw new CommandError("Give a whole amount.");
             const money = world.resource(Money);
-            earn(world, Math.max(Number(args[0]), -money.balance));
+            earn(world, Math.max(Number(args[0]), -Math.max(0, money.balance)));
             return `Balance: ${formatMoney(money.balance)}`;
+        },
+    },
+    {
+        name: "score",
+        usage: "<number>",
+        help: "Sets your credit score",
+        run(world, args) {
+            const score = Number(args[0]);
+            if (args.length !== 1 || !Number.isInteger(score) || score < WORST_SCORE || score > BEST_SCORE) throw new CommandError(`A score is ${WORST_SCORE} to ${BEST_SCORE}.`);
+            const state = world.resource(Loans);
+            state.score = score;
+            state.version++;
+            return `Credit score: ${score}`;
         },
     },
     toggleCommand(

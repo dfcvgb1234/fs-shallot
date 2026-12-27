@@ -41,7 +41,7 @@ test("the player attends an auction, bids for the land and gets it", async ({ pa
         page.evaluate(() => {
             const bid = document.querySelector<HTMLButtonElement>(".auction-bid")!;
             if (!bid.hidden && !bid.disabled) bid.click();
-            return !document.querySelector<HTMLElement>(".auction-leave")!.hidden;
+            return !document.querySelector<HTMLElement>(".auction-pay")!.hidden;
         });
     let looked = false;
     const bidding = async () => {
@@ -56,7 +56,11 @@ test("the player attends an auction, bids for the land and gets it", async ({ pa
     // Bidding takes its time: twenty bids and the calls after the last are about a minute.
     await expect.poll(bidding, { timeout: TIMEOUT.browser * 3, intervals: [0] }).toBe(true);
     expect((await texts(page, ".auction-status"))[0]).toContain(`Plot ${number} is yours for €`);
+    // They pay before they go, in cash or on a loan.
+    expect(await texts(page, ".auction-window > .button")).toEqual([expect.stringMatching(/^Pay €/), "Buy with a loan…"]);
     await shot("auction-won");
+    await click(page, ".auction-pay", "Pay");
+    await until(frames, () => texts(page, ".auction-leave")).toEqual(["Leave"]);
     expect(await texts(page, ".top-date")).toEqual(date);
     const price = Number((await texts(page, ".auction-price"))[0]!.replace(/\D/g, ""));
     expect(before - (await money())).toBe(price);

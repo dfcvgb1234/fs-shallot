@@ -2,11 +2,11 @@ import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testi
 import { expect, test } from "playwright/test";
 import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 
-// Reading a silo's store and ordering at a market on their cards, in the browser. The shop is in parking.e2e.ts. The hauling itself is checked in
-// tests/hauling.node.ts.
+// Reading a silo's store and ordering at a market on their cards, and hiring on a cabin's, in the browser. The shop is in parking.e2e.ts. The hauling itself is checked in
+// tests/hauling.node.ts, and what workers do in src/workers/workers.test.ts.
 test.use(pipelineWarnings);
 
-test("a silo shows what it holds, and a market takes an order", async ({ page }) => {
+test("a silo shows what it holds, and a market takes an order, and a cabin a worker", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".build-bar");
@@ -39,4 +39,18 @@ test("a silo shows what it holds, and a market takes an order", async ({ page })
     if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/market-card.png` });
     await click(page, ".market-stop", "Stop");
     await until(frames, () => texts(page, ".market-status")).toEqual([]);
+
+    // A cabin is told how many workers to hire for what, and takes one by hand. The sandbox pays no wages.
+    await click(page, ".build-tab", "Buildings");
+    await click(page, ".build-tool", "Workers' cabin");
+    await frames.run();
+    await place(".wanted-row", [[480, 260], [340, 260], [480, 180], [520, 330], [640, 240], [420, 120], [340, 180]]);
+    const wanted = (harvesting: number) => ["Cultivating − 0 +", "Sowing − 0 +", `Harvesting − ${harvesting} +`];
+    await until(frames, () => texts(page, ".wanted-row")).toEqual(wanted(0));
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".wanted-row")[2]!.querySelectorAll("button")[1]!.click());
+    await until(frames, () => texts(page, ".wanted-row")).toEqual(wanted(1));
+    expect(await texts(page, ".hire-worker")).toEqual(["Hire for 3 months · €0 a month"]);
+    await click(page, ".hire-worker", "Hire");
+    await until(frames, () => texts(page, ".worker-status")).toEqual(["Free · 3 months left"]);
+    expect(await page.locator(".decor-card .delete").isDisabled()).toBe(true);
 });

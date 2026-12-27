@@ -4,6 +4,7 @@ import { berthOf, canTurnBack, fetchImplement, isIdle, nearest, returnImplement,
 import { homeParking, parkVehicle, StructuresPlugin } from "../structures";
 import { CROP, CUT, Ground, PAGE, Terrain } from "../terrain";
 import { advanceVehicles, Harvester, Header, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { driverStays, freeDrivers } from "../workers";
 import { type Crop, type Field, Fields, FieldsPlugin, harvested, shareLeft } from ".";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type Machine, setOutOn, type Share, type ShareState, shareState, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { type Departure, leaving, markSwath, wayHome } from "./field-work";
@@ -63,16 +64,16 @@ function headersFor(world: World, combine: Harvester): Header[] {
 }
 
 /**
- * Combines that can take on a field: parked ones, and ones on their way home that can still turn back. One whose
- * headers come off needs one: there has to be one to fetch, or it still has it on.
+ * Combines that can take on a field: parked ones, when there is somebody to drive them, and ones on their way home
+ * that can still turn back. One whose headers come off needs one: there has to be one to fetch, or it still has it on.
  */
 export function freeCombines(world: World): Harvester[] {
     const { jobs, homebound } = world.resource(Harvest);
     const passing = [...homebound, ...jobs.filter((job) => !job.done && combineState(job) === "returning").map((job) => job.vehicle)];
-    const idle = world.resource(Vehicles).list.filter((v): v is Harvester => v instanceof Harvester && isIdle(v));
+    const idle = freeDrivers(world) > 0 ? world.resource(Vehicles).list.filter((v): v is Harvester => v instanceof Harvester && isIdle(v)) : [];
     return [
         ...idle.filter((v) => !v.detachable || headersFor(world, v).length > 0),
-        ...passing.filter((v) => (!v.detachable || v.header !== null) && canTurnBack(v)),
+        ...passing.filter((v) => (!v.detachable || v.header !== null) && canTurnBack(v) && driverStays(world, v)),
     ].filter((v) => berthOf(world, v) !== null);
 }
 
@@ -91,7 +92,8 @@ function machineProblem(world: World): string | null {
     if (missing === "combine") return "Buy a combine in the shop";
     if (missing) return list.some((v) => v instanceof Header) ? "The header is too wide for the combine: buy a narrower one" : "Buy a header for the combine in the shop";
     if (freeCombines(world).length) return null;
-    return list.some((v) => v instanceof Harvester && isIdle(v)) ? "The combine's header is in use" : "All combines are busy";
+    if (!list.some((v) => v instanceof Harvester && isIdle(v))) return "All combines are busy";
+    return freeDrivers(world) > 0 ? "The combine's header is in use" : "No worker is free";
 }
 
 /** Why a field can't be harvested now, or null. */
@@ -184,7 +186,8 @@ const HarvestWork: FieldWork = {
         send(world, field, machine, share);
         return true;
     },
-    spare: (world) => freeCombines(world).length > 0,
+    // One that is parked is sent only when that leaves somebody to haul the grain.
+    spare: (world) => freeCombines(world).some((combine) => !isIdle(combine) || freeDrivers(world) > 1),
 };
 
 /** Drive to the field, over the job's share of it, and back to its berth: the combine's own bay, or its header's. */

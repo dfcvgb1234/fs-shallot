@@ -54,7 +54,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
 
-- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Shop** (**V**) and **Plan**. The first five open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
+- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Bank**, **Shop** (**V**) and **Plan**. The first six open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
 - **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
   - **Graphics**: depth of field, how thick the grass is, and the FPS counter (off to begin with). These are kept for the next visit.
@@ -64,10 +64,22 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Sound**: four songs play one after another in random order, never the same one twice in a row; browsers hold them back until your first click or key. Tractors and combines have an engine sound that loops while they drive, louder the closer the camera is and from the side they are on. It stops when they stand still or the game is paused. All of it rests while the tab is hidden.
 - **Economy**: you start with €500,000 and no land in February of year 1. Buy a first piece of land, plan and build a farm, sow and harvest grain, store it in silos and sell it to markets. The bar at the top shows the date, the season and your money.
   - **Time**: a month lasts 15 minutes. **Space** pauses; the buttons run it at 1×, 3×, 10× or 30×, for vehicles, crops, construction, deliveries and prices alike. It keeps running while you plan.
-  - **Planning** (**L**, or any build shortcut): everything you build is drawn into a plan first, buildings as blue ghosts and the rest as blue outlines. The panel lists what each thing costs and how long it takes; take items out with **×**, or **Undo** the last one. **Confirm** pays for all of it and starts the work. It is refused, with the reason, when you can't afford the plan or something in it no longer fits. Closing the plan keeps it for later.
+  - **Planning** (**L**, or any build shortcut): everything you build is drawn into a plan first, buildings as blue ghosts and the rest as blue outlines. The panel lists what each thing costs and how long it takes; take items out with **×**, or **Undo** the last one. **Confirm** pays for all of it and starts the work. It is refused, with the reason, when the plan costs more than your money and credit line or something in it no longer fits. Closing the plan keeps it for later.
   - **Earthworks**: the terrain tools shape the planned ground only. All strokes together are one job, at €4 for each m³ dug or filled compared with the ground as it is, so putting a hill back costs nothing.
   - **Construction**: jobs run side by side, but what stands on moved ground waits for the earthworks, and a road waits for the one it joins (not for a bridge it leads to). Ground moves gradually and buildings go up part by part. The **Under construction** list shows what is left; stopping a job pays back the share that isn't done. Pulling down something finished pays nothing, so **Delete** asks twice.
   - **Vehicles and implements** are bought in the shop (**V**), paid at once and delivered one to three months later, but not before the building they go in is finished. A bay is kept for each.
+  - **Workers**: every tractor, combine and truck that is out needs somebody to drive it. You drive one yourself, for nothing; each worker is one more, and takes whatever machine has work until it is parked again. Implements, headers and trailers need nobody. While all are busy, fields and markets wait. The **Machines** panel lists the drivers, how many are free, and what they cost.
+    - **Permanent** workers cost €2,400 a month and stay until you dismiss them, with a month's wage as notice. **Seasonal** ones cost €3,200 a month and stay for 3 months.
+    - Workers live in a house, and are hired on its card. The **farmhouse** has 4 beds for either kind, the **workers' cabin** (€18,000, 1.5 months to build) 2 for seasonal workers. A house can't be deleted while somebody lives in it.
+    - A **cabin hires by itself**: set how many workers it is to have for **Cultivating**, **Sowing** and **Harvesting**. They come when there is such work, and stay another 3 months at the end of a term if there still is. Kinds of work that go on together add up, as far as there are beds. While they are there they help with everything.
+    - Wages are paid on the 1st, for the time worked, and to those who leave. Hiring takes a month's wage at hand. Workers you can't pay bring their machine home and do nothing more until you can, and leave after a month.
+    - A combine that stands still with a full tank **lends its driver** to the truck or tractor that empties it, and drives on when somebody is free again. That is how a farmer alone gets the harvest in, one machine at a time.
+    - The sandbox needs no workers.
+  - **Loans**: machines, land and building plans of €5,000 or more can be bought with **Buy with a loan…**, beside the usual button. Choose monthly, quarterly or yearly installments and one of four lengths: 1, 3, 5 or 7 years for machines, 5, 10, 15 or 20 for land and plans. Each shows its interest rate, its installments, how the first one splits into interest and repayment, and what you pay in all. The rate you sign for stays. Seed and soil samples are paid at once.
+  - **What you can borrow** goes by your net worth: money, land, machines (less each year), buildings and stored grain, less what you owe. All your debt may be 40% to 65% of all you have, by your credit score. The same net worth gives a **credit line**: your money can go below zero by 5% to 15% of it, for anything you buy, and for wages and seed that a rotation sows by itself too. It shows in red, and costs interest every month.
+  - **Credit score**, 300 to 850: installments paid on time raise it; missed ones and months that end below zero lower it. A lower score makes new loans and the credit line dearer and smaller. Installments aren't paid while your money is below zero: each month one is overdue counts as a miss, with a late fee, and it is paid as soon as your money allows. After three misses the bank lends no more until you catch up.
+  - **Repossession**: a month after the third miss, the bank sells what that loan paid for, at 70% of its value, until the overdue installments are covered. The money pays the loan down, and anything over is yours. A building goes with the machines in it, and land with the buildings and fields on it. Workers who live there are given notice first. Turn this off under **Rules** when you start a new game.
+  - **Bank** (in the dock) shows your net worth, score, what you can still borrow, and your loans, which can be paid off early. Stopping work or losing an order bought on a loan pays that loan down first.
   - **Markets** come with the map, beside its roads, and can't be removed; only in the sandbox can you place your own. Each has its own price for every grain, which drifts from month to month. It falls as you sell that grain there, by up to 40%, and recovers over the following months; the other grains' prices don't change.
   - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first.
   - All prices and times are in `src/economy/prices.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
@@ -77,7 +89,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Soil samples**: what the soil of your own land is like is not known until you have it sampled, from the card of the plot or of a field on it. One sample does for a whole plot, costs about €1,000 depending on its size, and has its results in a week. Until then the cards leave out the soil, how well crops suit it and what they would yield; a field across several plots needs a sample of each. Land that isn't yours still tells its average.
   - **Overlays** (in the dock) color your sampled land by its **soil types**, or by how well one of the five **crops** would do on each spot: the lighter, the more it gives, by the same reckoning as the harvest. The panel has a key to the colors and tells what is under the mouse. An overlay stays on when the panel is closed, so you can draw fields by it.
   - **Neighbours** own about half of the good land along the roads and grow grain on it. Each of their fields lies on a single plot, on ground that is dry and level enough, and follows the bank where there is a river. Their crops are sown, ripen and are cut with the seasons, but no machines are seen doing it. Click a field to see whose it is and what grows there.
-  - **Auctions**: every few months a neighbour announces that a plot will be sold in a month. Choose **Attend** to be there: time stops, and neighbours bid against you until the auctioneer has called three times. What you win comes with its field and the crop on it. If you stay away, they settle it among themselves. Below the seller's lowest price, which isn't told, nothing is sold.
+  - **Auctions**: every few months a neighbour announces that a plot will be sold in a month. Choose **Attend** to be there: time stops, and neighbours bid against you until the auctioneer has called three times. You can bid up to what you have or can borrow, and choose how to pay once you win. What you win comes with its field and the crop on it. If you stay away, they settle it among themselves. Below the seller's lowest price, which isn't told, nothing is sold.
   - `?sandbox` has the roads and markets, but nobody owns the land and you can build anywhere.
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders on the **New map** page of the menu:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
@@ -94,6 +106,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs.
 - **Fields**: outline a field on the terrain and see what it is worth farming.
   - Press **F**, **Field** in the build menu or **Draw field** in the Fields panel, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
+  - **New ground** is broken with a tractor and a plough. A field costs nothing, but a plan with one in it can't be confirmed until you own a plough and a tractor that can pull it. Once confirmed (and once earthworks under it are done), the nearest free tractor fetches the plough, and the meadow becomes field where it has driven; while they are busy the field waits. With the 1.8 m plough a hectare takes two to three months, with the wider ones less. If you cancel it, **Plough** on the field's card orders it again. The sandbox makes fields at once.
   - Left-click a field (or pick it in the **Fields** list) to select it. The card on the left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil, once it is sampled (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score and warnings. Rename it in the card; **Delete** removes it.
   - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
   - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated. A map holds hundreds of large fields: what they cost depends on the ground they cover and what is near the camera, not on their number.
@@ -111,14 +124,14 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - Rotations are made on the **Rotations** page of the Fields panel, from up to eight crops and fallow years, and have a name. Many fields can share one, and changing it changes them all.
     - Give fields a rotation in their card, or tick any number of them in the **Fields** list, choose one and press **Assign**.
     - A bare field begins with the crop that can be sown soonest, and one with a crop from the rotation on it with what comes after that. The card shows the steps: click another to make it the next, or **Skip this crop**.
-    - Without money or machines a field keeps trying while the sowing months last. A crop that can't be sown in time is left out, and the rotation goes on. The list has a red stamp on fields that need you: "No seed drill", "Can't afford seed", "Can't store maize".
+    - Without money, machines or a free worker a field keeps trying while the sowing months last. A crop that can't be sown in time is left out, and the rotation goes on. The list has a red stamp on fields that need you: "No seed drill", "Can't afford seed", "Can't store maize".
     - Ripe fields that spoil first are cut first, then those nearest a free combine. Machines that no field waits for help on fields being worked, where the most is left first, if that saves at least a minute; one tractor stays free for a grain trailer while there is a harvest.
     - After a harvest the stubble is worked at once, with the tool that adds most to the next crop and still leaves time to sow it, and then made a seedbed if you have the tool and there is time. A field in stubble with nothing to work it stops there, with the stamp "No soil tool".
-  - **Working the soil**: a harvest leaves stubble, and nothing can be sown in it until a plough, a stubble cultivator or a disc harrow has been over it. The field's card has a button for each kind you have. New fields, and those a crop was cleared off or lost on, are ready to be sown.
+  - **Working the soil**: a harvest leaves stubble, and nothing can be sown in it until a plough, a stubble cultivator or a disc harrow has been over it. The field's card has a button for each kind you have. New ground takes a plough. Fields a crop was cleared off or lost on are ready to be sown.
 
     | | works | next crop's yield | speed at work |
     | --- | --- | --- | --- |
-    | Plough | stubble | +10% | 14 km/h, in narrow lanes |
+    | Plough | stubble and new ground | +10% | 14 km/h, in narrow lanes |
     | Stubble cultivator | stubble | +5% | 22 km/h |
     | Disc harrow | stubble | +3% | 22 km/h |
     | Seedbed cultivator | soil that is worked | +5% more | 22 km/h |
@@ -148,6 +161,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `fps [on\|off]` | the FPS counter |
   | `newmap [seed]` | builds a new map; not while planning |
   | `money <amount>` | adds money, or takes it away when negative |
+  | `score <number>` | sets your credit score, 300 to 850 |
   | `pause [on\|off]` | pauses the game |
   | `speed <1\|3\|10\|30>` | how fast time goes |
   | `roads [on\|off]` | the road network that route finding uses: a color for each network that is joined up, white posts at junctions, red at dead ends |
@@ -162,7 +176,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `fill [crop]` | fills the selected grain silo |
   | `goto <x> <z>` | looks at a place, given as `where` tells it |
 
-- **Farm buildings**: farmhouse, livestock barn, shed, greenhouse, grain silo, hay shelter and slurry tank. They are placed and turned like the vehicle barn. The grain silo stores grain (see above); the others are scenery only.
+- **Farm buildings**: farmhouse, workers' cabin, livestock barn, shed, greenhouse, grain silo, hay shelter and slurry tank. They are placed and turned like the vehicle barn. Workers live in the farmhouse and the cabin, and the grain silo stores grain (see above); the others are scenery only.
 - **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
 - **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
 - Decorations last for the session, like fields and roads, and vehicles don't steer around them, except buildings: off the roads they go round those.
@@ -260,12 +274,16 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/roads/crossing.ts` | where a drawn road needs a bridge, where its ends go, and why it can't have one |
 | `src/roads/bridges.ts`, `src/vehicles/floors.ts` | bridges: how high the deck is, their models, and driving on them |
 | `src/economy/clock.ts` | `Clock`: game time, its speed and pausing, dates and durations |
-| `src/economy/money.ts` | `Money`: spending and earning |
+| `src/economy/money.ts` | `Money`: spending, earning and paying back |
+| `src/economy/credit.ts` | the bank's rules: credit score, how much it lends, interest rates and installments |
+| `src/economy/net-worth.ts` | what everything the player has is worth |
+| `src/economy/loans.ts` | `LoansPlugin`: loans, their installments and misses, and interest below zero |
+| `src/economy/repossession.ts` | what the bank takes back, and what that pays |
 | `src/economy/prices.ts` | what everything costs and how long it takes |
 | `src/economy/market.ts` | `MarketPlugin`: how a market's price drifts, falls and recovers, sell orders and payment |
 | `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
 | `src/planning/jobs.ts` | turns a plan into priced jobs, and which of them stand on moved ground |
-| `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, cancelling and refunds, planned outlines |
+| `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, sending a new field to be ploughed, cancelling and refunds, planned outlines |
 | `src/removal.ts` | the second press that deleting takes |
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and where they are kept |
 | `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map, and what is left of each path |
@@ -280,7 +298,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/fields/crew.ts` | several machines on one field: dividing it between them, their progress together, and `FieldWorks`, the list of kinds of field work that can be shared |
 | `src/fields/harvest.ts` | `HarvestPlugin`: the harvest job for a `Harvester` vehicle, and cutting the crop in the ground cover |
 | `src/fields/sowing.ts` | `SowingPlugin`: seed cost, expected yield, and what the seed drill leaves behind it |
-| `src/fields/tillage.ts` | `TillagePlugin`: orders to work a field's soil, which tool a rotation takes, and what it adds to the yield |
+| `src/fields/tillage.ts` | `TillagePlugin`: orders to break new ground and work a field's soil, which tool a rotation takes, and what it adds to the yield |
 | `src/fields/tractor-work.ts` | a tractor's job with a seed drill or a soil tool: fetching it, the lanes, going on to the next field, and bringing it back |
 | `src/fields/grain-material.ts` | crop shader (TypeGPU): procedural stalks, ears and maize leaves on cut-out cards, with wind sway; stands them on the ground where a crop grows, as high and ripe as it is |
 | `src/seasons.ts` | how the land looks at a date: snow, autumn leaves, bare trees, dull and fresh grass |
@@ -304,10 +322,13 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/structures/filter.ts` | what a bay is for: filters by model, the tree they are chosen from, and what fits where |
 | `src/structures/barn.ts` | `VehicleBarn`: the shed's size and parts |
 | `src/hitching.ts` | tractors finding, fetching and returning implements, and combines their headers |
+| `src/workers/index.ts` | who drives the machines: how many are free, hiring, dismissing and wages |
+| `src/workers/seasonal.ts` | `WorkersPlugin`: what work there is, and cabins hiring for it |
 | `src/relocate.ts` | `RelocatePlugin`: moves machines out of bays that are no longer for them |
 | `src/shop.ts`, `src/shop-preview.ts` | `ShopPlugin`: what is looked at in the shop, the bay outlined on the map, and the turning picture with its own camera |
 | `src/structures/avoid.ts` | `avoidBuildings`: the shortest way round the buildings a path would cut through |
-| `src/structures/farm.ts` | the farm buildings: farmhouse, livestock barn, shed, greenhouse, silo, hay shelter and slurry tank |
+| `src/structures/farm.ts` | the farm buildings: farmhouse, workers' cabin, livestock barn, shed, greenhouse, silo, hay shelter and slurry tank |
+| `src/structures/housing.ts` | `Housing`: a building workers live in, and what is known of each of them |
 | `src/structures/dock.ts` | `GrainDock`: the grate in front of a silo or market, and tipping at it |
 | `src/structures/market.ts` | `Market`: its building, and its price and sell order for each grain |
 | `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, ordering, delivering and parking vehicles |
@@ -333,10 +354,14 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui-icons.ts` | the line drawings on buttons |
 | `src/dock.ts`, `src/ui-dock.ts` | `DockPlugin`: which panel is open above the dock, and the dock's buttons |
 | `src/ui-machines.ts` | the Machines panel |
+| `src/ui-workers.ts` | who lives in a house, hiring, and the drivers in the Machines panel |
 | `src/settings.ts`, `src/ui-settings.ts` | `SettingsPlugin`: the menu under Esc, the map being drafted, and the graphics choices kept between visits |
 | `src/main-menu.ts`, `src/ui-main-menu.ts` | `MainMenuPlugin`: the menu before a game, the view going around behind it, and starting the game |
 | `src/ui-structures.ts` | the parking card (bays and their filters), the vehicle card and the road card |
 | `src/ui-shop.ts` | the shop's window |
+| `src/loan-desk.ts` | `LoanDesk`: what is to be bought on a loan, while one is chosen |
+| `src/ui-loan.ts` | the window with the four loans, and the button that opens it |
+| `src/ui-bank.ts` | the dock's Bank panel, and the bank's news |
 | `src/ui-economy.ts` | the bar at the top: date, speed and money |
 | `src/ui-plan.ts` | the plan and what is under construction |
 | `src/ui-market.ts` | a market's card |
@@ -377,7 +402,7 @@ bun test                           # noise, heightmap, camera, picking, geometry
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/countryside.node.ts  # a map's own roads, bridges and markets, and a truck that crosses a bridge and sells at one
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
-bun test ./tests/crew.node.ts      # two combines, then two tractors, share a field, join on the way, and help on rotations
+bun test ./tests/crew.node.ts      # two combines, then two tractors, share a field, join on the way, and help on rotations; a farmer alone harvests
 bun test ./tests/headers.node.ts   # combines fetch their headers, harvest with them and bring them back
 bun test ./tests/implements.node.ts  # buys the twelve soil tools, and has tractors move some to other spaces
 bun test ./tests/drills.node.ts    # the three seed drills unfold, sow a field each and fold again

@@ -9,6 +9,7 @@ const PATHS = {
     land: "M5 21V4M5 5h13l-3 4 3 4H5M2 21h8M14 21h2M20 21h2",
     overlays: "M12 3l10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5",
     shop: "M4 10v10h16V10M3 10l2-6h14l2 6zM3 10c0 3 4.5 3 4.5 0 0 3 4.5 3 4.5 0 0 3 4.5 3 4.5 0 0 3 4.5 3 4.5 0M10 20v-5h4v5",
+    bank: "M2 9l10-6 10 6zM2 21h20M4 18h16M6 9v9M10 9v9M14 9v9M18 9v9",
     plan: "M6 3h12v18H6zM9 7h6M9 11h6M9 15h3M15 17l1.5 1.5",
     menu: "M4 7h16M4 12h16M4 17h16",
     graphics: "M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
@@ -28,6 +29,7 @@ const PATHS = {
     // Buildings
     barn: "M3 21V11l9-6 9 6v10M3 21h18M7 21v-8h10v8M12 13v8",
     house: "M3 12l9-8 9 8M5 10v11h14V10M10 21v-6h4v6M16 7V4h2v5",
+    cabin: "M2 12l10-6 10 6M4 11v10h16V11M7 21v-6h3v6M14 21v-6h3v6",
     greenhouse: "M4 21V11a8 7 0 0 1 16 0v10zM12 4v17M4 13h16M8 5.5V21M16 5.5V21",
     silo: "M7 21V8a5 4 0 0 1 10 0v13zM7 11h10M7 16h10M4 21h16",
     shelter: "M2 9l10-5 10 5M4 9v12M20 9v12M8 21v-5h8v5zM10 16v-4h4v4",
@@ -72,6 +74,7 @@ export const TOOL_ICONS: Partial<Record<Exclude<Tool, null>, IconName>> = {
     "carport-small": "covered",
     "carport-large": "covered",
     farmhouse: "house",
+    "workers-cabin": "cabin",
     "livestock-barn": "buildings",
     shed: "barn",
     greenhouse: "greenhouse",

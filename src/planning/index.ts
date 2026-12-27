@@ -1,10 +1,12 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Areas, AreasPlugin, createArea, setSurface, SURFACE_LABELS } from "../areas";
 import { addBarrier, addGate, type Barrier, Barriers, BarriersPlugin } from "../barriers";
+import { Land, landProblem, PLAYER } from "../countryside/land";
 import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
-import { canAfford, earn, formatMoney, Money, spend } from "../economy/money";
+import { refund, shortage, spend } from "../economy/money";
 import { createField, drapedLine, Fields, FieldsPlugin, post, postSize } from "../fields";
 import type { Point2 } from "../fields/geometry";
+import { ploughProblem, startTilling, TillagePlugin } from "../fields/tillage";
 import { addRoad, bridgeBetween, drawDeck, Roads, RoadsPlugin, spanProblem } from "../roads";
 import { addStructure, makeStructure, placementProblem, setConstruction, STRUCTURE_LIST, type Structure, Structures, StructuresPlugin } from "../structures";
 import {
@@ -20,6 +22,7 @@ import {
     TerrainPlugin,
 } from "../terrain";
 import { addPlant, clearPlanned, showPlannedPlants, VegetationPlugin } from "../vegetation";
+import { Vehicles } from "../vehicles";
 import { Intake, type Spec } from "./intake";
 import { earthVolume, type Job, jobsOf, joinsRoad, type Labels, linesOf, type PlanItem, sparse, standsOn, type Work } from "./jobs";
 
@@ -37,6 +40,8 @@ export interface Project extends Omit<Job, "items"> {
     structure: Structure | null;
     /** share of its earth moved so far, for earthworks */
     moved: number;
+    /** the loan it is built on, if any */
+    loan?: number;
 }
 
 export const Planning = {
@@ -220,6 +225,9 @@ function itemProblem(world: World, { spec, structure }: PlanItem): string {
     if (structure) return placementProblem(world, structure) ?? "";
     if (spec.kind === "gate" && !barrierOf(world, spec.barrier)) return "Its hedge or fence is gone";
     if (spec.kind === "resurface" && !world.resource(Areas).list.some((a) => a.id === spec.area)) return "The area is gone";
+    // Land can be lost again.
+    if (spec.kind === "field") return landProblem(world, spec.points, true) || (ploughProblem(world) ?? "");
+    if (spec.kind === "area") return landProblem(world, spec.points, true);
     const map = shownMap(world);
     if (spec.kind === "road" && spec.bridge && map) return spanProblem(map, spec.points[0]!, spec.points.at(-1)!);
     return "";
@@ -238,6 +246,9 @@ function checkItems(world: World, now = false): void {
         world.resource(Roads).graph.version,
         world.resource(Barriers).version,
         world.resource(Areas).version,
+        // What there is to plough a field with.
+        world.resource(Vehicles).list.map((v) => v.model).join("+"),
+        world.resource(Land).plots.filter((p) => p.owner === PLAYER).length,
     ].join();
     if (!state.active || (!now && checkedFor === state.checkedFor)) return;
     state.checkedFor = checkedFor;
@@ -280,19 +291,23 @@ function showPlants(world: World): void {
     showPlannedPlants(world, active ? items.flatMap(({ spec }) => (spec.kind === "plant" ? [spec] : [])) : []);
 }
 
-/** Why the plan can't be confirmed, or null. */
-export function confirmProblem(world: World): string | null {
+/** Why the plan can't be built, whatever it costs, or null. */
+export function planProblem(world: World): string | null {
     checkItems(world);
     const jobs = planJobs(world);
     if (jobs.length === 0) return "Nothing is planned yet";
-    if (jobs.some((job) => job.items.some((item) => item.problem))) return "Something in the plan doesn't fit";
-    const cost = planCost(world);
-    if (!canAfford(world, cost)) return `You are ${formatMoney(cost - world.resource(Money).balance)} short`;
+    const wrong = jobs.flatMap((job) => job.items).filter((item) => item.problem);
+    const noPlough = ploughProblem(world);
+    if (wrong.some(({ spec, problem }) => spec.kind !== "field" || problem !== noPlough)) return "Something in the plan doesn't fit";
+    if (wrong.length) return `A field has to be ploughed. ${noPlough}`;
     return null;
 }
 
-/** Pay for the plan and start building it. Returns false, changing nothing, when it can't be (see `confirmProblem`). */
-export function confirmPlan(world: World): boolean {
+/** Why the plan can't be confirmed, or null. */
+export const confirmProblem = (world: World): string | null => planProblem(world) ?? shortage(world, planCost(world));
+
+/** Pay for the plan and start building it, on a `loan` or not. Returns false, changing nothing, when it can't be (see `confirmProblem`). */
+export function confirmPlan(world: World, loan?: number): boolean {
     const state = world.resource(Planning);
     if (!state.active) return false;
     checkItems(world, true);
@@ -305,7 +320,8 @@ export function confirmPlan(world: World): boolean {
         // The building site stands where the plan showed it.
         plan?.despawn(world);
         const structure = work.kind === "structure" ? addStructure(world, work.structure, work.position, work.heading, 0) : null;
-        state.projects.push({ ...job, id: state.nextId++, progress: 0, after, structure, moved: 0 });
+        if (structure) structure.loan = loan;
+        state.projects.push({ ...job, id: state.nextId++, progress: 0, after, structure, moved: 0, loan });
     }
     state.items = [];
     recountEarth(world);
@@ -336,7 +352,7 @@ export function cancelProject(world: World, id: number): void {
     const project = state.projects.find((p) => p.id === id);
     if (!project) return;
     state.projects = state.projects.filter((p) => p !== project);
-    earn(world, refundFor(project));
+    refund(world, refundFor(project), project.loan);
     if (project.structure) removeSite(world, project.structure);
     if (project.work.kind === "earthworks") {
         if (project.moved > 0) settleTerrain(world);
@@ -399,7 +415,8 @@ function finish(world: World, { work, structure }: Project): void {
         case "structure":
             return setConstruction(world, structure!, null);
         case "field":
-            createField(world, work.points);
+            // It is meadow until a tractor has ploughed it, as soon as one is free.
+            startTilling(world, createField(world, work.points, { soil: "unbroken" }).id, "plough");
             return;
         case "area":
             createArea(world, work.surface, work.points, work.id);
@@ -475,7 +492,7 @@ function loop(world: World, map: Heightmap, points: readonly Point2[], color: nu
 
 export const PlanningPlugin: Plugin = {
     name: "Planning",
-    dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin],
+    dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, TillagePlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin],
     systems: [
         {
             name: "Planning/Construct",

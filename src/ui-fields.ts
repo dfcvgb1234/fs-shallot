@@ -208,6 +208,7 @@ function fieldTags(world: World, field: Field): Stamp[] {
     if (till.state === "waiting") return [{ text: "Waiting to be worked", tone: "busy" }];
     if (till.state !== "none" && till.state !== "returning") return [{ text: till.category === "seedbed" ? "Seedbed" : TILLAGE[till.category].doing, tone: "busy" }];
     if (field.rotation && fieldBusy(world, field.id) === null) return [{ text: plansText(world, field), tone: "idle" }];
+    if (field.soil === "unbroken" && fieldBusy(world, field.id) === null) return [{ text: "Plough", tone: "due" }];
     if (field.soil === "stubble" && fieldBusy(world, field.id) === null) return [{ text: "Work the soil", tone: "due" }];
     if (fieldBusy(world, field.id) === null) return CROPS.some((crop) => sowable(crop, now)) ? [{ text: "Sow now", tone: "due" }] : [{ text: "Bare", tone: "idle" }];
     if (!field.crop || !field.growth) return [];
@@ -218,7 +219,7 @@ function fieldTags(world: World, field: Field): Stamp[] {
 }
 
 const SOWING: Record<Exclude<SowStatus["state"], "none">, string> = {
-    waiting: "Waiting for a free tractor and seed drill…",
+    waiting: "Waiting for a free worker, tractor and seed drill…",
     fetching: "Tractor fetching the seed drill…",
     travelling: "Tractor driving to the field…",
     sowing: "Sowing…",
@@ -229,7 +230,7 @@ function tillText({ state, progress, category }: Exclude<TillStatus, { state: "n
     const { tool, doing } = TILLAGE[category];
     switch (state) {
         case "waiting":
-            return `Waiting for a free tractor and ${tool}…`;
+            return `Waiting for a free worker, tractor and ${tool}…`;
         case "fetching":
             return `Tractor fetching the ${tool}…`;
         case "travelling":
@@ -245,6 +246,7 @@ const WORKED = { plough: "Ploughed", cultivator: "Cultivated", "disc-harrow": "H
 
 /** The state of a bare field's soil, and what it adds to the next crop. */
 function soilText(field: Field): string {
+    if (field.soil === "unbroken") return "Unploughed";
     if (field.soil === "stubble") return "Stubble";
     const gain = soilFactor(field) - 1;
     const worked = field.workedBy ? WORKED[field.workedBy] : "Tilled";
@@ -253,9 +255,10 @@ function soilText(field: Field): string {
 
 /** Rows for a bare field's soil: how it is, and a button for each kind of tool there is that can work it now. */
 function soilWorkRows(world: World, field: Field): HTMLElement[] {
-    const rows = [row("Ground", soilText(field), "Stubble has to be worked before anything is sown. A plough adds the most to the next crop, and a seedbed adds to that")];
+    const rows = [row("Ground", soilText(field), "New ground has to be ploughed, and stubble worked, before anything is sown. A plough adds the most to the next crop, and a seedbed adds to that")];
     if (field.rotation) return rows;
     const usable = usableTools(world);
+    const rough = field.soil === "stubble" || field.soil === "unbroken";
     const sandbox = world.resource(Intake).sandbox;
     for (const category of TILLAGE_CATEGORIES) {
         if (!suits(field, category) || !(usable[category] || sandbox)) continue;
@@ -263,13 +266,13 @@ function soilWorkRows(world: World, field: Field): HTMLElement[] {
         const { verb, tool } = TILLAGE[category];
         const button = element(
             "button",
-            { className: `button till${field.soil === "stubble" ? " primary" : ""}`, disabled: problem !== null, title: problem ?? `A tractor fetches the ${tool} and works the field with it` },
+            { className: `button till${rough ? " primary" : ""}`, disabled: problem !== null, title: problem ?? `A tractor fetches the ${tool} and works the field with it` },
             `${verb} · +${pct(TILLAGE_GAIN[category])}`,
         );
         button.addEventListener("click", () => startTilling(world, field.id, category));
         rows.push(button);
     }
-    const missing = field.soil === "stubble" && !sandbox ? missingToTill(world) : null;
+    const missing = rough && !sandbox ? missingToTill(world, field) : null;
     if (missing) rows.push(element("div", { className: "field-hint harvest-hint" }, `${missing}.`));
     return rows;
 }

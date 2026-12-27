@@ -32,6 +32,11 @@ test("the main menu has only a new game and settings, and leads to a game and ba
     await click(page, ".main-menu-button", "New game");
     await shows(".settings-tab", ["Back"]);
     await page.locator(".seed").fill("00000abc");
+    // Whether the bank may take things back is chosen here.
+    const rule = page.locator(".repossession input");
+    expect(await rule.isChecked()).toBe(true);
+    await rule.evaluate((input: HTMLInputElement) => input.click());
+    expect(await rule.isChecked()).toBe(false);
     await shot("new-game");
     await click(page, ".create", "Start farming");
     await until(frames, () => texts(page, game)).toHaveLength(3);

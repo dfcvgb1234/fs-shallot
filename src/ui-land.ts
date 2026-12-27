@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
-import { buyPlot, buyProblem, Land, landArea, ownerName, ownPlots, PLAYER, type Plot, plotOf } from "./countryside/land";
+import { buyPlot, buyProblem, Land, landArea, ownerName, ownPlots, PLAYER, type Plot, plotOf, saleProblem } from "./countryside/land";
 import { sampleState } from "./countryside/samples";
 import { attend, Auctions } from "./countryside/auction";
 import { FOR_SALE, OWN, ownerColor } from "./countryside/land-view";
@@ -11,6 +11,7 @@ import { RtsCamera } from "./rts-camera";
 import { Terrain } from "./terrain";
 import { soilNoise } from "./terrain/soil";
 import { element, formatArea, row } from "./ui-fields";
+import { loanButton, loanFits } from "./ui-loan";
 import { sampleRow, soilMapButton, swatch } from "./ui-overlays";
 import { Overlay } from "./overlays";
 import { DAYS_PER_MONTH, today } from "./economy/clock";
@@ -111,6 +112,16 @@ export function plotCard(world: World): { node: HTMLElement; update(): void } {
                 const buy = element("button", { className: "button primary buy-plot", disabled: problem !== null, title: problem ?? "" }, `Buy for ${formatMoney(plot.price)}`);
                 buy.addEventListener("click", () => buyPlot(world, plot.id));
                 rows.push(buy);
+                if (loanFits(world, plot.price))
+                    rows.push(
+                        loanButton(world, () => ({
+                            label: `plot ${plot.id}`,
+                            kind: "property",
+                            cost: () => plot.price,
+                            problem: () => saleProblem(world, plot.id),
+                            buy: (loan) => buyPlot(world, plot.id, loan),
+                        })),
+                    );
                 if (problem) rows.push(element("div", { className: "field-hint harvest-hint" }, `${problem}.`));
             }
             const { coming } = auctions;

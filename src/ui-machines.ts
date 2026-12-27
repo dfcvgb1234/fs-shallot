@@ -3,15 +3,17 @@ import { select } from "./build";
 import { Dock } from "./dock";
 import { element } from "./ui-fields";
 import { machineStatus, swatch } from "./ui-structures";
+import { workersList } from "./ui-workers";
 import { type Vehicle, Vehicles } from "./vehicles";
 
-/** The dock's Machines panel: every machine and what it is doing. */
+/** The dock's Machines panel: every machine and what it is doing, and who there is to drive them. */
 export function machinesPanel(world: World): { node: HTMLElement; update(): void } {
     const dock = world.resource(Dock);
     const vehicles = world.resource(Vehicles);
     const list = element("div", { className: "list-rows machine-list" });
     const empty = element("div", { className: "hint" }, "No machines yet. Build a parking space or a barn, then buy some in the shop.");
-    const node = element("div", { className: "sheet list-panel machines-panel", hidden: true }, element("div", { className: "plan-title" }, "Machines"), empty, list);
+    const people = workersList(world);
+    const node = element("div", { className: "sheet list-panel machines-panel", hidden: true }, element("div", { className: "plan-title" }, "Machines"), empty, list, people.node);
     let shown = "";
     let rows: { vehicle: Vehicle; task: HTMLElement; row: HTMLElement }[] = [];
     return {
@@ -19,6 +21,7 @@ export function machinesPanel(world: World): { node: HTMLElement; update(): void
         update() {
             node.hidden = dock.panel !== "machines";
             if (node.hidden) return;
+            people.update();
             const key = vehicles.list.map((v) => v.id).join();
             if (key !== shown || rows.length !== vehicles.list.length) {
                 shown = key;

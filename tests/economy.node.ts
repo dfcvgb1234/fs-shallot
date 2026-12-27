@@ -7,10 +7,13 @@ import { addBarrierPoint, Barriers, finishBarrier, placeGate } from "../src/barr
 import { brushStroke, Build, endStroke, leavePlanning, setTool } from "../src/build";
 import { Clock, MONTH } from "../src/economy/clock";
 import { priceNow, setSellOrder } from "../src/economy/market";
+import { makeOffer } from "../src/economy/credit";
+import { buyOnLoan, Loans } from "../src/economy/loans";
 import { Money } from "../src/economy/money";
 import { earthworksPrice, STARTING_MONEY, STRUCTURE_PRICES, VEHICLE_PRICES } from "../src/economy/prices";
 import { addCorner, Fields, finishField, setCrop } from "../src/fields";
 import { harvestStatus, startHarvest } from "../src/fields/harvest";
+import { tillStatus } from "../src/fields/tillage";
 import { GamePlugin } from "../src/game";
 import { onTheWay } from "../src/haul";
 import {
@@ -26,6 +29,7 @@ import {
     setPlanning,
     undoPlan,
 } from "../src/planning";
+import { Intake } from "../src/planning/intake";
 import { confirmRemoval } from "../src/removal";
 import { addRoadPoint, finishRoad, Roads } from "../src/roads";
 import {
@@ -42,8 +46,9 @@ import {
     VehicleBarn,
 } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, shownMap, Terrain } from "../src/terrain";
-import { CombineHarvester, GrainTrailer, GrainTruck, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
+import { CombineHarvester, FourFurrowPlough, GrainTrailer, GrainTruck, removeVehicle, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { clearPlants, Planted, plantAt, Vegetation } from "../src/vegetation";
+import { buyVehicle, placeSpaceNear } from "./structures-helpers";
 
 // Planning, paying, waiting and selling, in the full game with its own clock.
 // Run by path: `bun test ./tests/economy.node.ts`.
@@ -251,7 +256,20 @@ test("everything else that can be drawn is planned too, and stands when it is do
     clearPlants(world, [-150, 150], 40);
     clearPlants(world, [-150, 150], 40);
     setTool(world, null);
+    // A field is made by a tractor and a plough, so they have to be there first.
+    expect(confirmProblem(world)).toBe("A field has to be ploughed. Buy a tractor and a plough in the shop");
+    expect(confirmPlan(world)).toBe(false);
+    const spaces = [UtilityTractor, FourFurrowPlough].map((Model) => {
+        const space = placeSpaceNear(world, [0, -50], 110);
+        world.resource(Intake).sandbox = true;
+        buyVehicle(world, space, Model);
+        world.resource(Intake).sandbox = false;
+        if (Model === UtilityTractor) expect(confirmProblem(world)).toBe("A field has to be ploughed. Buy a plough in the shop");
+        return space;
+    });
+    expect(confirmProblem(world)).toBeNull();
     const labels = planJobs(world).map((j) => j.label);
+    expect(planJobs(world)[0]!.price).toEqual({ cost: 0, months: 0 });
     expect(labels).toEqual(["Field", "Gravel", "Wooden fence", "Gate", "Planting", ...(planning().items.some((i) => i.spec.kind === "clear") ? ["Clearing"] : [])]);
     const cleared = planJobs(world).find((j) => j.label === "Clearing");
     const had = money();
@@ -259,9 +277,19 @@ test("everything else that can be drawn is planned too, and stands when it is do
     expect(confirmPlan(world)).toBe(true);
     leavePlanning(world);
     expect(money()).toBe(had - cost);
-    expect(world.resource(Fields).list).toHaveLength(0);
+    // The outline is there at once, but the ground is still to be ploughed.
+    const [field] = world.resource(Fields).list;
+    expect(field!.soil).toBe("unbroken");
+    expect(tillStatus(world, field!.id)).toMatchObject({ state: "fetching", category: "plough" });
     pass(2, () => planning().projects.length === 0);
-    expect(world.resource(Fields).list).toHaveLength(1);
+    pass(4, () => field!.soil === "worked");
+    expect(field!).toMatchObject({ soil: "worked", workedBy: "plough" });
+    pass(2, () => world.resource(Vehicles).list.every((v) => !v.task));
+    // The machines go again: the tests below buy their own.
+    for (const space of spaces) {
+        removeVehicle(world, space.bays[0]!);
+        deleteStructure(world, space.id);
+    }
     expect(world.resource(Areas).list.map((a) => a.surface)).toEqual(["gravel"]);
     expect(world.resource(Barriers).list[0]!.gates).toHaveLength(1);
     expect(world.resource(Planted).list).toHaveLength(2);
@@ -311,7 +339,9 @@ test("vehicles are paid when ordered, keep their bay, and come after months", ()
     expect(money()).toBe(400_000 - harvester.cost - tractor.cost - trailer.cost);
     expect(barn!.freeBay()).toBe(3);
     expect(barn!.bays.every((bay) => bay === null)).toBe(true);
-    world.resource(Money).balance = truck.cost - 1;
+    // The credit line alone is too short for it.
+    world.resource(Money).balance = 0;
+    expect(world.resource(Money).credit()).toBeLessThan(truck.cost);
     expect(orderVehicle(world, GrainTruck)).toBeNull();
     pass(Math.max(tractor.months, trailer.months) + 0.1);
     expect(barn!.bays[1]).toBeInstanceOf(UtilityTractor);
@@ -400,6 +430,26 @@ test("wheat goes from the field to the silo and to the market, and every liter i
     deleteStructure(world, market!.id);
     pass(20, () => bed().load === 0 && silo!.heap === 0 && !structures(VehicleBarn)[0]!.bays[1]!.task);
     expect(silo!.grain).toBeCloseTo(10_000, 0);
+});
+
+test("a plan built on a loan leaves the money alone, and stopping it pays the loan down", () => {
+    const { world } = app;
+    const loans = world.resource(Loans);
+    world.resource(Money).balance = 400_000;
+    setPlanning(world, true);
+    place("shed", 60, -60);
+    const cost = planCost(world);
+    expect(buyOnLoan(world, makeOffer("property", cost, 5, 1, loans.score), "the shed", (loan) => confirmPlan(world, loan))).toBe(true);
+    leavePlanning(world);
+    expect(money()).toBe(400_000);
+    const [loan] = loans.list;
+    const [project] = planning().projects;
+    expect([loan!.owed, project!.loan, project!.structure!.loan]).toEqual([cost, loan!.id, loan!.id]);
+    pass(0.5);
+    cancelProject(world, project!.id);
+    expect(money()).toBe(400_000);
+    expect(loan!.owed).toBeCloseTo(cost / 2, -2);
+    loans.list = [];
 });
 
 test("deleting takes a second press, soon after the first and for the same thing", () => {
