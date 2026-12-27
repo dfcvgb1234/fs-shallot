@@ -207,6 +207,8 @@ function wantedCare(world: World, field: Field): Treatment | null {
 /** Have a growing crop fertilized and sprayed when it is time, with what nothing else needs. */
 function care(world: World, field: Field): void {
     const order = world.resource(Treating).waiting.find((o) => o.field === field.id);
+    // That is seen to before sowing (see `manure`).
+    if (order?.treatment === "manure") return;
     const wanted = wantedCare(world, field);
     if (order) {
         if (order.treatment !== wanted && order.spare) cancelTreatment(world, field.id);
