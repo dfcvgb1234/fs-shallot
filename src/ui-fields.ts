@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
-import { monthNames, monthText, today } from "./economy/clock";
-import { formatMoney } from "./economy/money";
+import { DAYS_PER_MONTH, monthNames, monthText, today } from "./economy/clock";
+import { canAfford, formatMoney } from "./economy/money";
 import { beingSown, cancelSowing, expectedYield, fieldBusy, seedCost, sowProblem, type SowStatus, sowStatus, startSowing } from "./fields/sowing";
 import {
     type Crop,
@@ -23,6 +23,7 @@ import {
 } from "./fields";
 import { select, setTool } from "./build";
 import { ownerName, plotAt } from "./countryside/land";
+import { priceOfSample, soilKnown, unsampledUnder } from "./countryside/samples";
 import { Dock } from "./dock";
 import { confirmRemoval, removalAsked } from "./removal";
 import { Structures } from "./structures";
@@ -35,6 +36,7 @@ import { inUse, rotationPicker, rotationRows, rotationsPage, rotationStatus } fr
 import { FieldWorks } from "./fields/crew";
 import { harvestJobs, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
 import { Intake } from "./planning/intake";
+import { sampleRow } from "./ui-overlays";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -275,9 +277,10 @@ function soilWorkRows(world: World, field: Field): HTMLElement[] {
 /** What was last picked to sow, by field. */
 const picked = new WeakMap<Field, Crop>();
 
-/** The crop to sow: as picked, else the one that would give the most of those that can be sown now. */
+/** The crop to sow: as picked, else the one that would give the most of those that can be sown now: on this soil once it is known, on good soil until then. */
 function pick(world: World, field: Field): Crop {
-    const worth = (crop: Crop) => (sowable(crop, today(world)) ? 1e6 : 0) + expectedYield(world, field.id, crop) * CROP_TYPES[crop].price;
+    const known = soilKnown(world, field.points);
+    const worth = (crop: Crop) => (sowable(crop, today(world)) ? 1e6 : 0) + (known ? expectedYield(world, field.id, crop) : CROP_TYPES[crop].yield) * CROP_TYPES[crop].price;
     return picked.get(field) ?? CROPS.reduce((best, crop) => (worth(crop) > worth(best) ? crop : best));
 }
 
@@ -285,6 +288,7 @@ function pick(world: World, field: Field): Crop {
 function sowRows(world: World, field: Field, stats: FieldStats, again: () => void): HTMLElement[] {
     const now = today(world);
     const chosen = pick(world, field);
+    const known = soilKnown(world, field.points);
     const rows = CROPS.map((crop) => {
         const { name, soil } = CROP_TYPES[crop];
         const suits = stats.suitability[soil] ?? 0;
@@ -293,9 +297,9 @@ function sowRows(world: World, field: Field, stats: FieldStats, again: () => voi
             "button",
             { className: `crop-row${crop === chosen ? " active" : ""}${sowable(crop, now) ? "" : " off-season"}`, title: `Pick ${name.toLowerCase()}` },
             element("span", { className: "crop-name" }, name),
-            element("span", { className: `fit ${fit}` }, label),
+            element("span", { className: known ? `fit ${fit}` : "fit" }, known ? label : ""),
             element("span", { className: "crop-months" }, `Sow ${monthNames(CROP_TYPES[crop].sow, "–", true)} · harvest ${monthNames(CROP_TYPES[crop].harvest, "–", true)}`),
-            element("span", { className: "crop-yield" }, `${perHectare(expectedYield(world, field.id, crop))} L/ha`),
+            element("span", { className: "crop-yield" }, known ? `${perHectare(expectedYield(world, field.id, crop))} L/ha` : ""),
         );
         button.addEventListener("click", () => {
             picked.set(field, crop);
@@ -317,7 +321,7 @@ function sowRows(world: World, field: Field, stats: FieldStats, again: () => voi
         ...rows,
         sow,
         ...(problem ? [element("div", { className: "field-hint harvest-hint" }, `${problem}.`)] : []),
-        element("div", { className: "field-hint muted" }, `About ${liters(crop)}, worth ${formatMoney((crop / 1000) * CROP_TYPES[chosen].price)} at usual prices.`),
+        element("div", { className: "field-hint muted" }, known ? `About ${liters(crop)}, worth ${formatMoney((crop / 1000) * CROP_TYPES[chosen].price)} at usual prices.` : "A soil sample tells which crop does best here."),
     ];
 }
 
@@ -335,6 +339,7 @@ function growthRows(world: World, field: Field, stats: FieldStats): HTMLElement[
     rows.push(row("Stage", stageText(growth, now)));
     if (Number.isFinite(growth.spoils))
         rows.push(row("Harvest", `${monthText(growth.ripe, now)} to ${monthText(growth.spoils - 0.5, now)}`, "Left standing longer, it gives less and less, and is lost after two months"));
+    if (!soilKnown(world, field.points)) return [...rows, ...(left < 1 ? [row("Lost", pct(1 - left))] : [])];
     rows.push(row("Expected", `${liters(growth.yield * left * stats.area * stats.farmable)}${left < 1 ? ` · ${pct(1 - left)} lost` : ""}`));
     return rows;
 }
@@ -505,7 +510,8 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             const tools = Object.keys(usableTools(world)).join();
             const waits = field && (field.rotation ? (attention(world, field)?.full ?? plansText(world, field)) : sowProblem(world, field.id, pick(world, field)));
             const help = field && !field.rotation ? world.resource(FieldWorks).map((work) => (work.crew(world, field.id).length ? work.helpProblem(world, field.id) : "")).join() : "";
-            const problem = `${Math.floor(today(world))}:${waits}:${help}:${tools}:${world.resource(Rotations).version}`;
+            const lab = field ? unsampledUnder(world, field.points).map((plot) => [plot.sampledAt === undefined ? "" : Math.ceil((plot.sampledAt - today(world)) * DAYS_PER_MONTH), canAfford(world, priceOfSample(plot).cost)]).join() : "";
+            const problem = `${Math.floor(today(world))}:${lab}:${waits}:${help}:${tools}:${world.resource(Rotations).version}`;
             const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}:${problem}`;
             // A list that is open, or a name being typed, stays as long as it is this field's.
             if (key === shown || (cardOf === state.selected && field && inUse(node))) return;
@@ -526,6 +532,9 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
             close.addEventListener("click", () => selectField(world, 0));
 
+            const unsampled = unsampledUnder(world, field.points);
+            const known = unsampled.length === 0;
+            const warnings = [...stats.warnings, ...(known ? stats.soilWarnings : [])];
             const fertility = stats.soil?.fertility ?? 0;
             const fertilityBar = bar([
                 {
@@ -605,15 +614,19 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 ),
                 ...(stats.water > 0 ? [row("Under water", pct(stats.water))] : []),
                 element("div", { className: "card-section" }, "Soil (simulated)"),
-                ...soilRows(stats),
-                element("div", { className: "card-section" }, "Fertility"),
-                element("div", { className: "fertility" }, fertilityBar, element("span", {}, `${fertility} / 100`)),
-                ...(stats.warnings.length
+                ...(known
+                    ? [
+                          ...soilRows(stats),
+                          element("div", { className: "card-section" }, "Fertility"),
+                          element("div", { className: "fertility" }, fertilityBar, element("span", {}, `${fertility} / 100`)),
+                      ]
+                    : unsampled.flatMap((plot) => sampleRow(world, plot))),
+                ...(warnings.length
                     ? [
                           element(
                               "ul",
                               { className: "warnings" },
-                              ...stats.warnings.map((warning) => element("li", {}, warning)),
+                              ...warnings.map((warning) => element("li", {}, warning)),
                           ),
                       ]
                     : []),

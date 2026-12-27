@@ -3,6 +3,7 @@ import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
 import { Build } from "../build";
 import { Dock } from "../dock";
 import type { Point2 } from "../fields/geometry";
+import { Overlay } from "../overlays";
 import { Planning } from "../planning";
 import { RtsCamera } from "../rts-camera";
 import { heightAt, type Heightmap, RESOLUTION, shownMap } from "../terrain";
@@ -41,7 +42,7 @@ function outline(world: World, map: Heightmap, eye: readonly number[], points: r
     }
 }
 
-/** Shows who owns what: all of it with the Land panel open, and the player's own land while building. */
+/** Shows who owns what: all of it with the Land panel open, and the player's own land while building or with an overlay on. */
 export const LandViewPlugin: Plugin = {
     name: "LandView",
     dependencies: [LinesPlugin],
@@ -55,6 +56,7 @@ export const LandViewPlugin: Plugin = {
                 const { panel } = world.resource(Dock);
                 const all = panel === "land";
                 const building = world.resource(Planning).active || world.resource(Build).tool !== null;
+                const overlay = world.resource(Overlay).shown !== null;
                 const { camera } = world.resource(RtsCamera);
                 const { x, y, z } = world.storage(Transform).translation;
                 const eye = [x.get(camera), y.get(camera), z.get(camera)];
@@ -63,7 +65,7 @@ export const LandViewPlugin: Plugin = {
                 for (const plot of plots) {
                     if (plot.id === selected) last = plot;
                     else if (all) show(plot, plot.id === hovered ? 4 : plot.owner === PLAYER ? 3 : 2);
-                    else if (building && plot.owner === PLAYER) show(plot, 2);
+                    else if ((building || overlay) && plot.owner === PLAYER) show(plot, 2);
                 }
                 // Over its neighbours' lines, which run along its own.
                 if (last) show(last, 5);

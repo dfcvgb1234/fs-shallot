@@ -3,6 +3,7 @@ import { canAfford, formatMoney, Money, spend } from "../economy/money";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "../fields/geometry";
 import { closestOnPolygon, closestOnSegment, type RoadGraph } from "../roads/graph";
 import { RtsCamera } from "../rts-camera";
+import type { Calendar } from "../economy/clock";
 import type { Parcel } from "./parcels";
 
 /** The owner of what is the player's. Neighbours are numbered from 1. */
@@ -11,6 +12,8 @@ export const PLAYER = 0;
 /** A piece of land with its owner, or null when it is for sale to anyone. */
 export interface Plot extends Parcel {
     owner: number | null;
+    /** when the results of its soil sample come in, once the player has taken one (see ./samples) */
+    sampledAt?: Calendar;
 }
 
 export interface Neighbour {

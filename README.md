@@ -50,7 +50,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
 
-- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Shop** (**V**) and **Plan**. The first four open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
+- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Shop** (**V**) and **Plan**. The first five open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
 - **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
   - **Graphics**: depth of field, how thick the grass is, and the FPS counter (off to begin with). These are kept for the next visit.
@@ -70,6 +70,8 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Countryside**: every map comes with roads, bridges, markets, and land divided into plots, all worked out from its seed, so a seed always gives the same map.
   - **Roads** join up the farmable land, main ones of asphalt and side ones of dirt. They are public: join your own roads to them, but they can't be changed or removed. Where one meets a river it crosses on a **bridge**. Land no road reaches is not for sale.
   - **Land** (in the dock) outlines every plot in its owner's color. Click one for its size, soil and price. What nobody owns can be bought at that price at any time, about €1 for each m² of good, level ground. You can only build, draw fields, move earth, plant and lay roads on your own land; plots that touch count as one. Vehicles may drive anywhere.
+  - **Soil samples**: what the soil of your own land is like is not known until you have it sampled, from the card of the plot or of a field on it. One sample does for a whole plot, costs about €1,000 depending on its size, and has its results in a week. Until then the cards leave out the soil, how well crops suit it and what they would yield; a field across several plots needs a sample of each. Land that isn't yours still tells its average.
+  - **Overlays** (in the dock) color your sampled land by its **soil types**, or by how well one of the five **crops** would do on each spot: the lighter, the more it gives, by the same reckoning as the harvest. The panel has a key to the colors and tells what is under the mouse. An overlay stays on when the panel is closed, so you can draw fields by it.
   - **Neighbours** own about half of the plots and grow grain on them. Their crops are sown, ripen and are cut with the seasons, but no machines are seen doing it. Click a field to see whose it is and what grows there.
   - **Auctions**: every few months a neighbour announces that a plot will be sold in a month. Choose **Attend** to be there: time stops, and neighbours bid against you until the auctioneer has called three times. What you win comes with its field and the crop on it. If you stay away, they settle it among themselves. Below the seller's lowest price, which isn't told, nothing is sold.
   - `?sandbox` has the roads and markets, but nobody owns the land and you can build anywhere.
@@ -88,7 +90,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs.
 - **Fields**: outline a field on the terrain and see what it is worth farming.
   - Press **F**, **Field** in the build menu or **Draw field** in the Fields panel, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
-  - Left-click a field (or pick it in the **Fields** list) to select it. The card on the left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score and warnings. Rename it in the card; **Delete** removes it.
+  - Left-click a field (or pick it in the **Fields** list) to select it. The card on the left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil, once it is sampled (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score and warnings. Rename it in the card; **Delete** removes it.
   - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
   - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated. A map holds hundreds of large fields: what they cost depends on the ground they cover and what is near the camera, not on their number.
   - **Crops**: the card of a bare field lists five grain crops with their months, how well they suit its soil and the yield to expect. Good ground gives the amounts below, poor ground down to 40% of them.
@@ -244,6 +246,8 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/countryside/index.ts` | `CountrysidePlugin`: puts the layout on the map |
 | `src/countryside/land.ts`, `land-view.ts` | `Land`: who owns what, buying it, and what may be done where; the outlines |
 | `src/countryside/neighbours.ts` | `NeighboursPlugin`: who the neighbours are, their fields, and sowing and cutting them in season |
+| `src/countryside/samples.ts` | soil samples of the player's land: taking one, its results, and what is known under a field |
+| `src/overlays/index.ts` | `Overlay`, `OverlayPlugin`: soil types and crop yields as colors over sampled land |
 | `src/countryside/auction.ts` | `AuctionPlugin`: when land comes up for sale, the bidding, and handing it over |
 | `src/roads/bridges.ts`, `src/vehicles/floors.ts` | bridges: how high the deck is, their models, and driving on them |
 | `src/economy/clock.ts` | `Clock`: game time, its speed and pausing, dates and durations |
@@ -328,6 +332,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui-plan.ts` | the plan and what is under construction |
 | `src/ui-market.ts` | a market's card |
 | `src/ui-land.ts` | the Land panel and a plot's card |
+| `src/ui-overlays.ts` | the Overlays panel, and the rows that have land sampled |
 | `src/ui-auction.ts` | the news of an auction, and its window |
 | `src/new-game.ts` | starting over on another map: remembers it, and loads the page again |
 | `src/ui-decor.ts` | the card of a ground area, farm building, hedge, fence or gate |
@@ -368,6 +373,7 @@ bun test ./tests/implements.node.ts  # buys the twelve soil tools, and has tract
 bun test ./tests/drills.node.ts    # the three seed drills unfold, sow a field each and fold again
 bun test ./tests/hauling.node.ts   # empties a combine into a trailer and a truck, and tips both at a silo
 bun test ./tests/map-debug.node.ts  # the console's map overlays, what it tells about the ground, and stepping and skipping time
+bun test ./tests/overlays.node.ts  # soil types and crop yields over sampled land, in winter and summer
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
 bun test ./tests/seasons.node.ts   # a farm year: sows with the drill, harvests in time and too late, and keeps grains apart
 bun test ./tests/tillage.node.ts   # ploughs, harrows and prepares a seedbed, with wings opening on the field, and sows in it
@@ -378,7 +384,7 @@ bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simu
 bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths with the mouse; checks soft edges, the deformation layer, buildings and stats
 bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
 bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
-bunx playwright test               # startup, the menu, the panels, buying land, an auction, the plan, the console and the soundtrack in the browser
+bunx playwright test               # startup, the menu, the panels, buying land, sampling its soil, an auction, the plan, the console and the soundtrack in the browser
 ```
 
 `bun run dev`, `bun run preview` and the native shell serve the page with cross-origin isolation.

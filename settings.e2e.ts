@@ -23,7 +23,7 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
 
     // Only the top bar, the dock and the menu's button are on the map.
     expect(await texts(page, ".sheet, .field-card, .build-bar, .plan-panel, .slider")).toEqual([]);
-    expect(await texts(page, ".dock-button")).toEqual(["Build L", "Fields", "Machines", "Land", "Shop V", "Plan"]);
+    expect(await texts(page, ".dock-button")).toEqual(["Build L", "Fields", "Machines", "Land", "Overlays", "Shop V", "Plan"]);
     await shot("play");
 
     // An open panel takes the first Esc, the menu the next.

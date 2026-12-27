@@ -80,6 +80,9 @@ const ROUGH_COST = 0.1;
 export const landPrice = (usable: number, area: number, fertility: number): number =>
     Math.round((usable * LAND_COST * (0.5 + fertility / 120) + (area - usable) * ROUGH_COST) / 500) * 500;
 
+/** Having the soil of `area` m² of land sampled, and how long the laboratory takes. */
+export const samplePrice = (area: number): Price => ({ cost: Math.round((250 + area * 0.007) / 50) * 50, months: 7 / 30 });
+
 const EARTH_COST = 4;
 /** Moving `volume` m³ of earth: what is dug off plus what is filled in. */
 export const earthworksPrice = (volume: number): Price => ({ cost: Math.round(EARTH_COST * volume), months: Math.min(6, 0.5 + volume / 3000) });

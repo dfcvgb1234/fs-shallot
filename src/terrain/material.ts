@@ -37,6 +37,8 @@ const layout = materialLayout(
         snow: d.f32,
         dull: d.f32,
         fresh: d.f32,
+        /** 1 while colors are laid over the ground, else 0 */
+        overlay: d.f32,
     }),
     {
         heights: { type: "texture", filterable: false },
@@ -47,6 +49,7 @@ const layout = materialLayout(
         roads: { type: "texture", filterable: false, visibility: ["fragment"] },
         areaPages: { type: "texture", sampleType: "uint", visibility: ["fragment"] },
         areas: { type: "texture", filterable: false, visibility: ["fragment"] },
+        overlayColors: { type: "texture", filterable: false, visibility: ["fragment"] },
     },
 );
 
@@ -228,6 +231,22 @@ const groundHeight = tgpu.fn(
     return std.mix(low, high, t.y);
 });
 
+/** The color laid over a ground point, blended between samples, and how much of the ground it covers. */
+const overlayAt = tgpu.fn(
+    [d.vec2f, d.f32],
+    d.vec4f,
+)((xz, cellSize) => {
+    "use gpu";
+    const f = std.clamp(xz.div(cellSize).add(d.vec2f(CELLS / 2)), d.vec2f(0), d.vec2f(CELLS - 0.001));
+    const i = d.vec2i(std.floor(f));
+    const t = std.fract(f);
+    const a = std.textureLoad(layout.$.overlayColors, i, 0);
+    const b = std.textureLoad(layout.$.overlayColors, i.add(d.vec2i(1, 0)), 0);
+    const c = std.textureLoad(layout.$.overlayColors, i.add(d.vec2i(0, 1)), 0);
+    const e = std.textureLoad(layout.$.overlayColors, i.add(d.vec2i(1, 1)), 0);
+    return std.mix(std.mix(a, b, t.x), std.mix(c, e, t.x), t.y);
+});
+
 /** Cheap hash of a 2D lattice point to [0, 1). */
 export const hash2 = tgpu.fn(
     [d.vec2f],
@@ -286,6 +305,7 @@ export const TERRAIN_DEFAULTS = {
     snow: 0,
     dull: 0,
     fresh: 0,
+    overlay: 0,
 };
 
 export const TerrainMaterial = materialType({
@@ -293,7 +313,7 @@ export const TerrainMaterial = materialType({
     layout,
     defaults: TERRAIN_DEFAULTS,
     bindings: (world: World) => {
-        const { cover, looks, roads, areas } = world.resource(Ground);
+        const { cover, looks, roads, areas, overlay } = world.resource(Ground);
         return {
             heights: world.resource(TerrainTexture).heights!,
             coverPages: cover.table!,
@@ -303,6 +323,7 @@ export const TerrainMaterial = materialType({
             roads: roads.atlas!,
             areaPages: areas.table!,
             areas: areas.atlas!,
+            overlayColors: overlay.texture!,
         };
     },
     vertex: (input) => {
@@ -488,6 +509,16 @@ export const TerrainMaterial = materialType({
             color = std.mix(color, snow.mul(0.9 + 0.1 * coarse), lies * (1 - thin) * ashore);
         }
         color = std.mix(color, color.mul(d.vec3f(1.6, 1.35, 0.7)), selected * 0.35 * (1 - std.max(dirtOn, asphaltOn)));
+
+        // What the player has the map show, with some of the ground left to see through it.
+        if (p.overlay > 0) {
+            const laid = overlayAt(xz, p.cellSize);
+            const on = std.smoothstep(0.35, 0.65, laid.w);
+            // Snow would wash the colors out, and they have to look like their key in any season.
+            const under = std.mix(color, std.min(color, d.vec3f(0.06)), on);
+            // Daylight brightens what it falls on; this much darker, the colors come out about as in the key.
+            color = std.mix(under, laid.xyz.div(std.max(laid.w, 0.001)).mul(0.75), on * 0.88);
+        }
 
         // Water a coarse chunk rises out of: paint it on, facing up like the water's surface.
         const flooded = std.step(y, p.seaLevel - 0.05) * std.step(p.seaLevel, ctx.world.y);

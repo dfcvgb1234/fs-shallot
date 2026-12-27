@@ -119,8 +119,25 @@ export function soilAt(map: Heightmap, noise: Perlin, k: number): Soil {
     return { sand, silt, clay, ph, organic, moisture, drainage };
 }
 
+/** Every soil type, from sandy over silty to heavy clay. */
+export const SOIL_TYPES = [
+    "Sand",
+    "Loamy sand",
+    "Sandy loam",
+    "Sandy clay loam",
+    "Sandy clay",
+    "Loam",
+    "Silt loam",
+    "Silt",
+    "Silty clay loam",
+    "Clay loam",
+    "Silty clay",
+    "Clay",
+] as const;
+export type SoilType = (typeof SOIL_TYPES)[number];
+
 /** A simplified USDA soil texture triangle. */
-export function textureClass(soil: Pick<Soil, "sand" | "silt" | "clay">): string {
+export function textureClass(soil: Pick<Soil, "sand" | "silt" | "clay">): SoilType {
     const { sand, silt, clay } = soil;
     if (clay >= 40) return silt >= 40 ? "Silty clay" : sand >= 45 ? "Sandy clay" : "Clay";
     if (clay >= 27) return sand >= 45 ? "Sandy clay loam" : silt >= 40 ? "Silty clay loam" : "Clay loam";
@@ -178,19 +195,27 @@ function within(value: number, [lo, hi]: [number, number], soft: number): number
     return Math.max(0, 1 - gap / soft);
 }
 
+function suits(crop: CropNeeds, soil: Soil, slopeDegrees: number): number {
+    const score =
+        within(soil.ph, crop.ph, 1) *
+        within(soil.moisture, crop.moisture, 0.25) *
+        within(soil.drainage, crop.drainage, 0.3) *
+        within(soil.sand, crop.sand, 20) *
+        within(soil.clay, crop.clay, 15) *
+        within(slopeDegrees, [0, crop.maxSlope], crop.maxSlope * 0.6);
+    // Pasture fits nearly anywhere, so it only shows when arable crops do poorly.
+    return crop.name === "Pasture" ? score * 0.6 : score;
+}
+
 /** How well each crop suits this soil and mean slope, 0–1. */
 export function suitability(soil: Soil, slopeDegrees: number): { name: string; suitability: number }[] {
-    return CROPS.map((crop) => {
-        const score =
-            within(soil.ph, crop.ph, 1) *
-            within(soil.moisture, crop.moisture, 0.25) *
-            within(soil.drainage, crop.drainage, 0.3) *
-            within(soil.sand, crop.sand, 20) *
-            within(soil.clay, crop.clay, 15) *
-            within(slopeDegrees, [0, crop.maxSlope], crop.maxSlope * 0.6);
-        // Pasture fits nearly anywhere, so it only shows when arable crops do poorly.
-        return { name: crop.name, suitability: crop.name === "Pasture" ? score * 0.6 : score };
-    });
+    return CROPS.map((crop) => ({ name: crop.name, suitability: suits(crop, soil, slopeDegrees) }));
+}
+
+/** `suitability` of one crop, by name. */
+export function suitabilityOf(name: string, soil: Soil, slopeDegrees: number): number {
+    const crop = CROPS.find((c) => c.name === name);
+    return crop ? suits(crop, soil, slopeDegrees) : 0;
 }
 
 /** Crops ranked by suitability for this soil and mean slope; the best few above 0.5. */

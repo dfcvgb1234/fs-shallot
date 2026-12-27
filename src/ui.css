@@ -142,8 +142,13 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--green); cursor
 .auction-bids { min-height: 120px; align-content: start; }
 .auction-line { display: flex; justify-content: space-between; border-bottom: 1px solid var(--rule); }
 .land-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.overlay-choices { display: flex; flex-wrap: wrap; gap: 4px; }
+.overlay-legend { min-height: 20px; }
+.ramp { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; width: 100%; }
+.ramp-bar { height: 12px; border: 1px solid var(--rule-strong); border-radius: 2px; }
+.overlay-here { min-height: 20px; font-weight: 600; }
 .land-key { display: flex; gap: 6px; align-items: center; }
-.buy-plot, .show-land { width: 100%; margin-top: 6px; }
+.buy-plot, .show-land, .take-sample, .soil-map { width: 100%; margin-top: 6px; }
 .panel-tab { border-color: transparent; background: transparent; font: var(--title); }
 .fields-page, .rotations-page { display: grid; gap: 6px; }
 .assign-bar { display: flex; gap: 8px; align-items: center; min-height: 31px; padding-bottom: 4px; border-bottom: 1px solid var(--rule); color: var(--ink-soft); font-size: 13px; }

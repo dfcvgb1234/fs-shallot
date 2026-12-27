@@ -25,6 +25,7 @@ export function dockBar(world: World): { node: HTMLElement; update(): void } {
         panel("fields", "Fields", "Your fields and what grows on them"),
         panel("machines", "Machines", "Your machines and what they are doing"),
         panel("land", "Land", "Who owns what, and land to buy"),
+        panel("overlays", "Overlays", "The soil of your land, and where each crop does best"),
     ];
     const buy = make("shop", "Shop", "Buy vehicles and implements", () => (shop.open ? closeShop(world) : openShop(world)), "V", "shop-toggle");
     const plan = make("plan", "Plan", "What you have planned, and its price", () => togglePlan(world), undefined, "plan-toggle");
@@ -43,7 +44,7 @@ export function dockBar(world: World): { node: HTMLElement; update(): void } {
             shown = key;
             for (const { name, button } of panels) {
                 button.classList.toggle("active", dock.panel === name);
-                button.hidden = name === "land" && !land.enforced;
+                button.hidden = (name === "land" || name === "overlays") && !land.enforced;
             }
             buy.classList.toggle("active", shop.open);
             plan.classList.toggle("active", planning.active);
