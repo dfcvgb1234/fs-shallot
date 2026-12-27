@@ -30,6 +30,7 @@ export function economyBar(world: World): { node: HTMLElement; update(): void } 
             shown = key;
             date.textContent = `${dateText(clock.elapsed)} · ${seasonName(today(world))}`;
             balance.textContent = formatMoney(money.balance);
+            balance.classList.toggle("short", Math.round(money.balance) < 0);
             pause.classList.toggle("active", clock.paused);
             for (const { speed, button } of speeds) button.classList.toggle("active", !clock.paused && speed === clock.speed);
         },

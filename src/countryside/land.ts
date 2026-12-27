@@ -1,5 +1,5 @@
 import type { World } from "@dylanebert/shallot";
-import { canAfford, formatMoney, Money, spend } from "../economy/money";
+import { shortage, spend } from "../economy/money";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "../fields/geometry";
 import { closestOnPolygon, closestOnSegment, type RoadGraph } from "../roads/graph";
 import { RtsCamera } from "../rts-camera";
@@ -14,6 +14,8 @@ export interface Plot extends Parcel {
     owner: number | null;
     /** when the results of its soil sample come in, once the player has taken one (see ./samples) */
     sampledAt?: Calendar;
+    /** the loan it was bought on, if any */
+    loan?: number;
 }
 
 export interface Neighbour {
@@ -166,21 +168,24 @@ export function earthReach(world: World): ((x: number, z: number) => number) | u
 /** Whether a ground point is the player's to change. */
 export const mayChange = (world: World, x: number, z: number) => !world.resource(Land).enforced || ownPlots(world).some((p) => pointInPolygon(x, z, p.points));
 
-/** Why a piece of land can't be bought now, or null. */
-export function buyProblem(world: World, id: number): string | null {
+/** Why a piece of land isn't for sale to the player, or null. */
+export function saleProblem(world: World, id: number): string | null {
     const plot = plotOf(world, id);
     if (!plot) return "That land is gone";
     if (plot.owner === PLAYER) return "It is yours already";
     if (plot.owner !== null) return `It is ${ownerName(world, plot.owner)}'s`;
-    if (!canAfford(world, plot.price)) return `You are ${formatMoney(plot.price - world.resource(Money).balance)} short`;
     return null;
 }
 
-/** Buy a piece of land nobody owns. Returns whether it is the player's now. */
-export function buyPlot(world: World, id: number): boolean {
+/** Why a piece of land can't be bought now, or null. */
+export const buyProblem = (world: World, id: number): string | null => saleProblem(world, id) ?? shortage(world, plotOf(world, id)!.price);
+
+/** Buy a piece of land nobody owns, on a `loan` or not. Returns whether it is the player's now. */
+export function buyPlot(world: World, id: number, loan?: number): boolean {
     const plot = plotOf(world, id);
     if (!plot || buyProblem(world, id) || !spend(world, plot.price)) return false;
     plot.owner = PLAYER;
+    plot.loan = loan;
     world.resource(Land).version++;
     return true;
 }

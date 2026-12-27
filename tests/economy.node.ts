@@ -7,6 +7,8 @@ import { addBarrierPoint, Barriers, finishBarrier, placeGate } from "../src/barr
 import { brushStroke, Build, endStroke, leavePlanning, setTool } from "../src/build";
 import { Clock, MONTH } from "../src/economy/clock";
 import { priceNow, setSellOrder } from "../src/economy/market";
+import { makeOffer } from "../src/economy/credit";
+import { buyOnLoan, Loans } from "../src/economy/loans";
 import { Money } from "../src/economy/money";
 import { earthworksPrice, STARTING_MONEY, STRUCTURE_PRICES, VEHICLE_PRICES } from "../src/economy/prices";
 import { addCorner, Fields, finishField, setCrop } from "../src/fields";
@@ -311,7 +313,9 @@ test("vehicles are paid when ordered, keep their bay, and come after months", ()
     expect(money()).toBe(400_000 - harvester.cost - tractor.cost - trailer.cost);
     expect(barn!.freeBay()).toBe(3);
     expect(barn!.bays.every((bay) => bay === null)).toBe(true);
-    world.resource(Money).balance = truck.cost - 1;
+    // The credit line alone is too short for it.
+    world.resource(Money).balance = 0;
+    expect(world.resource(Money).credit()).toBeLessThan(truck.cost);
     expect(orderVehicle(world, GrainTruck)).toBeNull();
     pass(Math.max(tractor.months, trailer.months) + 0.1);
     expect(barn!.bays[1]).toBeInstanceOf(UtilityTractor);
@@ -400,6 +404,26 @@ test("wheat goes from the field to the silo and to the market, and every liter i
     deleteStructure(world, market!.id);
     pass(20, () => bed().load === 0 && silo!.heap === 0 && !structures(VehicleBarn)[0]!.bays[1]!.task);
     expect(silo!.grain).toBeCloseTo(10_000, 0);
+});
+
+test("a plan built on a loan leaves the money alone, and stopping it pays the loan down", () => {
+    const { world } = app;
+    const loans = world.resource(Loans);
+    world.resource(Money).balance = 400_000;
+    setPlanning(world, true);
+    place("shed", 60, -60);
+    const cost = planCost(world);
+    expect(buyOnLoan(world, makeOffer("property", cost, 5, 1, loans.score), "the shed", (loan) => confirmPlan(world, loan))).toBe(true);
+    leavePlanning(world);
+    expect(money()).toBe(400_000);
+    const [loan] = loans.list;
+    const [project] = planning().projects;
+    expect([loan!.owed, project!.loan, project!.structure!.loan]).toEqual([cost, loan!.id, loan!.id]);
+    pass(0.5);
+    cancelProject(world, project!.id);
+    expect(money()).toBe(400_000);
+    expect(loan!.owed).toBeCloseTo(cost / 2, -2);
+    loans.list = [];
 });
 
 test("deleting takes a second press, soon after the first and for the same thing", () => {

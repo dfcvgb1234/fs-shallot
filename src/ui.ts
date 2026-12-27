@@ -3,6 +3,7 @@ import { FrameStats } from "./frame-stats";
 import { openSettings } from "./settings";
 import { Terrain } from "./terrain";
 import { auctionNote, auctionWindow } from "./ui-auction";
+import { bankNote, bankPanel } from "./ui-bank";
 import { buildBar } from "./ui-build";
 import { consolePanel } from "./ui-console";
 import { decorCard } from "./ui-decor";
@@ -11,6 +12,7 @@ import { economyBar } from "./ui-economy";
 import { element, fieldCard, fieldsPanel, refreshDeleteButtons } from "./ui-fields";
 import { icon } from "./ui-icons";
 import { landPanel, plotCard } from "./ui-land";
+import { loanWindow } from "./ui-loan";
 import { machinesPanel } from "./ui-machines";
 import { mainMenu } from "./ui-main-menu";
 import { overlaysPanel } from "./ui-overlays";
@@ -61,6 +63,8 @@ export function hud(container: HTMLElement, world: World): () => void {
     const plot = plotCard(world);
     const note = auctionNote(world);
     const auction = auctionWindow(world);
+    const bank = bankNote(world);
+    const loan = loanWindow(world);
     const plan = planPanel(world);
     const paths = pathOverlay(world);
     const shop = shopWindow(world);
@@ -68,7 +72,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const settings = settingsWindow(world);
     const economy = economyBar(world);
     const title = mainMenu(world, container);
-    const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlaysPanel(world), dockBar(world)];
+    const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlaysPanel(world), bankPanel(world), dockBar(world)];
     const menu = element("button", { className: "button menu-button", title: "Menu: graphics, controls and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
     menu.addEventListener("click", () => openSettings(world));
 
@@ -86,9 +90,10 @@ export function hud(container: HTMLElement, world: World): () => void {
         menu,
         plan.node,
         element("div", { className: "foot" }, ...foot.map((part) => part.node)),
-        note.node,
+        element("div", { className: "notes" }, note.node, bank.node),
         shop.node,
         auction.node,
+        loan.node,
         title.node,
         settings.node,
         commands.node,
@@ -107,7 +112,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         });
     container.append(...nodes);
 
-    const parts = [barnCard, vehicle, road, decor, plot, note, auction, economy, plan, ...foot, shop, paths, commands, title, settings];
+    const parts = [barnCard, vehicle, road, decor, plot, note, auction, bank, loan, economy, plan, ...foot, shop, paths, commands, title, settings];
     const update = () => {
         card.update(terrain.version);
         for (const part of parts) part.update();

@@ -68,3 +68,57 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
     expect(money).toBeGreaterThan(left - 20_000);
     expect(money).toBeLessThan(left);
 });
+
+test("land is bought on a loan, the bank keeps the books, and money below zero shows in red", async ({ page }) => {
+    test.setTimeout(TIMEOUT.browser * 3);
+    await page.setViewportSize({ width: 900, height: 540 });
+    const frames = await holdFrames(page, ".top-bar");
+    await open(page, frames);
+    const shows = (selector: string, expected: string[]) => until(frames, () => texts(page, selector)).toEqual(expected);
+    const shot = async (name: string) => {
+        if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/${name}.png` });
+    };
+    // Land on a loan: four ways to pay, and how often. The money stays, and the bank has it on its books.
+    await until(frames, () => texts(page, ".land-panel")).toHaveLength(1);
+    await clickSpots(page, frames, SPOTS, async () => (await texts(page, ".plot-card .buy-on-loan")).length > 0);
+    await click(page, ".plot-card .buy-on-loan", "Buy with a loan");
+    await until(frames, () => texts(page, ".take-loan")).toHaveLength(4);
+    expect((await texts(page, ".loan-years")).map((years) => years.split(" at ")[0])).toEqual(["5 years", "10 years", "15 years", "20 years"]);
+    expect(await text(page, ".loan-offer")).toContain("Installments 60");
+    await click(page, ".loan-every", "Yearly");
+    await until(frames, () => text(page, ".loan-offer")).toContain("Installments 5");
+    await click(page, ".loan-every", "Quarterly");
+    await until(frames, () => text(page, ".loan-offer")).toContain("Installments 20");
+    await shot("loan");
+    await click(page, ".take-loan", "Take this loan");
+    await shows(".loan-window", []);
+    await until(frames, () => texts(page, ".land-list .field-row")).toHaveLength(1);
+    expect(await text(page, ".top-money")).toBe("€500,000");
+    await click(page, ".plot-card button", "×");
+    await click(page, ".bank-toggle", "Bank");
+    await until(frames, () => texts(page, ".loan-row")).toHaveLength(1);
+    expect(await text(page, ".loan-row")).toMatch(/plot \d+ On time €[\d,]+ €[\d,]+ a quarter at/i);
+
+    await shot("bank");
+    // Paid off, the land is worth a credit line.
+    await click(page, ".pay-off", "Pay off");
+    await until(frames, () => texts(page, ".loan-row")).toEqual([]);
+    expect(await text(page, ".top-money")).not.toBe("€500,000");
+
+    // Seed, or anything else, may take the money below zero, which shows in red.
+    const color = () => page.evaluate(() => getComputedStyle(document.querySelector(".top-money")!).color);
+    const ink = await color();
+    await page.keyboard.press("Backquote");
+    await page.locator(".console-input").fill("money -99999999");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Backquote");
+    await shows(".top-money", ["€0"]);
+    expect(await color()).toBe(ink);
+    await click(page, ".land-toggle", "Land");
+    await click(page, ".land-list .field-row", "Plot");
+    await click(page, ".take-sample", "Sample the soil");
+    await until(frames, () => text(page, ".top-money")).toMatch(/^−€/);
+    expect(await color()).not.toBe(ink);
+    await click(page, ".plot-card button", "×");
+    await shot("below-zero");
+});

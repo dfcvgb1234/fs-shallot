@@ -2,6 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { drapedLine } from "./fields/outline";
+import { LoanDesk } from "./loan-desk";
 import { closePreview, turnPreview } from "./shop-preview";
 import { accepts, type BayRef, fitsIn, type Model, parkings, StructuresPlugin } from "./structures";
 import { shownMap } from "./terrain";
@@ -51,7 +52,7 @@ export const ShopPlugin: Plugin = {
                 if (pressed.has("KeyV")) {
                     if (shop.open) closeShop(world);
                     else openShop(world);
-                } else if (shop.open && pressed.has("Escape")) closeShop(world);
+                } else if (shop.open && pressed.has("Escape") && !world.resource(LoanDesk).request) closeShop(world);
                 // The bay may have been taken down.
                 if (shop.bay && !parkings(world).includes(shop.bay.parking)) {
                     shop.bay = null;

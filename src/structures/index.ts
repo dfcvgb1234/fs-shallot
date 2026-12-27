@@ -1,8 +1,8 @@
 import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { boxMaterial } from "../boxes";
-import { Clock, ClockPlugin, MONTH } from "../economy/clock";
-import { canAfford, earn, formatMoney, spend } from "../economy/money";
+import { Clock, ClockPlugin, MONTH, today } from "../economy/clock";
+import { canAfford, formatMoney, refund, spend } from "../economy/money";
 import { vehiclePrice } from "../economy/prices";
 import { fieldAt, FieldsPlugin, pickAt } from "../fields";
 import { type Point2, pointInPolygon } from "../fields/geometry";
@@ -279,7 +279,7 @@ export function deleteStructure(world: World, id: number): boolean {
     if (structure instanceof Parking) {
         for (const vehicle of structure.bays) if (vehicle) removeVehicle(world, vehicle);
         // What was on its way is sent back.
-        for (const order of structure.orders) if (order) earn(world, order.cost);
+        for (const order of structure.orders) if (order) refund(world, order.cost, order.loan);
     }
     structure.despawn(world);
     state.list = state.list.filter((s) => s !== structure);
@@ -377,15 +377,26 @@ export function buyVehicle(world: World, parking: Parking, Model: Model): Vehicl
     return bay < 0 ? null : fillBay(world, { parking, bay }, vehicle);
 }
 
+/** Take a parked machine out of the game. Returns false while it is out working. */
+export function scrapVehicle(world: World, vehicle: Vehicle): boolean {
+    if (vehicle.task !== null) return false;
+    const parking = homeParking(world, vehicle);
+    if (parking && parking.bays[vehicle.home!.bay] === vehicle) parking.bays[vehicle.home!.bay] = null;
+    removeVehicle(world, vehicle);
+    changed(world);
+    return true;
+}
+
 function fillBay(world: World, ref: BayRef, vehicle: Vehicle): Vehicle {
+    vehicle.boughtAt = today(world);
     assignBay(world, vehicle, ref);
     stand(ref.parking, ref.bay, vehicle);
     addVehicle(world, vehicle);
     return vehicle;
 }
 
-/** Why a machine can't be ordered now, for a bay or for whichever takes it, or null. */
-export function orderProblem(world: World, Model: Model, bay: BayRef | null = null): string | null {
+/** Why there is no place to order a machine for, whatever it costs, or null. */
+export function spaceProblem(world: World, Model: Model, bay: BayRef | null = null): string | null {
     const vehicle = new Model();
     if (bay) {
         const { parking } = bay;
@@ -400,18 +411,25 @@ export function orderProblem(world: World, Model: Model, bay: BayRef | null = nu
         if (!big.length) return vehicle.category === "header" ? "No space is wide enough: build a header space" : "No space is big enough: build a large one";
         return big.some(({ filter }) => accepts(filter, vehicle.model)) ? "Every space for it is taken" : "No space is set to take it";
     }
-    const { cost } = vehiclePrice(vehicle);
+    return null;
+}
+
+/** Why a machine can't be ordered now, for a bay or for whichever takes it, or null. */
+export function orderProblem(world: World, Model: Model, bay: BayRef | null = null): string | null {
+    const problem = spaceProblem(world, Model, bay);
+    if (problem) return problem;
+    const { cost } = vehiclePrice(new Model());
     return world.resource(Intake).sandbox || canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`;
 }
 
-/** Buy a machine: it is paid now, a bay is kept for it (see `pickBay`), and it is delivered there later. */
-export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, random = Math.random): BayRef | null {
+/** Buy a machine: it is paid now, a bay is kept for it (see `pickBay`), and it is delivered there later. `loan` is the one that pays for it. */
+export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, random = Math.random, loan?: number): BayRef | null {
     const vehicle = new Model();
     if (orderProblem(world, Model, bay)) return null;
     const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : vehiclePrice(vehicle);
     const ref = bay ?? pickBay(world, vehicle, random);
     if (!ref || !spend(world, cost)) return null;
-    const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH };
+    const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH, loan };
     ref.parking.orders[ref.bay] = order;
     changed(world);
     return ref;
@@ -426,7 +444,7 @@ export function deliverVehicles(world: World): void {
         for (const [bay, order] of parking.orders.entries()) {
             if (!order || order.arrives > now) continue;
             parking.orders[bay] = null;
-            fillBay(world, { parking, bay }, new order.Model());
+            fillBay(world, { parking, bay }, new order.Model()).loan = order.loan;
         }
     }
 }

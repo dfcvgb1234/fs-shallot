@@ -12,6 +12,8 @@ export interface VehicleOrder {
     cost: number;
     /** game time it is delivered at, seconds */
     arrives: number;
+    /** the loan it was bought on, if any */
+    loan?: number;
 }
 
 /**

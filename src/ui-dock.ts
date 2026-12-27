@@ -26,13 +26,15 @@ export function dockBar(world: World): { node: HTMLElement; update(): void } {
         panel("machines", "Machines", "Your machines and what they are doing"),
         panel("land", "Land", "Who owns what, and land to buy"),
         panel("overlays", "Overlays", "The soil of your land, and where each crop does best"),
+        panel("bank", "Bank", "What your farm is worth, your credit and your loans"),
     ];
     const buy = make("shop", "Shop", "Buy vehicles and implements", () => (shop.open ? closeShop(world) : openShop(world)), "V", "shop-toggle");
     const plan = make("plan", "Plan", "What you have planned, and its price", () => togglePlan(world), undefined, "plan-toggle");
     const count = element("span", { className: "dock-count" });
     plan.append(count);
     // In the sandbox everything is built at once and for free.
-    plan.hidden = world.resource(Intake).sandbox;
+    const { sandbox } = world.resource(Intake);
+    plan.hidden = sandbox;
     const node = element("div", { className: "dock" }, ...panels.map((p) => p.button), buy, plan);
     const land = world.resource(Land);
     let shown = "";
@@ -44,7 +46,7 @@ export function dockBar(world: World): { node: HTMLElement; update(): void } {
             shown = key;
             for (const { name, button } of panels) {
                 button.classList.toggle("active", dock.panel === name);
-                button.hidden = (name === "land" || name === "overlays") && !land.enforced;
+                button.hidden = ((name === "land" || name === "overlays") && !land.enforced) || (name === "bank" && sandbox);
             }
             buy.classList.toggle("active", shop.open);
             plan.classList.toggle("active", planning.active);
