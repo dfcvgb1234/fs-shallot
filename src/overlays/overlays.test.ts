@@ -48,7 +48,7 @@ test("only sampled land is colored, and again when the ground is reshaped", asyn
         const { world } = app;
         const mine = around(shore, 150);
         const next = around([shore[0] + 300, shore[1]], 150);
-        const plots: Plot[] = [{ id: 1, points: mine, owner: PLAYER, price: 0, usable: 0, sampledAt: 0 }, { id: 2, points: next, owner: PLAYER, price: 0, usable: 0 }];
+        const plots: Plot[] = [{ id: 1, points: mine, field: null, byRoad: true, owner: PLAYER, price: 0, usable: 0, sampledAt: 0 }, { id: 2, points: next, field: null, byRoad: true, owner: PLAYER, price: 0, usable: 0 }];
         Object.assign(world.resource(Land), { enforced: true, plots });
         const terrain = world.resource(Terrain);
         terrain.map = { ...map, heights: new Float32Array(map.heights) };

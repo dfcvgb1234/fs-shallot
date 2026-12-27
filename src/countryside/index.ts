@@ -11,7 +11,7 @@ import { Intake } from "../planning/intake";
 import { type Layout, layOut } from "./layout";
 import { Auctions } from "./auction";
 import { firstPlot, Land, type Plot } from "./land";
-import { NeighboursPlugin, plantNeighbours, settle } from "./neighbours";
+import { dropNeighbours, NeighboursPlugin, plantNeighbours, settle } from "./neighbours";
 import { buildRoads } from "./roads";
 
 /** The roads and markets a map comes with. */
@@ -51,15 +51,26 @@ export function settled(world: World): boolean {
     return !enabled || (map !== null && key === keyOf(map));
 }
 
-/** Put a layout on the map in place of the last one. */
-function apply(world: World, key: string, layout: Layout): void {
-    const state = world.resource(Countryside);
+/** Take what came with the last map off it: none of it belongs on another. */
+function clear(world: World): void {
     const { graph } = world.resource(Roads);
     for (const [id, road] of [...graph.roads]) if (road.public) graph.deleteRoad(id);
     const structures = world.resource(Structures);
     for (const structure of structures.list) if (structure.public) structure.despawn(world);
     structures.list = structures.list.filter((s) => !s.public);
+    dropNeighbours(world);
+    const land = world.resource(Land);
+    Object.assign(land, { plots: [], neighbours: [], selected: 0, hovered: 0 });
+    land.version++;
+    Object.assign(world.resource(Auctions), { ...Auctions.create(), version: world.resource(Auctions).version + 1 });
+}
 
+/** Put a layout on the map in place of the last one. */
+function apply(world: World, key: string, layout: Layout): void {
+    clear(world);
+    const state = world.resource(Countryside);
+    const { graph } = world.resource(Roads);
+    const structures = world.resource(Structures);
     buildRoads(graph, layout.roads);
     graph.version++;
     for (const { name, position, heading, pays } of layout.markets) {
@@ -82,7 +93,6 @@ function apply(world: World, key: string, layout: Layout): void {
     const neighbours = enforced ? settle(plots, start, budget, mulberry32(world.resource(Terrain).map!.settings.seed + 5)) : [];
     Object.assign(land, { plots, neighbours, enforced, selected: 0, hovered: 0, fresh: enforced });
     land.version++;
-    Object.assign(world.resource(Auctions), { ...Auctions.create(), version: world.resource(Auctions).version + 1 });
     const first = firstPlot(plots, start, budget);
     const from = first ? center(first.points) : start;
     plantNeighbours(world, from);
@@ -125,6 +135,7 @@ export const CountrysidePlugin: Plugin = {
                 if (state.ready?.key === key) return apply(world, key, state.ready.layout);
                 if (state.pending === key) return;
                 state.pending = key;
+                clear(world);
                 if (state.worker) state.worker.postMessage({ key, map });
                 else apply(world, key, layOut(map));
             },

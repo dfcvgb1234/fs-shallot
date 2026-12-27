@@ -46,6 +46,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![plan](docs/plan.png) | ![construction](docs/construction.png) |
 
+| A bridge on a public road | Buying the first plot | An auction |
+| --- | --- | --- |
+| ![bridge](docs/bridge.png) | ![land](docs/land.png) | ![auction](docs/auction.png) |
+
 | Filling up at the silo | Selling at a market |
 | --- | --- |
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
@@ -68,11 +72,11 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first.
   - All prices and times are in `src/economy/prices.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
 - **Countryside**: every map comes with roads, bridges, markets, and land divided into plots, all worked out from its seed, so a seed always gives the same map.
-  - **Roads** join up the farmable land, main ones of asphalt and side ones of dirt. They are public: join your own roads to them, but they can't be changed or removed. Where one meets a river it crosses on a **bridge**. Land no road reaches is not for sale.
-  - **Land** (in the dock) outlines every plot in its owner's color. Click one for its size, soil and price. What nobody owns can be bought at that price at any time, about €1 for each m² of good, level ground. You can only build, draw fields, move earth, plant and lay roads on your own land; plots that touch count as one. Vehicles may drive anywhere.
+  - **Roads** join up the farmable land, main ones of asphalt and side ones of dirt. They are public: join your own roads to them, but they can't be changed or removed. Where one meets a river it crosses on a **bridge**.
+  - **Land** (in the dock) outlines every plot in its owner's color. Click one for its size, soil and price. What nobody owns can be bought at that price at any time, about €1 for each m² of good, level ground. You can only build, draw fields, move earth, plant and lay roads on your own land; plots that touch count as one. Vehicles may drive anywhere. All dry ground can be bought but the roads, their verges and the markets. Mountains, steep land and lakesides come in larger plots that cost far less for their size, and some plots lie away from any road.
   - **Soil samples**: what the soil of your own land is like is not known until you have it sampled, from the card of the plot or of a field on it. One sample does for a whole plot, costs about €1,000 depending on its size, and has its results in a week. Until then the cards leave out the soil, how well crops suit it and what they would yield; a field across several plots needs a sample of each. Land that isn't yours still tells its average.
   - **Overlays** (in the dock) color your sampled land by its **soil types**, or by how well one of the five **crops** would do on each spot: the lighter, the more it gives, by the same reckoning as the harvest. The panel has a key to the colors and tells what is under the mouse. An overlay stays on when the panel is closed, so you can draw fields by it.
-  - **Neighbours** own about half of the plots and grow grain on them. Their crops are sown, ripen and are cut with the seasons, but no machines are seen doing it. Click a field to see whose it is and what grows there.
+  - **Neighbours** own about half of the good land along the roads and grow grain on it. Each of their fields lies on a single plot, on ground that is dry and level enough, and follows the bank where there is a river. Their crops are sown, ripen and are cut with the seasons, but no machines are seen doing it. Click a field to see whose it is and what grows there.
   - **Auctions**: every few months a neighbour announces that a plot will be sold in a month. Choose **Attend** to be there: time stops, and neighbours bid against you until the auctioneer has called three times. What you win comes with its field and the crop on it. If you stay away, they settle it among themselves. Below the seller's lowest price, which isn't told, nothing is sold.
   - `?sandbox` has the roads and markets, but nobody owns the land and you can build anywhere.
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders on the **New map** page of the menu:

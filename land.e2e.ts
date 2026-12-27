@@ -9,7 +9,8 @@ test("a new farm is asked to buy land first, and can build on it once it has", a
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 960, height: 600 });
     const frames = await holdFrames(page, ".dock");
-    const { press } = await open(page, frames);
+    // On other land than what lay behind the main menu: what came with that is gone.
+    const { press } = await open(page, frames, "/", "00000abc");
     const shot = async (name: string) => {
         if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/${name}.png` });
     };

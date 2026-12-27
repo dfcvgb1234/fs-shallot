@@ -44,12 +44,13 @@ export async function load(page: Page, frames: Frames, address = "/") {
     await until(frames, () => page.evaluate(() => document.querySelector(".fps")?.textContent ?? "")).toContain("ms avg");
 }
 
-/** Open the page, start a game from the main menu if there is one, and wait until it takes keys. */
-export async function open(page: Page, frames: Frames, address = "/") {
+/** Open the page, start a game from the main menu if there is one, on other land when a `seed` is given, and wait until it takes keys. */
+export async function open(page: Page, frames: Frames, address = "/", seed = "") {
     await load(page, frames, address);
     if ((await texts(page, ".main-menu")).length) {
         await click(page, ".main-menu-button", "New game");
         await until(frames, () => texts(page, ".create")).toEqual(["Start farming"]);
+        if (seed) await page.locator(".seed").fill(seed);
         await click(page, ".create", "Start");
     }
     await until(frames, () => texts(page, ".dock")).toHaveLength(1);

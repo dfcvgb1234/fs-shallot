@@ -76,7 +76,8 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
     // Esc closes the menu too, and the graphics choices are there after a reload.
     await click(page, ".menu-button", "");
     await until(frames, () => texts(page, ".settings-window")).toHaveLength(1);
-    // The page of a new map starts from the land there is, once the menu opens.
+    // The menu shows the land there is once it is open: it is the one that was asked for.
+    await click(page, ".settings-tab", "New map");
     await until(frames, () => page.evaluate(() => document.querySelector<HTMLInputElement>(".seed")!.value)).toBe("00000abc");
     await click(page, ".settings-tab", "Graphics");
     await page.getByLabel("Depth of field", { exact: true }).evaluate((node: HTMLInputElement) => node.click());
