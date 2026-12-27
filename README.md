@@ -70,7 +70,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
 
-- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Bank**, **Weather**, **Shop** (**V**) and **Plan**. The first seven open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
+- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Contracts**, **Bank**, **Weather**, **Shop** (**V**) and **Plan**. The first eight open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
 - **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
   - **Graphics**: depth of field, how thick the grass is, and the FPS counter (off to begin with). These are kept for the next visit.
@@ -95,7 +95,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **What you can borrow** goes by your net worth: money, land, machines (less each year), buildings and everything in store, less what you owe. All your debt may be 40% to 65% of all you have, by your credit score. The same net worth gives a **credit line**: your money can go below zero by 5% to 15% of it, for anything you buy, and for wages and what a store buys by itself too. It shows in red, and costs interest every month.
   - **Credit score**, 300 to 850: installments paid on time raise it; missed ones and months that end below zero lower it. A lower score makes new loans and the credit line dearer and smaller. Installments aren't paid while your money is below zero: each month one is overdue counts as a miss, with a late fee, and it is paid as soon as your money allows. After three misses the bank lends no more until you catch up.
   - **Repossession**: a month after the third miss, the bank sells what that loan paid for, at 70% of its value, until the overdue installments are covered. The money pays the loan down, and anything over is yours. A building goes with the machines in it, and land with the buildings and fields on it. Workers who live there are given notice first. Turn this off under **Rules** when you start a new game.
-  - **Bank** (in the dock) shows your net worth, what wages and productions cost a month, your score, what you can still borrow, and your loans, which can be paid off early. Stopping work or losing an order bought on a loan pays that loan down first.
+  - **Bank** (in the dock) shows your net worth, what wages and productions cost a month, what contracts paid you this year, your score, what you can still borrow, and your loans, which can be paid off early. Stopping work or losing an order bought on a loan pays that loan down first.
   - **Markets** come with the map, beside its roads, and can't be removed; only in the sandbox can you place your own. Each has its own price for every grain, which drifts from month to month. It falls as you sell that grain there, by up to 40%, and recovers over the following months; the other grains' prices don't change.
   - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first. **Straw** and **hay** are sold the same way, by weight and in whole bales, for about €600 and €750 per 1,000 kg: a tractor takes a plain **bale trailer** to a hay shelter, where it is loaded, and to the market.
   - **Productions** (**Productions** in the build menu) make one good of another, worth more: a **grain mill** makes flour of wheat, rye or oats, a **dairy** cheese of milk, a **spinnery** cloth of wool, a **butcher** meat of pigs, and a **seed plant** seed of the grain you set on its card, at about half of what seed costs to buy.
@@ -118,8 +118,15 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Land** (in the dock) outlines every plot in its owner's color. Click one for its size, soil and price. What nobody owns can be bought at that price at any time, about €1 for each m² of good, level ground. You can only build, draw fields, move earth, plant and lay roads on your own land; plots that touch count as one. Vehicles may drive anywhere. All dry ground can be bought but the roads, their verges and the markets. Mountains, steep land and lakesides come in larger plots that cost far less for their size, and some plots lie away from any road.
   - **Soil samples**: what the soil of your own land is like is not known until you have it sampled, from the card of the plot or of a field on it. One sample does for a whole plot, costs about €1,000 depending on its size, and has its results in a week. Until then the cards leave out the soil, how well crops suit it and what they would yield; a field across several plots needs a sample of each. Land that isn't yours still tells its average.
   - **Overlays** (in the dock) color your sampled land by its **soil types**, or by how well one of the six **crops** would do on each spot: the lighter, the more it gives, by the same reckoning as the harvest. The panel has a key to the colors and tells what is under the mouse. An overlay stays on when the panel is closed, so you can draw fields by it.
-  - **Neighbours** own about half of the good land along the roads and grow grain on it. Each of their fields lies on a single plot, on ground that is dry and level enough, and follows the bank where there is a river. Their crops are sown, ripen and are cut with the seasons, but no machines are seen doing it. Click a field to see whose it is and what grows there.
+  - **Neighbours** own about half of the good land along the roads and grow grain on it. Each of their fields lies on a single plot, on ground that is dry and level enough, and follows the bank where there is a river. Their crops are sown, ripen and are cut with the seasons, but no machines are seen doing it. Now and then they offer some of that work to you. Click a field to see whose it is and what grows there.
   - **Auctions**: every few months a neighbour announces that a plot will be sold in a month. Choose **Attend** to be there: time stops, and neighbours bid against you until the auctioneer has called three times. You can bid up to what you have or can borrow, and choose how to pay once you win. What you win comes with its field and the crop on it. If you stay away, they settle it among themselves. Below the seller's lowest price, which isn't told, nothing is sold.
+  - **Contracts** (in the dock) are work for others, for pay. Offers come once you own land, a few at a time and mostly from near your farm. The panel lists the **Offers**, those **Active** and those **Done**; click one to look at its field or market. The card of a field shows its contract too.
+    - **Neighbours** want a ripe crop harvested, a field sown, stubble ploughed or cultivated, or a crop fertilized or sprayed against weeds. You use your own machines, and they supply the seed, fertilizer and herbicide. An offer names the machines it takes and how wide, and can only be accepted once you have them. Then start the work from the panel or the field's card.
+    - **Pay** goes by the hectare and the kind of work, more for large machines and a little for the distance. It is well worth your workers' time, but less than a crop of your own.
+    - **Harvested grain** is the neighbour's: your haulers bring it to the market the contract names, and it is never mixed with yours. You are paid for the work, once the field is cut.
+    - **Markets** ask for an amount of one grain, at 10 to 25% over their price of the day. Your haulers bring it from your silos, before anything else you sell, and it doesn't lower the market's price.
+    - **Time** runs from when you accept, with some room for wet days: rain stops combines here too. When it runs out, or you give the contract up, you are paid for the share that is done less 10%, and the neighbour does the rest.
+    - What nobody takes the neighbours do themselves. There are no contracts in the sandbox, where nobody owns the land.
   - `?sandbox` has the roads and markets, but nobody owns the land and you can build anywhere.
 - **Layered world generation**: each terrain feature has its own seeded Perlin noise layer, and every layer has sliders on the **New map** page of the menu:
   - **Land**: the broad shape. *Flatness* presses it toward open plains, which is what you want for farmland.
@@ -239,6 +246,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `where` | the ground under the mouse, or in the middle of the view: place, height, slope, soil and what is there |
   | `stats` | counts what is on the map |
   | `auction` | has a neighbour put land up for auction, in three days |
+  | `contracts` | has neighbours and markets offer all the work they have now |
   | `skip <months>` | goes ahead in time, about a second and a half a month; everything still happens on the way |
   | `step [frames]` | pauses, and lets one frame pass, or some |
   | `weather [kind] [days]` | sets the weather from today on, or for some days: `clear`, `cloudy`, `rain`, `storm`, `snow` or `frost`; `auto` goes back to the map's own, `off` does without any; alone it tells today's |
@@ -343,6 +351,10 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/countryside/samples.ts` | soil samples of the player's land: taking one, its results, and what is known under a field |
 | `src/overlays/index.ts` | `Overlay`, `OverlayPlugin`: soil types and crop yields as colors over sampled land |
 | `src/countryside/auction.ts` | `AuctionPlugin`: when land comes up for sale, the bidding, and handing it over |
+| `src/contracts/index.ts` | `ContractsPlugin`: accepting contracts, starting the work, deadlines and pay |
+| `src/contracts/offers.ts` | which neighbours and markets offer what, and when |
+| `src/contracts/machines.ts` | the machines and the time a contract takes, and what the farm lacks |
+| `src/contracts/state.ts` | `Contracts`: the list, and `mayWork`, whether the player may do some work on a field |
 | `src/roads/crossing.ts` | where a drawn road needs a bridge, where its ends go, and why it can't have one |
 | `src/roads/bridges.ts`, `src/vehicles/floors.ts` | bridges: how high the deck is, their models, and driving on them |
 | `src/economy/clock.ts` | `Clock`: game time, its speed and pausing, dates and durations |
@@ -474,6 +486,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui-land.ts` | the Land panel and a plot's card |
 | `src/ui-overlays.ts` | the Overlays panel, and the rows that have land sampled |
 | `src/ui-auction.ts` | the news of an auction, and its window |
+| `src/ui-contracts.ts` | the Contracts panel, its news, and its rows on a field's card |
 | `src/new-game.ts` | starting over on another map: remembers it, and loads the page again |
 | `src/ui-decor.ts` | the card of a ground area, farm building, hedge, fence or gate |
 | `public/models/combine.glb` | the low-poly combine: body, wheels, unloading auger, header with cross auger and reel |
@@ -540,7 +553,7 @@ bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths w
 bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
 bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
 bash tests/run.sh tests/fields.node.ts land.e2e.ts  # any of these on a machine without a GPU; `renderer` or `browser` for all of a kind
-bunx playwright test               # startup, the menu, the panels, buying land, sampling its soil, an auction, the weather report, the plan, the console and the soundtrack in the browser
+bunx playwright test               # startup, the menu, the panels, buying land, sampling its soil, an auction, the contracts, the weather report, the plan, the console and the soundtrack in the browser
 ```
 
 `bun run dev`, `bun run preview` and the native shell serve the page with cross-origin isolation.

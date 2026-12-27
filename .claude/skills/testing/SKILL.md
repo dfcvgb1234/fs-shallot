@@ -43,6 +43,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | prices, planning, orders | `economy` | `economy` |
 | productions: mill, dairy, seed plant and so on | `production` | `hauling` for the card |
 | land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
+| contracts, whose field or grain it is | `contracts`, `hauling` | `contracts` |
 | roads, bridges | `curved-roads`, `bridges` | `paths` |
 | buildings, vehicles, parking | `structures` (3.5 min), `parking` | `parking` |
 | areas, hedges, fences | `decorations` (2 min) | `decorations` |
