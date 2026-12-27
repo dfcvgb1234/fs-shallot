@@ -71,7 +71,7 @@ async function frame(name: string, at: readonly [number, number], away: number, 
     await Bun.write(`${dir}/animals-${name}.ppm`, new Blob([`P6\n${width} ${height}\n255\n`, rgb]));
 }
 const front = (name: string, { position, heading }: Structure, away: number) => frame(name, position, away, heading + 0.5);
-const close = (name: string, { position, heading }: Vehicle, away = 20) => frame(name, position, away, heading + 2.4);
+const close = (name: string, { position, heading }: Vehicle, away = 20, turn = 2.4) => frame(name, position, away, heading + turn);
 
 /** Let game time pass, two seconds of it a frame, until something is so. */
 function until(done: () => boolean, limit = 3 * MONTH): void {
@@ -104,7 +104,7 @@ test("cattle are fed and bedded, their milk goes to a dairy, and their manure on
     const machine = <V extends Vehicle>(Model: new () => V) => world.resource(Vehicles).list.find((v): v is V => v instanceof Model)!;
 
     until(() => cattle.stockOf("hay") > 100);
-    await close("feeding", machine(FeedMixer));
+    await close("feeding", machine(FeedMixer), 20, 0.6);
     until(() => cattle.stockOf("straw") > 50);
     expect([shelter.hay < hay, shelter.straw < straw]).toEqual([true, true]);
     until(() => needs(world, cattle).every(({ met }) => met));
@@ -112,7 +112,7 @@ test("cattle are fed and bedded, their milk goes to a dairy, and their manure on
 
     for (const Model of [MilkTanker, TrailedManureSpreader]) expect(buyVehicle(world, placeSpaceNear(world, [0, 0]), Model)).not.toBeNull();
     until(() => dairy.stockOf("milk") > 0 || dairy.stockOf("cheese") > 0);
-    await close("milk", machine(MilkTanker));
+    await close("milk", machine(MilkTanker), 20, 0.6);
 
     const spreader = machine(TrailedManureSpreader);
     until(() => heap.stockOf("manure") > 2000);
@@ -142,6 +142,9 @@ test("each barn stands on the map with its animals in it, and each machine is se
         expect(shown).toBeGreaterThanOrEqual(SPOTS[animal].length);
         expect(world.resource(AnimalView).shown.get(animal)).toBe(shown);
         await front(`${kind}-full`, placed, 34);
+        await frame(`${kind}-behind`, placed.position, 34, placed.heading + 2.6);
+        // Those beside the barn, or in a pen, from close by.
+        await frame(`${kind}-close`, placed.toWorld(animal === "pigs" ? 4 : placed.width / 2 + 1, animal === "pigs" ? 3 : -2), 14, placed.heading + 0.6);
         deleteStructure(world, placed.id);
     }
     look([0, 0], 5000, 0);

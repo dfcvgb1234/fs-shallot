@@ -2,14 +2,18 @@ import { type MeshHandle, MeshInstance, MeshMaterial, type Plugin, Transform, ty
 import { loadModels, ModelAssets } from "../assets";
 import { boxMaterial, type Color } from "../boxes";
 import { Clock } from "../economy/clock";
+import type { Point2 } from "../fields/geometry";
 import { GOODS } from "../goods";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
+import { heightAt, shownMap } from "../terrain";
+import { VegetationPlugin } from "../vegetation";
 import type { Animal } from "../vehicles/cargo";
-import { axisAngle, compose, IDENTITY, type Pose, type Vec3 } from "../vehicles/rig";
+import { axisAngle, compose, IDENTITY, multiply, type Pose, type Vec3 } from "../vehicles/rig";
 import { buildRig } from "../vehicles/vehicle";
 import { AnimalsPlugin, animalBarns } from ".";
 import { SheepBarn } from "./buildings";
-import { SPOTS, standsAt } from "./spots";
+import { outsideNow, placesOutside } from "./outside";
+import { SPOTS, standAt, standsAt } from "./spots";
 
 /** Draws animals in and around their barns, near the camera: as many as live there, up to a number that fills it. */
 
@@ -21,6 +25,8 @@ const BOXES: Record<Animal, Vec3> = { cattle: [0.7, 1.4, 2.4], sheep: [0.55, 0.8
 const RANGE = 2;
 const NEAREST = 120;
 const FARTHEST = 700;
+/** Meters of their legs from their middle. */
+const LEGS = 0.6;
 
 /** One piece of an animal that is drawn as a whole: its mesh, what it is made of, and where it sits in the animal. */
 interface Piece {
@@ -79,6 +85,14 @@ function draw(world: World, animal: Animal, at: readonly Pose[]): void {
     view.shown.set(animal, at.length);
 }
 
+/** An animal on the ground, its legs along the slope it faces. */
+function onGround(world: World, [x, z]: Point2, heading: number): Pose {
+    const map = shownMap(world)!;
+    const at = (along: number) => heightAt(map, x + Math.sin(heading) * along, z + Math.cos(heading) * along);
+    const [back, front] = [at(-LEGS), at(LEGS)];
+    return { translation: [x, (back + front) / 2, z], rotation: multiply(axisAngle([0, 1, 0], heading), axisAngle([1, 0, 0], -Math.atan2(front - back, 2 * LEGS))), scale: 1 };
+}
+
 /** Draw the animals there are to see. They walk on real time, and stand still while the game is paused. */
 export function syncAnimals(world: World): void {
     const view = world.resource(AnimalView);
@@ -89,9 +103,18 @@ export function syncAnimals(world: World): void {
     for (const barn of animalBarns(world)) {
         if (Math.hypot(barn.position[0] - focusX, barn.position[1] - focusZ) > range) continue;
         const floor = barn.floor + (barn instanceof SheepBarn ? 0.1 : 0.03);
-        for (const { x, z, heading } of standsAt(barn.animal, Math.min(barn.herd + barn.penned, SPOTS[barn.animal].length), view.time + barn.id * 37)) {
+        const time = view.time + barn.id * 37;
+        const spots = SPOTS[barn.animal].length;
+        const count = Math.min(barn.herd + barn.penned, spots);
+        // The same share of a small herd is out as of a big one; the rest are in.
+        const outside = outsideNow(world, barn).slice(0, Math.ceil((count * placesOutside(barn).length) / spots));
+        for (const { x, z, heading } of standsAt(barn.animal, count - outside.length, time)) {
             const [wx, wz] = barn.toWorld(x, z);
             all[barn.animal].push({ translation: [wx, floor, wz], rotation: axisAngle([0, 1, 0], barn.heading + heading), scale: 1 });
+        }
+        for (const [i, spot] of outside.entries()) {
+            const { x, z, heading } = standAt(spot, i + 50, time);
+            all[barn.animal].push(onGround(world, barn.toWorld(x, z), barn.heading + heading));
         }
     }
     for (const animal of KINDS) draw(world, animal, all[animal]);
@@ -99,7 +122,7 @@ export function syncAnimals(world: World): void {
 
 export const AnimalViewPlugin: Plugin = {
     name: "AnimalView",
-    dependencies: [AnimalsPlugin, RtsCameraPlugin],
+    dependencies: [AnimalsPlugin, RtsCameraPlugin, VegetationPlugin],
     async initialize(world) {
         await loadModels(world, Object.values(MODELS), "animal");
         syncAnimals(world);

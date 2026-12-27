@@ -107,6 +107,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - **Care**, 0% to 100%, follows how well they have it over a month: half of it is feed, a quarter straw and a quarter manure. The card says what is missing. Below 50% they give nothing, at 100% all they can, and from 80% on they breed while there is room. They never die.
     - A **milk tanker** takes milk to a dairy or a market, and a bale trailer the wool. **Send to market** puts animals in the pen, where a **livestock trailer** fetches them for the market that pays most; pigs go there when they are grown. **Sell at once** pays 70% of what they are usually worth, without a trailer.
     - One filling of each barn's feed and straw is kept in your stores: productions, sales at a market that is to **Keep selling** and the like leave it. An order to sell a set amount goes first.
+    - Some cattle and sheep stand and walk on the grass beside and behind their barn, where there is room, and go in when it rains, storms, snows or freezes. They are in nobody's way.
     - In the sandbox animals cost nothing, need nothing and always give all they can.
   - All prices and times are in `src/economy/prices.ts`, but for what productions make and cost to run, which is in `src/production/recipes.ts`, and what animals need and give, which is in `src/animals/herds.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
 - **Weather**: clear, cloudy, rain, storm, snow or hard frost, in spells of two to five days that suit the time of year. It follows from the map's seed and the date. Snow and frost come from December to March, storms mostly in autumn, and some summers are dry.
@@ -367,7 +368,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/animals/herds.ts` | what each kind of animal needs and gives, and the reckoning behind it |
 | `src/animals/barn.ts`, `buildings.ts` | `AnimalBarn`: animals, their care and what is in store for them; the three barns and the manure store |
 | `src/animals/index.ts` | `AnimalsPlugin`: time in the barns, what is brought to them and kept for them, buying and selling animals |
-| `src/animals/spots.ts`, `view.ts` | where animals stand and walk in a barn, and drawing them |
+| `src/animals/spots.ts`, `outside.ts`, `view.ts` | where animals stand and walk in a barn and on the free grass around it, and drawing them |
 | `src/ui-animals.ts` | the cards of barns and manure stores |
 | `src/vehicles/livestock.ts` | feed mixer, straw blower, milk tanker, livestock trailer and manure spreader |
 | `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
