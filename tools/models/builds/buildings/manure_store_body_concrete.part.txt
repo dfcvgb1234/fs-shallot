@@ -1,0 +1,35 @@
+partdown 3
+part "Manure store: concrete" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#bcb8b1"
+  made by cast
+
+  // Floor and foundation, 1 m into the ground
+  sketch floor_and_foundation_1_m_into_the_ground_plan on xy(-1000 mm) {
+    s0 = rect(10000 mm, 8000 mm, center: [0, 0])
+  }
+  floor_and_foundation_1_m_into_the_ground = extrude(floor_and_foundation_1_m_into_the_ground_plan, 1000 mm)
+  // Back wall
+  sketch back_wall_plan on yz(-5000 mm) {
+    s0 = polygon([[4000 mm, 0], [3680 mm, 0], [3760 mm, 2000 mm], [4000 mm, 2000 mm]])
+  }
+  back_wall = extrude(back_wall_plan, 10000 mm)
+  // Side wall
+  sketch side_wall_plan on yz(4700 mm) {
+    s0 = polygon([[4000 mm, 0], [-4000 mm, 0], [-4000 mm, 1000 mm], [-2600 mm, 2000 mm], [4000 mm, 2000 mm]])
+  }
+  side_wall = extrude(side_wall_plan, 300 mm)
+  // Side wall
+  sketch side_wall_2_plan on yz(-5000 mm) {
+    s0 = polygon([[4000 mm, 0], [-4000 mm, 0], [-4000 mm, 1000 mm], [-2600 mm, 2000 mm], [4000 mm, 2000 mm]])
+  }
+  side_wall_2 = extrude(side_wall_2_plan, 300 mm)
+  // Kerb that keeps the juice in
+  sketch kerb_that_keeps_the_juice_in_plan on yz(-4700 mm) {
+    s0 = polygon([[-3550 mm, 0], [-3950 mm, 0], [-3750 mm, 120 mm]])
+  }
+  kerb_that_keeps_the_juice_in = extrude(kerb_that_keeps_the_juice_in_plan, 9400 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

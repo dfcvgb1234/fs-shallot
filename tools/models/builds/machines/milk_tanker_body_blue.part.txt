@@ -1,0 +1,18 @@
+partdown 3
+part "Milk tanker: blue bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2b5f8a"
+  made by laser then bend then weld then coat
+
+  // Blue band along the tank
+  sketch blue_band_along_the_tank_plan on xz(-2780 mm) {
+    s0 = ellipse(2414 mm, 1734 mm, center: [0, 1780 mm])
+    c0 = rect(2600 mm, 1090 mm, center: [0, 2455 mm])
+    c1 = rect(2600 mm, 1650 mm, center: [0, 825 mm])
+    outline = s0 - c0 - c1
+  }
+  blue_band_along_the_tank = extrude(blue_band_along_the_tank_plan, 5730 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

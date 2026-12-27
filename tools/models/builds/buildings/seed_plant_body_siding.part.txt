@@ -1,0 +1,31 @@
+partdown 3
+part "Seed plant: steel sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#c8cdd0"
+  made by form then coat
+
+  // Grain bin
+  frame grain_bin_at = place(origin: [5200 mm, 3900 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch grain_bin_plan on grain_bin_at { half = polygon([[0, 5000 mm], [1150 mm, 5000 mm], [1150 mm, 9300 mm], [200 mm, 10050 mm], [0, 10050 mm]]) }
+  grain_bin = revolve(grain_bin_plan, axis: y)
+  // Grain bin
+  frame grain_bin_2_at = place(origin: [5200 mm, 1300 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch grain_bin_2_plan on grain_bin_2_at { half = polygon([[0, 5000 mm], [1150 mm, 5000 mm], [1150 mm, 9300 mm], [200 mm, 10050 mm], [0, 10050 mm]]) }
+  grain_bin_2 = revolve(grain_bin_2_plan, axis: y)
+  // Elevator
+  elevator = tube(along: [[2600 mm, 2600 mm, 5500 mm], [2600 mm, 2600 mm, 11400 mm]], d: 480 mm)
+  // Elevator head
+  sketch elevator_head_plan on xy(11150 mm) {
+    s0 = rect(800 mm, 600 mm, center: [2600 mm, 2600 mm])
+  }
+  elevator_head = extrude(elevator_head_plan, 700 mm)
+  // Pipe to the bin
+  pipe_to_the_bin = tube(along: [[2600 mm, 2600 mm, 11300 mm], [5200 mm, 3900 mm, 9950 mm]], d: 220 mm)
+  // Pipe to the bin
+  pipe_to_the_bin_2 = tube(along: [[2600 mm, 2600 mm, 11300 mm], [5200 mm, 1300 mm, 9950 mm]], d: 220 mm)
+  // Pipe to the tower
+  pipe_to_the_tower = tube(along: [[2600 mm, 2600 mm, 11300 mm], [-3600 mm, 2800 mm, 10750 mm]], d: 260 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,22 @@
+partdown 3
+part "Water tanker: boom l, yellow parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#d9a51e"
+  made by laser then bend then weld then coat
+
+  // Nozzle tips
+  sketch nozzle_tips_plan on xy(-430 mm) {
+    s0 = rect(32 mm, 32 mm, center: [0, -250 mm])
+    s1 = rect(32 mm, 32 mm, center: [0, -750 mm])
+    s2 = rect(32 mm, 32 mm, center: [0, -1250 mm])
+    s3 = rect(32 mm, 32 mm, center: [0, -1750 mm])
+    s4 = rect(32 mm, 32 mm, center: [0, -2250 mm])
+    s5 = rect(32 mm, 32 mm, center: [0, -2750 mm])
+    s6 = rect(32 mm, 32 mm, center: [0, -3250 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  nozzle_tips = extrude(nozzle_tips_plan, 30 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

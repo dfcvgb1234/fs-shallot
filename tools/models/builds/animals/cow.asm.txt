@@ -1,0 +1,13 @@
+partdown 3
+assembly "Cow" {
+  use body_cow_white = part("cow_body_cow_white.part")
+  use body_cow_black = part("cow_body_cow_black.part")
+  use body_cow_pink = part("cow_body_cow_pink.part")
+  use body_horny = part("cow_body_horny.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_cow_white_on = fixed(node_body, body_cow_white.base, same_way: true)
+  joint body_cow_black_on = fixed(node_body, body_cow_black.base, same_way: true)
+  joint body_cow_pink_on = fixed(node_body, body_cow_pink.base, same_way: true)
+  joint body_horny_on = fixed(node_body, body_horny.base, same_way: true)
+}

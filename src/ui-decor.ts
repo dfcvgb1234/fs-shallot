@@ -5,11 +5,14 @@ import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, de
 import { select } from "./build";
 import { GOODS } from "./goods";
 import { perimeter, polygonArea } from "./fields/geometry";
-import { deleteProblem, deleteStructure, HayShelter, Housing, Market, Parking, renameStructure, Silo, type Structure, Structures } from "./structures";
+import { deleteProblem, deleteStructure, HayShelter, Housing, Market, Parking, renameStructure, Silo, type Structure, Structures, SupplyStore } from "./structures";
 import { SURFACES } from "./terrain";
 import { Planning, planSurface, plannedSurface } from "./planning";
 import { deleteButton, element, formatArea, row, tonnes } from "./ui-fields";
+import { Production } from "./production";
 import { marketRows } from "./ui-market";
+import { productionRows } from "./ui-production";
+import { supplyRows } from "./ui-supplies";
 import { housingRows } from "./ui-workers";
 import { Workers } from "./workers";
 
@@ -120,6 +123,14 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
             else if (barrier) node.replaceChildren(...barrierRows(world, barrier, barriers.selectedGate));
             else if (structure instanceof Market && structure.construction === null) {
                 const { rows, update } = marketRows(world, structure);
+                live = update;
+                node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+            } else if (structure instanceof SupplyStore && structure.construction === null) {
+                const { rows, update } = supplyRows(world, structure);
+                live = update;
+                node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+            } else if (structure instanceof Production && structure.construction === null) {
+                const { rows, update } = productionRows(world, structure);
                 live = update;
                 node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
             } else if (structure instanceof Housing && structure.construction === null) {

@@ -1,0 +1,22 @@
+partdown 3
+part "Feed mixer wagon: white parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e6e6df"
+  made by laser then bend then weld then coat
+
+  // Door
+  sketch door_plan on xz(1290 mm) {
+    s0 = rect(1200 mm, 500 mm, center: [0, 1430 mm])
+  }
+  door = extrude(door_plan, 40 mm)
+  // Warning boards
+  sketch warning_boards_plan on xz(-2180 mm) {
+    s0 = rect(280 mm, 280 mm, center: [800 mm, 700 mm])
+    s1 = rect(280 mm, 280 mm, center: [-800 mm, 700 mm])
+    outline = s0 + s1
+  }
+  warning_boards = extrude(warning_boards_plan, 25 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -25,11 +25,10 @@ test("markets buy grain, straw and what a farm makes, and no supplies", () => {
     expect([goodName("wheat-seed"), amountText("flour", 1200), amountText("pigs", 3)]).toEqual(["wheat seed", "1,200 kg", "3 head"]);
 });
 
-test("supplies are worth what a square meter of them always cost", () => {
+test("supplies cost the same for a hectare whatever they come in", () => {
     for (const crop of CROPS) expect(worthOf(seedOf(crop), SEED_RATE)).toBeCloseTo(CROP_TYPES[crop].seed, 5);
-    expect(worthOf("solid-fertilizer", SPREAD_RATE.solid)).toBeCloseTo(TREATMENTS.solid.cost, 5);
-    expect(worthOf("liquid-fertilizer", SPREAD_RATE.liquid)).toBeCloseTo(TREATMENTS.liquid.cost, 5);
-    expect(worthOf("herbicide", SPREAD_RATE.herbicide)).toBeCloseTo(TREATMENTS.herbicide.cost, 5);
+    expect(TREATMENTS).toMatchObject({ solid: { rate: SPREAD_RATE.solid }, liquid: { rate: SPREAD_RATE.liquid }, herbicide: { rate: SPREAD_RATE.herbicide } });
+    expect(Object.values(TREATMENTS).map(({ good, rate }) => Math.round(worthOf(good, rate * 10_000)))).toEqual([400, 550, 250]);
 });
 
 test("a store takes no more than fits and gives no more than it has", () => {

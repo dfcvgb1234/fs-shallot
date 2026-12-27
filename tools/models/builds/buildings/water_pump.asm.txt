@@ -1,0 +1,23 @@
+partdown 3
+assembly "Water pump" {
+  use body_concrete = part("water_pump_body_concrete.part")
+  use body_brick = part("water_pump_body_brick.part")
+  use body_tile = part("water_pump_body_tile.part")
+  use body_trim = part("water_pump_body_trim.part")
+  use body_door = part("water_pump_body_door.part")
+  use body_dsteel = part("water_pump_body_dsteel.part")
+  use body_skyblue = part("water_pump_body_skyblue.part")
+  use body_ochre = part("water_pump_body_ochre.part")
+  use body_pane = part("water_pump_body_pane.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_brick_on = fixed(node_body, body_brick.base, same_way: true)
+  joint body_tile_on = fixed(node_body, body_tile.base, same_way: true)
+  joint body_trim_on = fixed(node_body, body_trim.base, same_way: true)
+  joint body_door_on = fixed(node_body, body_door.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_skyblue_on = fixed(node_body, body_skyblue.base, same_way: true)
+  joint body_ochre_on = fixed(node_body, body_ochre.base, same_way: true)
+  joint body_pane_on = fixed(node_body, body_pane.base, same_way: true)
+}

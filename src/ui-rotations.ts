@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { soilKnown } from "./countryside/samples";
 import { cropMonths, CROP_TYPES, CROPS, type Field, Fields } from "./fields";
-import { attention, chooseStep, plansText, skipStep } from "./fields/automation";
+import { attention, careProblem, chooseStep, plansText, skipStep } from "./fields/automation";
 import {
     addStep,
     assignRotation,
@@ -106,14 +106,16 @@ export function rotationRows(world: World, field: Field): HTMLElement[] {
 /** What a field with a rotation waits for, or needs from the player, and the button that leaves out what is next. */
 export function rotationStatus(world: World, field: Field, bare: boolean): HTMLElement[] {
     const need = attention(world, field);
+    const care = need ? null : careProblem(world, field);
     const next = nextStep(world, field);
     const waiting = sowStatus(world, field.id).state === "waiting";
     const rows: HTMLElement[] = [];
     if (field.note) rows.push(element("div", { className: "field-hint muted" }, `${field.note}.`));
     if (need) rows.push(element("div", { className: "field-hint harvest-hint" }, `${need.full}.`));
-    else if (bare && next) rows.push(element("div", { className: "field-hint rotation-plans" }, next === "fallow" ? `${plansText(world, field)}.` : `Next sowing: ${plansText(world, field).replace(/^./, (c) => c.toLowerCase())}.`));
+    if (care) rows.push(element("div", { className: "field-hint muted" }, `${care}.`));
+    if (!need && bare && next) rows.push(element("div", { className: "field-hint rotation-plans" }, next === "fallow" ? `${plansText(world, field)}.` : `Next sowing: ${plansText(world, field).replace(/^./, (c) => c.toLowerCase())}.`));
     if (next && (bare || waiting)) {
-        const skip = element("button", { className: "button skip-step", title: "Leave it out this time and go on with what comes after. Seed that was paid is paid back" }, next === "fallow" ? "Skip the rest" : "Skip this crop");
+        const skip = element("button", { className: "button skip-step", title: "Leave it out this time and go on with what comes after" }, next === "fallow" ? "Skip the rest" : "Skip this crop");
         skip.addEventListener("click", () => skipStep(world, field));
         rows.push(skip);
     }
@@ -185,8 +187,8 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
                 ),
             ),
             element("div", { className: "add-steps" }, ...add),
-            check("fertilize", "Fertilize crops", "Once each crop has sprouted, with a sprayer if you have one and a spreader if not"),
-            check("herbicide", "Spray weeds", "Once weeds have come up, if you have a sprayer"),
+            check("fertilize", "Fertilize crops", "Once each crop has sprouted, with a sprayer if you have one and a spreader if not, and what is in store"),
+            check("herbicide", "Spray weeds", "Once weeds have come up, if you have a sprayer and herbicide"),
             straw,
             deleteButton(world, `rotation ${id}`, "Its fields are worked by hand again", () => deleteRotation(world, id), "Delete rotation"),
         ];

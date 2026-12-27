@@ -1,9 +1,9 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { type Calendar, Clock, monthText, today } from "../economy/clock";
 import { balesOn, clearBales } from "../bales";
-import { canAfford } from "../economy/money";
 import { haulProblem } from "../haul";
 import { BaleHaulPlugin, collectProblem, collectStatus, missingToCollect } from "../haul/bales";
+import { type Good, goodName, seedOf } from "../goods";
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
 import type { Treatment } from "../vehicles";
@@ -15,9 +15,11 @@ import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, missingToHa
 import { cancelMowing, missingToMow, mowingProblem, mowingStatus, MowingPlugin, startMowing } from "./mowing";
 import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom, type Step } from "./rotation";
 import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing, widestSowing, workedOn } from "./sowing";
+import { refillProblem } from "./refill";
+import { type Lack, supplyProblem } from "./supplies";
 import { endSward, hasSward } from "./sward";
 import { cancelTilling, chooseTool, missingToTill, monthsToSow, startTilling, Tilling, TillagePlugin, usableTools } from "./tillage";
-import { cancelTreatment, canTreat, startTreatment, treating, Treating, TreatmentPlugin, treatmentCost, treatProblem, untimely } from "./treatment";
+import { cancelTreatment, canTreat, startTreatment, treating, Treating, TreatmentPlugin, TREATMENTS, treatProblem, treatStatus, untimely } from "./treatment";
 import { weedCover } from "./weeds";
 
 /**
@@ -34,8 +36,6 @@ const WORTH_HELPING = 60;
 
 /** Share of the ground weeds have to cover before a rotation has them sprayed: later than one could, so none come up after. */
 const WEEDS_WORTH = 0.12;
-/** How many times what a treatment costs there has to be, so that it never takes the money for seed. */
-const TO_SPARE = 4;
 
 export const Automation = { create: () => ({ next: 0 }) };
 
@@ -153,13 +153,14 @@ function advance(world: World, field: Field): void {
     if (sowProblem(world, field.id, step) === null) startSowing(world, field.id, step);
 }
 
-/** What a growing crop is to be given now, or null. Liquid fertilizer gives more, so granules are for farms without a sprayer. */
+/** What a growing crop is to be given now, or null. Liquid fertilizer gives more, so granules are for farms without a sprayer, or without any of it in store. */
 function wantedCare(world: World, field: Field): Treatment | null {
     const { fertilize, herbicide } = rotationOf(world, field)!;
     const { growth } = field;
     if (!growth || field.bareSince !== null) return null;
     const now = today(world);
-    const kind = canTreat(world, "liquid") ? "liquid" : "solid";
+    const kinds = (["liquid", "solid"] as const).filter((treatment) => canTreat(world, treatment));
+    const kind = kinds.find((treatment) => !supplyProblem(world, field, TREATMENTS[treatment].good)) ?? kinds[0] ?? "solid";
     // Its season counts in the sandbox too, or a ripe crop would wait for it.
     const due = (treatment: Treatment) => canTreat(world, treatment) && untimely(field, treatment, now) === null;
     if (herbicide && weedCover(growth, now) >= WEEDS_WORTH && due("herbicide")) return "herbicide";
@@ -174,8 +175,13 @@ function care(world: World, field: Field): void {
         if (order.treatment !== wanted && order.spare) cancelTreatment(world, field.id);
         return;
     }
-    if (wanted === null || treatProblem(world, field.id, wanted) !== null) return;
-    if (canAfford(world, TO_SPARE * treatmentCost(world, field.id, wanted))) startTreatment(world, field.id, wanted, true);
+    if (wanted !== null && treatProblem(world, field.id, wanted) === null) startTreatment(world, field.id, wanted, true);
+}
+
+/** What there is none of in store to look after a field's crop with now, as its rotation asks, for the player; or null. */
+export function careProblem(world: World, field: Field): string | null {
+    const wanted = rotationOf(world, field) && treatStatus(world, field.id).state === "none" ? wantedCare(world, field) : null;
+    return wanted && (supplyProblem(world, field, TREATMENTS[wanted].good)?.full ?? null);
 }
 
 /** Send the free combines out: to what spoils first, and of that to what is nearest to one. */
@@ -242,9 +248,24 @@ export function nextSowing(world: World, field: Field): Calendar | null {
     return sowFrom(step, Math.max(waitsUntil(field, today(world)), free));
 }
 
+/** What the work ordered on a field has run out of while there is no more, or null. */
+export function runDry(world: World, field: Field): Lack | null {
+    const sowing = world.resource(Sowing).waiting.find((o) => o.field === field.id);
+    if (sowing) return supplyProblem(world, field, seedOf(sowing.crop));
+    const treating = world.resource(Treating).waiting.find((o) => o.field === field.id && !o.spare);
+    if (treating) return supplyProblem(world, field, TREATMENTS[treating.treatment].good);
+    const full = refillProblem(world, field.id);
+    if (full === null) return null;
+    const care = treatStatus(world, field.id);
+    const good: Good | null = care.state !== "none" && care.state !== "returning" ? TREATMENTS[care.treatment].good : field.crop && seedOf(field.crop);
+    return { short: (good && supplyProblem(world, field, good)?.short) || (good ? `No ${goodName(good)}` : "Can't fill up"), full };
+}
+
 /** What a field needs from the player to go on: in two or three words, and in full. Null when it runs by itself. */
-export function attention(world: World, field: Field): { short: string; full: string } | null {
+export function attention(world: World, field: Field): Lack | null {
     if (!rotationOf(world, field)) return null;
+    const dry = runDry(world, field);
+    if (dry) return dry;
     const now = today(world);
     const step = nextStep(world, field);
     if (step === null) return { short: "Empty rotation", full: "Its rotation has no crops in it" };
@@ -277,7 +298,7 @@ export function attention(world: World, field: Field): { short: string; full: st
     const problem = sowProblem(world, field.id, step);
     if (problem === null) return null;
     const missing = missingToSow(world);
-    return { short: missing ? `No ${missing}` : "Can't afford seed", full: problem };
+    return { short: missing ? `No ${missing}` : (supplyProblem(world, field, seedOf(step))?.short ?? "Can't sow"), full: problem };
 }
 
 /** What a bare field that follows a rotation waits for: "Oats in March". */

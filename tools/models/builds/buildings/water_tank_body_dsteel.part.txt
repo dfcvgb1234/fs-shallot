@@ -1,0 +1,65 @@
+partdown 3
+part "Water tank: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Top ring
+  sketch top_ring_plan on xy(3250 mm) {
+    s0 = circle(d: 5460 mm, center: [0, 200 mm])
+  }
+  top_ring = extrude(top_ring_plan, 150 mm)
+  // Vent
+  sketch vent_plan on xy(4100 mm) {
+    s0 = circle(d: 560 mm, center: [0, 200 mm])
+  }
+  vent = extrude(vent_plan, 300 mm)
+  // Bolted seams
+  sketch bolted_seams_plan on xy {
+    s0 = rect(100 mm, 70 mm, center: [0, -2480 mm])
+    s1 = rect(100 mm, 70 mm, center: [0, 2880 mm])
+    outline = s0 + s1
+  }
+  bolted_seams = extrude(bolted_seams_plan, 3300 mm)
+  // Ladder rail
+  sketch ladder_rail_plan on xy {
+    s0 = rect(50 mm, 50 mm, center: [2790 mm, -20 mm])
+  }
+  ladder_rail = extrude(ladder_rail_plan, 3900 mm)
+  // Ladder rail
+  sketch ladder_rail_2_plan on xy {
+    s0 = rect(50 mm, 50 mm, center: [2790 mm, 420 mm])
+  }
+  ladder_rail_2 = extrude(ladder_rail_2_plan, 3900 mm)
+  // Ladder rungs
+  sketch ladder_rungs_plan on yz(2772 mm) {
+    s0 = rect(440 mm, 36 mm, center: [200 mm, 300 mm])
+    s1 = rect(440 mm, 36 mm, center: [200 mm, 700 mm])
+    s2 = rect(440 mm, 36 mm, center: [200 mm, 1100 mm])
+    s3 = rect(440 mm, 36 mm, center: [200 mm, 1500 mm])
+    s4 = rect(440 mm, 36 mm, center: [200 mm, 1900 mm])
+    s5 = rect(440 mm, 36 mm, center: [200 mm, 2300 mm])
+    s6 = rect(440 mm, 36 mm, center: [200 mm, 2700 mm])
+    s7 = rect(440 mm, 36 mm, center: [200 mm, 3100 mm])
+    s8 = rect(440 mm, 36 mm, center: [200 mm, 3500 mm])
+    s9 = rect(440 mm, 36 mm, center: [200 mm, 3900 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9
+  }
+  ladder_rungs = extrude(ladder_rungs_plan, 36 mm)
+  // Filling hose
+  filling_hose = tube(along: [[0, -2850 mm, 4000 mm], [0, -3050 mm, 3950 mm], [0, -3070 mm, 2400 mm]], d: 180 mm, bend: 160 mm)
+  // Hose end
+  hose_end = tube(along: [[0, -3070 mm, 2500 mm], [0, -3070 mm, 2300 mm]], d: 240 mm)
+  // Standpipe stay
+  frame standpipe_stay_at = place(origin: [-1750 mm, -2500 mm, 2900 mm], z: [0.67091, 0, 0.74154], x: [0, 1, 0])
+  sketch standpipe_stay_plan on standpipe_stay_at { outline = rect(70 mm, 70 mm) }
+  standpipe_stay = extrude(standpipe_stay_plan, 1415.98 mm)
+  // Gauge
+  sketch gauge_plan on xy(500 mm) {
+    s0 = rect(140 mm, 120 mm, center: [1200 mm, -2220 mm])
+  }
+  gauge = extrude(gauge_plan, 2600 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

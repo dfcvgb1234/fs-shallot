@@ -1,0 +1,24 @@
+partdown 3
+part "Sprinkler: gun, steel sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#c8cdd0"
+  made by form then coat
+
+  // Nozzle
+  nozzle = tube(along: [[0, -634.42 mm, 465.83 mm], [0, -833.8 mm, 558.81 mm]], d: 80 mm)
+  // Swing arm
+  frame swing_arm_at = place(origin: [0, 448.27 mm, 137.51 mm], z: [0, -0.90631, 0.42262], x: [1, 0, 0])
+  sketch swing_arm_plan on swing_arm_at { outline = rect(30 mm, 45 mm) }
+  swing_arm = extrude(swing_arm_plan, 1280 mm)
+  // Arm pivot
+  frame arm_pivot_at = place(origin: [0, -91.85 mm, 256.97 mm], z: [0, 0.42262, 0.90631], x: [-1, 0, 0])
+  sketch arm_pivot_plan on arm_pivot_at { outline = rect(50 mm, 50 mm) }
+  arm_pivot = extrude(arm_pivot_plan, 160 mm)
+  // Deflector spoon
+  frame deflector_spoon_at = place(origin: [0, -689.45 mm, 679.07 mm], z: [0, -0.88625, -0.46321], x: [1, 0, 0])
+  sketch deflector_spoon_plan on deflector_spoon_at { outline = rect(90 mm, 20 mm) }
+  deflector_spoon = extrude(deflector_spoon_plan, 214.01 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

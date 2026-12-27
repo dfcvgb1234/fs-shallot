@@ -1,0 +1,86 @@
+partdown 3
+part "Liquid tank: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Lid
+  sketch lid_plan on xy(4900 mm) {
+    s0 = circle(d: 840 mm, center: [0, 450 mm])
+  }
+  lid = extrude(lid_plan, 200 mm)
+  // Ladder rail
+  sketch ladder_rail_plan on xy(250 mm) {
+    s0 = rect(50 mm, 50 mm, center: [1860 mm, 230 mm])
+  }
+  ladder_rail = extrude(ladder_rail_plan, 4750 mm)
+  // Ladder rail
+  sketch ladder_rail_2_plan on xy(250 mm) {
+    s0 = rect(50 mm, 50 mm, center: [1860 mm, 670 mm])
+  }
+  ladder_rail_2 = extrude(ladder_rail_2_plan, 4750 mm)
+  // Ladder rungs
+  sketch ladder_rungs_plan on yz(1842 mm) {
+    s0 = rect(440 mm, 36 mm, center: [450 mm, 550 mm])
+    s1 = rect(440 mm, 36 mm, center: [450 mm, 950 mm])
+    s2 = rect(440 mm, 36 mm, center: [450 mm, 1350 mm])
+    s3 = rect(440 mm, 36 mm, center: [450 mm, 1750 mm])
+    s4 = rect(440 mm, 36 mm, center: [450 mm, 2150 mm])
+    s5 = rect(440 mm, 36 mm, center: [450 mm, 2550 mm])
+    s6 = rect(440 mm, 36 mm, center: [450 mm, 2950 mm])
+    s7 = rect(440 mm, 36 mm, center: [450 mm, 3350 mm])
+    s8 = rect(440 mm, 36 mm, center: [450 mm, 3750 mm])
+    s9 = rect(440 mm, 36 mm, center: [450 mm, 4150 mm])
+    s10 = rect(440 mm, 36 mm, center: [450 mm, 4550 mm])
+    s11 = rect(440 mm, 36 mm, center: [450 mm, 4950 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11
+  }
+  ladder_rungs = extrude(ladder_rungs_plan, 36 mm)
+  // Ladder bracket
+  sketch ladder_bracket_plan on xy(1375 mm) {
+    s0 = rect(200 mm, 400 mm, center: [1780 mm, 450 mm])
+  }
+  ladder_bracket = extrude(ladder_bracket_plan, 50 mm)
+  // Ladder bracket
+  sketch ladder_bracket_2_plan on xy(3175 mm) {
+    s0 = rect(200 mm, 400 mm, center: [1780 mm, 450 mm])
+  }
+  ladder_bracket_2 = extrude(ladder_bracket_2_plan, 50 mm)
+  // Ladder bracket
+  sketch ladder_bracket_3_plan on xy(4375 mm) {
+    s0 = rect(200 mm, 400 mm, center: [1780 mm, 450 mm])
+  }
+  ladder_bracket_3 = extrude(ladder_bracket_3_plan, 50 mm)
+  // Motor feet
+  sketch motor_feet_plan on xy(200 mm) {
+    s0 = rect(80 mm, 240 mm, center: [-310 mm, -2000 mm])
+    s1 = rect(80 mm, 240 mm, center: [-60 mm, -2000 mm])
+    outline = s0 + s1
+  }
+  motor_feet = extrude(motor_feet_plan, 200 mm)
+  // Filling hose
+  filling_hose = tube(along: [[-1450 mm, -2450 mm, 3550 mm], [-1450 mm, -2620 mm, 3500 mm], [-1450 mm, -2640 mm, 1600 mm]], d: 100 mm, bend: 120 mm)
+  // Standpipe post
+  sketch standpipe_post_plan on xy {
+    s0 = rect(100 mm, 100 mm, center: [-1570 mm, -1950 mm])
+  }
+  standpipe_post = extrude(standpipe_post_plan, 3600 mm)
+  // Standpipe clamp
+  sketch standpipe_clamp_plan on xy(2570 mm) {
+    s0 = rect(250 mm, 140 mm, center: [-1500 mm, -1980 mm])
+  }
+  standpipe_clamp = extrude(standpipe_clamp_plan, 60 mm)
+  // Standpipe clamp
+  sketch standpipe_clamp_2_plan on xy(3270 mm) {
+    s0 = rect(250 mm, 140 mm, center: [-1500 mm, -1980 mm])
+  }
+  standpipe_clamp_2 = extrude(standpipe_clamp_2_plan, 60 mm)
+  // Cabinet post
+  sketch cabinet_post_plan on xy {
+    s0 = rect(80 mm, 80 mm, center: [1200 mm, -2000 mm])
+  }
+  cabinet_post = extrude(cabinet_post_plan, 1000 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

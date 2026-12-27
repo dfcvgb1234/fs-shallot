@@ -510,6 +510,10 @@ export abstract class Drill extends FieldTool {
     readonly mass: number = 2800;
     /** meters sown in one pass */
     readonly sowingWidth: number = 4;
+    /** liters of seed it holds */
+    readonly tank: number = 600;
+    /** the seed in it */
+    readonly hold: Hold = new Hold("wheat-seed", (good) => (good.endsWith("-seed") ? this.tank : 0));
     /** z of the coulters, where the seed goes in */
     readonly coulters: number = 0;
     readonly folds: boolean = false;
@@ -700,7 +704,9 @@ export abstract class CropCare extends FieldTool {
     readonly axle: number = 0;
     /** liters it holds */
     abstract readonly tank: number;
-    /** what is in it, set by the job */
+    /** what is in it now, or was last */
+    readonly hold: Hold = new Hold("solid-fertilizer", () => this.tank);
+    /** what it is out to put on a field, set by the job */
     load: Treatment | null = null;
     /** meters the crop under it stands, which a boom is carried over */
     cropHeight = 0;
@@ -804,6 +810,7 @@ export abstract class SelfPropelledSprayer extends Vehicle {
     abstract readonly power: number;
     abstract readonly mass: number;
     abstract readonly tank: number;
+    readonly hold: Hold = new Hold("liquid-fertilizer", () => this.tank);
     /** meters its boom opens to */
     abstract readonly boomWidth: number;
     /** z of the boom */
@@ -854,6 +861,9 @@ export abstract class SelfPropelledSprayer extends Vehicle {
 /** What puts something on a field, whether a tractor takes it along or it drives itself. */
 export type CareTool = CropCare | SelfPropelledSprayer;
 export const isCareTool = (vehicle: Vehicle): vehicle is CareTool => vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer;
+
+/** What a tool has in it of what it puts on fields; null for one that puts nothing out. */
+export const suppliesIn = (vehicle: Vehicle): Hold | null => (vehicle instanceof Drill || isCareTool(vehicle) ? vehicle.hold : null);
 
 /** Meters a baler's pickup is raised to turn and on the road. */
 const PICKUP_LIFT = 0.08;

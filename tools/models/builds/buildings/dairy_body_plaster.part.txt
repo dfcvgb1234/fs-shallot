@@ -1,0 +1,15 @@
+partdown 3
+part "Dairy: plaster walls" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#eae3d3"
+  made by cast
+
+  // Hall
+  sketch hall_plan on yz(-7800 mm) {
+    s0 = polygon([[5800 mm, 0], [-5000 mm, 0], [-5000 mm, 4600 mm], [-4485.71 mm, 4902.79 mm], [-3671.43 mm, 5304.38 mm], [-2857.14 mm, 5664.63 mm], [-2042.86 mm, 5965.48 mm], [-1228.57 mm, 6191.84 mm], [-414.29 mm, 6332.36 mm], [400 mm, 6380 mm], [1214.29 mm, 6332.36 mm], [2028.57 mm, 6191.84 mm], [2842.86 mm, 5965.48 mm], [3657.14 mm, 5664.63 mm], [4471.43 mm, 5304.38 mm], [5285.71 mm, 4902.79 mm], [5800 mm, 4600 mm]])
+  }
+  hall = extrude(hall_plan, 12100 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

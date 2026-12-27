@@ -4,20 +4,21 @@ import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, MONTH, nextMonth, today } from "../src/economy/clock";
 import { setSellOrder } from "../src/economy/market";
 import { Money } from "../src/economy/money";
+import { buySupply } from "../src/economy/supplies";
 import { CROP_TYPES, createField, type Field, shareLeft } from "../src/fields";
 import { countCells } from "../src/fields/cover";
 import { weedLoss } from "../src/fields/weeds";
 import { harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
-import { beingSown, expectedYield, seedCost, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
+import { beingSown, expectedYield, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
 import { haulProblem, saleProblem } from "../src/haul";
 import { startTilling, tillStatus } from "../src/fields/tillage";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
-import { buyVehicle, type Market, type Silo, type VehicleBarn } from "../src/structures";
+import { buyVehicle, type Market, type SeedSilo, type Silo, type VehicleBarn } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTrailer, SmallSeedDrill, removeVehicle, SmallCultivator, UtilityTractor, Vehicles } from "../src/vehicles";
 import { withoutWeather } from "../src/weather";
-import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
+import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies } from "./structures-helpers";
 
 // A year on the farm, in the full game: sowing with a drill, growing, harvesting in time, and storing by grain.
 // Run by path: `bun test ./tests/seasons.node.ts`.
@@ -28,6 +29,7 @@ let tractor: UtilityTractor;
 let drill: SmallSeedDrill;
 let field: Field;
 let silos: Silo[];
+let seed: SeedSilo;
 let market: Market;
 
 beforeAll(async () => {
@@ -76,13 +78,18 @@ test("a tractor fetches the drill, leaves the trailer where it is, and sows the 
     tractor = buyVehicle(world, barn, UtilityTractor) as UtilityTractor;
     const trailer = buyVehicle(world, barn, GrainTrailer)!;
     const [trailerAt, drillAt] = [[...trailer.position], [...drill.position]];
+    expect(sowProblem(world, field.id, "barley")).toBe("Build a seed silo first, to keep barley seed in");
+    seed = placeSupplies<SeedSilo>(world, "seed-silo", {}, [0, 0], barn);
+    expect(sowProblem(world, field.id, "barley")).toBe("There is no barley seed on the farm: buy some at a seed silo");
+    const had = world.resource(Money).balance;
+    expect(buySupply(world, seed, "barley-seed", 1000)).toBe(true);
+    // Enough for 5 ha, at €700 for each.
+    const left = had - 5 * 700;
+    expect(world.resource(Money).balance).toBeCloseTo(left, 6);
     expect(sowProblem(world, field.id, "barley")).toBeNull();
 
-    const cost = seedCost(world, field.id, "barley");
-    expect(cost).toBe(700);
-    const had = world.resource(Money).balance;
     expect(startSowing(world, field.id, "barley")).toBe(true);
-    expect(world.resource(Money).balance).toBe(had - cost);
+    expect(world.resource(Money).balance).toBeCloseTo(left, 6);
     expect(tractor.implement).toBeNull();
     pass(200, () => tractor.implement === drill);
     expect(tractor.implement).toBe(drill);
@@ -90,7 +97,7 @@ test("a tractor fetches the drill, leaves the trailer where it is, and sows the 
     expect(cells(CROP).set).toBe(0);
 
     // Only what the drill has passed over is sown.
-    pass(600, () => sowStatus(world, field.id).state === "sowing");
+    pass(1000, () => sowStatus(world, field.id).state === "sowing");
     pass(1000, () => cells(CROP).set > 4000);
     const { set, total } = cells(CROP);
     expect(set).toBeLessThan(total * 0.6);
@@ -104,6 +111,8 @@ test("a tractor fetches the drill, leaves the trailer where it is, and sows the 
     expect(hectares).toBeGreaterThan(2.5);
     expect(hectares).toBeLessThan(4);
     expect(cells(CROP).set).toBeGreaterThan(total * 0.995);
+    // 200 L of seed for the hectare.
+    expect((1000 - seed.total - drill.hold.amount) / 200).toBeCloseTo(1, 1);
     pass(400, () => !tractor.task);
     expect(tractor.task).toBeNull();
     expect(tractor.implement).toBeNull();
@@ -169,6 +178,8 @@ test("a second grain goes to the other silo, and a late harvest gives less", () 
     expect(startTilling(world, field.id, "cultivator")).toBe(true);
     pass(2500, () => tillStatus(world, field.id).state === "none" && idle());
     goTo(8);
+    expect(sowProblem(world, field.id, "rye")).toBe("There is no rye seed on the farm: buy some at a seed silo");
+    seed.putIn("rye-seed", 1000);
     expect(sowProblem(world, field.id, "rye")).toBeNull();
     expect(startSowing(world, field.id, "rye")).toBe(true);
     pass(2500, () => !beingSown(world, field.id) && idle());
@@ -197,8 +208,12 @@ test("a crop left standing too long is lost, and the field can be sown again", (
     expect(startTilling(world, field.id, "cultivator")).toBe(true);
     pass(2500, () => tillStatus(world, field.id).state === "none" && idle());
     goTo(2);
+    seed.putIn("oats-seed", 1000);
     expect(startSowing(world, field.id, "oats")).toBe(true);
     pass(2500, () => !beingSown(world, field.id) && idle());
+    // Nothing of the rye that was left in the drill is lost.
+    expect(drill.hold.good).toBe("oats-seed");
+    expect(seed.stockOf("rye-seed") / 800).toBeCloseTo(1, 1);
     expect(sowProblem(world, field.id, "barley")).toBe("Already growing oats");
     goTo(11);
     app.world.step(1 / 60);

@@ -1,6 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { today } from "../economy/clock";
-import { canAfford, earn, formatMoney, spend } from "../economy/money";
+import { SEED_RATE, seedOf } from "../goods";
 import { isIdle } from "../hitching";
 import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
@@ -15,6 +15,7 @@ import { balesOn } from "../bales";
 import { Baling, balingOn } from "./baling";
 import { Mowing, mowingOn } from "./mowing";
 import { yieldFactor } from "./rotation";
+import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
 import { soilFactor, Tilling, tillStatus } from "./tillage";
 import { fertilizerFactor, treating, Treating } from "./treatment";
 import { weedPressure } from "./weeds";
@@ -33,15 +34,20 @@ const WORK: TractorWork<Drill> = {
             return cropGrows(map, x, z) ? bare | CROP : bare;
         };
     },
+    supply: storeSupply({
+        hold: (drill) => drill.hold,
+        // The field is down as growing it from when the drill sets out.
+        good: (world, job) => seedOf(world.resource(Fields).list.find((f) => f.id === job.field)?.crop ?? "wheat"),
+        rate: () => SEED_RATE,
+    }),
 };
 
-/** A field to be sown once a tractor and a drill are free. The seed is paid. */
+/** A field to be sown once a tractor and a drill are free. */
 interface SowOrder {
     field: number;
     /** Field.sown when it was ordered */
     sown: number;
     crop: Crop;
-    cost: number;
 }
 
 export const Sowing = { create: () => ({ jobs: [] as SowJob[], waiting: [] as SowOrder[], terrainVersion: -1 }) };
@@ -68,11 +74,10 @@ export function beingSown(world: World, id: number): boolean {
     return state !== "none" && state !== "returning";
 }
 
-/** Euros of seed for a field. */
-export function seedCost(world: World, id: number, crop: Crop): number {
+/** Liters of seed to have in store for a field: none where the farm's stores aren't used. */
+export function seedNeed(world: World, id: number): number {
     const field = world.resource(Fields).list.find((f) => f.id === id);
-    if (!field || world.resource(Intake).sandbox) return 0;
-    return Math.round(polygonArea(field.points) * CROP_TYPES[crop].seed);
+    return field ? supplyNeed(world, field, SEED_RATE) : 0;
 }
 
 /** Liters a square meter of a field gives of a crop sown after what stands or stood on it, on the soil as it is. */
@@ -122,14 +127,11 @@ export function sowProblem(world: World, id: number, crop: Crop): string | null 
     if (!field || busy) return busy;
     if (field.owner) return "It isn't your field";
     if (field.soil === "unbroken") return "Plough the new ground first";
-    // The sandbox can do without machines (see startSowing), worked soil, money and the calendar.
+    // The sandbox can do without machines (see startSowing), worked soil, seed and the calendar.
     if (world.resource(Intake).sandbox) return null;
     if (field.soil === "stubble") return "Work the stubble into the soil first";
     if (!sowable(crop, today(world))) return `Sow in ${sowMonths(crop)}`;
-    const machines = machineProblem(world);
-    if (machines) return machines;
-    const cost = seedCost(world, id, crop);
-    return canAfford(world, cost) ? null : `You can't afford the seed: it costs ${formatMoney(cost)}`;
+    return machineProblem(world) ?? supplyProblem(world, field, seedOf(crop))?.full ?? null;
 }
 
 const isDrill = (vehicle: Vehicle): vehicle is Drill => vehicle instanceof Drill;
@@ -159,30 +161,27 @@ export function widestSowing(world: World): number | null {
 }
 
 /**
- * Pay for the seed and have a field sown, as soon as a tractor and a seed drill are free. In the sandbox, without
- * the machines for it, the crop is simply there.
+ * Have a field sown, as soon as a tractor and a seed drill are free. Some seed for it has to be in store; the drill
+ * waits for more where that isn't enough. In the sandbox, without the machines for it, the crop is simply there.
  */
 export function startSowing(world: World, id: number, crop: Crop): boolean {
     const field = world.resource(Fields).list.find((f) => f.id === id);
-    const cost = seedCost(world, id, crop);
-    if (!field || sowProblem(world, id, crop) || !spend(world, cost)) return false;
+    if (!field || sowProblem(world, id, crop)) return false;
     if (machineProblem(world)) {
         plant(world, id, crop, { ...standingRipe(crop, today(world)), yield: expectedYield(world, id, crop) });
         return true;
     }
-    world.resource(Sowing).waiting.push({ field: id, sown: field.sown, crop, cost });
+    world.resource(Sowing).waiting.push({ field: id, sown: field.sown, crop });
     dispatch(world);
     world.resource(Fields).version++;
     return true;
 }
 
-/** Take back the order to sow a field that still waits for a tractor, and get the seed's price back. */
+/** Take back the order to sow a field that still waits for a tractor. */
 export function cancelSowing(world: World, id: number): void {
     const state = world.resource(Sowing);
-    const order = state.waiting.find((o) => o.field === id);
-    if (!order) return;
-    state.waiting = state.waiting.filter((o) => o !== order);
-    earn(world, order.cost);
+    if (!state.waiting.some((o) => o.field === id)) return;
+    state.waiting = state.waiting.filter((o) => o.field !== id);
     world.resource(Fields).version++;
 }
 
@@ -196,9 +195,11 @@ function dispatch(world: World): void {
         const late = !world.resource(Intake).sandbox && !sowable(order.crop, today(world));
         if (!field || field.sown !== order.sown || late) {
             cancelSowing(world, order.field);
-            if (field && late) field.note = `No tractor, seed drill or worker was free to sow ${CROP_TYPES[order.crop].name.toLowerCase()} in time. The seed was paid back`;
+            if (field && late) field.note = `No tractor, seed drill or worker was free to sow ${CROP_TYPES[order.crop].name.toLowerCase()} in time`;
             continue;
         }
+        // Its seed went on another field: it waits for more.
+        if (supplyProblem(world, field, seedOf(order.crop))) continue;
         const sower = pickSower(world, field);
         if (!sower) return;
         state.waiting = state.waiting.filter((o) => o !== order);
@@ -214,7 +215,7 @@ function dispatch(world: World): void {
 /** The tractors that still have some of a field to sow. */
 const seeding = (world: World, id: number) => sowJobs(world, id).filter(unfinished);
 
-/** How sharing the sowing of a field between tractors works. The seed is paid and the crop begun already. */
+/** How sharing the sowing of a field between tractors works. The crop is begun already. */
 const SowWork: FieldWork = {
     machine: "tractor and drill",
     crew: seeding,
@@ -222,17 +223,19 @@ const SowWork: FieldWork = {
         const field = world.resource(Fields).list.find((f) => f.id === id);
         const crew = seeding(world, id);
         if (!field || !crew.length) return "Nothing is being sown";
+        const lack = supplyProblem(world, field, seedOf(field.crop!));
+        if (lack) return lack.full;
         const sower = pickSower(world, field);
         if (!sower) return freeDrivers(world) <= 0 ? "No worker is free" : "No other tractor and seed drill are free";
         return findSplit(crew, sower) ? null : TOO_LITTLE;
     },
     sendHelp(world, id, saving) {
         const field = world.resource(Fields).list.find((f) => f.id === id);
-        const sower = field && pickSower(world, field);
-        const share = sower && joinField(world, field, seeding(world, id), sower, saving);
+        const sower = field?.crop && !supplyProblem(world, field, seedOf(field.crop)) ? pickSower(world, field) : null;
+        const share = field && sower && joinField(world, field, seeding(world, id), sower, saving);
         if (!share) return false;
         const state = world.resource(Sowing);
-        state.jobs = sendTractor(world, WORK, state.jobs, field, sower, share);
+        state.jobs = sendTractor(world, WORK, state.jobs, field!, sower!, share);
         world.resource(Fields).version++;
         return true;
     },

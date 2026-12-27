@@ -1,0 +1,25 @@
+partdown 3
+assembly "Seed plant" {
+  use body_concrete = part("seed_plant_body_concrete.part")
+  use body_pale = part("seed_plant_body_pale.part")
+  use body_slate = part("seed_plant_body_slate.part")
+  use body_roofgreen = part("seed_plant_body_roofgreen.part")
+  use body_dsteel = part("seed_plant_body_dsteel.part")
+  use body_pane = part("seed_plant_body_pane.part")
+  use body_trim = part("seed_plant_body_trim.part")
+  use body_siding = part("seed_plant_body_siding.part")
+  use body_door = part("seed_plant_body_door.part")
+  use body_ochre = part("seed_plant_body_ochre.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_pale_on = fixed(node_body, body_pale.base, same_way: true)
+  joint body_slate_on = fixed(node_body, body_slate.base, same_way: true)
+  joint body_roofgreen_on = fixed(node_body, body_roofgreen.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_pane_on = fixed(node_body, body_pane.base, same_way: true)
+  joint body_trim_on = fixed(node_body, body_trim.base, same_way: true)
+  joint body_siding_on = fixed(node_body, body_siding.base, same_way: true)
+  joint body_door_on = fixed(node_body, body_door.base, same_way: true)
+  joint body_ochre_on = fixed(node_body, body_ochre.base, same_way: true)
+}

@@ -223,7 +223,7 @@ test("a field that waits to be fertilized or sprayed is crop care", () =>
     withHouses((world, _, cabin) => {
         setWanted(world, cabin, "treating", 1);
         expect(activeSteps(world)).toEqual([]);
-        world.resource(Treating).waiting.push({ field: 1, treatment: "herbicide", cost: 250, spare: false });
+        world.resource(Treating).waiting.push({ field: 1, treatment: "herbicide", spare: false });
         expect(activeSteps(world)).toEqual(["treating"]);
         expect(workersWanted(cabin, activeSteps(world))).toBe(1);
     }));

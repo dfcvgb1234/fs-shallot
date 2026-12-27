@@ -1,0 +1,35 @@
+partdown 3
+part "Manure store: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Joints in the side wall
+  sketch joints_in_the_side_wall_plan on yz(4690 mm) {
+    s0 = rect(60 mm, 1930 mm, center: [2000 mm, 1015 mm])
+    s1 = rect(60 mm, 1930 mm, center: [0, 1015 mm])
+    s2 = rect(60 mm, 1930 mm, center: [-2000 mm, 1015 mm])
+    outline = s0 + s1 + s2
+  }
+  joints_in_the_side_wall = extrude(joints_in_the_side_wall_plan, 60 mm)
+  // Joints in the side wall
+  sketch joints_in_the_side_wall_2_plan on yz(-4750 mm) {
+    s0 = rect(60 mm, 1930 mm, center: [2000 mm, 1015 mm])
+    s1 = rect(60 mm, 1930 mm, center: [0, 1015 mm])
+    s2 = rect(60 mm, 1930 mm, center: [-2000 mm, 1015 mm])
+    outline = s0 + s1 + s2
+  }
+  joints_in_the_side_wall_2 = extrude(joints_in_the_side_wall_2_plan, 60 mm)
+  // Joints in the back wall
+  sketch joints_in_the_back_wall_plan on xz(-3780 mm) {
+    s0 = rect(60 mm, 1930 mm, center: [-3000 mm, 1015 mm])
+    s1 = rect(60 mm, 1930 mm, center: [-1000 mm, 1015 mm])
+    s2 = rect(60 mm, 1930 mm, center: [1000 mm, 1015 mm])
+    s3 = rect(60 mm, 1930 mm, center: [3000 mm, 1015 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  joints_in_the_back_wall = extrude(joints_in_the_back_wall_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

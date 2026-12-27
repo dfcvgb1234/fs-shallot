@@ -1,0 +1,70 @@
+partdown 3
+part "Cattle barn: skylights" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#cbd7da"
+  made by cut
+
+  // Skylight
+  sketch skylight_plan on yz(-11650 mm) {
+    s0 = polygon([[-1400 mm, 5557.78 mm], [-5200 mm, 4411.75 mm], [-5200 mm, 4521.75 mm], [-1400 mm, 5667.78 mm]])
+  }
+  skylight = extrude(skylight_plan, 1000 mm)
+  // Skylight
+  sketch skylight_2_plan on yz(-7183.33 mm) {
+    s0 = polygon([[-1400 mm, 5557.78 mm], [-5200 mm, 4411.75 mm], [-5200 mm, 4521.75 mm], [-1400 mm, 5667.78 mm]])
+  }
+  skylight_2 = extrude(skylight_2_plan, 1000 mm)
+  // Skylight
+  sketch skylight_3_plan on yz(-2716.67 mm) {
+    s0 = polygon([[-1400 mm, 5557.78 mm], [-5200 mm, 4411.75 mm], [-5200 mm, 4521.75 mm], [-1400 mm, 5667.78 mm]])
+  }
+  skylight_3 = extrude(skylight_3_plan, 1000 mm)
+  // Skylight
+  sketch skylight_4_plan on yz(1750 mm) {
+    s0 = polygon([[-1400 mm, 5557.78 mm], [-5200 mm, 4411.75 mm], [-5200 mm, 4521.75 mm], [-1400 mm, 5667.78 mm]])
+  }
+  skylight_4 = extrude(skylight_4_plan, 1000 mm)
+  // Skylight
+  sketch skylight_5_plan on yz(6216.67 mm) {
+    s0 = polygon([[-1400 mm, 5557.78 mm], [-5200 mm, 4411.75 mm], [-5200 mm, 4521.75 mm], [-1400 mm, 5667.78 mm]])
+  }
+  skylight_5 = extrude(skylight_5_plan, 1000 mm)
+  // Skylight
+  sketch skylight_6_plan on yz(10683.3 mm) {
+    s0 = polygon([[-1400 mm, 5557.78 mm], [-5200 mm, 4411.75 mm], [-5200 mm, 4521.75 mm], [-1400 mm, 5667.78 mm]])
+  }
+  skylight_6 = extrude(skylight_6_plan, 1000 mm)
+  // Skylight
+  sketch skylight_7_plan on yz(-11650 mm) {
+    s0 = polygon([[1400 mm, 5557.78 mm], [5200 mm, 4411.75 mm], [5200 mm, 4521.75 mm], [1400 mm, 5667.78 mm]])
+  }
+  skylight_7 = extrude(skylight_7_plan, 1000 mm)
+  // Skylight
+  sketch skylight_8_plan on yz(-7183.33 mm) {
+    s0 = polygon([[1400 mm, 5557.78 mm], [5200 mm, 4411.75 mm], [5200 mm, 4521.75 mm], [1400 mm, 5667.78 mm]])
+  }
+  skylight_8 = extrude(skylight_8_plan, 1000 mm)
+  // Skylight
+  sketch skylight_9_plan on yz(-2716.67 mm) {
+    s0 = polygon([[1400 mm, 5557.78 mm], [5200 mm, 4411.75 mm], [5200 mm, 4521.75 mm], [1400 mm, 5667.78 mm]])
+  }
+  skylight_9 = extrude(skylight_9_plan, 1000 mm)
+  // Skylight
+  sketch skylight_10_plan on yz(1750 mm) {
+    s0 = polygon([[1400 mm, 5557.78 mm], [5200 mm, 4411.75 mm], [5200 mm, 4521.75 mm], [1400 mm, 5667.78 mm]])
+  }
+  skylight_10 = extrude(skylight_10_plan, 1000 mm)
+  // Skylight
+  sketch skylight_11_plan on yz(6216.67 mm) {
+    s0 = polygon([[1400 mm, 5557.78 mm], [5200 mm, 4411.75 mm], [5200 mm, 4521.75 mm], [1400 mm, 5667.78 mm]])
+  }
+  skylight_11 = extrude(skylight_11_plan, 1000 mm)
+  // Skylight
+  sketch skylight_12_plan on yz(10683.3 mm) {
+    s0 = polygon([[1400 mm, 5557.78 mm], [5200 mm, 4411.75 mm], [5200 mm, 4521.75 mm], [1400 mm, 5667.78 mm]])
+  }
+  skylight_12 = extrude(skylight_12_plan, 1000 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

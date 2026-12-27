@@ -1,5 +1,6 @@
-import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Mower, Plough, SelfPropelledSprayer, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
+import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Mower, Plough, SelfPropelledSprayer, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
 import { LivestockTrailer, Tanker } from "./cargo";
+import { amountText, goodName } from "../goods";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -63,6 +64,7 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
     if (vehicle instanceof Drill)
         return [
             ["Sowing width", `${vehicle.sowingWidth} m`],
+            ["Seed it holds", `${whole(vehicle.tank)} L`],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof Header)
@@ -125,6 +127,7 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
  * never does.
  */
 export function vehicleStats(vehicle: Vehicle): StatSection[] {
+    const hold = suppliesIn(vehicle);
     return [
         {
             title: "Now",
@@ -132,6 +135,7 @@ export function vehicleStats(vehicle: Vehicle): StatSection[] {
                 ["Status", vehicleActivity(vehicle)],
                 ["Speed", kmh(vehicle.speed)],
                 ["Fuel", `${whole(vehicle.fuel)} / ${whole(vehicle.fuelCapacity)} L`],
+                ...(hold ? [["In it", hold.amount >= 1 ? `${amountText(hold.good, hold.amount)} of ${goodName(hold.good)}` : "Empty"] as [string, string]] : []),
             ],
         },
         { title: VEHICLE_CATEGORIES[vehicle.category], rows: kindRows(vehicle) },

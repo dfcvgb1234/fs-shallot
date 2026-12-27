@@ -1,0 +1,118 @@
+partdown 3
+part "Feed mixer wagon: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Counter knives
+  sketch counter_knives_plan on xy(1250 mm) {
+    s0 = polygon([[800 mm, 650 mm], [1120 mm, 550 mm], [1120 mm, 350 mm], [800 mm, 350 mm]])
+    s1 = polygon([[-800 mm, 650 mm], [-1120 mm, 550 mm], [-1120 mm, 350 mm], [-800 mm, 350 mm]])
+    outline = s0 + s1
+  }
+  counter_knives = extrude(counter_knives_plan, 40 mm)
+  // Belt cleats
+  sketch belt_cleats_plan on yz(-950 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats = extrude(belt_cleats_plan, 30 mm)
+  // Belt cleats
+  sketch belt_cleats_2_plan on yz(-690 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats_2 = extrude(belt_cleats_2_plan, 30 mm)
+  // Belt cleats
+  sketch belt_cleats_3_plan on yz(-430 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats_3 = extrude(belt_cleats_3_plan, 30 mm)
+  // Belt cleats
+  sketch belt_cleats_4_plan on yz(-170 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats_4 = extrude(belt_cleats_4_plan, 30 mm)
+  // Belt cleats
+  sketch belt_cleats_5_plan on yz(90 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats_5 = extrude(belt_cleats_5_plan, 30 mm)
+  // Belt cleats
+  sketch belt_cleats_6_plan on yz(350 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats_6 = extrude(belt_cleats_6_plan, 30 mm)
+  // Belt cleats
+  sketch belt_cleats_7_plan on yz(610 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats_7 = extrude(belt_cleats_7_plan, 30 mm)
+  // Belt cleats
+  sketch belt_cleats_8_plan on yz(870 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats_8 = extrude(belt_cleats_8_plan, 30 mm)
+  // Belt cleats
+  sketch belt_cleats_9_plan on yz(1130 mm) {
+    s0 = rect(440 mm, 30 mm, center: [-1470 mm, 1005 mm])
+  }
+  belt_cleats_9 = extrude(belt_cleats_9_plan, 30 mm)
+  // Door ram
+  door_ram = tube(along: [[0, -1360 mm, 1500 mm], [0, -1320 mm, 2200 mm]], d: 70 mm)
+  // Platform stay
+  frame platform_stay_at = place(origin: [-700 mm, -1050 mm, 1750 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch platform_stay_plan on platform_stay_at { outline = rect(50 mm, 50 mm) }
+  platform_stay = extrude(platform_stay_plan, 550 mm)
+  // Platform stay
+  frame platform_stay_2_at = place(origin: [-1100 mm, -1050 mm, 1750 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch platform_stay_2_plan on platform_stay_2_at { outline = rect(50 mm, 50 mm) }
+  platform_stay_2 = extrude(platform_stay_2_plan, 550 mm)
+  // Platform
+  sketch platform_plan on xy(1760 mm) {
+    s0 = rect(650 mm, 570 mm, center: [-875 mm, -1335 mm])
+  }
+  platform = extrude(platform_plan, 40 mm)
+  // Ladder rail
+  ladder_rail = tube(along: [[-655 mm, -1950 mm, 620 mm], [-655 mm, -1640 mm, 1780 mm]], d: 36 mm)
+  // Ladder rail
+  ladder_rail_2 = tube(along: [[-1105 mm, -1950 mm, 620 mm], [-1105 mm, -1640 mm, 1780 mm]], d: 36 mm)
+  // Ladder rung
+  frame ladder_rung_at = place(origin: [-1116.25 mm, -1911.25 mm, 765 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_plan on ladder_rung_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung = extrude(ladder_rung_plan, 472.5 mm)
+  // Ladder rung
+  frame ladder_rung_2_at = place(origin: [-1116.25 mm, -1833.75 mm, 1055 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_2_plan on ladder_rung_2_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_2 = extrude(ladder_rung_2_plan, 472.5 mm)
+  // Ladder rung
+  frame ladder_rung_3_at = place(origin: [-1116.25 mm, -1756.25 mm, 1345 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_3_plan on ladder_rung_3_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_3 = extrude(ladder_rung_3_plan, 472.5 mm)
+  // Ladder rung
+  frame ladder_rung_4_at = place(origin: [-1116.25 mm, -1678.75 mm, 1635 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_4_plan on ladder_rung_4_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_4 = extrude(ladder_rung_4_plan, 472.5 mm)
+  // Hand rail
+  hand_rail = tube(along: [[-1170 mm, -1100 mm, 1780 mm], [-1170 mm, -1100 mm, 2750 mm], [-1170 mm, -1600 mm, 2750 mm], [-1170 mm, -1600 mm, 1780 mm]], d: 40 mm, bend: 80 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -3250 mm])
+    c0 = circle(d: 90 mm, center: [0, -3250 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -3110 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-420 mm, -2287.5 mm, 100 mm], [-420 mm, -2287.5 mm, 1000 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-420 mm, -2287.5 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,28 @@
+partdown 3
+part "Livestock trailer: amber lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#e08a1c"
+  made by injection_mold
+
+  // Turn signals
+  sketch turn_signals_plan on xz(-3590 mm) {
+    s0 = rect(70 mm, 90 mm, center: [550 mm, 600 mm])
+    s1 = rect(70 mm, 90 mm, center: [-550 mm, 600 mm])
+    outline = s0 + s1
+  }
+  turn_signals = extrude(turn_signals_plan, 60 mm)
+  // Marker lights
+  sketch marker_lights_plan on xy(800 mm) {
+    s0 = rect(30 mm, 100 mm, center: [1250 mm, 2600 mm])
+    s1 = rect(30 mm, 100 mm, center: [1250 mm, -1500 mm])
+    s2 = rect(30 mm, 100 mm, center: [1250 mm, -3000 mm])
+    s3 = rect(30 mm, 100 mm, center: [-1250 mm, 2600 mm])
+    s4 = rect(30 mm, 100 mm, center: [-1250 mm, -1500 mm])
+    s5 = rect(30 mm, 100 mm, center: [-1250 mm, -3000 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  marker_lights = extrude(marker_lights_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

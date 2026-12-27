@@ -1,0 +1,39 @@
+partdown 3
+part "Milk tanker: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Door handles
+  sketch door_handles_plan on xz(-3310 mm) {
+    s0 = rect(40 mm, 300 mm, center: [120 mm, 1700 mm])
+    s1 = rect(40 mm, 300 mm, center: [-120 mm, 1700 mm])
+    outline = s0 + s1
+  }
+  door_handles = extrude(door_handles_plan, 40 mm)
+  // Manhole seal
+  sketch manhole_seal_plan on xy(2750 mm) {
+    s0 = circle(d: 440 mm, center: [0, 1000 mm])
+  }
+  manhole_seal = extrude(manhole_seal_plan, 60 mm)
+  // Manhole seal
+  sketch manhole_seal_2_plan on xy(2750 mm) {
+    s0 = circle(d: 440 mm, center: [0, -1200 mm])
+  }
+  manhole_seal_2 = extrude(manhole_seal_2_plan, 60 mm)
+  // Side rails
+  sketch side_rails_plan on xz(1520 mm) {
+    s0 = rect(60 mm, 70 mm, center: [1120 mm, 585 mm])
+  }
+  side_rails = extrude(side_rails_plan, 1330 mm)
+  // Side rails
+  sketch side_rails_2_plan on xz(1520 mm) {
+    s0 = rect(60 mm, 70 mm, center: [-1120 mm, 585 mm])
+  }
+  side_rails_2 = extrude(side_rails_2_plan, 1330 mm)
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -3000 mm, 970 mm], [0, -4850 mm, 760 mm]], d: 110 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

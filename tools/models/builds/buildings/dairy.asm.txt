@@ -1,0 +1,21 @@
+partdown 3
+assembly "Dairy" {
+  use body_concrete = part("dairy_body_concrete.part")
+  use body_plaster = part("dairy_body_plaster.part")
+  use body_skyblue = part("dairy_body_skyblue.part")
+  use body_stainless = part("dairy_body_stainless.part")
+  use body_dsteel = part("dairy_body_dsteel.part")
+  use body_trim = part("dairy_body_trim.part")
+  use body_door = part("dairy_body_door.part")
+  use body_pane = part("dairy_body_pane.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_plaster_on = fixed(node_body, body_plaster.base, same_way: true)
+  joint body_skyblue_on = fixed(node_body, body_skyblue.base, same_way: true)
+  joint body_stainless_on = fixed(node_body, body_stainless.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_trim_on = fixed(node_body, body_trim.base, same_way: true)
+  joint body_door_on = fixed(node_body, body_door.base, same_way: true)
+  joint body_pane_on = fixed(node_body, body_pane.base, same_way: true)
+}

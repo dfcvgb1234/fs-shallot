@@ -1,0 +1,19 @@
+partdown 3
+assembly "Sheep barn" {
+  use body_concrete = part("sheep_barn_body_concrete.part")
+  use body_timber2 = part("sheep_barn_body_timber2.part")
+  use body_slate = part("sheep_barn_body_slate.part")
+  use body_straw = part("sheep_barn_body_straw.part")
+  use body_skylight = part("sheep_barn_body_skylight.part")
+  use body_galv = part("sheep_barn_body_galv.part")
+  use body_stainless = part("sheep_barn_body_stainless.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_timber2_on = fixed(node_body, body_timber2.base, same_way: true)
+  joint body_slate_on = fixed(node_body, body_slate.base, same_way: true)
+  joint body_straw_on = fixed(node_body, body_straw.base, same_way: true)
+  joint body_skylight_on = fixed(node_body, body_skylight.base, same_way: true)
+  joint body_galv_on = fixed(node_body, body_galv.base, same_way: true)
+  joint body_stainless_on = fixed(node_body, body_stainless.base, same_way: true)
+}

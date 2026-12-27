@@ -1,0 +1,16 @@
+partdown 3
+part "Fertilizer silo: steel sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#c8cdd0"
+  made by form then coat
+
+  // Spout
+  spout = tube(along: [[0, 600 mm, 2750 mm], [0, 0, 2720 mm], [0, -2350 mm, 2500 mm]], d: 340 mm, bend: 350 mm)
+  // Filling pipe
+  filling_pipe = tube(along: [[-1720 mm, 800 mm, 800 mm], [-1720 mm, 800 mm, 9100 mm]], d: 160 mm)
+  // Filling pipe over the top
+  filling_pipe_over_the_top = tube(along: [[-1720 mm, 800 mm, 9000 mm], [-1720 mm, 800 mm, 9950 mm], [-300 mm, 600 mm, 9950 mm]], d: 160 mm, bend: 300 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

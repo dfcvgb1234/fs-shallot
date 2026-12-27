@@ -7,7 +7,7 @@ import { Clock, MONTH } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
 import { createField, type Field } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
-import { cancelSowing, seedCost, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
+import { cancelSowing, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
 import { GamePlugin } from "../src/game";
 import { findRig } from "../src/hitching";
 import { misplaced } from "../src/relocate";
@@ -31,6 +31,7 @@ import {
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTrailer, Implement, SmallSeedDrill, type Vehicle, Vehicles, UtilityTractor } from "../src/vehicles";
 import { setMonth, startInSummer } from "./dates";
+import { placeSupplies } from "./structures-helpers";
 
 // Parking spaces, their filters, and tractors that pick up implements, in the full game.
 // Run by path: `bun test ./tests/parking.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -178,20 +179,21 @@ test("one tractor sows two fields with one trip to the drill, and puts it back",
     setMonth(world, 2);
     fields = [0, 45].map((x) => createField(world, [[x - 20, -20], [x + 20, -20], [x + 20, 20], [x - 20, 20]]));
     world.step(1 / 60);
+    // The seed silo keeps clear of the row of spaces and the ground in front of it.
+    const seed = placeSupplies(world, "seed-silo", { "barley-seed": 1000 }, [22, 0], { contains: (x, z) => spaces.some((space) => space.contains(x, z, 22)) });
     expect(sowProblem(world, fields[0]!.id, "barley")).toBeNull();
     const [tractor, drill] = [spaces[2]!.bays[0] as UtilityTractor, spaces[3]!.bays[0] as SmallSeedDrill];
     expect(findRig(world, [0, 0], (v): v is Implement => v instanceof SmallSeedDrill)).toEqual({ tractor, implement: drill });
-    let balance = world.resource(Money).balance;
+    const { balance } = world.resource(Money);
     expect(startSowing(world, fields[0]!.id, "barley")).toBe(true);
     expect(sowStatus(world, fields[0]!.id).state).toBe("fetching");
     expect(startSowing(world, fields[1]!.id, "barley")).toBe(true);
-    balance -= seedCost(world, fields[0]!.id, "barley") + seedCost(world, fields[1]!.id, "barley");
-    // The second waits, with its seed paid; taken back, the money is too.
+    // The second waits. Seed is only taken out of the silo by the drill, and costs nothing more.
     expect(sowStatus(world, fields[1]!.id).state).toBe("waiting");
     expect(fields[1]!.crop).toBeNull();
-    expect(world.resource(Money).balance).toBeCloseTo(balance, 2);
     cancelSowing(world, fields[1]!.id);
-    expect(world.resource(Money).balance).toBeCloseTo(balance + seedCost(world, fields[1]!.id, "barley"), 2);
+    expect(sowStatus(world, fields[1]!.id).state).toBe("none");
+    expect([world.resource(Money).balance, seed.stockOf("barley-seed")]).toEqual([balance, 1000]);
     expect(startSowing(world, fields[1]!.id, "barley")).toBe(true);
 
     until(() => tractor.implement === drill, 400);
@@ -206,6 +208,8 @@ test("one tractor sows two fields with one trip to the drill, and puts it back",
     expect(hitched).toBe(1);
     expect(fields.map((f) => f.crop)).toEqual(["barley", "barley"]);
     until(idle);
+    // 32 L for each field of 0.16 ha.
+    expect((1000 - seed.stockOf("barley-seed") - drill.hold.amount) / 64).toBeCloseTo(1, 1);
     expect(tractor.implement).toBeNull();
     for (const vehicle of [tractor, drill]) expect(inPlace(vehicle)).toBe(true);
 });

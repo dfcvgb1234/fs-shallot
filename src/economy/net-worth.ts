@@ -3,7 +3,7 @@ import { ownPlots } from "../countryside/land";
 import { worthOf } from "../goods";
 import { Planning, refundFor } from "../planning";
 import { isStore, parkings, Silo, stockWorth, type Structure, Structures } from "../structures";
-import { type Vehicle, Vehicles } from "../vehicles";
+import { suppliesIn, type Vehicle, Vehicles } from "../vehicles";
 import { type Calendar, today } from "./clock";
 import { Money } from "./money";
 import { STRUCTURE_PRICES, vehiclePrice } from "./prices";
@@ -25,11 +25,17 @@ export function goodsValue(structure: Structure): number {
     return (stockWorth(structure) + (structure instanceof Silo ? worthOf(structure.heapCrop, structure.heap) : 0)) * GOODS_SHARE;
 }
 
+/** The seed, fertilizer or herbicide left in a tool. */
+function suppliesValue(vehicle: Vehicle): number {
+    const hold = suppliesIn(vehicle);
+    return hold ? worthOf(hold.good, hold.amount) * GOODS_SHARE : 0;
+}
+
 export interface Assets {
     land: number;
     machines: number;
     buildings: number;
-    /** what is in store */
+    /** what is in store, and in the drills, spreaders and sprayers */
     goods: number;
 }
 
@@ -43,7 +49,7 @@ export function assets(world: World): Assets {
         land: sum(ownPlots(world), (plot) => plot.price),
         machines: sum(world.resource(Vehicles).list, (v) => vehicleValue(v, now)) + sum(orders, (order) => order.cost),
         buildings: sum(list, structureValue) + sum(world.resource(Planning).projects, (p) => refundFor(p) + (p.structure ? p.price.cost * p.progress * BUILDING_SHARE : 0)),
-        goods: sum(list, goodsValue),
+        goods: sum(list, goodsValue) + sum(world.resource(Vehicles).list, suppliesValue),
     };
 }
 

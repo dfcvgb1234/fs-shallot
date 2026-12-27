@@ -10,6 +10,7 @@ import { type Point2, pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { landProblem } from "../countryside/land";
 import { confirmRemoval } from "../removal";
+import { PRODUCTIONS } from "../production/buildings";
 import { planGraph, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
@@ -21,6 +22,7 @@ import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
 import { Housing } from "./housing";
 import { Market } from "./market";
 import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
+import { SUPPLY_STORES } from "./supplies";
 import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
 
 export * from "./avoid";
@@ -34,9 +36,10 @@ export * from "./parking";
 export * from "./store";
 export * from "./storehouse";
 export * from "./structure";
+export * from "./supplies";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, Market];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, ...SUPPLY_STORES, ...PRODUCTIONS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {

@@ -1,0 +1,72 @@
+partdown 3
+part "Disc mower: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Discs
+  sketch discs_plan on xy(120 mm) {
+    s0 = ellipse(360 mm, 290 mm, center: [-1400 mm, -420 mm])
+    s1 = ellipse(360 mm, 290 mm, center: [-1000 mm, -420 mm])
+    s2 = ellipse(360 mm, 290 mm, center: [-600 mm, -420 mm])
+    s3 = ellipse(360 mm, 290 mm, center: [-200 mm, -420 mm])
+    s4 = ellipse(360 mm, 290 mm, center: [200 mm, -420 mm])
+    s5 = ellipse(360 mm, 290 mm, center: [600 mm, -420 mm])
+    s6 = ellipse(360 mm, 290 mm, center: [1000 mm, -420 mm])
+    s7 = ellipse(360 mm, 290 mm, center: [1400 mm, -420 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7
+  }
+  discs = extrude(discs_plan, 40 mm)
+  // Disc caps
+  sketch disc_caps_plan on xy(150 mm) {
+    s0 = circle(d: 140 mm, center: [-1400 mm, -420 mm])
+    s1 = circle(d: 140 mm, center: [-1000 mm, -420 mm])
+    s2 = circle(d: 140 mm, center: [-600 mm, -420 mm])
+    s3 = circle(d: 140 mm, center: [-200 mm, -420 mm])
+    s4 = circle(d: 140 mm, center: [200 mm, -420 mm])
+    s5 = circle(d: 140 mm, center: [600 mm, -420 mm])
+    s6 = circle(d: 140 mm, center: [1000 mm, -420 mm])
+    s7 = circle(d: 140 mm, center: [1400 mm, -420 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7
+  }
+  disc_caps = extrude(disc_caps_plan, 60 mm)
+  // Blades
+  sketch blades_plan on xy(125 mm) {
+    s0 = slot(from: [-1500 mm, -250 mm], to: [-1300 mm, -590 mm], width: 50 mm)
+    s1 = slot(from: [-1190 mm, -400 mm], to: [-810 mm, -440 mm], width: 50 mm)
+    s2 = slot(from: [-700 mm, -250 mm], to: [-500 mm, -590 mm], width: 50 mm)
+    s3 = slot(from: [-390 mm, -400 mm], to: [-10 mm, -440 mm], width: 50 mm)
+    s4 = slot(from: [100 mm, -250 mm], to: [300 mm, -590 mm], width: 50 mm)
+    s5 = slot(from: [410 mm, -400 mm], to: [790 mm, -440 mm], width: 50 mm)
+    s6 = slot(from: [900 mm, -250 mm], to: [1100 mm, -590 mm], width: 50 mm)
+    s7 = slot(from: [1210 mm, -400 mm], to: [1590 mm, -440 mm], width: 50 mm)
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7
+  }
+  blades = extrude(blades_plan, 15 mm)
+  // Lift ram
+  lift_ram = tube(along: [[1050 mm, 350 mm, 1250 mm], [1050 mm, 1050 mm, 620 mm]], d: 90 mm)
+  // Lift ram
+  lift_ram_2 = tube(along: [[-1050 mm, 350 mm, 1250 mm], [-1050 mm, 1050 mm, 620 mm]], d: 90 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -3600 mm])
+    c0 = circle(d: 90 mm, center: [0, -3600 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 170 mm, center: [0, -3445 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 90 mm)
+  // Jack
+  jack = tube(along: [[-240 mm, -2600 mm, 100 mm], [-240 mm, -2600 mm, 1050 mm]], d: 70 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(180 mm, 180 mm, center: [-240 mm, -2600 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

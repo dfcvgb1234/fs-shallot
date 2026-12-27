@@ -1,0 +1,25 @@
+partdown 3
+part "Grain mill: roof tiles" {
+  material "Brick" (density: 1900 kg/m3)
+  color "#a26550"
+  made by "bricklaying"
+
+  // Roof
+  sketch roof_plan on xz(-6150 mm) {
+    s0 = polygon([[-4300 mm, 9442.11 mm], [-100 mm, 13200 mm], [4100 mm, 9442.11 mm], [4100 mm, 9710.47 mm], [-100 mm, 13468.4 mm], [-4300 mm, 9710.47 mm]])
+  }
+  roof = extrude(roof_plan, 11500 mm)
+  // Ridge cap
+  sketch ridge_cap_plan on xz(-6170 mm) {
+    s0 = polygon([[-400 mm, 13190 mm], [-100 mm, 13488.4 mm], [200 mm, 13190 mm], [200 mm, 13260 mm], [-100 mm, 13558.4 mm], [-400 mm, 13260 mm]])
+  }
+  ridge_cap = extrude(ridge_cap_plan, 11540 mm)
+  // Hoist house roof
+  sketch hoist_house_roof_plan on xz(4600 mm) {
+    s0 = polygon([[-1350 mm, 10750 mm], [-100 mm, 12000 mm], [1150 mm, 10750 mm], [1150 mm, 10950 mm], [-100 mm, 12200 mm], [-1350 mm, 10950 mm]])
+  }
+  hoist_house_roof = extrude(hoist_house_roof_plan, 1550 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

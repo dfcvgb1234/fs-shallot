@@ -1,0 +1,117 @@
+partdown 3
+part "Butcher: white trim" {
+  material "Timber" (density: 500 kg/m3)
+  color "#f6f3ec"
+  made by saw
+
+  // Door frame
+  sketch door_frame_plan on xz(4950 mm) {
+    s0 = rect(4360 mm, 3580 mm, center: [0, 1790 mm])
+  }
+  door_frame = extrude(door_frame_plan, 130 mm)
+  // Braces on the door
+  sketch braces_on_the_door_plan on xz(5050 mm) {
+    s0 = stroke([[1900 mm, 200 mm], [150 mm, 1650 mm]], width: 120 mm)
+    s1 = stroke([[-1900 mm, 200 mm], [-150 mm, 1650 mm]], width: 120 mm)
+    s2 = rect(1930 mm, 120 mm, center: [1015 mm, 1700 mm])
+    s3 = rect(1930 mm, 120 mm, center: [-1015 mm, 1700 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  braces_on_the_door = extrude(braces_on_the_door_plan, 110 mm)
+  // Window frames
+  sketch window_frames_plan on xz(1380 mm) {
+    s0 = rect(1540 mm, 1540 mm, center: [5200 mm, 2100 mm])
+  }
+  window_frames = extrude(window_frames_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_plan on xz(1400 mm) {
+    s0 = rect(60 mm, 1300 mm, center: [5200 mm, 2100 mm])
+    s1 = rect(1300 mm, 60 mm, center: [5200 mm, 2100 mm])
+    outline = s0 + s1
+  }
+  glazing_bars = extrude(glazing_bars_plan, 100 mm)
+  // Window frames
+  sketch window_frames_2_plan on yz(6780 mm) {
+    s0 = rect(1440 mm, 1540 mm, center: [4000 mm, 2100 mm])
+    s1 = rect(1440 mm, 1540 mm, center: [1000 mm, 2100 mm])
+    outline = s0 + s1
+  }
+  window_frames_2 = extrude(window_frames_2_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_2_plan on yz(6800 mm) {
+    s0 = rect(60 mm, 1300 mm, center: [4000 mm, 2100 mm])
+    s1 = rect(60 mm, 1300 mm, center: [1000 mm, 2100 mm])
+    s2 = rect(1200 mm, 60 mm, center: [4000 mm, 2100 mm])
+    s3 = rect(1200 mm, 60 mm, center: [1000 mm, 2100 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  glazing_bars_2 = extrude(glazing_bars_2_plan, 100 mm)
+  // Window frames
+  sketch window_frames_3_plan on yz(-6860 mm) {
+    s0 = rect(1440 mm, 1540 mm, center: [4000 mm, 2100 mm])
+    s1 = rect(1440 mm, 1540 mm, center: [1200 mm, 2100 mm])
+    outline = s0 + s1
+  }
+  window_frames_3 = extrude(window_frames_3_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_3_plan on yz(-6900 mm) {
+    s0 = rect(60 mm, 1300 mm, center: [4000 mm, 2100 mm])
+    s1 = rect(60 mm, 1300 mm, center: [1200 mm, 2100 mm])
+    s2 = rect(1200 mm, 60 mm, center: [4000 mm, 2100 mm])
+    s3 = rect(1200 mm, 60 mm, center: [1200 mm, 2100 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  glazing_bars_3 = extrude(glazing_bars_3_plan, 100 mm)
+  // Window frames
+  sketch window_frames_4_plan on xz(-5660 mm) {
+    s0 = rect(1440 mm, 1540 mm, center: [-5000 mm, 2100 mm])
+    s1 = rect(1440 mm, 1540 mm, center: [-2500 mm, 2100 mm])
+    s2 = rect(1440 mm, 1540 mm, center: [0, 2100 mm])
+    s3 = rect(1440 mm, 1540 mm, center: [2500 mm, 2100 mm])
+    s4 = rect(1440 mm, 1540 mm, center: [5000 mm, 2100 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  window_frames_4 = extrude(window_frames_4_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_4_plan on xz(-5700 mm) {
+    s0 = rect(60 mm, 1300 mm, center: [-5000 mm, 2100 mm])
+    s1 = rect(60 mm, 1300 mm, center: [-2500 mm, 2100 mm])
+    s2 = rect(60 mm, 1300 mm, center: [0, 2100 mm])
+    s3 = rect(60 mm, 1300 mm, center: [2500 mm, 2100 mm])
+    s4 = rect(60 mm, 1300 mm, center: [5000 mm, 2100 mm])
+    s5 = rect(1200 mm, 60 mm, center: [-5000 mm, 2100 mm])
+    s6 = rect(1200 mm, 60 mm, center: [-2500 mm, 2100 mm])
+    s7 = rect(1200 mm, 60 mm, center: [0, 2100 mm])
+    s8 = rect(1200 mm, 60 mm, center: [2500 mm, 2100 mm])
+    s9 = rect(1200 mm, 60 mm, center: [5000 mm, 2100 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9
+  }
+  glazing_bars_4 = extrude(glazing_bars_4_plan, 100 mm)
+  // Window frames
+  sketch window_frames_5_plan on yz(3580 mm) {
+    s0 = rect(1440 mm, 1540 mm, center: [-3300 mm, 2100 mm])
+  }
+  window_frames_5 = extrude(window_frames_5_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_5_plan on yz(3600 mm) {
+    s0 = rect(60 mm, 1300 mm, center: [-3300 mm, 2100 mm])
+    s1 = rect(1200 mm, 60 mm, center: [-3300 mm, 2100 mm])
+    outline = s0 + s1
+  }
+  glazing_bars_5 = extrude(glazing_bars_5_plan, 100 mm)
+  // Window frames
+  sketch window_frames_6_plan on xz(4980 mm) {
+    s0 = rect(1040 mm, 1140 mm, center: [0, 5000 mm])
+  }
+  window_frames_6 = extrude(window_frames_6_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_6_plan on xz(5000 mm) {
+    s0 = rect(60 mm, 900 mm, center: [0, 5000 mm])
+    s1 = rect(800 mm, 60 mm, center: [0, 5000 mm])
+    outline = s0 + s1
+  }
+  glazing_bars_6 = extrude(glazing_bars_6_plan, 100 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,35 @@
+partdown 3
+part "Spinnery: grey roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#6c6f79"
+  made by form then coat
+
+  // Roof slope
+  sketch roof_slope_plan on xz(-6000 mm) {
+    s0 = polygon([[-7450 mm, 6900 mm], [-7400 mm, 7100 mm], [-4240 mm, 4780 mm], [-4350 mm, 4580 mm]])
+  }
+  roof_slope = extrude(roof_slope_plan, 11200 mm)
+  // Roof slope
+  sketch roof_slope_2_plan on xz(-6000 mm) {
+    s0 = polygon([[-4050 mm, 6900 mm], [-4000 mm, 7100 mm], [-840 mm, 4780 mm], [-950 mm, 4580 mm]])
+  }
+  roof_slope_2 = extrude(roof_slope_2_plan, 11200 mm)
+  // Roof slope
+  sketch roof_slope_3_plan on xz(-6000 mm) {
+    s0 = polygon([[-650 mm, 6900 mm], [-600 mm, 7100 mm], [2560 mm, 4780 mm], [2450 mm, 4580 mm]])
+  }
+  roof_slope_3 = extrude(roof_slope_3_plan, 11200 mm)
+  // Roof slope
+  sketch roof_slope_4_plan on xz(-6000 mm) {
+    s0 = polygon([[2750 mm, 6900 mm], [2800 mm, 7100 mm], [5960 mm, 4780 mm], [5850 mm, 4580 mm]])
+  }
+  roof_slope_4 = extrude(roof_slope_4_plan, 11200 mm)
+  // Boiler house roof
+  sketch boiler_house_roof_plan on xy(3350 mm) {
+    s0 = rect(2250 mm, 5600 mm, center: [6825 mm, 2800 mm])
+  }
+  boiler_house_roof = extrude(boiler_house_roof_plan, 200 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

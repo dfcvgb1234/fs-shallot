@@ -200,6 +200,7 @@ export class MediumSeedDrill extends Drill {
     override readonly axle = 0.95;
     override readonly mass = 11200;
     override readonly sowingWidth = 8;
+    override readonly tank = 1800;
     override readonly coulters = -1;
     override readonly folds = true;
     override readonly clearance = 0.18;
@@ -217,6 +218,7 @@ export class LargeSeedDrill extends Drill {
     override readonly axle = -1;
     override readonly mass = 10500;
     override readonly sowingWidth = 15;
+    override readonly tank = 4000;
     override readonly coulters = -3.17;
     override readonly folds = true;
     override readonly clearance = 0.18;

@@ -1,0 +1,20 @@
+partdown 3
+part "Water pump: roof tiles" {
+  material "Brick" (density: 1900 kg/m3)
+  color "#a26550"
+  made by "bricklaying"
+
+  // Roof
+  sketch roof_plan on yz(-1250 mm) {
+    s0 = polygon([[1470 mm, 1755.88 mm], [400 mm, 2700 mm], [-670 mm, 1755.88 mm], [-670 mm, 1889.24 mm], [400 mm, 2833.36 mm], [1470 mm, 1889.24 mm]])
+  }
+  roof = extrude(roof_plan, 2500 mm)
+  // Ridge cap
+  sketch ridge_cap_plan on yz(-1270 mm) {
+    s0 = polygon([[700 mm, 2558.66 mm], [400 mm, 2853.36 mm], [100 mm, 2558.66 mm], [100 mm, 2628.66 mm], [400 mm, 2923.36 mm], [700 mm, 2628.66 mm]])
+  }
+  ridge_cap = extrude(ridge_cap_plan, 2540 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

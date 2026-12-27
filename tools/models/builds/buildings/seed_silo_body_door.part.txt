@@ -1,0 +1,15 @@
+partdown 3
+part "Seed silo: green doors" {
+  material "Timber" (density: 500 kg/m3)
+  color "#6f9986"
+  made by saw
+
+  // Control cabinet
+  sketch control_cabinet_plan on xy(750 mm) {
+    s0 = rect(500 mm, 250 mm, center: [-2720 mm, 20 mm])
+  }
+  control_cabinet = extrude(control_cabinet_plan, 900 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

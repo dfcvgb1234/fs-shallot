@@ -1,0 +1,22 @@
+partdown 3
+part "Water tanker: boom l, black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Nozzle bodies
+  sketch nozzle_bodies_plan on xy(-400 mm) {
+    s0 = rect(40 mm, 40 mm, center: [0, -250 mm])
+    s1 = rect(40 mm, 40 mm, center: [0, -750 mm])
+    s2 = rect(40 mm, 40 mm, center: [0, -1250 mm])
+    s3 = rect(40 mm, 40 mm, center: [0, -1750 mm])
+    s4 = rect(40 mm, 40 mm, center: [0, -2250 mm])
+    s5 = rect(40 mm, 40 mm, center: [0, -2750 mm])
+    s6 = rect(40 mm, 40 mm, center: [0, -3250 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  nozzle_bodies = extrude(nozzle_bodies_plan, 110 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,20 @@
+partdown 3
+part "Straw blower: chute, bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Flap ram
+  flap_ram = tube(along: [[0, -420 mm, 960 mm], [0, -1120 mm, 1020 mm]], d: 50 mm)
+  // Ram foot
+  frame ram_foot_at = place(origin: [0, -450 mm, 900 mm], z: [0, 0, 1], x: [-1, 0, 0])
+  sketch ram_foot_plan on ram_foot_at { outline = rect(60 mm, 60 mm) }
+  ram_foot = extrude(ram_foot_plan, 80 mm)
+  // Ram foot
+  frame ram_foot_2_at = place(origin: [0, -1100 mm, 950 mm], z: [0, 0, 1], x: [-1, 0, 0])
+  sketch ram_foot_2_plan on ram_foot_2_at { outline = rect(60 mm, 60 mm) }
+  ram_foot_2 = extrude(ram_foot_2_plan, 80 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

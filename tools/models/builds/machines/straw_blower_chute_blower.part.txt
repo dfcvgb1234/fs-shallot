@@ -1,0 +1,16 @@
+partdown 3
+part "Straw blower: chute, yellow bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#d08a1b"
+  made by laser then bend then weld then coat
+
+  // Swan neck
+  swan_neck = tube(along: [[0, 0, 0], [0, 0, 420 mm], [0, -420 mm, 860 mm], [0, -1050 mm, 940 mm]], d: 340 mm, bend: 350 mm)
+  // Spout flap
+  frame spout_flap_at = place(origin: [0, -1000 mm, 950 mm], z: [0, -0.96071, -0.27754], x: [1, 0, 0])
+  sketch spout_flap_plan on spout_flap_at { outline = rect(340 mm, 50 mm) }
+  spout_flap = extrude(spout_flap_plan, 468.4 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

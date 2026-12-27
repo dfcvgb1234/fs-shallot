@@ -1,0 +1,15 @@
+partdown 3
+part "Butcher: pale sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#daddd7"
+  made by form then coat
+
+  // Cold store roof
+  sketch cold_store_roof_plan on xy(3350 mm) {
+    s0 = rect(3500 mm, 3900 mm, center: [-5250 mm, -3150 mm])
+  }
+  cold_store_roof = extrude(cold_store_roof_plan, 250 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

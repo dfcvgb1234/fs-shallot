@@ -1,0 +1,31 @@
+partdown 3
+part "Feed mixer wagon: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Rubber ring that keeps the feed in
+  sketch rubber_ring_that_keeps_the_feed_in_plan on xy(2660 mm) {
+    s0 = rect(2440 mm, 3390 mm, center: [0, 450 mm], corner: 1120 mm)
+    c0 = rect(2340 mm, 3290 mm, center: [0, 450 mm], corner: 1070 mm)
+    outline = s0 - c0
+  }
+  rubber_ring_that_keeps_the_feed_in = extrude(rubber_ring_that_keeps_the_feed_in_plan, 140 mm)
+  // Conveyor belt
+  sketch conveyor_belt_plan on yz(-1000 mm) {
+    s0 = rect(480 mm, 50 mm, center: [-1470 mm, 975 mm])
+  }
+  conveyor_belt = extrude(conveyor_belt_plan, 2220 mm)
+  // Conveyor motor
+  conveyor_motor = tube(along: [[-1200 mm, -1470 mm, 1020 mm], [-1030 mm, -1470 mm, 1020 mm]], d: 180 mm)
+  // Scales
+  sketch scales_plan on xy(1920 mm) {
+    s0 = rect(360 mm, 100 mm, center: [620 mm, -1400 mm])
+  }
+  scales = extrude(scales_plan, 260 mm)
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -1400 mm, 780 mm], [0, -3100 mm, 760 mm]], d: 110 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

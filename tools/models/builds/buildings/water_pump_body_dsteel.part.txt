@@ -1,0 +1,38 @@
+partdown 3
+part "Water pump: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Ventilation grille
+  sketch ventilation_grille_plan on yz(-1100 mm) {
+    s0 = rect(700 mm, 70 mm, center: [400 mm, 1035 mm])
+    s1 = rect(700 mm, 70 mm, center: [400 mm, 1155 mm])
+    s2 = rect(700 mm, 70 mm, center: [400 mm, 1275 mm])
+    s3 = rect(700 mm, 70 mm, center: [400 mm, 1395 mm])
+    s4 = rect(700 mm, 70 mm, center: [400 mm, 1515 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  ventilation_grille = extrude(ventilation_grille_plan, 70 mm)
+  // Filling hose
+  filling_hose = tube(along: [[750 mm, -1550 mm, 3400 mm], [750 mm, -1750 mm, 3350 mm], [750 mm, -1770 mm, 1900 mm]], d: 150 mm, bend: 130 mm)
+  // Hose end
+  hose_end = tube(along: [[750 mm, -1770 mm, 2000 mm], [750 mm, -1770 mm, 1820 mm]], d: 200 mm)
+  // Standpipe stay
+  frame standpipe_stay_at = place(origin: [750 mm, -450 mm, 2400 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch standpipe_stay_plan on standpipe_stay_at { outline = rect(60 mm, 60 mm) }
+  standpipe_stay = extrude(standpipe_stay_plan, 500 mm)
+  // Well cover
+  sketch well_cover_plan on xy(330 mm) {
+    s0 = circle(d: 900 mm, center: [-750 mm, -1000 mm])
+  }
+  well_cover = extrude(well_cover_plan, 90 mm)
+  // Cover handle
+  sketch cover_handle_plan on xy(425 mm) {
+    s0 = rect(250 mm, 50 mm, center: [-750 mm, -1000 mm])
+  }
+  cover_handle = extrude(cover_handle_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
