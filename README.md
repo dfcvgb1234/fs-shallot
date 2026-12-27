@@ -92,7 +92,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - A combine that stands still with a full tank **lends its driver** to the truck or tractor that empties it, and drives on when somebody is free again. That is how a farmer alone gets the harvest in, one machine at a time.
     - The sandbox needs no workers.
   - **Loans**: machines, land and building plans of €5,000 or more can be bought with **Buy with a loan…**, beside the usual button. Choose monthly, quarterly or yearly installments and one of four lengths: 1, 3, 5 or 7 years for machines, 5, 10, 15 or 20 for land and plans. Each shows its interest rate, its installments, how the first one splits into interest and repayment, and what you pay in all. The rate you sign for stays. Seed, fertilizer, herbicide and soil samples are paid at once.
-  - **What you can borrow** goes by your net worth: money, land, machines (less each year), buildings and everything in store, less what you owe. All your debt may be 40% to 65% of all you have, by your credit score. The same net worth gives a **credit line**: your money can go below zero by 5% to 15% of it, for anything you buy, and for wages and what a store buys by itself too. It shows in red, and costs interest every month.
+  - **What you can borrow** goes by your net worth: money, land, machines (less each year), buildings, animals and everything in store, less what you owe. All your debt may be 40% to 65% of all you have, by your credit score. The same net worth gives a **credit line**: your money can go below zero by 5% to 15% of it, for anything you buy, and for wages and what a store buys by itself too. It shows in red, and costs interest every month.
   - **Credit score**, 300 to 850: installments paid on time raise it; missed ones and months that end below zero lower it. A lower score makes new loans and the credit line dearer and smaller. Installments aren't paid while your money is below zero: each month one is overdue counts as a miss, with a late fee, and it is paid as soon as your money allows. After three misses the bank lends no more until you catch up.
   - **Repossession**: a month after the third miss, the bank sells what that loan paid for, at 70% of its value, until the overdue installments are covered. The money pays the loan down, and anything over is yours. A building goes with the machines in it, and land with the buildings and fields on it. Workers who live there are given notice first. Turn this off under **Rules** when you start a new game.
   - **Bank** (in the dock) shows your net worth, what wages and productions cost a month, your score, what you can still borrow, and your loans, which can be paid off early. Stopping work or losing an order bought on a loan pays that loan down first.
@@ -102,7 +102,13 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - Each works while it is switched on, has something to work up and has room for what comes of it. It is paid for by the time it works, and costs nothing while it stands still. Its card says what it is doing or why it isn't, what is in it, and what a month of work earns at usual prices. Without money it waits, and goes on when there is some.
     - Trucks and trailers bring what it needs from your stores whenever a quarter of the room for it is empty. Untick **Keep … supplied** to have nothing brought by itself, and press **Bring** to have it filled once. What a market is to buy a set amount of is left in the store; a market that is to **Keep selling** shares what there is with your productions.
     - What it makes waits in the building until you have a market buy it, which takes a **bale trailer** for everything but seed. Seed is taken to a store for seed.
-  - All prices and times are in `src/economy/prices.ts`, but for what productions make and cost to run, which is in `src/production/recipes.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
+  - **Animals** (**Animals** in the build menu) live in a **cattle barn** (40, for milk), a **sheep barn** (60, for wool) or a **pigsty** (40, that raise a pig a month each). Buy them on the barn's card: they are there at once.
+    - They want feed (hay for cattle and sheep, any grain for pigs), straw, and their manure gone. A **feed mixer wagon** and a **straw blower** bring feed and straw from your stores by themselves; untick **Keep … supplied** to stop that. Manure goes to a **manure store** within 80 m by itself, and piles up in the barn without one.
+    - **Care**, 0% to 100%, follows how well they have it over a month: half of it is feed, a quarter straw and a quarter manure. The card says what is missing. Below 50% they give nothing, at 100% all they can, and from 80% on they breed while there is room. They never die.
+    - A **milk tanker** takes milk to a dairy or a market, trucks and trailers the wool. **Send to market** puts animals in the pen, where a **livestock trailer** fetches them for the market that pays most; pigs go there when they are grown. **Sell at once** pays 70% of what they are usually worth, without a trailer.
+    - One filling of each barn's feed and straw is kept in your stores: productions, sales at a market that is to **Keep selling** and the like leave it. An order to sell a set amount goes first.
+    - In the sandbox animals cost nothing, need nothing and always give all they can.
+  - All prices and times are in `src/economy/prices.ts`, but for what productions make and cost to run, which is in `src/production/recipes.ts`, and what animals need and give, which is in `src/animals/herds.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
 - **Weather**: clear, cloudy, rain, storm, snow or hard frost, in spells of two to five days that suit the time of year. It follows from the map's seed and the date. Snow and frost come from December to March, storms mostly in autumn, and some summers are dry.
   - **The report** (**Weather** in the dock, or today's weather in the top bar) shows today and seven days ahead. The first three days are sure; after that it tells how likely rain is. It warns of what matters to your fields: rain before a harvest, frost on winter crops without snow, storms over tall crops, and drought, with what to do about it.
   - **Water in the soil**: rain fills it, and warmth and growing crops empty it. Sandy soil dries out soonest, clay stays wet longest. A field's card shows whether it is dry, good or wet. Neighbours' fields do without.
@@ -166,7 +172,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - After a harvest the stubble is worked at once, with the tool that adds most to the next crop and still leaves time to sow it, and then made a seedbed if you have the tool and there is time. A field in stubble with nothing to work it stops there, with the stamp "No soil tool".
     - **Grass** in a rotation is mown whenever it is ready, and its hay is always baled. It stays for one season, and is then ploughed up for the crop that comes next. Where grass follows grass, or is all there is in the rotation, the same grass stays for good. Fields say "No mower" or "No baler" when one is missing.
     - **Water dry crops**, off to begin with, sends a water tanker out whenever the soil is dry and it doesn't rain, unless sprinklers do half of the field already. The field gets a red stamp when there is no tanker or no water.
-    - **Fertilize crops** and **Spray weeds**, on for each rotation, have its crops looked after with the machines you have: liquid fertilizer if you own a sprayer and have some, granules if not, and herbicide once weeds cover an eighth of the ground. This only takes machines and workers that sowing, soil work and the harvest don't need, and a field gets no red stamp for it unless the machine runs dry on the way. When there is nothing in store for it, the field's card says so.
+    - **Fertilize crops** and **Spray weeds**, on for each rotation, have its crops looked after with the machines you have: liquid fertilizer if you own a sprayer and have some, granules if not, and herbicide once weeds cover an eighth of the ground. If you own a manure spreader and have enough manure in store for the whole field, that goes on first, before the soil is worked. This only takes machines and workers that sowing, soil work and the harvest don't need, and a field gets no red stamp for it unless the machine runs dry on the way. When there is nothing in store for it, the field's card says so.
   - **Working the soil**: a harvest leaves stubble, and nothing can be sown in it until a plough, a stubble cultivator or a disc harrow has been over it. The field's card has a button for each kind you have. New ground takes a plough. Fields a crop was cleared off or lost on are ready to be sown.
 
     | | works | next crop's yield | speed at work |
@@ -194,10 +200,11 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     | | machine | when | effect | price for a hectare |
     | --- | --- | --- | --- | --- |
     | Solid fertilizer | spreader | on worked soil before sowing, or on a crop until it is half as tall as it gets | +15% yield | €400 |
+    | Manure | manure spreader | on stubble or worked soil, before sowing | +20% yield | comes from your animals |
     | Liquid fertilizer | sprayer | from sprouting until the crop turns | +20% yield | €550 |
     | Herbicide | sprayer | the same, once weeds are up | no more weeds | €250 |
 
-    A crop is fertilized once, with one or the other, and the next one starts without. The nearest free machine goes, one to a field, and unfolds its boom at the edge. While all are busy the field waits; **Cancel treatment** takes it out of the queue, and so does a season that ends first. Driving over a crop does it no harm. The sandbox asks for no supplies and no season, and does it at once where there is no machine. The numbers are in `src/fields/treatment.ts`.
+    A crop is fertilized once, with one of the three, and the next one starts without. The nearest free machine goes, one to a field, and unfolds its boom at the edge. While all are busy the field waits; **Cancel treatment** takes it out of the queue, and so does a season that ends first. Driving over a crop does it no harm. The sandbox asks for no supplies and no season, and does it at once where there is no machine. The numbers are in `src/fields/treatment.ts`.
   - **Supplies**: seed, fertilizer and herbicide are kept in stores, and drills, spreaders and sprayers have a tank that they fill there. Some of it has to be in store to begin; the field's card says when it only covers part of the field. A machine that runs out in the field drives off to fill up and goes on where it stopped, and waits when there is nothing left.
 
     | Store | keeps | room | uses per ha |
@@ -244,10 +251,10 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `weather [kind] [days]` | sets the weather from today on, or for some days: `clear`, `cloudy`, `rain`, `storm`, `snow` or `frost`; `auto` goes back to the map's own, `off` does without any; alone it tells today's |
   | `ripen [crop]` | makes the selected field's crop ripe, or puts a ripe one there |
   | `weeds <0-100>` | puts so many weeds in the crop on the selected field, in percent of the ground |
-  | `fill [crop]` | fills the selected grain silo; a hay shelter takes `small`, `medium` or `large` bales, of hay with `hay` after it, a seed silo the crop's seed, a fertilizer silo or liquid tank what it keeps, and a mill, dairy or the like what it works up |
+  | `fill [crop]` | fills the selected grain silo; a hay shelter takes `small`, `medium` or `large` bales, of hay with `hay` after it, a seed silo the crop's seed, a fertilizer silo or liquid tank what it keeps, a mill, dairy or the like what it works up, a barn its feed and straw, and a manure store manure |
   | `goto <x> <z>` | looks at a place, given as `where` tells it |
 
-- **Farm buildings**: farmhouse, workers' cabin, livestock barn, shed, greenhouse, grain silo, hay shelter, slurry tank, seed silo, fertilizer silo and liquid tank. They are placed and turned like the vehicle barn. Workers live in the farmhouse and the cabin, the grain silo stores grain, the hay shelter bales and the last three what goes on the fields (see above); the others are scenery only.
+- **Farm buildings**: farmhouse, workers' cabin, shed, greenhouse, grain silo, hay shelter, slurry tank, seed silo, fertilizer silo and liquid tank. They are placed and turned like the vehicle barn. Workers live in the farmhouse and the cabin, the grain silo stores grain, the hay shelter bales and the last three what goes on the fields (see above); the others are scenery only.
 - **Hedges and fences** (**H**): hedge, wooden fence and wire fence, drawn as a line of points; double-click or **Enter** finishes, **Backspace** undoes a point. Points snap to the ends of other hedges and fences and to the corners of fields and areas. They follow the ground, and leave a gap where a road or a building crosses. With the **Gate** tool, click a hedge or fence to put a gate in it; delete the gate to close the gap.
 - **Planting** (**N**): oak, birch, spruce, bush and flowering bush, one per click, each turned and sized at random. They can stand on ground areas, but not in water or on fields, roads and buildings. **Clear plants** (**X**) is a brush that removes trees and bushes, wild or planted, and keeps the wild ones from growing back until you choose **Restore natural plants** or start a new map.
 - Decorations last for the session, like fields and roads, and vehicles don't steer around them, except buildings: off the roads they go round those.
@@ -357,6 +364,12 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/production/production.ts`, `buildings.ts` | `Production`: a store that works up what is in it; and the five of them |
 | `src/production/index.ts` | `ProductionPlugin`: when they work and what that costs, and what is brought to them and taken away |
 | `src/ui-production.ts` | a production's card |
+| `src/animals/herds.ts` | what each kind of animal needs and gives, and the reckoning behind it |
+| `src/animals/barn.ts`, `buildings.ts` | `AnimalBarn`: animals, their care and what is in store for them; the three barns and the manure store |
+| `src/animals/index.ts` | `AnimalsPlugin`: time in the barns, what is brought to them and kept for them, buying and selling animals |
+| `src/animals/spots.ts`, `view.ts` | where animals stand and walk in a barn, and drawing them |
+| `src/ui-animals.ts` | the cards of barns and manure stores |
+| `src/vehicles/livestock.ts` | feed mixer, straw blower, milk tanker, livestock trailer and manure spreader |
 | `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
 | `src/planning/jobs.ts` | turns a plan into priced jobs, and which of them stand on moved ground |
 | `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, sending a new field to be ploughed, cancelling and refunds, planned outlines |
@@ -428,7 +441,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/relocate.ts` | `RelocatePlugin`: moves machines out of bays that are no longer for them |
 | `src/shop.ts`, `src/shop-preview.ts` | `ShopPlugin`: what is looked at in the shop, the bay outlined on the map, and the turning picture with its own camera |
 | `src/structures/avoid.ts` | `avoidBuildings`: the shortest way round the buildings a path would cut through |
-| `src/structures/farm.ts` | the farm buildings: farmhouse, workers' cabin, livestock barn, shed, greenhouse, silo, hay shelter and slurry tank |
+| `src/structures/farm.ts` | the farm buildings: farmhouse, workers' cabin, shed, greenhouse, silo, hay shelter and slurry tank |
 | `src/structures/housing.ts` | `Housing`: a building workers live in, and what is known of each of them |
 | `src/structures/supplies.ts` | the seed silo, fertilizer silo and liquid tank |
 | `src/economy/supplies.ts` | `SuppliesPlugin`: buying for them, by hand or when little is left |
@@ -522,6 +535,7 @@ bun test ./tests/map-debug.node.ts  # the console's map overlays, what it tells 
 bun test ./tests/overlays.node.ts  # soil types and crop yields over sampled land, in winter and summer
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
 bun test ./tests/production.node.ts  # a mill is brought wheat, and its flour is sold to a market; each production in the frame
+bun test ./tests/animals.node.ts   # cattle are fed and bedded, their milk goes to a dairy and their manure on a field; each barn and machine in the frame
 bun test ./tests/seasons.node.ts   # a farm year: sows with the drill, harvests in time and too late, and keeps grains apart
 bun test ./tests/weather.node.ts   # rain stops a combine until it is dry; rain, storm and snow in the frame
 bun test ./tests/supplies.node.ts  # a drill fills at the seed silo, runs out, fills again and finishes, and a sprayer changes liquids
