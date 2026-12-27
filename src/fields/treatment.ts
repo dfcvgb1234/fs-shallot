@@ -1,6 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { type Calendar, today } from "../economy/clock";
-import { canAfford, earn, formatMoney, spend } from "../economy/money";
+import { type Good, SPREAD_RATE } from "../goods";
 import { isIdle } from "../hitching";
 import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
@@ -12,6 +12,7 @@ import { Baling } from "./baling";
 import { crewStatus, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
 import { beingSown, fieldBusy, Sowing } from "./sowing";
+import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
 import { Tilling } from "./tillage";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
 import { syncTreatments } from "./treatment-view";
@@ -19,8 +20,7 @@ import { weedCover } from "./weeds";
 
 /**
  * Looking after a crop: fertilizing it once, with granules or liquid, and spraying it against weeds. A spreader or a
- * sprayer drives over the field for it. What it puts out is paid by the job, as seed is, and works once all of the
- * field has had it.
+ * sprayer drives over the field for it, filled at the farm's stores. It works once all of the field has had it.
  */
 
 interface TreatmentType {
@@ -33,14 +33,15 @@ interface TreatmentType {
     doing: string;
     /** share it adds to the yield of the crop */
     gain: number;
-    /** euros for a square meter */
-    cost: number;
+    /** what it takes, and how many liters of that go on a square meter */
+    good: Good;
+    rate: number;
 }
 
 export const TREATMENTS: Record<Treatment, TreatmentType> = {
-    solid: { name: "Solid fertilizer", care: "spreader", verb: "Spread", doing: "Spreading fertilizer on", gain: 0.15, cost: 0.04 },
-    liquid: { name: "Liquid fertilizer", care: "sprayer", verb: "Spray", doing: "Spraying fertilizer on", gain: 0.2, cost: 0.055 },
-    herbicide: { name: "Herbicide", care: "sprayer", verb: "Spray", doing: "Spraying weeds on", gain: 0, cost: 0.025 },
+    solid: { name: "Solid fertilizer", care: "spreader", verb: "Spread", doing: "Spreading fertilizer on", gain: 0.15, good: "solid-fertilizer", rate: SPREAD_RATE.solid },
+    liquid: { name: "Liquid fertilizer", care: "sprayer", verb: "Spray", doing: "Spraying fertilizer on", gain: 0.2, good: "liquid-fertilizer", rate: SPREAD_RATE.liquid },
+    herbicide: { name: "Herbicide", care: "sprayer", verb: "Spray", doing: "Spraying weeds on", gain: 0, good: "herbicide", rate: SPREAD_RATE.herbicide },
 };
 export const TREATMENT_KINDS = Object.keys(TREATMENTS) as Treatment[];
 
@@ -53,11 +54,10 @@ const HALF_GROWN = 0.5;
 
 type TreatJob = TractorJob<CareTool>;
 
-/** A field to be treated once a machine for it is free. It is paid. */
+/** A field to be treated once a machine for it is free. */
 interface TreatOrder {
     field: number;
     treatment: Treatment;
-    cost: number;
     /** ordered by a rotation, to be done with machines and workers that nothing else needs */
     spare: boolean;
 }
@@ -116,10 +116,10 @@ export function untimely(field: Field, treatment: Treatment, now: Calendar, sand
     return treatment === "herbicide" && weedCover(growth!, now) < WEEDS_UP ? "No weeds have come up yet" : null;
 }
 
-/** Euros a treatment of a field costs. */
-export function treatmentCost(world: World, id: number, treatment: Treatment): number {
+/** Liters to have in store for a treatment of a field: none where the farm's stores aren't used. */
+export function treatmentNeed(world: World, id: number, treatment: Treatment): number {
     const field = fieldOf(world, id);
-    return !field || world.resource(Intake).sandbox ? 0 : Math.round(polygonArea(field.points) * TREATMENTS[treatment].cost);
+    return field ? supplyNeed(world, field, TREATMENTS[treatment].rate) : 0;
 }
 
 /** Whether there is a machine for a treatment and what it takes to drive it, busy or not. */
@@ -155,12 +155,9 @@ export function treatProblem(world: World, id: number, treatment: Treatment): st
     if (busy) return busy;
     const { sandbox } = world.resource(Intake);
     const timing = untimely(field, treatment, today(world), sandbox);
-    // The sandbox can do without machines (see startTreatment) and money.
+    // The sandbox can do without machines (see startTreatment) and supplies.
     if (timing || sandbox) return timing;
-    const machines = machineProblem(world, treatment);
-    if (machines) return machines;
-    const cost = treatmentCost(world, id, treatment);
-    return canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`;
+    return machineProblem(world, treatment) ?? supplyProblem(world, field, TREATMENTS[treatment].good)?.full ?? null;
 }
 
 /** Leave a field as a treatment that has been all over it does. */
@@ -176,30 +173,27 @@ function treated(world: World, field: Field, treatment: Treatment): void {
 }
 
 /**
- * Pay for a treatment and have it done, as soon as a machine for it is free: with `spare` one that no other work
- * needs. In the sandbox, without the machines for it, it simply is.
+ * Have a field treated, as soon as a machine for it is free: with `spare` one that no other work needs. Some of what
+ * it takes has to be in store; the machine waits for more where that isn't enough. In the sandbox, without the machines for it, it simply is.
  */
 export function startTreatment(world: World, id: number, treatment: Treatment, spare = false): boolean {
     const field = fieldOf(world, id);
-    const cost = treatmentCost(world, id, treatment);
-    if (!field || treatProblem(world, id, treatment) || !spend(world, cost)) return false;
+    if (!field || treatProblem(world, id, treatment)) return false;
     if (machineProblem(world, treatment)) {
         treated(world, field, treatment);
         return true;
     }
-    world.resource(Treating).waiting.push({ field: id, treatment, cost, spare });
+    world.resource(Treating).waiting.push({ field: id, treatment, spare });
     dispatch(world);
     world.resource(Fields).version++;
     return true;
 }
 
-/** Take back the order to treat a field that still waits for a machine, and get its price back. */
+/** Take back the order to treat a field that still waits for a machine. */
 export function cancelTreatment(world: World, id: number): void {
     const state = world.resource(Treating);
-    const order = state.waiting.find((o) => o.field === id);
-    if (!order) return;
-    state.waiting = state.waiting.filter((o) => o !== order);
-    earn(world, order.cost);
+    if (!state.waiting.some((o) => o.field === id)) return;
+    state.waiting = state.waiting.filter((o) => o.field !== id);
     world.resource(Fields).version++;
 }
 
@@ -222,15 +216,17 @@ function dispatch(world: World): void {
     const { sandbox } = world.resource(Intake);
     const taken = new Set<CareCategory>();
     for (const order of [...state.waiting]) {
-        const { care, name } = TREATMENTS[order.treatment];
+        const { care, good } = TREATMENTS[order.treatment];
         const field = fieldOf(world, order.field);
         const late = field ? untimely(field, order.treatment, today(world), sandbox) : null;
-        if (!field || late) {
+        const lack = field && supplyProblem(world, field, good);
+        // One that a rotation ordered is ordered again once there is some.
+        if (!field || late || (lack && order.spare)) {
             cancelTreatment(world, order.field);
-            if (field && !order.spare) field.note = `No machine or worker was free to treat it in time. The ${name.toLowerCase()} was paid back`;
+            if (field && !order.spare) field.note = "No machine or worker was free to treat it in time";
             continue;
         }
-        if (taken.has(care) || occupied(world, field)) continue;
+        if (lack || taken.has(care) || occupied(world, field)) continue;
         const machine = pickTractor(world, field, state.jobs, (v): v is CareTool => isCareTool(v) && v.care === care);
         if (!machine) {
             taken.add(care);
@@ -249,6 +245,11 @@ function dispatch(world: World): void {
 const WORK: TractorWork<CareTool> = {
     verb: ({ load }) => TREATMENTS[load!].verb,
     task: ({ load }, field) => `${TREATMENTS[load!].doing} ${field.name}`,
+    supply: storeSupply({
+        hold: (tool) => tool.hold,
+        good: (_, { tool }) => TREATMENTS[tool.load!].good,
+        rate: (good) => TREATMENT_KINDS.map((kind) => TREATMENTS[kind]).find((t) => t.good === good)!.rate,
+    }),
     finish: (world, { tool }, field) => treated(world, field, tool.load!),
 };
 

@@ -2,11 +2,13 @@ import { expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
 import { Clock, MONTH, today } from "../economy/clock";
 import { Money } from "../economy/money";
+import type { Good } from "../goods";
 import { Intake } from "../planning/intake";
+import { FertilizerSilo, LiquidTank, Structures, type SupplyStore } from "../structures";
 import { SmallSprayer, SmallSpreader, UtilityTractor, type Vehicle, Vehicles } from "../vehicles";
 import { createField, type Field, harvested, plant, sowing, standingRipe, workSoil } from ".";
 import { fieldBusy, startSowing } from "./sowing";
-import { cancelTreatment, canTreat, fertilizerFactor, startTreatment, Treating, treatmentCost, treatProblem, treatStatus, treatStep, untimely } from "./treatment";
+import { cancelTreatment, canTreat, fertilizerFactor, startTreatment, Treating, treatmentNeed, treatProblem, treatStatus, treatStep, untimely } from "./treatment";
 import { weedCover } from "./weeds";
 
 /** A world with a hectare of barley sown in March, and nothing going on by itself. */
@@ -33,6 +35,14 @@ function busy(world: World, ...vehicles: Vehicle[]): void {
 }
 
 const money = (world: World) => world.resource(Money);
+
+/** A finished store with some of a good in it. */
+function stocked<S extends SupplyStore>(world: World, store: S, good: Good, amount: number): S {
+    store.construction = null;
+    store.putIn(good, amount);
+    world.resource(Structures).list.push(store);
+    return store;
+}
 
 test("each treatment has its time: granules until the crop is half grown, liquid from sprouting until it ripens", () =>
     withBarley((_, field) => {
@@ -71,7 +81,7 @@ test("bare soil takes granules once it is worked, and the next crop has the good
         expect(field.fertilized).toBeNull();
     }));
 
-test("it takes the machine for it with a tractor, and money", () =>
+test("it takes the machine for it with a tractor, and something to put on", () =>
     withBarley((world, field, to) => {
         to(3.5);
         const problems = () => (["solid", "liquid", "herbicide"] as const).map((t) => treatProblem(world, field.id, t));
@@ -79,36 +89,45 @@ test("it takes the machine for it with a tractor, and money", () =>
         busy(world, new SmallSprayer());
         expect(problems()[1]).toBe("Buy a tractor to pull the field sprayer");
         busy(world, new UtilityTractor());
-        expect(problems()).toEqual(["Buy a fertilizer spreader in the shop", null, null]);
+        expect(problems()).toEqual(["Buy a fertilizer spreader in the shop", "Build a liquid tank first, to keep liquid fertilizer in", "Build a liquid tank first, to keep herbicide in"]);
         busy(world, new SmallSpreader());
+        expect(problems()[0]).toBe("Build a fertilizer silo first, to keep solid fertilizer in");
         expect(canTreat(world, "solid")).toBe(true);
-        expect((["solid", "liquid", "herbicide"] as const).map((t) => treatmentCost(world, field.id, t))).toEqual([400, 550, 250]);
-        money(world).balance = 300;
-        expect(problems()[2]).toBeNull();
-        expect(problems()[1]).toStartWith("You can't afford it");
+        expect((["solid", "liquid", "herbicide"] as const).map((t) => Math.round(treatmentNeed(world, field.id, t) / 1.05))).toEqual([400, 250, 200]);
+        const tank = stocked(world, new LiquidTank(), "liquid-fertilizer", 0);
+        expect(problems()[1]).toBe("There is no liquid fertilizer on the farm: buy some at a liquid tank");
+        expect(problems()[2]).toBe("No liquid tank is set to herbicide: change an empty one, or build another");
+        // Some of it is enough to begin with, and it is paid for already.
+        tank.putIn("liquid-fertilizer", 50);
+        stocked(world, new FertilizerSilo(), "solid-fertilizer", 50);
+        stocked(world, Object.assign(new LiquidTank(), { liquid: "herbicide" }), "herbicide", 50);
+        money(world).balance = 0;
+        expect(problems()).toEqual([null, null, null]);
     }));
 
-test("an order waits for a machine, can be taken back, and is paid back when its time is over", () =>
+test("an order waits for a machine, can be taken back, and is dropped when its time is over, with nothing used", () =>
     withBarley((world, field, to) => {
         to(3.5);
         busy(world, new SmallSprayer(), new SmallSpreader(), new UtilityTractor());
+        const [fertilizer, herbicide] = [stocked(world, new LiquidTank(), "liquid-fertilizer", 500), stocked(world, Object.assign(new LiquidTank(), { liquid: "herbicide" }), "herbicide", 500)];
         const before = money(world).balance;
+        const untouched = () => expect([fertilizer.stockOf("liquid-fertilizer"), herbicide.stockOf("herbicide"), money(world).balance]).toEqual([500, 500, before]);
         expect(startTreatment(world, field.id, "liquid")).toBe(true);
         expect(treatStatus(world, field.id)).toEqual({ state: "waiting", progress: 0, treatment: "liquid" });
-        expect(money(world).balance).toBe(before - 550);
+        untouched();
         // It keeps nothing else off the field, but no second one can be ordered.
         expect(fieldBusy(world, field.id)).toBe("Already growing barley");
         expect(startTreatment(world, field.id, "herbicide")).toBe(false);
         cancelTreatment(world, field.id);
-        expect(money(world).balance).toBe(before);
+        untouched();
         expect(startTreatment(world, field.id, "herbicide")).toBe(true);
         treatStep(world);
         expect(world.resource(Treating).waiting).toHaveLength(1);
         to(5.5);
         treatStep(world);
         expect(world.resource(Treating).waiting).toHaveLength(0);
-        expect(money(world).balance).toBe(before);
-        expect(field.note).toContain("The herbicide was paid back");
+        untouched();
+        expect(field.note).toBe("No machine or worker was free to treat it in time");
     }));
 
 test("in the sandbox it is free, whatever the time of year, and done at once without machines", () =>
