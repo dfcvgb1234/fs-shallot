@@ -11,6 +11,7 @@ import { CROP_TYPES, type Field, Fields, FieldsPlugin, type Grain, harvested, is
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type Machine, setOutOn, type Share, type ShareState, shareState, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { type Departure, leaving, markSwath, resized, STRAW_WIDTH, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
+import { irrigating } from "./irrigation";
 import { beingSown } from "./sowing";
 import { treating } from "./treatment";
 import { weedLoss } from "./weeds";
@@ -109,7 +110,7 @@ export function harvestProblem(world: World, id: number): string | null {
     if (!isGrain(field.crop)) return `A combine doesn't cut ${grain}`;
     if (harvestJobs(world, id).length) return "Already harvesting";
     if (beingSown(world, id)) return "Still being sown";
-    const care = treating(world, id);
+    const care = treating(world, id) ?? irrigating(world, id);
     if (care) return care;
     const now = today(world);
     if (field.growth!.ripe > now) return `Ripe in ${monthText(field.growth!.ripe, now)}`;

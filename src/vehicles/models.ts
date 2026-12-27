@@ -2,7 +2,7 @@ import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from ".
 import type { RigNode } from "./vehicle";
 import type { BaleKind, Deck } from "../bales/stack";
 import type { Point2 } from "../fields/geometry";
-import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck } from "./categories";
+import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -471,6 +471,21 @@ export class MediumSprayer extends Sprayer {
     readonly boom = -2.72;
 }
 
+/** A long tank on two axles, with a boom that folds along its sides in three sections. Full, it takes one of the larger tractors. */
+export class TandemWaterTanker extends WaterTanker {
+    readonly model = "Water tanker";
+    override readonly asset = "models/water-tanker.glb";
+    override readonly width = 3.27;
+    override readonly length = 8;
+    override readonly height = 3.01;
+    override readonly drawbar: Vec3 = [0, 0.49, 4.6];
+    override readonly axle = -0.72;
+    override readonly mass = 7000;
+    readonly tank = 16_000;
+    readonly boomWidth = 24;
+    readonly boom = -3.25;
+}
+
 /** The cab sits ahead of the tank and the engine behind it, high above the crop. */
 export class LargeSprayer extends SelfPropelledSprayer {
     readonly model = "Self-propelled sprayer 36 m";
@@ -690,6 +705,7 @@ export const VEHICLE_MODELS = [
     SmallSprayer,
     MediumSprayer,
     LargeSprayer,
+    TandemWaterTanker,
     SmallBaler,
     MediumBaler,
     LargeBaler,
@@ -732,6 +748,7 @@ export const SHOP = [
     SmallSprayer,
     MediumSprayer,
     LargeSprayer,
+    TandemWaterTanker,
     SmallBaler,
     MediumBaler,
     LargeBaler,

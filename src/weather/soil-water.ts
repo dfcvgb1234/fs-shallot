@@ -18,7 +18,7 @@ export interface SoilWater {
 const KEEPS = 0.65;
 /** mm a day that dry up for each °C, off bare soil and under a grown crop. */
 const DRIES_BARE = 0.07;
-const DRIES_GROWN = 0.22;
+const DRIES_GROWN = 0.18;
 /** How much sun and wind each kind of weather has for it. */
 const SUN = { clear: 1.15, cloudy: 0.75, rain: 0.3, storm: 0.4, snow: 0.1, frost: 0.2 };
 

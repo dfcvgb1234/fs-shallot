@@ -5,6 +5,7 @@ import { ownFields, shareLeft } from "../fields";
 import { unfinished } from "../fields/crew";
 import { Baling } from "../fields/baling";
 import { Harvest, harvestStatus, missingToHarvest } from "../fields/harvest";
+import { Irrigating } from "../fields/irrigation";
 import { Sowing } from "../fields/sowing";
 import { Tilling } from "../fields/tillage";
 import { Treating } from "../fields/treatment";
@@ -32,7 +33,7 @@ export function activeSteps(world: World): SeasonalStep[] {
     const due: Record<SeasonalStep, () => boolean> = {
         cultivating: () => under(world.resource(Tilling)),
         sowing: () => under(world.resource(Sowing)),
-        treating: () => under(world.resource(Treating)),
+        treating: () => under(world.resource(Treating)) || under(world.resource(Irrigating)),
         // Bringing in the straw is part of the harvest.
         harvesting: () => harvestDue(world) || under(world.resource(Baling)) || collecting(world),
     };

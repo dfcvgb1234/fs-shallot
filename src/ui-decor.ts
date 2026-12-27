@@ -12,6 +12,7 @@ import { deleteButton, element, formatArea, row, tonnes } from "./ui-fields";
 import { Production } from "./production";
 import { removalAsked } from "./removal";
 import { marketRows } from "./ui-market";
+import { isWaterBuilding, waterRows } from "./ui-water";
 import { productionRows } from "./ui-production";
 import { supplyRows } from "./ui-supplies";
 import { housingRows } from "./ui-workers";
@@ -141,6 +142,10 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
             node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
         } else if (structure instanceof Housing && structure.construction === null) {
             const { rows, update } = housingRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (isWaterBuilding(structure) && structure.construction === null) {
+            const { rows, update } = waterRows(world, structure);
             live = update;
             node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
         } else if (structure) node.replaceChildren(...structureRows(world, structure));

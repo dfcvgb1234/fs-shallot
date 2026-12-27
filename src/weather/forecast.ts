@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { type Calendar, calendarAt, DAYS_PER_MONTH, dateText, MONTH, today } from "../economy/clock";
 import { type Field, ownFields } from "../fields";
+import { Vehicles, WaterTanker } from "../vehicles";
 import { exposed, flattens, HARD_FROST, SNOW_COVER, wintering } from "./loss";
 import { needsWater, snowAhead } from "./moisture";
 import { type Day, isWet, randomFor, type WeatherKind, wetShare } from "./spells";
@@ -100,6 +101,6 @@ export function warnings(world: World): string[] {
     const bare = frost ? crops.filter((f) => exposed(f.growth!, now) && wintering(f.growth!, later(frost.day))).length : 0;
     if (frost) tell(bare, `Hard frost ${inDays(frost.ahead)}: ${count(bare)} of winter crops without snow to shield ${bare === 1 ? "it" : "them"}`);
     const thirsty = crops.filter((f: Field) => needsWater(world, f)).length;
-    if (!days.some((d) => d.rain > 0)) tell(thirsty, `Dry until ${dayText(days.at(-1)!.day)} at least: ${count(thirsty)} ${thirsty === 1 ? "needs" : "need"} water`);
+    if (!days.some((d) => d.rain > 0)) tell(thirsty, `Dry until ${dayText(days.at(-1)!.day)} at least: ${count(thirsty)} ${thirsty === 1 ? "needs" : "need"} water. ${world.resource(Vehicles).list.some((v) => v instanceof WaterTanker) ? "Send the water tanker" : "Buy a water tanker in the shop, or build a sprinkler beside a field"}`);
     return out;
 }

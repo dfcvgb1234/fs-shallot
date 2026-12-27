@@ -15,6 +15,8 @@ export interface Rotation {
     /** whether its crops are fertilized and sprayed against weeds, once there is a machine for it */
     fertilize: boolean;
     herbicide: boolean;
+    /** whether its crops are watered when they are dry, once there is a water tanker */
+    irrigate: boolean;
     /** whether the straw is baled and brought in before the soil is worked */
     bale: boolean;
 }
@@ -30,8 +32,8 @@ export const MAX_STEPS = 8;
 export const Rotations = {
     create: () => ({
         list: [
-            { id: 1, name: "Wheat, maize, barley", steps: ["wheat", "maize", "barley"], fertilize: true, herbicide: true, bale: false },
-            { id: 2, name: "Barley, rye", steps: ["barley", "rye"], fertilize: true, herbicide: true, bale: false },
+            { id: 1, name: "Wheat, maize, barley", steps: ["wheat", "maize", "barley"], fertilize: true, herbicide: true, irrigate: false, bale: false },
+            { id: 2, name: "Barley, rye", steps: ["barley", "rye"], fertilize: true, herbicide: true, irrigate: false, bale: false },
         ] as Rotation[],
         nextId: 3,
         /** bumped on any change the UI should show */
@@ -145,7 +147,7 @@ export function assignRotation(world: World, ids: Iterable<number>, rotation: nu
 export function createRotation(world: World, steps: Step[] = [], name = ""): Rotation {
     const state = world.resource(Rotations);
     const id = state.nextId++;
-    const rotation = { id, name: name || `Rotation ${id}`, steps: [...steps], fertilize: true, herbicide: true, bale: false };
+    const rotation = { id, name: name || `Rotation ${id}`, steps: [...steps], fertilize: true, herbicide: true, irrigate: false, bale: false };
     state.list.push(rotation);
     state.version++;
     return rotation;
@@ -159,8 +161,8 @@ export function renameRotation(world: World, id: number, name: string): void {
     state.version++;
 }
 
-/** Have the crops of a rotation fertilized, or sprayed against weeds, or not. */
-export function setCare(world: World, id: number, care: "fertilize" | "herbicide", on: boolean): void {
+/** Have the crops of a rotation fertilized, sprayed against weeds or watered, or not. */
+export function setCare(world: World, id: number, care: "fertilize" | "herbicide" | "irrigate", on: boolean): void {
     const state = world.resource(Rotations);
     const rotation = state.list.find((r) => r.id === id);
     if (!rotation) return;

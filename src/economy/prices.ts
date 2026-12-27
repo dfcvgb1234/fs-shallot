@@ -30,6 +30,9 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     silo: { cost: 25_000, months: 2 },
     "hay-shelter": { cost: 10_000, months: 1 },
     "slurry-tank": { cost: 20_000, months: 2 },
+    "water-tank": { cost: 12_000, months: 1 },
+    "water-pump": { cost: 22_000, months: 1.5 },
+    sprinkler: { cost: 9_000, months: 0.5 },
     "seed-silo": { cost: 12_000, months: 1 },
     "fertilizer-silo": { cost: 9_000, months: 1 },
     "liquid-tank": { cost: 8_000, months: 1 },
@@ -61,6 +64,7 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     baler: { cost: 22_000, months: 1 },
     "bale-trailer": { cost: 16_000, months: 1 },
     tanker: { cost: 18_000, months: 1 },
+    "water-tanker": { cost: 48_000, months: 1 },
     "livestock-trailer": { cost: 14_000, months: 1 },
 };
 
@@ -88,6 +92,10 @@ const MODEL_PRICES: Record<string, Price> = {
     "Large baler": { cost: 160_000, months: 2 },
     "Self-loading bale trailer": { cost: 48_000, months: 1 },
 };
+
+/** Euros 1,000 L of water from the mains cost, and a sprinkler for a day that it runs. A pump's water is free. */
+export const WATER_PRICE = 20;
+export const SPRINKLER_DAY = 40;
 
 /** What a vehicle or implement costs, and how long until it is delivered. */
 export const vehiclePrice = ({ model, category }: { model: string; category: VehicleCategory }): Price => MODEL_PRICES[model] ?? VEHICLE_PRICES[category];
