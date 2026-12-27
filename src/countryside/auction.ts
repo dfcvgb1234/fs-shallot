@@ -245,7 +245,7 @@ export const AuctionPlugin: Plugin = {
                     if (live.over || state.held) return;
                     const { called } = live;
                     const { length } = live.bids;
-                    tickAuction(live, Math.min(world.time.realDeltaTime, 0.25), state.random);
+                    tickAuction(live, Math.min(world.time.realDeltaTime, 1), state.random);
                     if (live.over) conclude(world, live);
                     else if (live.called !== called || live.bids.length !== length) state.version++;
                     return;
