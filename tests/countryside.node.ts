@@ -4,15 +4,21 @@ import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/r
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Countryside } from "../src/countryside";
+import { Land } from "../src/countryside/land";
+import { Dock } from "../src/dock";
 import { Clock } from "../src/economy/clock";
 import { setSellOrder } from "../src/economy/market";
 import { Money } from "../src/economy/money";
+import { Fields } from "../src/fields";
+import { cellsInside, center, pointInPolygon, polygonArea } from "../src/fields/geometry";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { deckHeight, deleteRoad, type Road, route, Roads } from "../src/roads";
+import { closestOnPolygon } from "../src/roads/graph";
 import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, deleteStructure, type Market, type Silo, Structures } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
+import { FIELD_ID, Ground } from "../src/terrain/ground";
 import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
 import { standingHeight } from "../src/vehicles/vehicle";
 import { placeBarnNear, placeNear } from "./structures-helpers";
@@ -163,4 +169,41 @@ test("another map gets its own, and leaves nothing of the last", () => {
     expect(world.resource(Structures).list.filter((s) => s.public)).toHaveLength(world.resource(Countryside).layout!.markets.length);
     // The player's own buildings are numbered as if there were no others.
     expect(world.resource(Structures).nextId).toBe(nextId);
+});
+
+test("on other land the neighbours' fields are drawn where they are, clear of the rivers", async () => {
+    const { world } = app;
+    const { cover } = world.resource(Ground);
+    const at = (x: number, z: number) => {
+        const [i, j] = [cover.cell(x), cover.cell(z)];
+        return (cover.pageAt(i >> 6, j >> 6)?.data[(j & 63) * 64 + (i & 63)] ?? 0) & FIELD_ID;
+    };
+    // The same numbers on two maps, one after the other, as when choosing land in the main menu.
+    world.resource(Intake).sandbox = false;
+    for (const seed of [77, 4321]) {
+        regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed });
+        for (let i = 0; i < 4; i++) world.step(1 / 60);
+    }
+    const map = world.resource(Terrain).map!;
+    const { plots } = world.resource(Land);
+    const { list } = world.resource(Fields);
+    expect(map.settings.seed).toBe(4321);
+    expect(list.length).toBeGreaterThan(20);
+    const wrong: string[] = [];
+    const half = map.settings.size / 2 - 10;
+    for (let x = -half; x < half; x += 23)
+        for (let z = -half; z < half; z += 23) {
+            const field = list.find((f) => pointInPolygon(x, z, f.points));
+            // The grid is a meter wide: right on an edge it may go either way.
+            if (at(x, z) === (field?.id ?? 0) || list.some((f) => closestOnPolygon(x, z, f.points).distance < 1.5)) continue;
+            wrong.push(`${x},${z}: ${at(x, z)}`);
+        }
+    expect(wrong).toEqual([]);
+    // One beside a river, from above.
+    const beside = plots.filter((p) => p.owner && p.field && polygonArea(p.field) < polygonArea(p.points) * 0.8 && cellsInside(p.points, map).some((k) => map.heights[k]! <= 0));
+    expect(beside.length).toBeGreaterThan(0);
+    world.resource(Dock).panel = "land";
+    for (const [i, plot] of beside.slice(0, 3).entries()) await frame(`countryside-river-field-${i}`, center(plot.points), 620, 0);
+    const none = list.filter((f) => cellsInside(f.points, map).some((k) => map.heights[k]! <= 0));
+    expect(none.map((f) => f.id)).toEqual([]);
 });

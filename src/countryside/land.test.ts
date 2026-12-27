@@ -14,7 +14,7 @@ import { plantProblem } from "../vegetation/planted";
 import { buyPlot, buyProblem, earthReach, firstPlot, Land, landProblem, ontoLand, PLAYER, type Plot } from "./land";
 
 const square = (x: number, z: number, size = 100): Point2[] => [[x, z], [x + size, z], [x + size, z + size], [x, z + size]];
-const plot = (id: number, points: Point2[], owner: number | null, price = 100_000): Plot => ({ id, points, owner, price, usable: 9_000 });
+const plot = (id: number, points: Point2[], owner: number | null, price = 100_000): Plot => ({ id, points, field: null, byRoad: true, owner, price, usable: 9_000 });
 
 /** Flat ground with plots 1 and 2 side by side for sale, 3 above them a neighbour's, and a public road along the bottom. */
 async function withLand(check: (world: World, map: Heightmap) => void) {
