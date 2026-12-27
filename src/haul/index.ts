@@ -148,6 +148,7 @@ export function haulProblem(world: World, crop: Crop): string | null {
 
 /** Why a stopped combine is waiting, for the player. */
 export function waitingText(world: World, combine: Harvester): string {
+    if (combine.rainedOff && (!combine.holding || combine.grain <= DREGS)) return "Combine waiting for dry weather";
     const job = world.resource(Haul).jobs.find((j) => j.combine === combine);
     if (job?.stage === "loading") return `Emptying the combine's tank into the ${job.vehicle instanceof Truck ? "truck" : "trailer"}…`;
     if (job) return `Combine waiting · ${job.vehicle.model.toLowerCase()} on its way`;

@@ -1,4 +1,5 @@
 import { type Calendar, monthNames, nextMonth } from "../economy/clock";
+import type { WeatherLosses } from "../weather/loss";
 
 /** The grain crops a field can grow. */
 export type Crop = "wheat" | "rye" | "barley" | "oats" | "maize";
@@ -83,6 +84,8 @@ export interface Growth {
     /** how weedy it gets if nothing is done, 0 to 1, and when it was sprayed against that (see ./weeds) */
     weeds: number;
     sprayed: Calendar | null;
+    /** shares of the yield the weather has taken so far, by cause, once it has taken any (see ../weather/loss) */
+    weather?: WeatherLosses;
 }
 
 const inWindow = ([from, to]: readonly [number, number], month: number) => month >= from && month <= to;

@@ -32,6 +32,7 @@ const kmh = (metersPerSecond: number) => `${whole(metersPerSecond * 3.6)} km/h`;
 /** What a vehicle is doing now. */
 export function vehicleActivity(vehicle: Vehicle): string {
     const driver = vehicle instanceof Implement ? (vehicle.tractor ?? vehicle) : vehicle;
+    if (driver.rainedOff) return "Waiting for dry weather";
     return driver.task ?? "Parked";
 }
 

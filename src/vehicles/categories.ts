@@ -192,7 +192,7 @@ export abstract class Harvester extends Carrier {
     protected override tick(step: number): void {
         super.tick(step);
         // The header spins up and down over about a second.
-        const spin = Math.min(1, Math.max(0, this.headerSpin + (this.working && !this.holding ? step : -step)));
+        const spin = Math.min(1, Math.max(0, this.headerSpin + (this.working && !this.heldUp ? step : -step)));
         this.headerSpin = spin;
         this.reelAngle += this.reelSpeed * spin * step;
         this.headerAugerAngle += this.headerAugerSpeed * spin * step;

@@ -43,6 +43,8 @@ import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } fro
 import { MapDebugPlugin } from "./map-debug";
 import { PathDebugPlugin } from "./path-debug";
 import { VegetationPlugin } from "./vegetation";
+import { WeatherPlugin } from "./weather";
+import { Lights, WeatherLookPlugin } from "./weather/look";
 import { WorkersPlugin } from "./workers/seasonal";
 
 /** The sun entity, and how far from the camera it casts shadows. */
@@ -61,7 +63,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [ClockPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
+    dependencies: [ClockPlugin, WeatherPlugin, WeatherLookPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });
@@ -86,6 +88,8 @@ export const GamePlugin: Plugin = {
 
         const sky = world.create();
         world.add(sky, Sky, { cloudCoverage: 0.25, cloudDensity: 0.4, hazeDensity: 0.35 });
+        // The weather changes them from here on.
+        Object.assign(world.resource(Lights), { sun, fill, sky });
         world.add(world.resource(RtsCamera).camera, CameraBackground, {
             background: skyBackgroundHandle(world),
         });

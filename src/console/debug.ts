@@ -19,6 +19,7 @@ import { HayShelter, Silo, Structures } from "../structures";
 import { fertility, slopeAt, soilAt, soilNoise, textureClass } from "../terrain/soil";
 import { heightAt, RESOLUTION, Terrain } from "../terrain";
 import { Baler, BaleTrailer, Harvester, Implement, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
+import { setWeather, Weather, WEATHER_KINDS, weatherNow, withoutWeather } from "../weather";
 import { type Command, CommandError, toggleCommand } from ".";
 
 /** Game frames `step` counts in. */
@@ -169,6 +170,23 @@ export const DEBUG_COMMANDS: Command[] = [
             if (world.resource(Auctions).coming) return "There is one coming already";
             if (!announce(world, 0.1)) return "No neighbour has land to spare";
             return `Plot ${world.resource(Auctions).coming!.plot} is to be sold`;
+        },
+    },
+    {
+        name: "weather",
+        usage: `[${WEATHER_KINDS.join("|")}|auto|off] [days]`,
+        help: "Sets the weather from today on, or for some days; auto goes back to the map's own, and off does without any",
+        run(world, [name, length, ...rest]) {
+            const kind = WEATHER_KINDS.find((k) => k === name?.toLowerCase());
+            const days = length === undefined ? Infinity : Number(length);
+            const alone = name === "auto" || name === "off";
+            if (name !== undefined && !kind && !alone) throw new CommandError(`Weather is ${WEATHER_KINDS.join(", ")}, auto or off.`);
+            if (rest.length || (alone && length !== undefined) || !(days >= 1)) throw new CommandError("Give a number of days after the weather, or nothing.");
+            if (name === "off") withoutWeather(world);
+            else if (name !== undefined) setWeather(world, kind ?? null, Number.isFinite(days) ? Math.round(days) : days);
+            if (!world.resource(Weather).on) return "Weather: off";
+            const now = weatherNow(world);
+            return `Weather: ${now.kind}, ${now.temperature}°${now.rain ? `, ${now.rain} mm` : ""}${world.resource(Weather).forced ? "" : " (the map's own)"}`;
         },
     },
     {

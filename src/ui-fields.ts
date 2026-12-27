@@ -42,6 +42,8 @@ import { FieldWorks } from "./fields/crew";
 import { harvestJobs, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
 import { Intake } from "./planning/intake";
 import { sampleRow } from "./ui-overlays";
+import { weatherKey, weatherRows } from "./ui-weather";
+import { weatherLoss } from "./weather/loss";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -455,7 +457,7 @@ function growthRows(world: World, field: Field, stats: FieldStats): HTMLElement[
     const { crop, growth, id } = field;
     if (!crop || !growth) return [];
     const now = today(world);
-    const left = shareLeft(growth, now) * (1 - weedLoss(growth, now));
+    const left = shareLeft(growth, now) * (1 - weedLoss(growth, now)) * (1 - weatherLoss(growth));
     const rows = [row("Growing", CROP_TYPES[crop].name)];
     if (harvestStatus(world, id).state !== "none") return rows;
     rows.push(row("Stage", stageText(growth, now)));
@@ -566,7 +568,7 @@ function workText(world: World, id: number): string {
 /** What each combine that stands still on a field waits for. */
 const waitingTexts = (world: World, id: number) =>
     harvestJobs(world, id)
-        .filter((job) => !job.done && job.stage === "working" && job.vehicle.holding)
+        .filter((job) => !job.done && job.stage === "working" && job.vehicle.heldUp)
         .map((job) => waitingText(world, job.vehicle));
 
 function harvestText(world: World, id: number, status: Exclude<HarvestStatus, { state: "none" }>): string {
@@ -644,7 +646,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             const care = field && !field.owner ? TREATMENT_KINDS.map((kind) => `${canTreat(world, kind)}${treatProblem(world, field.id, kind)}`).join() : "";
             const lab = field ? unsampledUnder(world, field.points).map((plot) => [plot.sampledAt === undefined ? "" : Math.ceil((plot.sampledAt - today(world)) * DAYS_PER_MONTH), canAfford(world, priceOfSample(plot).cost)]).join() : "";
             const straw = field ? `${baleStatus(world, field.id).state}:${balesOn(world, field.id).length > 0}:${balesProblem(world, field)}:${field.straw ? `${baleProblem(world, field.id)}:${missingToCollect(world)}` : ""}` : "";
-            const problem = `${Math.floor(today(world))}:${straw}:${lab}:${waits}:${help}:${care}:${tools}:${world.resource(Rotations).version}`;
+            const problem = `${Math.floor(today(world))}:${straw}:${lab}:${waits}:${help}:${care}:${tools}:${world.resource(Rotations).version}:${field ? weatherKey(world, field) : ""}`;
             const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}:${problem}`;
             // A list that is open, or a name being typed, stays as long as it is this field's.
             if (key === shown || (cardOf === state.selected && field && inUse(node))) return;
@@ -753,6 +755,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 element("div", { className: "card-head" }, name, remove, close),
                 element("div", { className: "card-section" }, "Crop"),
                 ...cropRows(),
+                ...weatherRows(world, field),
                 element("div", { className: "card-section" }, "Size"),
                 row("Area", formatArea(stats.area), `${Math.round(stats.area).toLocaleString()} m² on the map`),
                 row("Surface area", formatArea(stats.surfaceArea), "Following the ground's slope"),

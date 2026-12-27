@@ -21,6 +21,7 @@ import { planPanel } from "./ui-plan";
 import { settingsWindow } from "./ui-settings";
 import { shopWindow } from "./ui-shop";
 import { roadCard, structureCard, vehicleCard } from "./ui-structures";
+import { weatherPanel } from "./ui-weather";
 
 /** FPS readout in the bottom-left corner: engine frames counted over half-second windows. */
 function fpsCounter(world: World): { node: HTMLElement; frame(now: number): void } {
@@ -72,7 +73,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const settings = settingsWindow(world);
     const economy = economyBar(world);
     const title = mainMenu(world, container);
-    const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlaysPanel(world), bankPanel(world), dockBar(world)];
+    const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlaysPanel(world), bankPanel(world), weatherPanel(world), dockBar(world)];
     const menu = element("button", { className: "button menu-button", title: "Menu: graphics, controls and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
     menu.addEventListener("click", () => openSettings(world));
 

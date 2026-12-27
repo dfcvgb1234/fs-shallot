@@ -4,7 +4,9 @@ import { berthOf, canTurnBack, fetchImplement, isIdle, nearest, returnImplement,
 import { homeParking, parkVehicle, StructuresPlugin } from "../structures";
 import { CROP, CUT, Ground, PAGE, STRAW, Terrain } from "../terrain";
 import { advanceVehicles, Harvester, Header, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
-import { driverStays, freeDrivers } from "../workers";
+import { weatherLoss } from "../weather/loss";
+import { tooWetToCut, wetProblem } from "../weather/state";
+import { driverStays, freeDrivers, lentDrivers } from "../workers";
 import { type Crop, type Field, Fields, FieldsPlugin, harvested, shareLeft, strawOf } from ".";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type Machine, setOutOn, type Share, type ShareState, shareState, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { type Departure, leaving, markSwath, resized, STRAW_WIDTH, wayHome } from "./field-work";
@@ -48,8 +50,8 @@ export type HarvestStatus =
     | { state: "none" }
     | { state: "fetching" | "travelling" | "harvesting" | "waiting" | "returning" | "done"; progress: number };
 
-/** What a combine is doing. One that stands still on the field waits for its tank to be emptied. */
-const combineState = (job: HarvestJob): ShareState => (job.stage === "working" && job.vehicle.holding ? "waiting" : shareState(job));
+/** What a combine is doing. One that stands still on the field waits for its tank to be emptied, or for dry weather. */
+const combineState = (job: HarvestJob): ShareState => (job.stage === "working" && job.vehicle.heldUp ? "waiting" : shareState(job));
 
 /** Whether a field is being or has been harvested, what its combines are doing, and how far along the work is. */
 export function harvestStatus(world: World, id: number): HarvestStatus {
@@ -109,7 +111,8 @@ export function harvestProblem(world: World, id: number): string | null {
     if (care) return care;
     const now = today(world);
     if (field.growth!.ripe > now) return `Ripe in ${monthText(field.growth!.ripe, now)}`;
-    return machineProblem(world);
+    // What there is to buy comes first: rain passes by itself.
+    return (missingToHarvest(world) === null ? wetProblem(world) : null) ?? machineProblem(world);
 }
 
 /** The combine to send to a field: the nearest that is free, with the widest header it can have if they come off. */
@@ -171,27 +174,27 @@ function send(world: World, field: Field, { vehicle, header, fetching }: NonNull
 const cutting = (world: World, id: number) => harvestJobs(world, id).filter((job) => !job.done && unfinished(job));
 
 /** How sharing a harvest between combines works. */
-const HarvestWork: FieldWork = {
+export const HarvestWork: FieldWork = {
     machine: "combine",
     crew: cutting,
     helpProblem(world, id) {
         const field = world.resource(Fields).list.find((f) => f.id === id);
         const crew = cutting(world, id);
         if (!field || !crew.length) return "Nothing is being harvested";
-        const problem = machineProblem(world);
+        const problem = wetProblem(world) ?? machineProblem(world);
         if (problem) return problem;
         return findSplit(crew, pickCombine(world, field)!) ? null : TOO_LITTLE;
     },
     sendHelp(world, id, saving) {
         const field = world.resource(Fields).list.find((f) => f.id === id);
-        const machine = field && pickCombine(world, field);
+        const machine = field && !tooWetToCut(world) && pickCombine(world, field);
         const share = machine && joinField(world, field, cutting(world, id), machine, saving);
         if (!share) return false;
         send(world, field, machine, share);
         return true;
     },
     // One that is parked is sent only when that leaves somebody to haul the grain.
-    spare: (world) => freeCombines(world).some((combine) => !isIdle(combine) || freeDrivers(world) > 1),
+    spare: (world) => !tooWetToCut(world) && freeCombines(world).some((combine) => !isIdle(combine) || freeDrivers(world) > 1),
 };
 
 /** Drive to the field, over the job's share of it, and back to its berth: the combine's own bay, or its header's. */
@@ -199,7 +202,7 @@ function setOut(world: World, job: HarvestJob, field: Field, departure: Departur
     const { vehicle, crop, cutter } = job;
     const growth = field.growth!;
     setOutOn(world, field, job, "Cut", departure);
-    const liters = growth.yield * (growth.kept ?? 1) * (1 - weedLoss(growth, today(world)));
+    const liters = growth.yield * (growth.kept ?? 1) * (1 - weedLoss(growth, today(world))) * (1 - weatherLoss(growth));
     vehicle.task = `Harvesting ${field.name}`;
     vehicle.onMove = (from, to, heading) => {
         // Only field work cuts; the trips there and back don't.
@@ -245,10 +248,25 @@ function complete(world: World, job: HarvestJob): void {
     job.worked = job.total;
 }
 
+/**
+ * Stop the combines that are in their lanes while it is too wet to cut, and let them go on when it is dry. This is apart
+ * from `holding`, which is for their tanks and ../haul to say: one that is rained off can still be emptied.
+ */
+export function mindTheRain(world: World): void {
+    const wet = tooWetToCut(world);
+    for (const { vehicle, stage, done, workFrom, workTo } of world.resource(Harvest).jobs) {
+        if (done || (!wet && !vehicle.rainedOff)) continue;
+        if (wet) vehicle.rainedOff = stage === "working" && vehicle.target >= workFrom && vehicle.target < workTo;
+        // Its driver may be out emptying another. One that waits for its tank as well needs none yet.
+        else if (vehicle.holding || lentDrivers(world) > 0) vehicle.rainedOff = false;
+    }
+}
+
 /** Move the harvests along: note the fields that are cut, put headers on and off, and park the combines that are back. */
 function finish(world: World): void {
     const harvest = world.resource(Harvest);
     const fields = world.resource(Fields);
+    mindTheRain(world);
     for (const job of harvest.jobs) {
         if (job.done) continue;
         const { vehicle, header } = job;

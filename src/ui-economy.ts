@@ -4,6 +4,7 @@ import { formatMoney, Money } from "./economy/money";
 import { Intake } from "./planning";
 import { seasonName } from "./seasons";
 import { element } from "./ui-fields";
+import { weatherSign } from "./ui-weather";
 
 /** The bar along the top: the date, how fast time goes, and the money. */
 export function economyBar(world: World): { node: HTMLElement; update(): void } {
@@ -18,13 +19,15 @@ export function economyBar(world: World): { node: HTMLElement; update(): void } 
         button.addEventListener("click", () => Object.assign(clock, { speed, paused: false }));
         return { speed, button };
     });
-    const node = element("div", { className: "top-bar" }, date, element("div", { className: "speeds" }, pause, ...speeds.map((s) => s.button)), balance);
+    const weather = weatherSign(world);
+    const node = element("div", { className: "top-bar" }, date, weather.node, element("div", { className: "speeds" }, pause, ...speeds.map((s) => s.button)), balance);
     // In the sandbox everything is built at once and for free.
     balance.hidden = world.resource(Intake).sandbox;
     let shown = "";
     return {
         node,
         update() {
+            weather.update();
             const key = [dateText(clock.elapsed), clock.paused, clock.speed, Math.round(money.balance)].join("|");
             if (key === shown) return;
             shown = key;
