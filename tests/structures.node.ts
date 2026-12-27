@@ -18,8 +18,8 @@ import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src
 import { CombineHarvester, GrainTruck, RowCropTractor, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
 
-// Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle of
-// each kind, draws every road type, and sends the combine along a road to harvest a field.
+// Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle for
+// each bay, draws every road type, and sends the combine along a road to harvest a field.
 // Run by path: `bun test ./tests/structures.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * 3);
 const WIDTH = 480;
