@@ -11,7 +11,7 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Sky } from "@dylanebert/shallot/extras";
-import { AlphaMode, type MaterialHandle, materialLayout, MaterialPlugin, materialType } from "@dylanebert/shallot/standard/rendering";
+import { AlphaMode, engineLayout, type MaterialHandle, materialLayout, MaterialPlugin, materialType } from "@dylanebert/shallot/standard/rendering";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { Clock, gameDelta } from "../economy/clock";
@@ -145,9 +145,10 @@ export const FallMaterial = materialType({
         const look = from.div(std.max(distance, 0.01));
         const side = std.normalize(std.cross(fall, look).add(d.vec3f(0.0001, 0, 0.0001)));
         const upright = std.normalize(std.cross(look, side));
-        const along = std.mix(fall.mul(0.9 + own * 0.7), upright.mul(0.085), p.snow);
-        // Never thinner than about a pixel, or they flicker.
-        const width = std.max(std.mix(0.011, 0.085, p.snow), distance * 0.0012);
+        // Meters to a pixel at this distance. A card thinner than two of them would miss most pixel centers, and show as dots.
+        const pixel = (2 * distance) / (engineLayout.$.view.clipFromView.columns[1].y * engineLayout.$.view.resolution.y);
+        const width = std.max(std.mix(0.014, 0.1, p.snow), pixel * std.mix(2.2, 3, p.snow));
+        const along = std.mix(fall.mul(0.9 + own * 0.7), upright.mul(width), p.snow);
         // The last of them only fall when it is at its hardest; near the eye and at the edge of the block they fade.
         const falls = std.step(own, p.amount);
         const seen = std.smoothstep(1.5, 5, distance) * (1 - std.smoothstep(BLOCK * 0.36, BLOCK * 0.5, distance));
@@ -160,9 +161,11 @@ export const FallMaterial = materialType({
         const x = ctx.uv.x * 2 - 1;
         const y = ctx.uv.y * 2 - 1;
         const flake = 1 - std.smoothstep(0.35, 1, x * x + y * y);
-        const streak = (1 - x * x) * (1 - y * y);
+        // Nothing beyond the card's edge: with several samples to a pixel, the center it is shaded at can lie outside the card.
+        // There x and y are more than 1, by far on a thin one, and without the limit the streak would take light away.
+        const streak = std.max(1 - x * x, 0) * std.max(1 - y * y, 0);
         const color = std.mix(d.vec3f(0.62, 0.68, 0.75), d.vec3f(0.93, 0.95, 0.98), p.snow).mul(p.light);
-        return d.vec4f(color, std.mix(streak * 0.42, flake * 0.9, p.snow) * ctx.seen);
+        return d.vec4f(color, std.mix(streak * 0.4, flake * 0.9, p.snow) * ctx.seen);
     },
 });
 
