@@ -11,6 +11,7 @@ export * from "./bed";
 export * from "./cargo";
 export * from "./categories";
 export * from "./hold";
+export * from "./livestock";
 export * from "./models";
 export * from "./stats";
 export * from "./vehicle";

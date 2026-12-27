@@ -1,7 +1,8 @@
 import { type Good, GOODS } from "../goods";
 import { BaleTrailer, Implement, Tractor, Trailer, Truck } from "./categories";
-import { type Cargo, Hold } from "./hold";
-import type { Vehicle } from "./vehicle";
+import { type BarnUse, type Cargo, Flow, Hold } from "./hold";
+import { axisAngle, type Quat } from "./rig";
+import type { RigNode, Vehicle, VehicleCategory } from "./vehicle";
 
 /** Something in tow that takes liquids from one store to another. A model gives its sizes, `drawbar`, `axle`, `mass`, `tank` and `parts`. */
 export abstract class Tanker extends Implement {
@@ -37,12 +38,63 @@ export abstract class LivestockTrailer extends Implement {
     override get grossMass(): number {
         return this.mass + this.cargoCapacity;
     }
+
+    private readonly flow = new Flow();
+    /** how far its ramp is down, 0 to 1 */
+    private ramp = 0;
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        const down = this.flow.watch(this.hold.amount, step) !== 0;
+        this.ramp = Math.min(1, Math.max(0, this.ramp + (down ? step : -step) / RAMP_TIME));
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        return node.name === "Ramp" ? axisAngle([1, 0, 0], RAMP_DOWN * this.ramp) : super.nodeMotion(node);
+    }
+}
+
+/** Radians the ramp at the back of a livestock trailer turns to reach the ground, and seconds that takes. */
+const RAMP_DOWN = -1.94;
+const RAMP_TIME = 4;
+
+/** What a wagon that serves barns is for, as its category says. */
+export const BARN_WAGONS = { "feed-mixer": "feed", "straw-blower": "bedding" } as const satisfies Partial<Record<VehicleCategory, BarnUse>>;
+
+/** Fetches feed or straw from the stores and puts it out for the animals in a barn: nothing else gets it to them. A model gives its sizes, `drawbar`, `axle`, `mass`, `cargoCapacity` and `carries`. */
+export abstract class BarnWagon extends Implement {
+    abstract override readonly category: keyof typeof BARN_WAGONS;
+    /** most cargo it carries, kg */
+    abstract readonly cargoCapacity: number;
+    /** how much of each good it takes, when it takes only that */
+    abstract readonly carries: Partial<Record<Good, number>>;
+    private readonly flow = new Flow();
+    /** 1 while it is loaded, -1 while it is emptied, else 0 */
+    protected handling = 0;
+    private held: Hold | null = null;
+
+    get use(): BarnUse {
+        return BARN_WAGONS[this.category];
+    }
+
+    get hold(): Hold {
+        return (this.held ??= new Hold(Object.keys(this.carries)[0] as Good, (good) => this.carries[good] ?? 0, this.use));
+    }
+
+    override get grossMass(): number {
+        return this.mass + this.cargoCapacity;
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        this.handling = this.flow.watch(this.hold.amount, step);
+    }
 }
 
 /** What a vehicle carries goods in, or what a tractor has in tow does; null for one that carries none. */
 export function cargoOf(vehicle: Vehicle): Cargo | null {
     if (vehicle instanceof Tractor) return vehicle.implement && cargoOf(vehicle.implement);
     if (vehicle instanceof Truck || vehicle instanceof Trailer) return vehicle.bed;
-    if (vehicle instanceof Tanker || vehicle instanceof LivestockTrailer) return vehicle.hold;
+    if (vehicle instanceof Tanker || vehicle instanceof LivestockTrailer || vehicle instanceof BarnWagon) return vehicle.hold;
     return vehicle instanceof BaleTrailer ? vehicle.freight : null;
 }

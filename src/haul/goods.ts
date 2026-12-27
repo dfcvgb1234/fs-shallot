@@ -6,7 +6,7 @@ import { amountText, type Carried, type Good, goodName, GOODS, lotOf, MARKET_GOO
 import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, returnImplement, shelve, unhitch } from "../hitching";
 import { DREGS, isStore, Market, parkVehicle, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
-import { BaleTrailer, type Cargo, cargoOf, type Implement, LivestockTrailer, Tanker, TippingBed, Tractor, Trailer, Truck, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
+import { BaleTrailer, type BarnUse, BarnWagon, type Cargo, cargoOf, type Implement, LivestockTrailer, Tanker, TippingBed, Tractor, Trailer, Truck, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
 import { HaulPlugin, onTheWay, saleProblem } from ".";
 import { BaleHaulPlugin, strawOnTheWay, strawProblem } from "./bales";
@@ -90,11 +90,16 @@ interface Load {
 /** Whether something can take a load of a good: it is made for it, and empty or with some of the same in it. */
 const takes = (cargo: Cargo, good: Good) => cargo.capacityOf(good) > 0 && (cargo.amount <= DREGS || (cargo.good === good && cargo.roomFor(good) > DREGS));
 
+/** Whether somewhere takes a good from a cargo like this: barns are fed and bedded down by their own wagons, which bring nothing to anyone else. */
+const serves = (cargo: Cargo, to: Destination, good: Good) => (cargo.use ?? null) === wagonFor(to, good);
+/** What kind of wagon alone may bring somewhere a good, or null. */
+const wagonFor = (to: Destination, good: Good): BarnUse | null => (isStore(to) && to.broughtBy?.(good)) || null;
+
 /** The load to fetch with a vehicle from where it is, of those asked for, or null. */
 function findLoad(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, at: Point2): Load | null {
     for (const request of wanted) {
         const { good, to } = request;
-        if (cargo.amount > DREGS || !takes(cargo, good) || !standsYet(world, to)) continue;
+        if (cargo.amount > DREGS || !takes(cargo, good) || !serves(cargo, to, good) || !standsYet(world, to)) continue;
         const whole = GOODS[good].unit === "head" ? (amount: number) => Math.floor(amount + 1e-6) : (amount: number) => amount;
         const capacity = cargo.capacityOf(good);
         const need = whole(request.amount - comingTo(world, to, good));
@@ -108,10 +113,13 @@ function findLoad(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, a
 }
 
 /** Somewhere to take what is already on a vehicle: to who asked for it, else to whoever wants it or has room for it. */
-function findPlace(world: World, wanted: readonly GoodsRequest[], { good, amount }: Cargo, at: Point2, first: Destination | null = null): Destination | null {
+function findPlace(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, at: Point2, first: Destination | null = null): Destination | null {
+    const { good, amount } = cargo;
     if (amount <= DREGS) return null;
     // There has to be room for a tenth of what it keeps, or it would come back for every liter.
-    const open = (to: Destination) => standsYet(world, to) && (isStore(to) ? to.goods.includes(good) && to.spaceFor(good) >= Math.max(DREGS, Math.min(amount, to.capacityOf(good) / 10)) : to instanceof Market && GOODS[good].sold);
+    // A barn's wagon brings back to a store what no barn wants any more.
+    const fits = (to: Destination) => serves(cargo, to, good) || (cargo.use !== undefined && isStore(to) && wagonFor(to, good) === null);
+    const open = (to: Destination) => standsYet(world, to) && fits(to) && (isStore(to) ? to.goods.includes(good) && to.spaceFor(good) >= Math.max(DREGS, Math.min(amount, to.capacityOf(good) / 10)) : to instanceof Market && GOODS[good].sold);
     if (first && open(first)) return first;
     return wanted.find((request) => request.good === good && open(request.to))?.to ?? nearest(storesFor(world, good, DREGS).filter(open), at);
 }
@@ -133,7 +141,7 @@ function findCarrier(world: World, near: Point2, suits: (cargo: Cargo, at: Point
         return cargo !== null && ours(vehicle, cargo) && suits(cargo, vehicle.position);
     };
     const truck = nearest(world.resource(Vehicles).list.filter((v): v is Truck => v instanceof Truck && isIdle(v) && will(v)), near);
-    const rig = findRig(world, near, (v): v is Trailer | BaleTrailer | Tanker | LivestockTrailer => !(v instanceof Truck) && will(v));
+    const rig = findRig(world, near, (v): v is Trailer | BaleTrailer | Tanker | LivestockTrailer | BarnWagon => !(v instanceof Truck) && will(v));
     if (rig && (!truck || distance(rig.tractor.position, near) < distance(truck.position, near))) return { vehicle: rig.tractor, trailer: rig.implement };
     return truck && { vehicle: truck, trailer: null };
 }
@@ -147,9 +155,18 @@ const CARRIERS: Record<Carried, [match: (v: Vehicle) => boolean, name: string]> 
     livestock: [(v) => v instanceof LivestockTrailer, "livestock trailer"],
 };
 
-/** Which machine is missing to haul a good at all, for the player, or null. */
-export function carrierProblem(world: World, good: Good): string | null {
+/** What the wagons that serve barns are called, and what they do, for the player. */
+const WAGONS: Record<BarnUse, [name: string, does: string]> = { feed: ["feed mixer wagon", "bring the animals"], bedding: ["straw blower", "bed the animals down with"] };
+
+/** Which machine is missing to haul a good at all, for the player, or null; `use` for what only a barn's wagon may bring. */
+export function carrierProblem(world: World, good: Good, use: BarnUse | null = null): string | null {
     const { list } = world.resource(Vehicles);
+    if (use) {
+        const [name, does] = WAGONS[use];
+        const wagons = list.filter((v): v is BarnWagon => v instanceof BarnWagon && v.use === use);
+        if (!wagons.length) return `Buy a ${name} to ${does} ${goodName(good)}`;
+        return list.some((v) => v instanceof Tractor && wagons.some((w) => v.canTow(w))) ? null : `Buy a tractor to pull the ${name}`;
+    }
     const { carried } = GOODS[good];
     if (carried === "bulk" && list.some((v) => v instanceof Truck)) return null;
     const [match, name] = CARRIERS[carried];
@@ -162,12 +179,12 @@ export function carrierProblem(world: World, good: Good): string | null {
 export function requestProblem(world: World, request: GoodsRequest): string | null {
     const { good, to } = request;
     if (request.amount <= 0 || comingTo(world, to, good) > 0) return null;
-    const machines = carrierProblem(world, good);
+    const machines = carrierProblem(world, good, wagonFor(to, good));
     if (machines) return machines;
     const stores = sources(world, request);
     if (!stores.length) return `There is no ${goodName(good)} in store`;
     if (freeDrivers(world) <= 0) return "Waiting for a free worker";
-    if (!findCarrier(world, to.position, (cargo) => takes(cargo, good))) return "Waiting for a free vehicle";
+    if (!findCarrier(world, to.position, (cargo) => takes(cargo, good) && serves(cargo, to, good))) return "Waiting for a free vehicle";
     const there = Math.max(...stores.map((store) => store.stockOf(good)));
     return findCarrier(world, to.position, (cargo, at) => findLoad(world, [request], cargo, at) !== null) ? null : `Waiting for more ${goodName(good)}: there is only ${amountText(good, there)}`;
 }

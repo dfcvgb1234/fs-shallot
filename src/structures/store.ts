@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
-import { amountText, type Good, goodName, worthOf } from "../goods";
+import { amountText, type Good, goodName, GOODS, worthOf } from "../goods";
 import { Structures } from ".";
+import type { BarnUse } from "../vehicles/hold";
 import type { Dock } from "./dock";
 import type { Structure } from "./structure";
 
@@ -17,6 +18,10 @@ export interface Store {
     capacityOf(good: Good): number;
     /** whether a good may be fetched from it for elsewhere; without this, all it has. What a building uses up itself, it keeps */
     gives?(good: Good): boolean;
+    /** what kind of wagon alone may bring a good, or null for any vehicle; without this, any brings all of them */
+    broughtBy?(good: Good): BarnUse | null;
+    /** how much of a good there is with what can't be fetched counted too, such as animals that live there; without this, what is in stock */
+    totalOf?(good: Good): number;
     /** how much more of a good goes in now */
     spaceFor(good: Good): number;
     /** Put some of a good in. Returns how much went in. */
@@ -42,11 +47,13 @@ export const storesFor = (world: World, good: Good, least = 1e-6): StoreDock[] =
 /** How much of a good there is in all the stores together. */
 export const stockOf = (world: World, good: Good): number => stores(world).reduce((sum, s) => sum + (s.goods.includes(good) ? s.stockOf(good) : 0), 0);
 
+const totalOf = (store: Store, good: Good): number => store.totalOf?.(good) ?? store.stockOf(good);
+
 /** What is in a store, for the player: "1,200 L of wheat seed and 300 L of rye seed", or null when it is empty. */
 export function contentsText(store: Store): string | null {
-    const all = store.goods.filter((good) => store.stockOf(good) >= 1).map((good) => `${amountText(good, store.stockOf(good))} of ${goodName(good)}`);
+    const all = store.goods.filter((good) => totalOf(store, good) >= 1).map((good) => (GOODS[good].unit === "head" ? `${Math.floor(totalOf(store, good))} ${goodName(good)}` : `${amountText(good, totalOf(store, good))} of ${goodName(good)}`));
     return all.length ? [all.slice(0, -1).join(", "), all.at(-1)!].filter(Boolean).join(" and ") : null;
 }
 
 /** Euros what is in a store is usually worth. */
-export const stockWorth = (store: Store): number => store.goods.reduce((sum, good) => sum + worthOf(good, store.stockOf(good)), 0);
+export const stockWorth = (store: Store): number => store.goods.reduce((sum, good) => sum + worthOf(good, totalOf(store, good)), 0);
