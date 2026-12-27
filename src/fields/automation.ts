@@ -1,25 +1,34 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { type Calendar, Clock, monthText, today } from "../economy/clock";
+import { canAfford } from "../economy/money";
 import { haulProblem } from "../haul";
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
-import { type Crop, CROP_TYPES, type Field, Fields, sowable } from ".";
+import type { Treatment } from "../vehicles";
+import { type Crop, CROP_TYPES, type Field, Fields, lookAt, sowable } from ".";
 import { crewTimeLeft, FieldWorks } from "./crew";
 import { center } from "./geometry";
 import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, missingToHarvest, startHarvest } from "./harvest";
 import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom, type Step } from "./rotation";
 import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing, widestSowing } from "./sowing";
 import { cancelTilling, chooseTool, missingToTill, startTilling, Tilling, TillagePlugin, usableTools } from "./tillage";
+import { cancelTreatment, canTreat, startTreatment, Treating, TreatmentPlugin, treatmentCost, treatProblem, untimely } from "./treatment";
+import { weedCover } from "./weeds";
 
 /**
  * Fields that follow a rotation are sown when its next crop's months come, and harvested as soon as they are ripe.
- * In between their soil is worked, with what tools there are.
+ * In between their soil is worked, and while they grow they are fertilized and sprayed, with what machines there are.
  */
 
 /** Seconds of game time between looks at the fields. */
 const EVERY = 5;
 /** Seconds sooner that help must have a machine done with its part of a field to be sent. */
 const WORTH_HELPING = 60;
+
+/** Share of the ground weeds have to cover before a rotation has them sprayed: later than one could, so none come up after. */
+const WEEDS_WORTH = 0.12;
+/** How many times what a treatment costs there has to be, so that it never takes the money for seed. */
+const TO_SPARE = 4;
 
 export const Automation = { create: () => ({ next: 0 }) };
 
@@ -70,6 +79,31 @@ function advance(world: World, field: Field): void {
     if (sowProblem(world, field.id, step) === null) startSowing(world, field.id, step);
 }
 
+/** What a growing crop is to be given now, or null. Liquid fertilizer gives more, so granules are for farms without a sprayer. */
+function wantedCare(world: World, field: Field): Treatment | null {
+    const { fertilize, herbicide } = rotationOf(world, field)!;
+    const { growth } = field;
+    if (!growth || field.bareSince !== null) return null;
+    const now = today(world);
+    const kind = canTreat(world, "liquid") ? "liquid" : "solid";
+    // Its season counts in the sandbox too, or a ripe crop would wait for it.
+    const due = (treatment: Treatment) => canTreat(world, treatment) && untimely(field, treatment, now) === null;
+    if (herbicide && weedCover(growth, now) >= WEEDS_WORTH && due("herbicide")) return "herbicide";
+    return fertilize && due(kind) && lookAt(growth, now).height >= 0.02 ? kind : null;
+}
+
+/** Have a growing crop fertilized and sprayed when it is time, with what nothing else needs. */
+function care(world: World, field: Field): void {
+    const order = world.resource(Treating).waiting.find((o) => o.field === field.id);
+    const wanted = wantedCare(world, field);
+    if (order) {
+        if (order.treatment !== wanted && order.spare) cancelTreatment(world, field.id);
+        return;
+    }
+    if (wanted === null || treatProblem(world, field.id, wanted) !== null) return;
+    if (canAfford(world, TO_SPARE * treatmentCost(world, field.id, wanted))) startTreatment(world, field.id, wanted, true);
+}
+
 /** Send the free combines out: to what spoils first, and of that to what is nearest to one. */
 function harvestRipe(world: World): void {
     const now = today(world);
@@ -107,6 +141,7 @@ function helpOut(world: World): void {
 export function runRotations(world: World): void {
     for (const field of world.resource(Fields).list) if (field.rotation) advance(world, field);
     harvestRipe(world);
+    for (const field of world.resource(Fields).list) if (field.rotation && rotationOf(world, field)) care(world, field);
     helpOut(world);
 }
 
@@ -171,7 +206,7 @@ export function plansText(world: World, field: Field): string {
 
 export const RotationPlugin: Plugin = {
     name: "Rotation",
-    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin],
+    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin],
     systems: [
         {
             name: "Rotation/Run",

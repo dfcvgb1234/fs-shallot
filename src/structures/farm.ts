@@ -83,7 +83,7 @@ export class WorkersCabin extends Housing {
     readonly depth = 5;
     readonly beds = 2;
     override readonly seasonalOnly = true;
-    override readonly wanted: Record<SeasonalStep, number> = { cultivating: 0, sowing: 0, harvesting: 0 };
+    override readonly wanted: Record<SeasonalStep, number> = { cultivating: 0, sowing: 0, treating: 0, harvesting: 0 };
 
     parts(): StructurePart[] {
         const { width: w, depth: d } = this;

@@ -6,6 +6,7 @@ import { WAGES } from "../economy/prices";
 import { createField, type Field, Fields } from "../fields";
 import { standingRipe } from "../fields/crop-types";
 import { Tilling } from "../fields/tillage";
+import { Treating } from "../fields/treatment";
 import { findRig } from "../hitching";
 import { Intake } from "../planning/intake";
 import { deleteProblem, Farmhouse, type Housing, makeStructure, Structures, WorkersCabin } from "../structures";
@@ -176,7 +177,7 @@ test("a cabin hires for the work there is, keeps who is needed after a term, and
     withHouses((world, farmhouse, cabin) => {
         setWanted(world, cabin, "harvesting", 5);
         setWanted(world, cabin, "cultivating", 1);
-        expect(cabin.wanted).toEqual({ cultivating: 1, sowing: 0, harvesting: 2 });
+        expect(cabin.wanted).toEqual({ cultivating: 1, sowing: 0, treating: 0, harvesting: 2 });
         // Together, as far as there are beds.
         expect([[], ["cultivating"], ["sowing"], ["cultivating", "harvesting"]].map((steps) => workersWanted(cabin, steps as never))).toEqual([0, 1, 0, 2]);
         expect(workersWanted(farmhouse, ["harvesting"])).toBe(0);
@@ -204,6 +205,15 @@ test("a cabin hires for the work there is, keeps who is needed after a term, and
         expect(cabin.residents).toHaveLength(1);
         pass(world, 0.2);
         expect(cabin.residents).toEqual([]);
+    }));
+
+test("a field that waits to be fertilized or sprayed is crop care", () =>
+    withHouses((world, _, cabin) => {
+        setWanted(world, cabin, "treating", 1);
+        expect(activeSteps(world)).toEqual([]);
+        world.resource(Treating).waiting.push({ field: 1, treatment: "herbicide", cost: 250, spare: false });
+        expect(activeSteps(world)).toEqual(["treating"]);
+        expect(workersWanted(cabin, activeSteps(world))).toBe(1);
     }));
 
 test("a neighbour's ripe field is no reason to hire", () =>

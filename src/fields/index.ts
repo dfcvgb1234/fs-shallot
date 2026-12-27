@@ -10,7 +10,7 @@ import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../ter
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
-import type { TillageCategory } from "../vehicles/categories";
+import type { TillageCategory, Treatment } from "../vehicles/categories";
 import { type Calendar, ClockPlugin, today } from "../economy/clock";
 import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, shareLeft, standingRipe } from "./crop-types";
 import { coverField, regrowField, uncoverField } from "./cover";
@@ -28,6 +28,7 @@ import {
 } from "./outline";
 import { goToStep, nextStep } from "./rotation";
 import { type FieldStats, fieldStats } from "./stats";
+import { weedCover } from "./weeds";
 
 export * from "./crop-types";
 export * from "./geometry";
@@ -58,6 +59,8 @@ export interface Field {
     soil: "unbroken" | "stubble" | "worked" | "fine";
     /** what the stubble was worked with, until the next crop is sown */
     workedBy: Exclude<TillageCategory, "seedbed"> | null;
+    /** what this crop, or on a bare field the next, was fertilized with (see ./treatment) */
+    fertilized: Exclude<Treatment, "herbicide"> | null;
     /** id of the rotation it follows (see ./rotation), or 0 when it is worked by hand, and the step that comes next */
     rotation: number;
     step: number;
@@ -169,6 +172,7 @@ export function createField(world: World, points: readonly Point2[], { id = 0, o
         bareSince: today(world),
         soil,
         workedBy: null,
+        fertilized: null,
         rotation: 0,
         step: 0,
         sowBy: null,
@@ -222,6 +226,8 @@ export function plant(world: World, id: number, crop: Crop | null, growth: Growt
     const state = world.resource(Fields);
     const field = state.list.find((f) => f.id === id);
     if (!field) return;
+    // The fertilizer went to the crop that stood there; on bare ground it waits for the next.
+    if (field.crop && field.bareSince === null) field.fertilized = null;
     Object.assign(field, { crop, growth, note: "", soil: "worked", workedBy: null });
     if (crop) {
         // Its rotation goes on to what comes after this.
@@ -255,6 +261,7 @@ export function harvested(world: World, field: Field): void {
     field.previous = field.crop;
     field.bareSince = today(world);
     field.soil = "stubble";
+    field.fertilized = null;
     changed(world.resource(Fields));
 }
 
@@ -280,7 +287,7 @@ export function growCrops(world: World): void {
             continue;
         }
         const { height, ripeness, spoiled } = lookAt(growth, now);
-        looks.set(id, [CROPS.indexOf(crop), height, ripeness, spoiled]);
+        looks.set(id, [CROPS.indexOf(crop), height, ripeness, spoiled], weedCover(growth, now));
         const stage = `${id}:${Math.floor(now * 6)}`;
         if (stage === state.stages.get(id)) continue;
         state.stages.set(id, stage);

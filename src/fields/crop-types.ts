@@ -77,6 +77,9 @@ export interface Growth {
     drilled: boolean;
     /** share of the yield left when the harvest began, which it keeps from then on */
     kept: number | null;
+    /** how weedy it gets if nothing is done, 0 to 1, and when it was sprayed against that (see ./weeds) */
+    weeds: number;
+    sprayed: Calendar | null;
 }
 
 const inWindow = ([from, to]: readonly [number, number], month: number) => month >= from && month <= to;
@@ -89,15 +92,15 @@ export const sowMonths = (crop: Crop) => monthNames(CROP_TYPES[crop].sow, " or "
 export const harvestMonths = (crop: Crop) => monthNames(CROP_TYPES[crop].harvest, " or ");
 
 /** A crop sown at a date: ripe at the start of its next harvest months. */
-export function sowing(crop: Crop, now: Calendar, liters: number): Growth {
+export function sowing(crop: Crop, now: Calendar, liters: number, weeds = 0): Growth {
     const [from, to] = CROP_TYPES[crop].harvest;
     const ripe = nextMonth(now + 1, from);
-    return { sown: now, ripe, spoils: ripe + to - from + 1, yield: liters, drilled: true, kept: null };
+    return { sown: now, ripe, spoils: ripe + to - from + 1, yield: liters, drilled: true, kept: null, weeds, sprayed: null };
 }
 
 /** A crop standing ripe, which keeps for good. */
 export function standingRipe(crop: Crop, now: Calendar): Growth {
-    return { sown: now, ripe: now, spoils: Infinity, yield: CROP_TYPES[crop].yield, drilled: false, kept: null };
+    return { sown: now, ripe: now, spoils: Infinity, yield: CROP_TYPES[crop].yield, drilled: false, kept: null, weeds: 0, sprayed: null };
 }
 
 /** Share of a crop's yield there is at a date: all of it until its harvest months are over, then less and less. */
@@ -113,17 +116,22 @@ const ramp = (from: number, to: number, x: number) => {
 /** Share of its height a crop has over winter. */
 const WINTER_HEIGHT = 0.13;
 
+/** When a crop starts to grow in earnest: what is sown in autumn sprouts, and waits for March. */
+export function growsFrom({ sown, ripe }: Growth): { from: Calendar; winter: boolean } {
+    const spring = nextMonth(sown, 2);
+    const winter = spring < ripe - 2 && ((Math.floor(sown) % 12) + 12) % 12 >= 7;
+    return { from: winter ? spring : sown + 0.15, winter };
+}
+
 /** What a crop looks like at a date: its height, how golden it is, and how far gone, each 0 to 1. */
 export function lookAt(growth: Growth, now: Calendar): { height: number; ripeness: number; spoiled: number } {
     if (now >= growth.ripe) return { height: 1, ripeness: 1, spoiled: 1 - shareLeft({ ...growth, kept: null }, now) };
     const { sown, ripe } = growth;
     const grown = ripe - 1.1;
-    // What is sown in autumn sprouts, and waits for March.
-    const spring = nextMonth(sown, 2);
-    const winter = spring < ripe - 2 && ((Math.floor(sown) % 12) + 12) % 12 >= 7;
+    const { from, winter } = growsFrom(growth);
     const height = winter
-        ? WINTER_HEIGHT * ramp(sown + 0.2, sown + 1.4, now) + (1 - WINTER_HEIGHT) * ramp(spring, grown, now)
-        : ramp(sown + 0.15, grown, now);
+        ? WINTER_HEIGHT * ramp(sown + 0.2, sown + 1.4, now) + (1 - WINTER_HEIGHT) * ramp(from, grown, now)
+        : ramp(from, grown, now);
     return { height, ripeness: ramp(ripe - 1.3, ripe, now), spoiled: 0 };
 }
 

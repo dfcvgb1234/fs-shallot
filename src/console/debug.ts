@@ -7,6 +7,7 @@ import { Land } from "../countryside/land";
 import { Clock, dateText, MONTH, today } from "../economy/clock";
 import { type Crop, CROP_TYPES, CROPS, Fields, grainName, ownFields, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
 import { harvestStatus } from "../fields/harvest";
+import { weedCover } from "../fields/weeds";
 import { beingSown, expectedYield } from "../fields/sowing";
 import { Haul } from "../haul";
 import { MapDebug, roadNetworks } from "../map-debug";
@@ -186,6 +187,24 @@ export const DEBUG_COMMANDS: Command[] = [
             if (crop === field.crop && !cut) ripenCrop(world, field.id);
             else plant(world, field.id, crop, { ...standingRipe(crop, today(world)), yield: expectedYield(world, field.id, crop) });
             return `${field.name}: ripe ${CROP_TYPES[crop].grain}`;
+        },
+    },
+    {
+        name: "weeds",
+        usage: "<0-100>",
+        help: "Puts so many weeds in the crop on the selected field",
+        run(world, args) {
+            const share = Number(args[0]);
+            if (args.length !== 1 || !(share >= 0 && share <= 100)) throw new CommandError("Give a share of the ground from 0 to 100.");
+            const { list, selected } = world.resource(Fields);
+            const field = list.find((f) => f.id === selected);
+            if (!field) return "Select a field first";
+            const { growth } = field;
+            if (!growth || field.bareSince !== null) return `Nothing grows on ${field.name}`;
+            Object.assign(growth, { weeds: share / 100, sprayed: null });
+            world.resource(Fields).version++;
+            const cover = weedCover(growth, today(world));
+            return `${field.name}: ${whole(cover * 100)}% weeds${cover < share / 100 - 0.005 ? `, ${whole(share)}% once they are up` : ""}`;
         },
     },
     {
