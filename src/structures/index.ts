@@ -17,6 +17,7 @@ import { Floors } from "../vehicles/floors";
 import { VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
 import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
+import { Housing } from "./housing";
 import { Market } from "./market";
 import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
 import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
@@ -26,6 +27,7 @@ export * from "./barn";
 export * from "./dock";
 export * from "./farm";
 export * from "./filter";
+export * from "./housing";
 export * from "./market";
 export * from "./parking";
 export * from "./structure";
@@ -268,6 +270,7 @@ export function deleteProblem(world: World, id: number): string | null {
     if (structure?.public) return `This ${structure.label.toLowerCase()} isn't yours`;
     if (structure instanceof Parking && structure.bays.some((v) => v?.task))
         return structure.bayCount > 1 ? "A machine kept here is out working" : "The machine kept here is out working";
+    if (structure instanceof Housing && structure.residents.length) return "Workers live here";
     return null;
 }
 

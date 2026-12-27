@@ -216,6 +216,18 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--green); cursor
 .grain-store { min-width: 70px; color: var(--ink-soft); text-align: right; }
 .sow, .harvest, .cancel-sowing, .send-help, .till, .cancel-tilling { margin-top: 6px; }
 .harvest-status { white-space: pre-line; margin-top: 2px; color: var(--ochre); font-weight: 600; font-variant-numeric: tabular-nums; }
+.worker-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.worker-name { grid-column: 1; font-weight: 600; }
+.worker-wage, .worker-status { grid-column: 1; color: var(--ink-soft); font-size: var(--small); line-height: 17px; }
+.worker-row .delete { grid-column: 2; grid-row: 1 / span 3; }
+.worker-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 10px; align-items: center; padding: 5px 6px; border-bottom: 1px solid var(--rule); }
+.worker-list { max-height: min(160px, calc((100vh - 260px) / 3)); }
+.machine-list:has(~ .workers:not([hidden])) { max-height: min(260px, calc((100vh - 260px) / 2)); }
+.unpaid { color: var(--red); }
+.hire-worker { margin-top: 4px; }
+.wanted-row { display: grid; grid-template-columns: minmax(0, 1fr) 28px 24px 28px; gap: 4px; align-items: center; }
+.wanted-row .button { padding: 1px 0; }
+.wanted-count { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .surface-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .market-order { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .market-order .button { padding: 4px 7px; }

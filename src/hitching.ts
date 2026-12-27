@@ -3,6 +3,7 @@ import { type Berth, type Departure, leaving, wayHome } from "./fields/field-wor
 import type { Point2 } from "./fields/geometry";
 import { homeParking, parkVehicle } from "./structures";
 import { Carrier, Implement, type Tractor, type Vehicle, Vehicles } from "./vehicles";
+import { freeDrivers } from "./workers";
 
 /** Tractors picking up implements where they are kept, and combines their headers, and bringing them back. */
 
@@ -24,9 +25,10 @@ export const isIdle = (vehicle: Vehicle): boolean => vehicle.home !== null && ve
 /**
  * The parked tractor nearest a job that can pull one of the implements asked for, with the nearest such implement
  * to it that is free, or of those the one with the most `worth`. Null when no tractor or no implement is. For headers
- * it is a combine (`C`) that takes them.
+ * it is a combine (`C`) that takes them. Null too when there is nobody of `drivers` to drive it.
  */
-export function findRig<I extends Implement, C extends Carrier = Tractor>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I, worth: (implement: I) => number = () => 0): Rig<I, C> | null {
+export function findRig<I extends Implement, C extends Carrier = Tractor>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I, worth: (implement: I) => number = () => 0, drivers = freeDrivers(world)): Rig<I, C> | null {
+    if (drivers <= 0) return null;
     const idle = world.resource(Vehicles).list.filter(isIdle);
     const implements_ = idle.filter(match);
     if (!implements_.length) return null;

@@ -218,7 +218,7 @@ function fieldTags(world: World, field: Field): Stamp[] {
 }
 
 const SOWING: Record<Exclude<SowStatus["state"], "none">, string> = {
-    waiting: "Waiting for a free tractor and seed drill…",
+    waiting: "Waiting for a free worker, tractor and seed drill…",
     fetching: "Tractor fetching the seed drill…",
     travelling: "Tractor driving to the field…",
     sowing: "Sowing…",
@@ -229,7 +229,7 @@ function tillText({ state, progress, category }: Exclude<TillStatus, { state: "n
     const { tool, doing } = TILLAGE[category];
     switch (state) {
         case "waiting":
-            return `Waiting for a free tractor and ${tool}…`;
+            return `Waiting for a free worker, tractor and ${tool}…`;
         case "fetching":
             return `Tractor fetching the ${tool}…`;
         case "travelling":

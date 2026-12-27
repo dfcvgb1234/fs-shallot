@@ -2,6 +2,7 @@ import type { Color } from "../boxes";
 import { axisAngle } from "../vehicles/rig";
 import type { Crop } from "../fields/crop-types";
 import { GrainDock } from "./dock";
+import { Housing, type SeasonalStep } from "./housing";
 import { gableRoof, Structure, type StructurePart } from "./structure";
 
 const BRICK: Color = [0.44, 0.17, 0.11];
@@ -36,10 +37,11 @@ function window(x: number, y: number, z: number, faces: "x" | "z", w = 1.1, h = 
     ];
 }
 
-/** Two-storey farmhouse with a porch and two chimneys. */
-export class Farmhouse extends Structure {
+/** Two-storey farmhouse with a porch and two chimneys. Workers of either kind live in it. */
+export class Farmhouse extends Housing {
     readonly kind = "farmhouse" as const;
     readonly label = "Farmhouse";
+    readonly beds = 4;
     readonly width = 14;
     readonly depth = 9;
 
@@ -69,6 +71,41 @@ export class Farmhouse extends Structure {
                 { offset: [side * (w / 2 - 1.2), h + 4.5, 0], size: [1, 0.16, 1], color: CONCRETE },
             );
         }
+        return parts;
+    }
+}
+
+/** Low timber cabin for seasonal workers, with a door and a window for each. It hires them by itself when there is work. */
+export class WorkersCabin extends Housing {
+    readonly kind = "workers-cabin" as const;
+    readonly label = "Workers' cabin";
+    readonly width = 9;
+    readonly depth = 5;
+    readonly beds = 2;
+    override readonly seasonalOnly = true;
+    override readonly wanted: Record<SeasonalStep, number> = { cultivating: 0, sowing: 0, harvesting: 0 };
+
+    parts(): StructurePart[] {
+        const { width: w, depth: d } = this;
+        const h = 2.6;
+        const front = d / 2;
+        const parts: StructurePart[] = [
+            slab(w, d),
+            { offset: [0, h / 2, 0], size: [w, h, d], color: TIMBER },
+            ...gableRoof({ width: w, depth: d, y: h, rise: 1.5, wall: TIMBER, roof: TILE, eaves: 0.4 }, 0.2),
+            // The step in front of both doors, and the stove's chimney.
+            { offset: [0, -0.35, front + 0.6], size: [w * 0.6, 0.9, 1.2], color: CONCRETE },
+            { offset: [0, h + 1.5, 0], size: [0.5, 1.4, 0.5], color: BRICK },
+        ];
+        for (const side of [-1, 1])
+            parts.push(
+                { offset: [side * 1.3, 1.08, front], size: [1.2, 2.16, 0.12], color: TRIM },
+                { offset: [side * 1.3, 1.05, front], size: [1, 2.02, 0.18], color: DOOR },
+                ...window(side * 3.2, 1.45, front, "z", 1, 0.95),
+                ...window(side * 2.3, 1.45, -front, "z", 1, 0.95),
+            );
+        for (const x of [-w / 2, w / 2])
+            for (const z of [-front, front]) parts.push({ offset: [x, h / 2, z], size: [0.18, h, 0.18], color: TRIM });
         return parts;
     }
 }
@@ -339,5 +376,5 @@ export class SlurryTank extends Structure {
     }
 }
 
-/** Buildings and storage. Of these only the grain silo has a function so far; the rest make a farm. */
-export const FARM_BUILDINGS = [Farmhouse, LivestockBarn, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;
+/** Buildings and storage. Workers live in the farmhouse and the cabin, and the silo stores grain; the rest make a farm. */
+export const FARM_BUILDINGS = [Farmhouse, WorkersCabin, LivestockBarn, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;

@@ -15,6 +15,7 @@ export type StructureKind =
     | "carport-small"
     | "carport-large"
     | "farmhouse"
+    | "workers-cabin"
     | "livestock-barn"
     | "shed"
     | "greenhouse"

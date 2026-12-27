@@ -23,7 +23,7 @@ export function dockBar(world: World): { node: HTMLElement; update(): void } {
     const panels = [
         panel("build", "Build", "Fields, roads, buildings, fences, plants and earthworks", "L"),
         panel("fields", "Fields", "Your fields and what grows on them"),
-        panel("machines", "Machines", "Your machines and what they are doing"),
+        panel("machines", "Machines", "Your machines, what they are doing, and who drives them"),
         panel("land", "Land", "Who owns what, and land to buy"),
         panel("overlays", "Overlays", "The soil of your land, and where each crop does best"),
     ];
