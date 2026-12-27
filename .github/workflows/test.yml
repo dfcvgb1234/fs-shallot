@@ -60,3 +60,20 @@ jobs:
       - name: browser tier
         run: |
           bunx playwright test
+
+  renderer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.3"
+      - name: Install Mesa Vulkan driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers
+      - run: |
+          bun install
+      - name: renderer tier
+        run: |
+          bash tests/run.sh renderer

@@ -350,6 +350,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/sound/engines.ts` | the engine sound of every vehicle that is driving, by its distance and direction from the camera |
 | `public/music/`, `public/sounds/` | the songs, and the tractor's and combine's engine loops |
 | `src/game.ts` | `GamePlugin`: sun, sky, pausing and new worlds |
+| `src/light-drawing.ts` | drawing small and without shadows, for the browser checks on machines without a GPU |
 
 Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. 
 
@@ -384,6 +385,7 @@ bun test ./tests/curved-roads.node.ts  # draws curved and smooth roads with simu
 bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths with the mouse; checks soft edges, the deformation layer, buildings and stats
 bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
 bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
+bash tests/run.sh tests/fields.node.ts land.e2e.ts  # any of these on a machine without a GPU; `renderer` or `browser` for all of a kind
 bunx playwright test               # startup, the menu, the panels, buying land, sampling its soil, an auction, the plan, the console and the soundtrack in the browser
 ```
 

@@ -70,13 +70,14 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
     await until(frames, () => texts(page, ".dock")).toHaveLength(1);
     await until(frames, stats).toContain("%");
     expect(await stats()).not.toBe(before);
-    expect(await page.evaluate(() => document.querySelector<HTMLInputElement>(".seed")!.value)).toBe("00000abc");
     expect(await texts(page, ".main-menu")).toEqual([]);
     await shows(".speed.active", ["1×"]);
 
     // Esc closes the menu too, and the graphics choices are there after a reload.
     await click(page, ".menu-button", "");
     await until(frames, () => texts(page, ".settings-window")).toHaveLength(1);
+    // The page of a new map starts from the land there is, once the menu opens.
+    await until(frames, () => page.evaluate(() => document.querySelector<HTMLInputElement>(".seed")!.value)).toBe("00000abc");
     await click(page, ".settings-tab", "Graphics");
     await page.getByLabel("Depth of field", { exact: true }).evaluate((node: HTMLInputElement) => node.click());
     await page.getByLabel("Show frames per second").evaluate((node: HTMLInputElement) => node.click());

@@ -1,6 +1,7 @@
 import type { holdFrames } from "@dylanebert/shallot/testing";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page } from "playwright/test";
+import type {} from "../src/light-drawing";
 
 type Frames = Awaited<ReturnType<typeof holdFrames>>;
 
@@ -26,9 +27,16 @@ const sameMap = (page: Page) =>
         Math.random = () => (state = (state * 48271) % 2147483647) / 2147483647;
     });
 
+/** Draw small and without shadows, several times faster without a GPU, unless pictures are wanted. startup.e2e.ts loads the page without this, and so checks the full drawing. */
+const drawLightly = (page: Page) =>
+    page.addInitScript(() => {
+        globalThis.farmLightDrawing = true;
+    });
+
 /** Open the page and wait for its map, with the main menu in front unless it is the sandbox. */
 export async function load(page: Page, frames: Frames, address = "/") {
     await sameMap(page);
+    if (!process.env.SHALLOT_CAPTURE_DIR) await drawLightly(page);
     await page.goto(address);
     await page.waitForSelector(".top-bar", { state: "attached", timeout: TIMEOUT.browser });
     await until(frames, () => page.evaluate(() => document.querySelector(".stats")?.textContent ?? "")).toContain("%");

@@ -28,6 +28,7 @@ import { HaulPlugin } from "./haul";
 import { Clock, ClockPlugin } from "./economy/clock";
 import { FrameStatsPlugin } from "./frame-stats";
 import { MarketPlugin } from "./economy/market";
+import { lightDrawing } from "./light-drawing";
 import { OverlayPlugin } from "./overlays";
 import { RelocatePlugin } from "./relocate";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
@@ -63,7 +64,7 @@ export const GamePlugin: Plugin = {
         world.add(sun, DirectionalLight, {
             color: 0xfff0d8,
             illuminance: 7000,
-            shadowMapsEnabled: 1,
+            shadowMapsEnabled: lightDrawing() ? 0 : 1,
             maximumDistance: 600,
         });
         world.add(sun, SunDisk, { angularSize: 0.025, glow: 0.6 });
