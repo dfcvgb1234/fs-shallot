@@ -72,7 +72,7 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
                     row("Land", formatMoney(own.land)),
                     row("Machines", formatMoney(own.machines), "They lose value with the years"),
                     row("Buildings", formatMoney(own.buildings)),
-                    row("Goods in store", formatMoney(own.goods)),
+                    row("Goods and animals", formatMoney(own.goods), "What is in store, and your animals"),
                     row("Loans", formatMoney(-debt)),
                     row("Running costs", element("span", { className: "bank-running" }, `${formatMoney(wages + productions)} a month`), `Wages ${formatMoney(wages)}, and ${formatMoney(productions)} for the productions that work now`),
                 ),

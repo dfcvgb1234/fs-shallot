@@ -19,7 +19,7 @@ export const machineShare = (months: number): number => Math.max(MACHINE_LEAST, 
 export const vehicleValue = (vehicle: Vehicle, now: Calendar): number => vehiclePrice(vehicle).cost * machineShare(now - vehicle.boughtAt);
 /** A finished building; one going up is counted with its project. */
 export const structureValue = (structure: Structure): number => (structure.public || structure.construction !== null ? 0 : STRUCTURE_PRICES[structure.kind].cost * BUILDING_SHARE);
-/** The goods in a store, and what still lies on a silo's grate, at usual prices. */
+/** The goods in a store with the animals that live there, and what still lies on a silo's grate, at usual prices. */
 export function goodsValue(structure: Structure): number {
     if (!isStore(structure) || structure.public) return 0;
     return (stockWorth(structure) + (structure instanceof Silo ? worthOf(structure.heapCrop, structure.heap) : 0)) * GOODS_SHARE;
@@ -35,7 +35,7 @@ export interface Assets {
     land: number;
     machines: number;
     buildings: number;
-    /** what is in store, and in the drills, spreaders and sprayers */
+    /** what is in store, animals, and what is in the drills, spreaders and sprayers */
     goods: number;
 }
 

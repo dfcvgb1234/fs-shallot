@@ -36,6 +36,7 @@ import { formatMoney } from "./economy/money";
 import { areaPrice, barrierPrice, bridgePrice, CLEAR_COST, earthworksPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
 import { Intake, lineLength, plannedVolume, Planning, removeItems } from "./planning";
 import { PARKING_KINDS, STRUCTURE_LIST, type StructureKind, Structures } from "./structures";
+import { ANIMAL_KINDS } from "./animals/buildings";
 import { PRODUCTION_KINDS } from "./production/buildings";
 import { SURFACES, Terrain } from "./terrain";
 import { element, formatArea } from "./ui-fields";
@@ -51,6 +52,7 @@ interface ToolButton {
 
 const SURFACE_SWATCHES = { asphalt: "#3d3e41", gravel: "#9a958c", dirt: "#8a6a44", grass: "#5f8a34" };
 
+const forAnimals = (kind: StructureKind) => ANIMAL_KINDS.includes(kind);
 const isProduction = (kind: StructureKind) => (PRODUCTION_KINDS as readonly StructureKind[]).includes(kind);
 
 /** The menu's tabs and their tools. A key on the first of a kind steps through that kind. */
@@ -86,9 +88,10 @@ const TABS: { title: string; icon: IconName; tools: ToolButton[] }[] = [
     {
         title: "Buildings",
         icon: "buildings",
-        tools: STRUCTURE_LIST.filter(({ kind }) => kind !== "market" && !PARKING_KINDS.includes(kind) && !isProduction(kind)).map(({ kind, label }) => ({ tool: kind, label })),
+        tools: STRUCTURE_LIST.filter(({ kind }) => kind !== "market" && !PARKING_KINDS.includes(kind) && !isProduction(kind) && !forAnimals(kind)).map(({ kind, label }) => ({ tool: kind, label })),
     },
     { title: "Productions", icon: "mill", tools: STRUCTURE_LIST.filter(({ kind }) => isProduction(kind)).map(({ kind, label }) => ({ tool: kind, label })) },
+    { title: "Animals", icon: "cow", tools: STRUCTURE_LIST.filter(({ kind }) => forAnimals(kind)).map(({ kind, label }) => ({ tool: kind, label })) },
     { title: "Markets", icon: "market", tools: [{ tool: "market", label: "Market" }] },
     {
         title: "Fences",

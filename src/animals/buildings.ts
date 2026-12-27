@@ -1,6 +1,6 @@
 import type { Color } from "../boxes";
 import type { Good } from "../goods";
-import { gableRoof, type StructurePart } from "../structures/structure";
+import { gableRoof, type StructureKind, type StructurePart } from "../structures/structure";
 import { Storehouse } from "../structures/storehouse";
 import { axisAngle, type Vec3 } from "../vehicles/rig";
 import type { RigNode } from "../vehicles/vehicle";
@@ -151,3 +151,4 @@ export class ManureStore extends Storehouse {
 /** What the build menu offers for animals. */
 export const BARNS = [CattleBarn, SheepBarn, Pigsty] as const;
 export const ANIMAL_BUILDINGS = [...BARNS, ManureStore] as const;
+export const ANIMAL_KINDS: readonly StructureKind[] = ANIMAL_BUILDINGS.map((Type) => new Type().kind);

@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { AnimalBarn, ManureStore } from "./animals";
 import { type Area, Areas, deleteArea, renameArea, SURFACE_LABELS } from "./areas";
 import { BALE_GOODS, BALE_KINDS, balesText } from "./bales";
 import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, deleteGate } from "./barriers";
@@ -11,6 +12,7 @@ import { Planning, planSurface, plannedSurface } from "./planning";
 import { deleteButton, element, formatArea, row, tonnes } from "./ui-fields";
 import { Production } from "./production";
 import { removalAsked } from "./removal";
+import { barnRows, manureRows } from "./ui-animals";
 import { marketRows } from "./ui-market";
 import { isWaterBuilding, waterRows } from "./ui-water";
 import { productionRows } from "./ui-production";
@@ -141,6 +143,14 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
             node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
         } else if (structure instanceof Production && structure.construction === null) {
             const { rows, update } = productionRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (structure instanceof AnimalBarn && structure.construction === null) {
+            const { rows, update } = barnRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (structure instanceof ManureStore && structure.construction === null) {
+            const { rows, update } = manureRows(world, structure);
             live = update;
             node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
         } else if (structure instanceof Housing && structure.construction === null) {

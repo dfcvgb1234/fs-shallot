@@ -17,7 +17,8 @@ import { MapDebug, roadNetworks } from "../map-debug";
 import { fillInputs, Production } from "../production";
 import { RtsCamera, snapPose } from "../rts-camera";
 import { ROAD_TYPES, Roads } from "../roads";
-import { HayShelter, SeedSilo, Silo, Structures, SupplyStore } from "../structures";
+import { contentsText, HayShelter, SeedSilo, Silo, Structures, SupplyStore } from "../structures";
+import { AnimalBarn, fillBarn, ManureStore } from "../animals";
 import { fertility, slopeAt, soilAt, soilNoise, textureClass } from "../terrain/soil";
 import { heightAt, RESOLUTION, Terrain } from "../terrain";
 import { Baler, BaleTrailer, Harvester, Implement, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
@@ -234,7 +235,7 @@ export const DEBUG_COMMANDS: Command[] = [
     {
         name: "fill",
         usage: `[${[...GRAINS, ...BALE_KINDS].join("|")}] [hay]`,
-        help: "Fills the selected grain silo, or hay shelter with bales of a size, of straw or hay, in place of what is in it; or a seed silo, fertilizer silo or liquid tank; a mill or the like with what it takes in",
+        help: "Fills the selected grain silo, or hay shelter with bales of a size, of straw or hay, in place of what is in it; or a seed silo, fertilizer silo or liquid tank; a mill or the like with what it takes in; a barn with animals, feed and straw; or a manure store",
         run(world, args) {
             const state = world.resource(Structures);
             const silo = state.list.find((s) => s.id === state.selected);
@@ -264,6 +265,13 @@ export const DEBUG_COMMANDS: Command[] = [
                 if (!goods.length) throw new CommandError(`It takes in ${silo.recipe.makes.map(({ good }) => good).join(", ")}.`);
                 state.version++;
                 return `${silo.name || silo.label}: ${goods.map((good) => `${amountText(good, silo.stockOf(good))} ${goodName(good)}`).join(", ")}`;
+            }
+            if (silo instanceof AnimalBarn || silo instanceof ManureStore) {
+                if (silo.construction !== null) return "It is still being built";
+                if (silo instanceof AnimalBarn) fillBarn(silo);
+                else silo.putIn("manure", silo.spaceFor("manure"));
+                state.version++;
+                return `${silo.name || silo.label}: ${contentsText(silo)}`;
             }
             const named = args[0] === undefined ? null : cropNamed(args[0]);
             if (!(silo instanceof Silo)) return "Select a grain silo first";
