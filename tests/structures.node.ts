@@ -15,7 +15,7 @@ import { closestOnPolygon, crossesWater, deleteRoad, ROAD_TYPE_LIST, ROAD_TYPES,
 import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
-import { CombineHarvester, FuelBowser, GrainTruck, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
+import { CombineHarvester, GrainTruck, RowCropTractor, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
 
 // Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle of
@@ -199,14 +199,14 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
     expect(state.selected).toBe(barn.id);
 });
 
-/** One vehicle of each kind that drives, for each of the four bays. */
-const KINDS = [CombineHarvester, UtilityTractor, GrainTruck, FuelBowser];
+/** A different vehicle that drives for each of the four bays. */
+const MODELS = [CombineHarvester, UtilityTractor, GrainTruck, RowCropTractor];
 
-test("buying fills the bays, one vehicle of each kind, until the barn is full", async () => {
+test("buying fills the bays, a different vehicle in each, until the barn is full", async () => {
     const world = app.world;
-    for (const Model of KINDS) expect(buyVehicle(world, barn, Model)).not.toBeNull();
+    for (const Model of MODELS) expect(buyVehicle(world, barn, Model)).not.toBeNull();
     expect(barn.freeBay()).toBe(-1);
-    expect(buyVehicle(world, barn, KINDS[0]!)).toBeNull();
+    expect(buyVehicle(world, barn, MODELS[0]!)).toBeNull();
     const vehicles = world.resource(Vehicles).list;
     expect(vehicles).toHaveLength(4);
     for (const [i, vehicle] of barn.bays.entries()) {

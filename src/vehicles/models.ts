@@ -1,6 +1,6 @@
 import { axisAngle, type Quat, type Vec3 } from "./rig";
 import type { RigNode } from "./vehicle";
-import { Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, Support, Tractor, Trailer, Truck } from "./categories";
+import { Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, Tractor, Trailer, Truck } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -390,12 +390,6 @@ export class LargeSeedbedCultivator extends SeedbedCultivator {
     readonly tools = 125;
 }
 
-/** Brings diesel to machines working in the field. */
-export class FuelBowser extends Support {
-    readonly model = "Fuel bowser";
-    override readonly color: [number, number, number] = [0.9, 0.62, 0.1];
-}
-
 /** Every vehicle model, for menus and lookups. */
 export const VEHICLE_MODELS = [
     CombineHarvester,
@@ -424,7 +418,6 @@ export const VEHICLE_MODELS = [
     LargeSeedbedCultivator,
     GrainHeader,
     DraperHeader,
-    FuelBowser,
 ] as const;
 
 /** What the shop sells, category by category, each from small to large. */
@@ -454,5 +447,4 @@ export const SHOP = [
     SmallSeedbedCultivator,
     MediumSeedbedCultivator,
     LargeSeedbedCultivator,
-    FuelBowser,
 ] as const;

@@ -679,28 +679,3 @@ export abstract class Truck extends Vehicle {
         return this.bed.nodeMotion(node.name) ?? super.nodeMotion(node);
     }
 }
-
-/** Keeps the other vehicles going: fuel, repairs, transport. */
-export abstract class Support extends Vehicle {
-    readonly category = "support" as const;
-    override readonly topSpeed: number = 16;
-    override readonly workingSpeed: number = 3;
-    override readonly acceleration: number = 2;
-    override readonly turnSpeed: number = 3.5;
-    override readonly width: number = 2.2;
-    override readonly length: number = 5.5;
-    override readonly height: number = 2.6;
-    override readonly color: [number, number, number] = [0.85, 0.85, 0.82];
-    override readonly fuelCapacity: number = 120;
-    override readonly fuelPerKm: number = 1.2;
-
-    /** how close another vehicle must be to be served, meters */
-    readonly serviceRange: number = 8;
-    /** liters of fuel it can hand out */
-    readonly supplyCapacity: number = 2000;
-    /** liters per second when refuelling another vehicle */
-    readonly supplyRate: number = 5;
-
-    /** liters left to hand out */
-    supply = 0;
-}

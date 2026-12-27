@@ -41,7 +41,6 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     truck: { cost: 60_000, months: 2 },
     trailer: { cost: 15_000, months: 1 },
     drill: { cost: 20_000, months: 1 },
-    support: { cost: 25_000, months: 1 },
     header: { cost: 35_000, months: 1 },
     plough: { cost: 18_000, months: 1 },
     cultivator: { cost: 20_000, months: 1 },

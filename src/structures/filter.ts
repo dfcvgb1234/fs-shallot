@@ -20,7 +20,6 @@ export const PLURALS: Record<VehicleCategory, string> = {
     harvester: "Combines",
     tractor: "Tractors",
     truck: "Trucks",
-    support: "Support vehicles",
     trailer: "Trailers",
     drill: "Seeders",
     header: "Headers",
@@ -43,7 +42,7 @@ function group(label: string, categories: readonly VehicleCategory[]): FilterNod
 
 /** Everything a bay can be set to, from broad to narrow. */
 export const FILTER_TREE: readonly FilterNode[] = [
-    group("Vehicles", ["harvester", "tractor", "truck", "support"]),
+    group("Vehicles", ["harvester", "tractor", "truck"]),
     group("Implements", ["trailer", "drill", "plough", "cultivator", "disc-harrow", "seedbed", "header"]),
 ];
 

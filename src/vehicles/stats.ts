@@ -1,4 +1,4 @@
-import { DiscHarrow, Drill, Harvester, Header, Implement, Plough, Support, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
+import { DiscHarrow, Drill, Harvester, Header, Implement, Plough, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -6,7 +6,6 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     harvester: "Harvester",
     tractor: "Tractor",
     truck: "Truck",
-    support: "Support",
     trailer: "Trailer",
     drill: "Seed drill",
     header: "Header",
@@ -67,12 +66,6 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Next crop's yield", `+${whole(TILLAGE_GAIN[vehicle.category] * 100)}%`],
             [vehicle instanceof Plough ? "Furrows" : vehicle instanceof DiscHarrow ? "Discs" : "Tines", `${vehicle.tools}`],
             ["Weight", `${whole(vehicle.mass)} kg`],
-        ];
-    if (vehicle instanceof Support)
-        return [
-            ["Fuel to hand out", `${whole(vehicle.supplyCapacity)} L`],
-            ["Refuelling", `${whole(vehicle.supplyRate)} L/s`],
-            ["Service range", `${vehicle.serviceRange} m`],
         ];
     return [];
 }
