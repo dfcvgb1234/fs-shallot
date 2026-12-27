@@ -237,7 +237,7 @@ function fieldTags(world: World, field: Field): Stamp[] {
     const caring: Stamp[] =
         care.state === "none" || care.state === "returning"
             ? []
-            : [{ text: care.state === "waiting" ? `Waiting for a ${care.treatment === "solid" ? "spreader" : "sprayer"}` : care.treatment === "solid" ? "Spreading" : "Spraying", tone: "busy" }];
+            : [{ text: care.state === "waiting" ? `Waiting for a ${TREATMENTS[care.treatment].care.replace("-", " ")}` : { solid: "Spreading", liquid: "Spraying", herbicide: "Spraying", manure: "Spreading manure" }[care.treatment], tone: "busy" }];
     if (caring.length && (!field.crop || field.bareSince !== null)) return caring;
     const mow = mowingStatus(world, field.id).state;
     if (mow === "ordered") return [{ text: "Waiting to be mown", tone: "busy" }];
@@ -291,16 +291,17 @@ function tillText({ state, progress, category }: Exclude<TillStatus, { state: "n
 }
 
 function treatText({ state, progress, treatment }: Exclude<TreatStatus, { state: "none" }>): string {
-    const { name, care } = TREATMENTS[treatment];
+    const { name } = TREATMENTS[treatment];
+    const care = TREATMENTS[treatment].care.replace("-", " ");
     switch (state) {
         case "waiting":
             return `${name} waits for a free worker and ${care}…`;
         case "fetching":
             return `Tractor fetching the ${care}…`;
         case "travelling":
-            return `${care === "spreader" ? "Spreader" : "Sprayer"} on its way to the field…`;
+            return `${care.replace(/^./, (c) => c.toUpperCase())} on its way to the field…`;
         case "working":
-            return `${{ solid: "Spreading fertilizer", liquid: "Spraying fertilizer", herbicide: "Spraying weeds" }[treatment]}… ${Math.floor(progress * 100)}%`;
+            return `${{ solid: "Spreading fertilizer", liquid: "Spraying fertilizer", herbicide: "Spraying weeds", manure: "Spreading manure" }[treatment]}… ${Math.floor(progress * 100)}%`;
         case "returning":
             return `${treatment === "herbicide" ? "Sprayed" : "Fertilized"} · ${care} returning to its space`;
     }
@@ -329,7 +330,8 @@ function careRows(world: World, field: Field): HTMLElement[] {
     if (field.rotation || treating(world, id)) return rows;
     const sandbox = world.resource(Intake).sandbox;
     const fitting = TREATMENT_KINDS.filter((treatment) => {
-        // On bare ground only granules; and nothing that was done already.
+        // On bare ground only granules and manure, which goes nowhere else; and nothing that was done already.
+        if (treatment === "manure" && (stands || field.soil === "unbroken")) return false;
         if (treatment === "herbicide" ? !stands || growth.sprayed !== null : fertilized !== null || (treatment === "liquid" && !stands)) return false;
         return !stands || sandbox || now < growth.ripe;
     });

@@ -6,6 +6,7 @@ import { BaleHaulPlugin, collectProblem, collectStatus, missingToCollect } from 
 import { type Good, goodName, seedOf } from "../goods";
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
+import { storesWith } from "../structures";
 import type { Treatment } from "../vehicles";
 import { needsWater } from "../weather/moisture";
 import { weatherNow } from "../weather/state";
@@ -23,7 +24,7 @@ import { refillProblem } from "./refill";
 import { type Lack, supplyProblem } from "./supplies";
 import { endSward, hasSward } from "./sward";
 import { cancelTilling, chooseTool, missingToTill, monthsToSow, startTilling, Tilling, TillagePlugin, usableTools } from "./tillage";
-import { cancelTreatment, canTreat, startTreatment, Treating, TreatmentPlugin, TREATMENTS, treatProblem, treatStatus, untimely } from "./treatment";
+import { cancelTreatment, canTreat, startTreatment, Treating, treatmentNeed, TreatmentPlugin, TREATMENTS, treatProblem, treatStatus, untimely } from "./treatment";
 import { weedCover } from "./weeds";
 
 /**
@@ -84,6 +85,38 @@ function bringInStraw(world: World, field: Field, step: Step): boolean {
     return false;
 }
 
+/** Months that have to be left besides the soil work and sowing to have manure spread. */
+const MANURE_MONTHS = 0.5;
+
+/** Liters of manure in store that no other field is to be given. */
+function freeManure(world: World, field: Field): number {
+    const { jobs, waiting } = world.resource(Treating);
+    const others = new Set([...jobs.filter((job) => job.tool.load === "manure").map((job) => job.field), ...waiting.filter((o) => o.treatment === "manure").map((o) => o.field)]);
+    others.delete(field.id);
+    return storesWith(world, "manure").reduce((sum, store) => sum + store.stockOf("manure"), 0) - [...others].reduce((sum, id) => sum + treatmentNeed(world, id, "manure"), 0);
+}
+
+/**
+ * Have manure spread on a bare field before its soil is worked, if its rotation has crops fertilized and there is enough of it for all
+ * of the field, with what nothing else needs. It costs nothing, so it goes before bought fertilizer. Returns whether everything else has to wait.
+ */
+function manure(world: World, field: Field, step: Step): boolean {
+    const { id } = field;
+    const status = treatStatus(world, id);
+    const ours = status.state !== "none" && status.state !== "returning" && status.treatment === "manure";
+    if (ours && status.state !== "waiting") return true;
+    const now = today(world);
+    if (step !== "fallow") field.sowBy ??= sowEnd(step, waitsUntil(field, now));
+    const left = (field.sowBy ?? Infinity) - now - monthsToSow(usableTools(world), field, widestSowing(world) ?? undefined);
+    const due = step !== "fallow" && rotationOf(world, field)!.fertilize && canTreat(world, "manure") && untimely(field, "manure", now) === null && left > MANURE_MONTHS && freeManure(world, field) >= treatmentNeed(world, id, "manure");
+    if (ours) {
+        if (due) return true;
+        cancelTreatment(world, id);
+        return false;
+    }
+    return due && treatProblem(world, id, "manure") === null && startTreatment(world, id, "manure", true);
+}
+
 /**
  * Have a bare field's soil worked before its next crop: new ground and stubble as soon as there is any, then a seedbed if there is
  * time for it. An order still waiting is changed when time runs short for its tool. Returns whether sowing has to wait.
@@ -142,7 +175,7 @@ function advance(world: World, field: Field): void {
         if (step !== null && order.crop !== step) cancelSowing(world, field.id);
         else return;
     }
-    if (step === null || tendSward(world, field, step) || bringInStraw(world, field, step) || prepare(world, field, step)) return;
+    if (step === null || tendSward(world, field, step) || bringInStraw(world, field, step) || manure(world, field, step) || prepare(world, field, step)) return;
     if (step === "fallow") {
         if (now - (field.bareSince ?? now) >= FALLOW_MONTHS) goToStep(world, field, field.step + 1);
         return;

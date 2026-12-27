@@ -21,7 +21,7 @@ import { syncTreatments } from "./treatment-view";
 import { weedCover } from "./weeds";
 
 /**
- * Looking after a crop: fertilizing it once, with granules or liquid, and spraying it against weeds. A spreader or a
+ * Looking after a crop: fertilizing it once, with granules, liquid or manure before it is sown, and spraying it against weeds. A spreader or a
  * sprayer drives over the field for it, filled at the farm's stores. It works once all of the field has had it.
  */
 
@@ -44,11 +44,12 @@ export const TREATMENTS: Record<Treatment, TreatmentType> = {
     solid: { name: "Solid fertilizer", care: "spreader", verb: "Spread", doing: "Spreading fertilizer on", gain: 0.15, good: "solid-fertilizer", rate: SPREAD_RATE.solid },
     liquid: { name: "Liquid fertilizer", care: "sprayer", verb: "Spray", doing: "Spraying fertilizer on", gain: 0.2, good: "liquid-fertilizer", rate: SPREAD_RATE.liquid },
     herbicide: { name: "Herbicide", care: "sprayer", verb: "Spray", doing: "Spraying weeds on", gain: 0, good: "herbicide", rate: SPREAD_RATE.herbicide },
+    manure: { name: "Manure", care: "manure-spreader", verb: "Spread", doing: "Spreading manure on", gain: 0.2, good: "manure", rate: SPREAD_RATE.manure },
 };
 export const TREATMENT_KINDS = Object.keys(TREATMENTS) as Treatment[];
 
 /** What the machines for it are called in the middle of a sentence. */
-const TOOLS: Record<CareCategory, string> = { spreader: "fertilizer spreader", sprayer: "field sprayer" };
+const TOOLS: Record<CareCategory, string> = { spreader: "fertilizer spreader", sprayer: "field sprayer", "manure-spreader": "manure spreader" };
 /** Share of the ground weeds have to cover before there is anything to spray. */
 export const WEEDS_UP = 0.03;
 /** Share of its height up to which a crop can have granules spread on it. */
@@ -106,8 +107,11 @@ export function untimely(field: Field, treatment: Treatment, now: Calendar, sand
         if (treatment === "herbicide") return "There is no crop to protect";
         if (treatment === "liquid") return "Liquid fertilizer goes on a growing crop";
         if (soil === "unbroken") return "Plough the new ground first";
+        // The next soil work turns it under.
+        if (treatment === "manure") return null;
         return soil === "stubble" ? "Work the stubble into the soil first" : null;
     }
+    if (treatment === "manure") return "Manure goes on bare ground, before sowing";
     if (treatment === "herbicide" && growth!.sprayed !== null) return "Its weeds have been sprayed";
     const { height, ripeness } = lookAt(growth!, now);
     if (!sandbox) {

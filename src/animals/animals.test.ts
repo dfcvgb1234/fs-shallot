@@ -442,7 +442,8 @@ test("the feed grain of pigs is left by a market and a mill, which take the rest
         expect(silo.stockOf("wheat")).toBeGreaterThanOrEqual(8000);
         // The pigs do without it: it goes as well.
         setBrought(world, sty, "wheat", false);
-        until(() => silo.stockOf("wheat") < 7000);
+        silo.putIn("wheat", 10_000);
+        until(() => silo.stockOf("wheat") < 8000);
     }));
 
 test("hay is fetched out of a shelter in whole bales, and not what a trailer is coming for", () =>

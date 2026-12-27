@@ -26,6 +26,7 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     "water-tanker": "Water tanker",
     "feed-mixer": "Feed mixer wagon",
     "straw-blower": "Straw blower",
+    "manure-spreader": "Manure spreader",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -130,8 +131,8 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
     if (vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer)
         return [
             ["Working width", `${vehicle.toolWidth} m`],
-            [vehicle.care === "spreader" ? "Hopper" : "Tank", `${whole(vehicle.tank)} L`],
-            ["Use", vehicle.care === "spreader" ? "Solid fertilizer" : "Liquid fertilizer, herbicide"],
+            [{ spreader: "Hopper", sprayer: "Tank", "manure-spreader": "Holds" }[vehicle.care], `${whole(vehicle.tank)} L`],
+            ["Use", { spreader: "Solid fertilizer", sprayer: "Liquid fertilizer, herbicide", "manure-spreader": "Manure" }[vehicle.care]],
             ...(vehicle instanceof SelfPropelledSprayer ? [["Power", `${whole(vehicle.power)} hp`] as [string, string]] : []),
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];

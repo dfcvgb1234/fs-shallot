@@ -25,7 +25,7 @@ export const suppliedByFarm = (world: World, _field: Field): boolean => !world.r
 export const supplyNeed = (world: World, field: Field, rate: number): number => (suppliedByFarm(world, field) ? polygonArea(field.points) * rate * OVER : 0);
 
 /** What keeps each supply, as the player knows it. */
-const keeperOf = (good: Good): string => (good.endsWith("-seed") ? "seed silo" : good === "solid-fertilizer" ? "fertilizer silo" : "liquid tank");
+const keeperOf = (good: Good): string => (good.endsWith("-seed") ? "seed silo" : good === "solid-fertilizer" ? "fertilizer silo" : good === "manure" ? "manure store" : "liquid tank");
 
 /** Something that keeps a field from being worked: in two or three words, and in full. */
 export interface Lack {
@@ -37,6 +37,7 @@ export interface Lack {
 export function supplyProblem(world: World, field: Field, good: Good): Lack | null {
     if (!suppliedByFarm(world, field) || storesWith(world, good, DREGS).length) return null;
     const [name, keeper] = [goodName(good), keeperOf(good)];
+    if (good === "manure") return stores(world).some((store) => store.goods.includes(good)) ? { short: "No manure", full: "There is no manure in store: it comes from barns with animals near a manure store" } : { short: "No manure", full: "Build a manure store near a barn with animals first" };
     if (stores(world).some((store) => store.goods.includes(good))) return { short: `No ${name}`, full: `There is no ${name} on the farm: buy some at a ${keeper}` };
     const built = world.resource(Structures).list.filter((s) => s.label.toLowerCase() === keeper);
     if (built.some((s) => s.construction !== null && isStore(s) && s.goods.includes(good))) return { short: `No ${name}`, full: `The ${keeper} isn't finished yet` };

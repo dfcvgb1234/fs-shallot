@@ -688,11 +688,11 @@ function boomDrop(name: string, open: number, crop: number): Vec3 | null {
     return [0, -Math.max(0, Math.min(BOOM_DROP, BOOM_DROP + BOOM_CLEARANCE - crop)) * unfolded(open, 0.4, 0.95), 0];
 }
 
-/** Whether a machine spreads fertilizer or sprays. */
-export type CareCategory = "spreader" | "sprayer";
+/** Whether a machine spreads fertilizer, sprays or spreads manure. */
+export type CareCategory = "spreader" | "sprayer" | "manure-spreader";
 
-/** What can be put on a field: granules or liquid fertilizer, or something against its weeds (see `src/fields/treatment.ts`). */
-export type Treatment = "solid" | "liquid" | "herbicide";
+/** What can be put on a field: granules or liquid fertilizer, manure, or something against its weeds (see `src/fields/treatment.ts`). */
+export type Treatment = "solid" | "liquid" | "herbicide" | "manure";
 
 /**
  * Spreads fertilizer or sprays behind a tractor (see `src/fields/treatment.ts`). It never touches the ground, so it is
@@ -763,6 +763,37 @@ export abstract class Spreader extends CropCare {
     protected override nodeMotion(node: RigNode): Quat | null {
         const disc = /^Disc_([LR])$/.exec(node.name);
         return disc ? axisAngle([0, 1, 0], disc[1] === "L" ? this.discAngle : -this.discAngle) : super.nodeMotion(node);
+    }
+}
+
+/** Throws manure out behind it with two upright beaters, off a floor that moves it back. */
+export abstract class ManureSpreader extends CropCare {
+    readonly category = "manure-spreader" as const;
+    readonly folds = false;
+    override readonly color: [number, number, number] = [0.2, 0.36, 0.2];
+    /** meters it spreads in one pass */
+    abstract readonly spreadingWidth: number;
+    /** the middle between the beaters, in the vehicle's frame */
+    abstract readonly discs: Vec3;
+    override readonly hold: Hold = new Hold("manure", (good) => (good === "manure" ? this.tank : 0));
+    private beaterAngle = 0;
+
+    override get toolWidth(): number {
+        return this.spreadingWidth;
+    }
+
+    override get toolAt(): number {
+        return this.discs[2];
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        if (this.applying) this.beaterAngle += 25 * step;
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        const beater = /^Beater_([LR])$/.exec(node.name);
+        return beater ? axisAngle([0, 1, 0], beater[1] === "L" ? this.beaterAngle : -this.beaterAngle) : super.nodeMotion(node);
     }
 }
 

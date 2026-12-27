@@ -187,7 +187,7 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
                 ),
             ),
             element("div", { className: "add-steps" }, ...add),
-            check("fertilize", "Fertilize crops", "Once each crop has sprouted, with a sprayer if you have one and a spreader if not, and what is in store"),
+            check("fertilize", "Fertilize crops", "With manure before sowing, if you have a manure spreader and enough of it in store. Else once each crop has sprouted, with a sprayer if you have one and a spreader if not, and what is in store"),
             check("herbicide", "Spray weeds", "Once weeds have come up, if you have a sprayer and herbicide"),
             check("irrigate", "Water dry crops", "When the soil gets too dry, with a water tanker and a water tank or pump to fill it at. Sprinklers do their part without it"),
             straw,

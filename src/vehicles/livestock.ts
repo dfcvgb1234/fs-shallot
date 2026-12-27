@@ -1,6 +1,7 @@
 import { GRAINS } from "../fields/crop-types";
 import type { Good } from "../goods";
 import { BarnWagon, LivestockTrailer, Tanker } from "./cargo";
+import { ManureSpreader } from "./categories";
 import { axisAngle, type Quat, type Vec3 } from "./rig";
 import type { RigNode, VehiclePart } from "./vehicle";
 
@@ -116,5 +117,29 @@ export class LivestockHauler extends LivestockTrailer {
 
     override parts(): VehiclePart[] {
         return [{ offset: [0, 1.85, 0], size: [2.4, 2.1, 7], color: this.color }, ...wheels(-0.2), ...wheels(-1.35), drawbar(3.5, 5.1)];
+    }
+}
+
+/** A deep trailed box with two upright beaters at the back. */
+export class TrailedManureSpreader extends ManureSpreader {
+    readonly model = "Manure spreader";
+    override readonly asset = "models/manure-spreader.glb";
+    override readonly width = 2.54;
+    override readonly length = 8;
+    override readonly height = 2.6;
+    readonly drawbar: Vec3 = [0, 0.49, 4.75];
+    override readonly axle = -0.45;
+    readonly mass = 4000;
+    readonly tank = 10_000;
+    readonly spreadingWidth = 12;
+    readonly discs: Vec3 = [0, 1.3, -3.7];
+
+    override parts(): VehiclePart[] {
+        return [
+            { offset: [0, 1.5, 0], size: [2.1, 1.3, 6.4], color: this.color },
+            ...[-1, 1].map((side): VehiclePart => ({ offset: [side * 0.42, 1.6, -3.47], size: [0.5, 1.6, 0.5], color: STEEL })),
+            ...wheels(this.axle),
+            drawbar(3.2, 4.75),
+        ];
     }
 }

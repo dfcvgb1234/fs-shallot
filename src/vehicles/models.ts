@@ -2,7 +2,7 @@ import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from ".
 import type { RigNode, VehiclePart } from "./vehicle";
 import type { BaleGood, BaleKind, Deck } from "../bales/stack";
 import type { Point2 } from "../fields/geometry";
-import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower } from "./livestock";
+import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower, TrailedManureSpreader } from "./livestock";
 import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Mower, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 
 /**
@@ -742,6 +742,7 @@ export const VEHICLE_MODELS = [
     StrawBlower,
     MilkTanker,
     LivestockHauler,
+    TrailedManureSpreader,
     GrainHeader,
     DraperHeader,
 ] as const;
@@ -790,4 +791,5 @@ export const SHOP = [
     StrawBlower,
     MilkTanker,
     LivestockHauler,
+    TrailedManureSpreader,
 ] as const;

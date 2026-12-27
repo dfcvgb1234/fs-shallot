@@ -46,7 +46,7 @@ export interface GoodType {
 
 /** Liters that go on a square meter. The prices of supplies follow from what a field of each has always cost. */
 export const SEED_RATE = 0.02;
-export const SPREAD_RATE = { solid: 0.04, liquid: 0.025, herbicide: 0.02 } as const;
+export const SPREAD_RATE = { solid: 0.04, liquid: 0.025, herbicide: 0.02, manure: 0.6 } as const;
 
 const grains = Object.fromEntries(
     GRAINS.map((grain): [Grain, GoodType] => {
