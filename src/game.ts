@@ -19,6 +19,7 @@ import { CropsPlugin } from "./fields/crops";
 import { RotationPlugin } from "./fields/automation";
 import { HarvestPlugin } from "./fields/harvest";
 import { SowingPlugin } from "./fields/sowing";
+import { TillagePlugin } from "./fields/tillage";
 import { HaulPlugin } from "./haul";
 import { Clock, ClockPlugin } from "./economy/clock";
 import { FrameStatsPlugin } from "./frame-stats";
@@ -47,7 +48,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [ClockPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, RotationPlugin, HaulPlugin, RelocatePlugin, AreasPlugin, BarriersPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin],
+    dependencies: [ClockPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, RotationPlugin, HaulPlugin, RelocatePlugin, AreasPlugin, BarriersPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });

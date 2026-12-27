@@ -266,6 +266,12 @@ export abstract class Tractor extends Carrier {
     canTow(implement: Implement): boolean {
         return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth;
     }
+
+    /** It works the soil no faster than its tool can. */
+    override cruise(i: number): number {
+        const speed = super.cruise(i);
+        return this.path[i]?.working && this.implement instanceof Tillage ? Math.min(speed, this.implement.workingSpeed) : speed;
+    }
 }
 
 /** How high a mounted implement is carried, meters, and how long the tractor's arms take to lift it, seconds. */
@@ -423,40 +429,32 @@ export abstract class Trailer extends Implement {
     }
 }
 
-/** Seconds a drill takes to unfold its wings or fold them up. */
+/** Seconds a field tool takes to unfold its wings or fold them up. */
 const FOLD_TIME = 8;
 
 /**
- * Sows a crop in rows as a tractor pulls it over a field. Its sizes are those it has folded for the road;
- * `sowingWidth` is how wide it opens. A model that folds has `Wing_L` and `Wing_R` nodes, drawn upright and hinged
- * at the bottom, and may have `Wing_L_Outer` and `Wing_R_Outer` on them, folded back on their inside.
+ * Works a field behind a tractor: let down in the lanes, and raised to turn and on the road. A model that folds has
+ * `Wing_L` and `Wing_R` nodes, drawn upright and hinged at the bottom, and may have `Wing_L_Outer` and
+ * `Wing_R_Outer` on them, folded back on their inside.
  */
-export abstract class Drill extends Implement {
-    readonly category = "drill" as const;
-    override readonly width: number = 4;
-    override readonly length: number = 2.4;
-    override readonly height: number = 1.9;
-    override readonly color: [number, number, number] = [0.72, 0.12, 0.08];
-
-    readonly drawbar: Vec3 = [0, 0.49, 2.6];
-    readonly axle: number = 0;
-    readonly mass: number = 2800;
-    /** meters sown in one pass */
-    readonly sowingWidth: number = 4;
-    /** z of the coulters, where the seed goes in */
-    readonly coulters: number = 0;
+export abstract class FieldTool extends Implement {
+    /** meters worked in one pass */
+    abstract readonly toolWidth: number;
     /** whether it has wings to unfold */
-    readonly folds: boolean = false;
-    /** meters its coulters are clear of the ground on the road, which its wheels let it down by to sow */
-    readonly clearance: number = 0;
+    abstract readonly folds: boolean;
 
     /** set by the job: whether its wings are to be out */
     unfold = false;
-    /** 0 folded for the road, 1 as wide as it sows */
+    /** 0 folded for the road, 1 as wide as it works */
     open = 0;
 
+    /** z of what works the ground, in the vehicle's frame */
+    get toolAt(): number {
+        return 0;
+    }
+
     override get span(): number {
-        return Math.max(this.width, this.sowingWidth);
+        return Math.max(this.width, this.toolWidth);
     }
 
     /** Whether its wings are where they are to be, so that it can be driven. */
@@ -467,10 +465,6 @@ export abstract class Drill extends Implement {
     /** It is down in the lanes alone, and raised to turn between them. */
     protected override get carried(): boolean {
         return this.tractor !== null && !this.tractor.working;
-    }
-
-    protected override get sunk(): number {
-        return this.tractor ? this.clearance * (1 - this.lift) : 0;
     }
 
     override place(at: Point2, heading = 0): this {
@@ -493,6 +487,38 @@ export abstract class Drill extends Implement {
         const [from, to, turn] = wing[2] ? [0.4, 1, Math.PI] : [0, 0.6, Math.PI / 2];
         const t = Math.min(1, Math.max(0, (this.open - from) / (to - from)));
         return axisAngle([0, 0, 1], side * turn * t * t * (3 - 2 * t));
+    }
+}
+
+/** Sows a crop in rows as a tractor pulls it over a field. Its sizes are those it has folded for the road; `sowingWidth` is how wide it opens. */
+export abstract class Drill extends FieldTool {
+    readonly category = "drill" as const;
+    override readonly width: number = 4;
+    override readonly length: number = 2.4;
+    override readonly height: number = 1.9;
+    override readonly color: [number, number, number] = [0.72, 0.12, 0.08];
+
+    readonly drawbar: Vec3 = [0, 0.49, 2.6];
+    readonly axle: number = 0;
+    readonly mass: number = 2800;
+    /** meters sown in one pass */
+    readonly sowingWidth: number = 4;
+    /** z of the coulters, where the seed goes in */
+    readonly coulters: number = 0;
+    readonly folds: boolean = false;
+    /** meters its coulters are clear of the ground on the road, which its wheels let it down by to sow */
+    readonly clearance: number = 0;
+
+    override get toolWidth(): number {
+        return this.sowingWidth;
+    }
+
+    override get toolAt(): number {
+        return this.coulters;
+    }
+
+    protected override get sunk(): number {
+        return this.tractor ? this.clearance * (1 - this.lift) : 0;
     }
 
     /** The wheels come up into the frame as it is let down on them. */
@@ -558,11 +584,19 @@ export abstract class Header extends Implement {
     }
 }
 
+/** The kinds of soil tool. */
+export type TillageCategory = "plough" | "cultivator" | "disc-harrow" | "seedbed";
+
+/** Share the next crop's yield gains from a field worked with each; a seedbed adds its share to that of what went before. */
+export const TILLAGE_GAIN: Record<TillageCategory, number> = { plough: 0.1, cultivator: 0.05, "disc-harrow": 0.03, seedbed: 0.05 };
+
 /**
- * Works the soil. Not used on fields yet: it is bought, kept and moved. Its sizes are those it has folded for the
- * road, as it is always drawn; `workingWidth` is how wide it opens.
+ * Works the soil (see `src/fields/tillage.ts`). Its sizes are those it has folded for the road; `workingWidth` is
+ * how wide it opens. The small ones are `mounted`.
  */
-export abstract class Tillage extends Implement {
+export abstract class Tillage extends FieldTool {
+    abstract override readonly category: TillageCategory;
+    override readonly workingSpeed: number = 6;
     override readonly width: number = 3.6;
     override readonly length: number = 4;
     override readonly height: number = 1.6;
@@ -574,14 +608,26 @@ export abstract class Tillage extends Implement {
     /** how many bodies, tines or discs do the work */
     abstract readonly tools: number;
 
-    override get span(): number {
-        return Math.max(this.width, this.workingWidth);
+    /** Whether it has wings that open for work. */
+    override get folds(): boolean {
+        return this.workingWidth > this.width;
+    }
+
+    override get toolWidth(): number {
+        return this.workingWidth;
     }
 }
 
 /** Turns the soil over. The bodies come in pairs, one of each in the ground, so that it can plough back beside its last furrow. */
 export abstract class Plough extends Tillage {
     readonly category = "plough" as const;
+    override readonly workingSpeed: number = 4;
+
+    /** Its bodies are all in one frame. */
+    override get folds(): boolean {
+        return false;
+    }
+
     override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
 }
 

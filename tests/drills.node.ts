@@ -199,7 +199,7 @@ test("drills of all three widths share a field, each unfolding for its own strip
     expect(jobs.length).toBe(3);
     expect(first!.workTo).toBeLessThan(workTo);
     until(() => tractors.every((tractor) => !tractor.task), () => {
-        for (const { vehicle, drill, workFrom, workTo } of jobs) {
+        for (const { vehicle, tool: drill, workFrom, workTo } of jobs) {
             const inside = vehicle.target >= workFrom && vehicle.target < workTo;
             if (vehicle.speed > 0 && workTo > 0 && vehicle.implement === drill) expect(drill.open).toBe(drill.folds && inside ? 1 : 0);
         }

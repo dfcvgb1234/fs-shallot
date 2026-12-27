@@ -134,7 +134,7 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
     const node = element(
         "div",
         { className: "rotations-page" },
-        element("div", { className: "hint" }, "What fields grow in turn. A field with a rotation is sown and harvested by itself, and a change reaches every field that uses it."),
+        element("div", { className: "hint" }, "What fields grow in turn. A field with a rotation is worked, sown and harvested by itself, and a change reaches every field that uses it."),
         list,
         create,
     );

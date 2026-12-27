@@ -6,7 +6,7 @@ import type { Vehicle, Waypoint } from "../vehicles";
 import { center, type Point2 } from "./geometry";
 import type { Field } from ".";
 
-/** What harvesting and sowing share: lanes over a field, the trip there and back, and marking the ground worked. */
+/** What harvesting, sowing and working the soil share: lanes over a field, the trip there and back, and marking the ground worked. */
 
 /** Lanes overlap a little so no strip is left between passes. */
 export const LANE_OVERLAP = 0.9;

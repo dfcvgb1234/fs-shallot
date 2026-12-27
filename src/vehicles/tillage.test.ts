@@ -3,6 +3,8 @@ import { loadGltf } from "@dylanebert/shallot/gltf";
 import { vehiclePrice } from "../economy/prices";
 import { fitsIn, LargeCarport, LargeSpace, SmallSpace } from "../structures";
 import { buildRig, LargeCombine, RowCropTractor, SmallSeedDrill, SHOP, Tillage, TrackedTractor, TwelveFurrowPlough, UtilityTractor, vehicleStats } from ".";
+import { compose, multiply, type Pose, type Quat } from "./rig";
+import type { RigNode } from "./vehicle";
 
 const tools = SHOP.map((Model) => new Model()).filter((v): v is InstanceType<typeof SHOP[number]> & Tillage => v instanceof Tillage);
 
@@ -68,4 +70,65 @@ test("a mounted one turns with the tractor, a trailed one swings in after it", (
     };
     for (const tool of tools.filter((t) => t.mounted)) expect(swing(tool)).toBeLessThan(1e-9);
     expect(swing(new TwelveFurrowPlough())).toBeGreaterThan(0.2);
+});
+
+test("wings open to about the working width, and fold back to the size on the road", async () => {
+    const folding = tools.filter((tool) => tool.folds);
+    expect(folding.map((tool) => tool.workingWidth)).toEqual([6, 9, 6, 12, 4, 8, 12]);
+    for (const tool of folding) {
+        const gltf = await loadGltf(new URL(`../../public/${tool.asset}`, import.meta.url));
+        const rig = buildRig({ nodes: gltf.nodes, primitives: [] });
+        const motion = tool as unknown as { nodeMotion(node: RigNode): Quat | null };
+        /** How far to the side a mesh reaches, and how low and high. */
+        const size = () => {
+            const poses: Pose[] = [];
+            for (const node of rig.nodes) {
+                const turn = motion.nodeMotion(node);
+                const local: Pose = { translation: node.translation, rotation: turn ? multiply(node.rotation, turn) : node.rotation, scale: node.scale };
+                poses.push(node.parent < 0 ? local : compose(poses[node.parent]!, local));
+            }
+            let [side, low, high] = [0, Infinity, 0];
+            for (const { mesh, node, nodeIndex } of gltf.instances) {
+                if (!node.startsWith("Wing")) continue;
+                const { vertices } = gltf.meshes[mesh]!;
+                for (let k = 0; k < vertices.length; k += 8) {
+                    const [x, y] = compose(poses[nodeIndex]!, { translation: [vertices[k]!, vertices[k + 1]!, vertices[k + 2]!], rotation: [0, 0, 0, 1], scale: 1 }).translation;
+                    side = Math.max(side, Math.abs(x));
+                    [low, high] = [Math.min(low, y), Math.max(high, y)];
+                }
+            }
+            return { width: 2 * side, low, high };
+        };
+        const folded = size();
+        expect(folded.width).toBeLessThan(tool.width + 0.3);
+        tool.unfold = true;
+        expect(tool.ready).toBe(false);
+        for (let i = 0; i < 600 && !tool.ready; i++) tool.advance(0.05);
+        const open = size();
+        expect(Math.abs(open.width / tool.workingWidth - 1)).toBeLessThan(0.15);
+        // In line with the body, and not in the ground.
+        expect(open.high).toBeLessThan(folded.high * 0.75);
+        expect(open.low).toBeGreaterThan(-0.15);
+        tool.unfold = false;
+        for (let i = 0; i < 600 && !tool.ready; i++) tool.advance(0.05);
+        expect(size()).toEqual(folded);
+    }
+});
+
+test("a tractor ploughs slower than it cultivates, and drives as fast on the road", () => {
+    const top = (tool: Tillage, working: boolean) => {
+        const tractor = new TrackedTractor().place([0, 0]);
+        tractor.couple(tool);
+        tractor.drive([{ x: 0, z: 300, working }]);
+        let most = 0;
+        while (tractor.moving) {
+            tractor.advance(0.1);
+            most = Math.max(most, tractor.speed);
+        }
+        return most;
+    };
+    const [plough, cultivator] = [tools.find((t) => t.category === "plough")!, tools.find((t) => t.category === "cultivator")!];
+    expect(top(plough, true)).toBeCloseTo(4, 3);
+    expect(top(cultivator, true)).toBeCloseTo(6, 3);
+    expect(top(plough, false)).toBeCloseTo(new TrackedTractor().topSpeed, 3);
 });

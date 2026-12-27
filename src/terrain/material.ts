@@ -131,7 +131,7 @@ const areaDistance = tgpu.fn(
     return std.mix(std.mix(a, b, t.x), std.mix(c, e, t.x), t.y);
 });
 
-/** What covers a cell: in a field, growing a crop, cut, in the selected field (0 or 1 each). */
+/** What covers a cell: in a field, growing a crop, cut (or, with no crop, a seedbed), in the selected field (0 or 1 each). */
 const coverCell = tgpu.fn(
     [d.vec2i, d.f32],
     d.vec4f,
@@ -420,6 +420,11 @@ export const TerrainMaterial = materialType({
         const ridgeColor = std.mix(d.vec3f(0.150, 0.098, 0.052), d.vec3f(0.115, 0.075, 0.040), damp);
         let soil = std.mix(loam, ridgeColor, ridge * (0.7 + clods * 0.3));
         soil = soil.mul(1 - groove * 0.35).mul(0.85 + clods * 0.3);
+        // A seedbed is crumbled and leveled: paler and even, with the faint lines of its many tines.
+        const tines = std.mix(0.5, std.smoothstep(-0.6, 0.6, std.sin(xz.x * 20.9)), 1 - std.smoothstep(0.04, 0.16, pixel));
+        const crumbs = std.mix(0.5, detail(xz.mul(7.1)), near);
+        const seedbed = std.mix(d.vec3f(0.082, 0.053, 0.029), d.vec3f(0.128, 0.086, 0.048), crumbs * 0.6 + tines * 0.25 + (1 - damp) * 0.15);
+        soil = std.mix(soil, seedbed, harvested * (1 - cropped));
         let look = d.vec4f(0);
         if (cover.x > 0) {
             look = lookNear(xz, mapSize);
