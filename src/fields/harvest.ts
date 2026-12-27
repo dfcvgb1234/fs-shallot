@@ -97,6 +97,7 @@ function machineProblem(world: World): string | null {
 /** Why a field can't be harvested now, or null. */
 export function harvestProblem(world: World, id: number): string | null {
     const field = world.resource(Fields).list.find((f) => f.id === id);
+    if (field?.owner) return "It isn't your field";
     if (!field?.crop) return "Nothing is planted";
     if (harvestJobs(world, id).length) return "Already harvesting";
     if (beingSown(world, id)) return "Still being sown";

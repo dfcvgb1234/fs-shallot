@@ -17,6 +17,7 @@ import {
 } from "../fields/outline";
 import type { Vec3 } from "../picking";
 import { Intake, planned } from "../planning/intake";
+import { landProblem, ontoLand } from "../countryside/land";
 import { confirmRemoval } from "../removal";
 import { Ground, shownMap, type Surface, Terrain, TerrainPlugin } from "../terrain";
 import { type Box, drawAreas } from "./surface";
@@ -94,13 +95,15 @@ export function snapAreaCorner(world: World, x: number, z: number): Point2 {
     const { areas, fields } = world.resource(Intake);
     const corners = [...world.resource(Areas).list, ...world.resource(Fields).list, ...areas, ...fields].flatMap((a) => a.points);
     const snapped = nearestCorner(world, x, z, corners);
-    return snapped ? [snapped[0], snapped[1]] : [x, z];
+    return snapped ? [snapped[0], snapped[1]] : ontoLand(world, x, z);
 }
 
 export function addAreaCorner(world: World, x: number, z: number): boolean {
     const state = world.resource(Areas);
     if (!state.drawing) return false;
-    const added = addOutlineCorner(state, x, z);
+    const problem = landProblem(world, [...state.draft.slice(-1), [x, z]]);
+    const added = !problem && addOutlineCorner(state, x, z);
+    if (problem) state.message = problem;
     changed(world);
     return added;
 }
@@ -128,7 +131,7 @@ export function createArea(world: World, surface: Surface, points: Point2[], id 
 export function finishArea(world: World): Area | null {
     const state = world.resource(Areas);
     if (!state.drawing) return null;
-    state.message = outlineProblem(state.draft, "An area", MIN_AREA);
+    state.message = outlineProblem(state.draft, "An area", MIN_AREA) || landProblem(world, state.draft, true);
     if (!state.message && polygonArea(state.draft) > MAX_AREA) state.message = `Too large: an area can be at most ${MAX_AREA / 10000} ha`;
     changed(world);
     if (state.message) return null;

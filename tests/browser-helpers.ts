@@ -55,6 +55,22 @@ export async function open(page: Page, frames: Frames, address = "/") {
     };
 }
 
+/** Spots around the middle of the map view, clear of the panels at small window sizes. */
+export const SPOTS = [[480, 260], [420, 300], [330, 240], [560, 240], [420, 200], [340, 330], [560, 330]] as const;
+
+/** Buy the piece of land the game starts at, and close the Land panel. Returns what it cost. */
+export async function buyLand(page: Page, frames: Frames): Promise<number> {
+    await until(frames, () => texts(page, ".land-panel")).toHaveLength(1);
+    await clickSpots(page, frames, SPOTS, async () => (await texts(page, ".buy-plot")).length > 0);
+    const price = Number((await texts(page, ".plot-price"))[0]!.replace(/\D/g, ""));
+    await click(page, ".buy-plot", "Buy for");
+    await until(frames, () => texts(page, ".land-list .field-row")).toHaveLength(1);
+    await click(page, ".plot-card button", "×");
+    await click(page, ".land-toggle", "Land");
+    await until(frames, () => texts(page, ".land-panel, .plot-card")).toEqual([]);
+    return price;
+}
+
 /** Click one spot after another on the map, until one did it. */
 export async function clickSpots(page: Page, frames: Frames, spots: readonly (readonly [number, number])[], done: () => Promise<boolean>) {
     for (const [x, y] of spots) {

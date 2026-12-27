@@ -2,8 +2,10 @@ import type { World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { areaAt, Areas, SURFACE_LABELS } from "../areas";
 import { Barriers } from "../barriers";
+import { announce, Auctions } from "../countryside/auction";
+import { Land } from "../countryside/land";
 import { Clock, dateText, MONTH, today } from "../economy/clock";
-import { type Crop, CROP_TYPES, CROPS, Fields, grainName, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
+import { type Crop, CROP_TYPES, CROPS, Fields, grainName, ownFields, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
 import { harvestStatus } from "../fields/harvest";
 import { beingSown, expectedYield } from "../fields/sowing";
 import { Haul } from "../haul";
@@ -115,7 +117,7 @@ export const DEBUG_COMMANDS: Command[] = [
         run(world, args) {
             nothingExpected(args);
             const { graph } = world.resource(Roads);
-            const fields = world.resource(Fields).list;
+            const fields = ownFields(world);
             const { list: vehicles } = world.resource(Vehicles);
             const meters = [...graph.edges.values()].reduce((sum, edge) => sum + graph.edgeLength(edge), 0);
             const hectares = fields.reduce((sum, f) => sum + polygonArea(f.points), 0) / 10_000;
@@ -150,6 +152,18 @@ export const DEBUG_COMMANDS: Command[] = [
             clock.paused = true;
             clock.ahead += frames * FRAME;
             return `Paused, ${frames} frame${frames === 1 ? "" : "s"} on`;
+        },
+    },
+    {
+        name: "auction",
+        usage: "",
+        help: "Has a neighbour put land up for auction, in three days",
+        run(world, args) {
+            nothingExpected(args);
+            if (!world.resource(Land).enforced) return "Nobody owns land here";
+            if (world.resource(Auctions).coming) return "There is one coming already";
+            if (!announce(world, 0.1)) return "No neighbour has land to spare";
+            return `Plot ${world.resource(Auctions).coming!.plot} is to be sold`;
         },
     },
     {

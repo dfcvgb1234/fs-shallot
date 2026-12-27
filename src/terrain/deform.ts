@@ -87,7 +87,8 @@ export function startStroke(heights: Float32Array, tool: TerrainTool, target = 0
  * Apply a brush for `dt` seconds to `heights` (the final ground, RESOLUTION² row-major over a `size` m map)
  * and record the change in `offsets`, the deformation layer over `base`: heights = base + offsets.
  * Raise and flatten also smooth the rim of the brush, so their edges blend into the ground around them.
- * Returns the samples changed, or null if the brush is off the map.
+ * `share` holds the brush back at a ground point, from 1 (not at all) to 0. Returns the samples changed, or null
+ * if the brush is off the map.
  */
 export function applyBrush(
     heights: Float32Array,
@@ -98,6 +99,7 @@ export function applyBrush(
     brush: Brush,
     stroke: Stroke,
     dt: number,
+    share: (x: number, z: number) => number = () => 1,
 ): SampleRect | null {
     const rect = brushRect(size, at[0], at[1], brush.radius);
     if (!rect) return null;
@@ -105,8 +107,11 @@ export function applyBrush(
     const n = RESOLUTION;
     const cell = size / (n - 1);
     const strength = Math.max(0, Math.min(1, brush.strength));
-    const weight = (i: number, j: number) =>
-        brushWeight(Math.hypot(i * cell - size / 2 - at[0], j * cell - size / 2 - at[1]), brush.radius, stroke.tool);
+    const weight = (i: number, j: number) => {
+        const [x, z] = [i * cell - size / 2, j * cell - size / 2];
+        const w = brushWeight(Math.hypot(x - at[0], z - at[1]), brush.radius, stroke.tool);
+        return w > 0 ? w * share(x, z) : 0;
+    };
 
     if (stroke.tool === "raise") {
         const step = RAISE_RATE * strength * dt * (stroke.lower ? -1 : 1);

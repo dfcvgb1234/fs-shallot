@@ -10,6 +10,9 @@ import { Clock } from "./economy/clock";
 import { Fields } from "./fields";
 import { FrameStats } from "./frame-stats";
 import { newWorld } from "./game";
+import { currentLand, type MapChoice, startOver } from "./new-game";
+import { Auctions } from "./countryside/auction";
+import { Land } from "./countryside/land";
 import { Planning } from "./planning";
 import { confirmRemoval } from "./removal";
 import { Roads } from "./roads";
@@ -22,10 +25,7 @@ import { Vehicles } from "./vehicles";
 export type SettingsPage = "graphics" | "controls" | "map";
 
 /** A map as it is being thought up on the New map page: nothing of it is real until it is created. */
-export interface MapDraft extends TerrainSettings {
-    trees: number;
-    bushes: number;
-}
+export type MapDraft = MapChoice;
 
 /** The menu under Esc. */
 export const Settings = {
@@ -46,12 +46,6 @@ export const Settings = {
     }),
 };
 
-/** The map there is, as a draft to start from. */
-function currentMap(world: World): MapDraft {
-    const { trees, bushes } = world.resource(Vegetation).settings;
-    return { ...world.resource(Terrain).settings, trees, bushes };
-}
-
 /** Open the menu. The game stands still behind it and hears no keys or mouse. */
 export function openSettings(world: World): void {
     const state = world.resource(Settings);
@@ -60,7 +54,7 @@ export function openSettings(world: World): void {
     state.open = true;
     state.paused = clock.paused;
     state.heard = world.resource(Devices).enabled;
-    state.draft = currentMap(world);
+    state.draft = currentLand(world);
     state.version++;
     clock.paused = true;
     setInputEnabled(world, false);
@@ -97,9 +91,11 @@ export function applyDraft(world: World): void {
     if (moved) newWorld(world, terrain.seed);
 }
 
-/** Create the drafted map. It has to be asked for twice; returns whether it was. */
+/** Start a new game on the drafted map. It has to be asked for twice; returns whether it was. */
 export function createMap(world: World): boolean {
     if (createProblem(world) || !confirmRemoval(world, "map")) return false;
+    if (startOver(world.resource(Settings).draft)) return true;
+    // Without a page to load again (checks), at least the land is new.
     applyDraft(world);
     closeSettings(world);
     return true;
@@ -162,7 +158,7 @@ function busy(world: World): boolean {
         world.resource(Build).tool !== null ||
         world.resource(Shop).open ||
         world.resource(Console).open ||
-        [Fields, Roads, Structures, Areas, Barriers, Vehicles].some((kind) => world.resource(kind as typeof Fields).selected !== 0)
+        [Fields, Roads, Structures, Areas, Barriers, Vehicles, Land].some((kind) => world.resource(kind as typeof Fields).selected !== 0)
     );
 }
 
@@ -183,6 +179,7 @@ export const SettingsPlugin: Plugin = {
             name: "Settings/Escape",
             update(world) {
                 const state = world.resource(Settings);
+                world.resource(Auctions).held = state.open;
                 // Many systems put something away on this key, before or after this one: what counts is what there was before it.
                 const { busy: wasBusy } = state;
                 state.busy = busy(world);

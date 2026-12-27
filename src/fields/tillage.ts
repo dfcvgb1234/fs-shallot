@@ -114,6 +114,7 @@ export function tillProblem(world: World, id: number, category: TillageCategory)
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const busy = fieldBusy(world, id);
     if (!field || busy) return busy;
+    if (field.owner) return "It isn't your field";
     if (!suits(field, category)) return category !== "seedbed" ? "Its soil is worked already" : field.soil === "fine" ? "It is a seedbed already" : "Work the stubble into the soil first";
     // The sandbox can do without machines (see startTilling).
     return world.resource(Intake).sandbox ? null : machineProblem(world, category);

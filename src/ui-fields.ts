@@ -11,6 +11,7 @@ import {
     sowable,
     stageText,
     deleteField,
+    ownFields,
     Fields,
     FARMABLE_SLOPE,
     type FieldStats,
@@ -21,6 +22,7 @@ import {
     statsFor,
 } from "./fields";
 import { select, setTool } from "./build";
+import { ownerName, plotAt } from "./countryside/land";
 import { Dock } from "./dock";
 import { confirmRemoval, removalAsked } from "./removal";
 import { Structures } from "./structures";
@@ -95,7 +97,7 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
     const tickAll = element("input", { type: "checkbox", className: "tick-all", title: "Tick every field" });
     tickAll.addEventListener("change", () => {
         ticked.clear();
-        if (tickAll.checked) for (const { id } of state.list) ticked.add(id);
+        if (tickAll.checked) for (const { id } of ownFields(world)) ticked.add(id);
         tickAll.blur();
     });
     const count = element("span", { className: "tick-count" });
@@ -162,10 +164,10 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
             plans.node.hidden = tab !== "rotations";
             if (tab === "rotations") return plans.update();
 
-            for (const id of ticked) if (!state.list.some((f) => f.id === id)) ticked.delete(id);
-            bar.hidden = state.list.length === 0;
-            tickAll.checked = ticked.size > 0 && ticked.size === state.list.length;
-            tickAll.indeterminate = ticked.size > 0 && ticked.size < state.list.length;
+            for (const id of ticked) if (!ownFields(world).some((f) => f.id === id)) ticked.delete(id);
+            bar.hidden = ownFields(world).length === 0;
+            tickAll.checked = ticked.size > 0 && ticked.size === ownFields(world).length;
+            tickAll.indeterminate = ticked.size > 0 && ticked.size < ownFields(world).length;
             count.textContent = ticked.size ? `${ticked.size} ticked` : "Tick fields to give them a rotation";
             choice.hidden = assign.hidden = ticked.size === 0;
             const choices = rotations.list.map((r) => `${r.id}${r.name}`).join();
@@ -175,13 +177,13 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
                 choice.replaceChildren(rotationPicker(world, "assign-pick", give, (id) => (give = id)));
             }
 
-            const tags = state.list.map((field) => fieldTags(world, field));
+            const tags = ownFields(world).map((field) => fieldTags(world, field));
             const key = `${state.version}:${rotations.version}:${[...ticked].join()}:${tags.flat().map((tag) => tag.text).join()}`;
             if (key === shown) return;
             shown = key;
-            hint.hidden = state.list.length > 0;
+            hint.hidden = ownFields(world).length > 0;
             const top = list.scrollTop;
-            list.replaceChildren(...state.list.map((field, i) => fieldLine(field, tags[i]!)));
+            list.replaceChildren(...ownFields(world).map((field, i) => fieldLine(field, tags[i]!)));
             list.scrollTop = top;
         },
     };
@@ -463,6 +465,26 @@ function helpRows(world: World, id: number): HTMLElement[] {
     });
 }
 
+/** A neighbour's field: whose it is and what grows there, and the way to the land it is on. */
+function neighbourRows(world: World, field: Field, stats: FieldStats): HTMLElement[] {
+    const now = today(world);
+    const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
+    close.addEventListener("click", () => selectField(world, 0));
+    const { crop, growth, previous } = field;
+    const land = plotAt(world, ...field.points[0]!);
+    const show = element("button", { className: "button show-land", title: "The land this field is on, and what it is worth" }, "Show the land");
+    show.addEventListener("click", () => select(world, land && { kind: "plot", id: land.id }));
+    return [
+        element("div", { className: "card-head" }, element("span", { className: "card-title" }, `${ownerName(world, field.owner)}’s field`), close),
+        row("Growing", crop ? CROP_TYPES[crop].name : "Nothing now"),
+        ...(crop && growth ? [row("Stage", stageText(growth, now))] : previous ? [row("Before", CROP_TYPES[previous].name)] : []),
+        row("Area", formatArea(stats.area)),
+        row("Soil", stats.soil?.texture ?? "None"),
+        row("Fertility", `${stats.soil?.fertility ?? 0} / 100`),
+        ...(land ? [show] : []),
+    ];
+}
+
 /** The card for the selected field: name, crop, size, terrain, soil, fertility, warnings. */
 export function fieldCard(world: World): { node: HTMLElement; update(terrainVersion: number): void } {
     const state = world.resource(Fields);
@@ -492,6 +514,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             const stats = field ? statsFor(world, field.id) : null;
             node.hidden = !field || !stats;
             if (!field || !stats) return;
+            if (field.owner) return void node.replaceChildren(...neighbourRows(world, field, stats));
 
             const name = element("input", { className: "control-input field-title", type: "text", value: field.name, maxLength: 40 });
             name.style.borderColor = hex(field.color);

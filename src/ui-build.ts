@@ -15,6 +15,8 @@ import {
     setTool,
     type Tool,
 } from "./build";
+import { buildsMarkets } from "./countryside";
+import { landProblem, mayChange } from "./countryside/land";
 import { Dock } from "./dock";
 import { draftArea, Fields } from "./fields";
 import {
@@ -262,13 +264,16 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             if (isTerrainTool(tool) && terrain.shape !== measured.shape && now - measured.at > 150)
                 measured = { shape: terrain.shape, at: now, volume: Math.round(plannedVolume(world)) };
             const volume = isTerrainTool(tool) ? measured.volume : 0;
-            const key = `${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}`;
+            const { brushAt } = build;
+            const outside = brushAt && !mayChange(world, ...brushAt) ? landProblem(world, [brushAt]) : "";
+            const key = `${outside}:${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}:${buildsMarkets(world)}`;
             if (key === shown) return;
             shown = key;
             // A tool picked up any other way (a key, the Fields panel) opens its tab.
             if (tool !== lastTool && tool) open = tabs.findIndex((t) => t.buttons.some((b) => b.tool === tool));
             lastTool = tool;
             for (const [i, { tab, row, buttons }] of tabs.entries()) {
+                tab.hidden = TABS[i]!.title === "Markets" && !buildsMarkets(world);
                 tab.classList.toggle("active", i === open);
                 row.hidden = i !== open;
                 for (const { tool: t, button } of buttons) button.classList.toggle("active", t === tool);
@@ -300,6 +305,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 problem = planted.problem;
             } else if (tool === "clear-plants") {
                 text = "Hold left mouse to clear trees and bushes · [ ] brush size · Esc stop";
+                problem = outside;
             } else if (isStructureTool(tool)) {
                 text =
                     tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)
@@ -308,6 +314,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 problem = structures.problem;
             } else if (isTerrainTool(tool)) {
                 text = `${TERRAIN_HINTS[tool]} · [ ] brush size · Esc stop`;
+                problem = outside;
             } else if (isRoadTool(tool)) {
                 const spec = ROAD_TYPES[tool];
                 text =

@@ -48,7 +48,19 @@ export interface Road {
     id: number;
     type: RoadType;
     points: Point2[];
+    /** came with the map: nobody's to pull down */
+    public?: boolean;
+    /** for a bridge, which runs straight from its first point to its last: the ground's height at both */
+    bridge?: Bridge;
 }
+
+export interface Bridge {
+    from: number;
+    to: number;
+}
+
+/** Height of a bridge's deck a share `t` of the way over it: a low arch. */
+export const deckHeight = ({ from, to }: Bridge, t: number): number => from + (to - from) * t + 0.08 + 0.7 * Math.sin(Math.PI * Math.max(0, Math.min(1, t)));
 
 /** Shortest edge a split leaves, meters. */
 const MIN_EDGE = 0.3;
@@ -78,6 +90,11 @@ export class RoadGraph {
 
     node(id: number): RoadNode {
         return this.nodes.get(id)!;
+    }
+
+    /** The bridge an edge runs over, if it does. */
+    bridgeOf(edge: RoadEdge): Bridge | undefined {
+        return this.roads.get(edge.road)?.bridge;
     }
 
     /** Edges touching a node. */
@@ -120,6 +137,8 @@ export class RoadGraph {
         let onEdge: { edge: number; t: number; at: Point2 } | null = null;
         bestDistance = radius;
         for (const edge of this.edges.values()) {
+            // A bridge is only joined at its ends.
+            if (this.bridgeOf(edge)) continue;
             const p = closestOnSegment(x, z, this.node(edge.a), this.node(edge.b));
             if (p.distance <= bestDistance) {
                 bestDistance = p.distance;
@@ -314,6 +333,8 @@ function drawPiece(grid: RoadGrid, a: Point2, b: Point2, type: RoadType, only?: 
 
 /** Draw a road into the distance grid the terrain shows roads from (see encodeRoad). */
 export function drawRoad(grid: RoadGrid, road: Road, only?: ReadonlySet<Page<Uint8Array<ArrayBuffer>>>): void {
+    // A bridge is above the ground (see ./bridges).
+    if (road.bridge) return;
     for (let i = 0; i + 1 < road.points.length; i++) drawPiece(grid, road.points[i]!, road.points[i + 1]!, road.type, only);
 }
 

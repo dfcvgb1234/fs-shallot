@@ -8,6 +8,7 @@ import type { Point2 } from "../fields/geometry";
 import { DOUBLE_CLICK, drapedLine, nearestCorner, post, postSize } from "../fields/outline";
 import type { Vec3 } from "../picking";
 import { Intake, planned } from "../planning/intake";
+import { landProblem, ontoLand } from "../countryside/land";
 import { confirmRemoval } from "../removal";
 import { Roads, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
@@ -124,7 +125,7 @@ export function snapBarrierPoint(world: World, x: number, z: number): { at: Poin
     for (const { points } of [...state.list, ...world.resource(Intake).barriers]) corners.push(points[0]!, points[points.length - 1]!);
     if (state.draft.length > 2) corners.push(state.draft[0]!);
     const corner = nearestCorner(world, x, z, corners);
-    return corner ? { at: [corner[0], corner[1]], snapped: true } : { at: [x, z], snapped: false };
+    return corner ? { at: [corner[0], corner[1]], snapped: true } : { at: ontoLand(world, x, z), snapped: false };
 }
 
 /** Add a point to the line being drawn. */
@@ -134,7 +135,7 @@ export function addBarrierPoint(world: World, x: number, z: number): boolean {
     if (!state.drawing || !map) return false;
     const last = state.draft[state.draft.length - 1];
     if (last && segmentLength(last, [x, z]) < 0.3) return false;
-    state.message = heightAt(map, x, z) < 0 ? "That is under water" : "";
+    state.message = heightAt(map, x, z) < 0 ? "That is under water" : landProblem(world, last ? [last, [x, z]] : [[x, z]]);
     if (!state.message) state.draft.push([x, z]);
     changed(world);
     return !state.message;

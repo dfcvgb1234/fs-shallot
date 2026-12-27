@@ -25,6 +25,8 @@ import {
     setGating,
     startBarrier,
 } from "./barriers";
+import { buildsMarkets } from "./countryside";
+import { earthReach, Land, plotAt, selectPlot } from "./countryside/land";
 import {
     cancelDrawing,
     drapedLine,
@@ -210,7 +212,7 @@ export function brushStroke(world: World, at: [number, number], dt: number, lowe
     build.stroke ??= startStroke(map.heights, build.tool, heightAt(map, at[0], at[1]));
     build.stroke.tool = build.tool;
     build.stroke.lower = lower;
-    deformTerrain(world, at, build.brush, build.stroke, dt);
+    deformTerrain(world, at, build.brush, build.stroke, dt, earthReach(world));
 }
 
 /**
@@ -219,7 +221,7 @@ export function brushStroke(world: World, at: [number, number], dt: number, lowe
  */
 export function setTool(world: World, tool: Tool): void {
     const build = world.resource(Build);
-    const next = tool === build.tool ? null : tool;
+    const next = tool === build.tool || (tool === "market" && !buildsMarkets(world)) ? null : tool;
     endStroke(world);
     if (next !== null && !world.resource(Intake).sandbox) setPlanning(world, true);
     build.brushAt = null;
@@ -249,7 +251,7 @@ export function setTool(world: World, tool: Tool): void {
 
 /** Something on the map that can be selected; a barrier with the id of one of its gates, or 0. */
 export type Target =
-    | { kind: "field" | "road" | "structure" | "area" | "vehicle"; id: number }
+    | { kind: "field" | "road" | "structure" | "area" | "vehicle" | "plot"; id: number }
     | { kind: "barrier"; id: number; gate: number };
 
 /** Select one thing on the map (or nothing), and clear every other selection. */
@@ -259,11 +261,12 @@ export function select(world: World, target: Target | null): void {
     selectStructure(world, target?.kind === "structure" ? target.id : 0);
     selectArea(world, target?.kind === "area" ? target.id : 0);
     selectVehicle(world, target?.kind === "vehicle" ? target.id : 0);
+    selectPlot(world, target?.kind === "plot" ? target.id : 0);
     if (target?.kind === "barrier") selectBarrier(world, target.id, target.gate);
     else selectBarrier(world, 0);
 }
 
-/** What stands or lies at a ground point: a building first, then a hedge or fence, a road, a field, and an area. */
+/** What stands or lies at a ground point: a building first, then a hedge or fence, a road, a field, an area, and the piece of land itself. */
 export function targetAt(world: World, x: number, z: number): Target | null {
     const structure = structureAt(world, x, z);
     if (structure) return { kind: "structure", id: structure.id };
@@ -274,7 +277,9 @@ export function targetAt(world: World, x: number, z: number): Target | null {
     const field = fieldAt(world, x, z);
     if (field) return { kind: "field", id: field.id };
     const area = areaAt(world, x, z);
-    return area ? { kind: "area", id: area.id } : null;
+    if (area) return { kind: "area", id: area.id };
+    const plot = world.resource(Land).enforced ? plotAt(world, x, z) : null;
+    return plot ? { kind: "plot", id: plot.id } : null;
 }
 
 /** Select what is at a ground point. */
@@ -403,7 +408,10 @@ export const BuildPlugin: Plugin = {
                     if (isRoadTool(build.tool) && roads.draft.length > 0) clearDraft(world);
                     else if (isBarrierTool(build.tool) && barriers.draft.length > 0) clearBarrierDraft(world);
                     else if (build.tool !== null) setTool(world, null);
-                    else selectVehicle(world, 0);
+                    else {
+                        selectVehicle(world, 0);
+                        selectPlot(world, 0);
+                    }
                 }
                 if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) {
                     const { active, items } = world.resource(Planning);
@@ -450,6 +458,7 @@ export const BuildPlugin: Plugin = {
                 barriers.hovered = hovered("barrier");
                 roads.hovered = hovered("road");
                 world.resource(Areas).hovered = hovered("area");
+                world.resource(Land).hovered = hovered("plot");
             },
         },
         {

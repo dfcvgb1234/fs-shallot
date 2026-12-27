@@ -232,7 +232,8 @@ export function roadCard(world: World): { node: HTMLElement; update(): void } {
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
             close.addEventListener("click", () => select(world, null));
             node.replaceChildren(
-                element("div", { className: "card-head" }, element("span", { className: "card-title" }, spec.label), remove, close),
+                element("div", { className: "card-head" }, element("span", { className: "card-title" }, road.bridge ? "Bridge" : spec.label), ...(road.public ? [] : [remove]), close),
+                ...(road.public ? [row("Owner", "Public")] : []),
                 row("Length", `${Math.round(state.graph.roadLength(road.id))} m`),
                 row("Width", `${spec.width} m`),
                 row("Surface", spec.surface === "asphalt" ? "Asphalt" : "Dirt"),

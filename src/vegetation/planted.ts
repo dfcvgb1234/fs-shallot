@@ -1,6 +1,7 @@
 import { eulerToQuat, type MeshHandle, MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
 import { fieldAt } from "../fields";
+import { landProblem } from "../countryside/land";
 import { pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { planGraph, Roads } from "../roads";
@@ -96,6 +97,8 @@ export function plantProblem(world: World, x: number, z: number, withPlan = true
     const half = map.settings.size / 2;
     if (Math.abs(x) > half || Math.abs(z) > half) return "Outside the map";
     if (heightAt(map, x, z) < 0.1) return "Can't plant in water";
+    const land = withPlan && landProblem(world, [[x, z]]);
+    if (land) return land;
     const plan = world.resource(Intake);
     const structures = [...world.resource(Structures).list, ...(withPlan ? plan.structures : [])];
     if (structures.some((s) => s.contains(x, z, 0.5))) return "A building is in the way";
