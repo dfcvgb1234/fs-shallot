@@ -86,7 +86,7 @@ test("grass is mown into rows of hay, baled, brought in, and grows until it is m
     await shown("mowing");
     const mower = world.resource(Vehicles).list.find((v) => v instanceof DiscMower)!;
     await shown("mower", 22, mower.position, mower.heading + 2.4);
-    until(() => field.straw !== null && cells(CUT) === 0);
+    until(() => mowingStatus(world, field.id).state === "returning");
     expect(cells(STRAW)).toBe(field.straw!.cells);
     const { kg } = field.straw!;
     expect(kg).toBeGreaterThan(300);
@@ -115,7 +115,7 @@ test("grass is mown into rows of hay, baled, brought in, and grows until it is m
     const again = await shown("again");
     expect(again[1]).toBeGreaterThan(again[0] * 1.1);
     expect(startMowing(world, field.id)).toBe(true);
-    until(() => field.straw !== null && cells(CUT) === 0);
+    until(() => mowingStatus(world, field.id).state === "returning");
     expect(field.straw!.kg).toBeGreaterThan(kg * 0.7);
 });
 

@@ -1,5 +1,5 @@
 import { MeshInstance, MeshMaterial, Meshes, type MeshHandle, type Plugin, Transform, type World } from "@dylanebert/shallot";
-import { boxMaterial } from "../boxes";
+import { boxMaterial, type Color } from "../boxes";
 import { GOODS } from "../goods";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { HayShelter, Structures, StructuresPlugin } from "../structures";
@@ -16,6 +16,8 @@ const LOOKS = BALE_KINDS.flatMap((kind) => BALE_GOODS.map((good) => ({ kind, goo
 /** Meters from what the camera looks at within which a kind of bale is drawn, as a share of how far away the camera is, and at least. */
 const RANGE: Record<BaleKind, number> = { small: 2.5, medium: 5, large: 5 };
 const NEAREST = 160;
+/** What they are drawn in: hay a duller green than its sign in the lists, or it would look like straw in the sun. */
+const COLORS: Record<BaleGood, Color> = { straw: GOODS.straw.color, hay: [0.31, 0.34, 0.11] };
 /** Most bales drawn of one look. */
 const MOST = 6000;
 
@@ -74,7 +76,7 @@ function draw(world: World, { kind, good, look }: (typeof LOOKS)[number], poses:
         const entity = world.create();
         world.add(entity, Transform);
         world.add(entity, MeshInstance, { mesh: view.meshes.get(kind)! });
-        world.add(entity, MeshMaterial, boxMaterial(world, GOODS[good].color, 1, 0.95));
+        world.add(entity, MeshMaterial, boxMaterial(world, COLORS[good], 1, 0.95));
         pool.push(entity);
     }
     for (let i = 0; i < count; i++) {
