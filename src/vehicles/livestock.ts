@@ -26,8 +26,8 @@ export class FeedMixer extends BarnWagon {
     readonly drawbar: Vec3 = [0, 0.49, 3.25];
     readonly axle = -0.95;
     readonly mass = 5000;
-    readonly cargoCapacity = 7000;
-    readonly carries: Partial<Record<Good, number>> = { hay: 6000, ...Object.fromEntries(GRAINS.map((grain) => [grain, 8000])) };
+    readonly cargoCapacity = 9000;
+    readonly carries: Partial<Record<Good, number>> = { hay: 9000, ...Object.fromEntries(GRAINS.map((grain) => [grain, 11_000])) };
     private augerAngle = 0;
 
     protected override tick(step: number): void {
@@ -56,8 +56,8 @@ export class StrawBlower extends BarnWagon {
     readonly drawbar: Vec3 = [0, 0.49, 2.9];
     readonly axle = -0.95;
     readonly mass = 3500;
-    readonly cargoCapacity = 3000;
-    readonly carries: Partial<Record<Good, number>> = { straw: 3000 };
+    readonly cargoCapacity = 4000;
+    readonly carries: Partial<Record<Good, number>> = { straw: 4000 };
     /** how far its chute is turned to the back, 0 to 1 */
     private turned = 0;
 

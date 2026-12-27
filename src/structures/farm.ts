@@ -112,44 +112,6 @@ export class WorkersCabin extends Housing {
     }
 }
 
-/** Long brick-and-timber barn for animals, with big doors at the front and a ridge vent. */
-export class LivestockBarn extends Structure {
-    readonly kind = "livestock-barn" as const;
-    readonly label = "Livestock barn";
-    readonly width = 28;
-    readonly depth = 13;
-
-    parts(): StructurePart[] {
-        const { width: w, depth: d } = this;
-        const h = 4;
-        const rise = 3.4;
-        const front = d / 2;
-        const parts: StructurePart[] = [
-            slab(w, d, 0.8),
-            { offset: [0, 0.75, 0], size: [w + 0.1, 1.5, d + 0.1], color: BRICK },
-            { offset: [0, h / 2 + 0.7, 0], size: [w, h - 1.4, d], color: TIMBER },
-            ...gableRoof({ width: w, depth: d, y: h, rise, wall: TIMBER, roof: SLATE }),
-            { offset: [0, h + rise + 0.35, 0], size: [w * 0.8, 0.5, 1], color: DARK_STEEL },
-        ];
-        // Sliding doors in the middle, on their rail.
-        parts.push({ offset: [0, 1.75, front], size: [4.4, 3.5, 0.2], color: SHADE });
-        for (const side of [-1, 1])
-            parts.push(
-                { offset: [side * 2.3, 1.75, front + 0.16], size: [2.3, 3.5, 0.12], color: [0.5, 0.14, 0.1] },
-                { offset: [side * 2.3, 1.75, front + 0.23], size: [2.6, 0.14, 0.06], color: TRIM, rotation: axisAngle([0, 0, 1], side * 0.95) },
-            );
-        parts.push({ offset: [0, 3.62, front + 0.18], size: [9.6, 0.14, 0.16], color: DARK_STEEL });
-        // A row of low stable windows.
-        for (let i = 0; i < 4; i++)
-            for (const side of [-1, 1]) {
-                const x = side * (5.4 + i * 2.35);
-                parts.push(...window(x, 2.35, front, "z", 1.3, 0.8), ...window(x, 2.35, -front, "z", 1.3, 0.8));
-            }
-        for (const side of [-1, 1]) parts.push(...window((side * w) / 2, h + 1.1, 0, "x", 1.2, 1.1));
-        return parts;
-    }
-}
-
 /** Small timber shed. */
 export class Shed extends Structure {
     readonly kind = "shed" as const;
@@ -487,4 +449,4 @@ export class SlurryTank extends Structure {
 }
 
 /** Buildings and storage. Workers live in the farmhouse and the cabin, the silo stores grain and the hay shelter bales; the rest make a farm. */
-export const FARM_BUILDINGS = [Farmhouse, WorkersCabin, LivestockBarn, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;
+export const FARM_BUILDINGS = [Farmhouse, WorkersCabin, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;

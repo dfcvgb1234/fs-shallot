@@ -48,6 +48,8 @@ function sellOrders(world: World): GoodsRequest[] {
 const SALE_WORTH = 3000;
 /** How much of each kind of goods goes on or off in a second: liters, kg or animals. */
 const HANDLING: Record<Carried, number> = { bulk: 350, liquid: 100, pallet: 110, bale: 110, livestock: 0.35 };
+/** How many times as fast the wagons that serve barns are filled and emptied. */
+const WAGON_SPEED = 2.5;
 /** Meters straight ahead from a dock before turning off. */
 const LEAVE = 9;
 /** Goods that aren't measured out: an amount to wait for before some goes on or off. */
@@ -264,6 +266,7 @@ function next(world: World, job: GoodsJob, wanted: readonly GoodsRequest[]): voi
 function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: readonly GoodsRequest[]): void {
     const { vehicle, trailer, cargo, good, from, to } = job;
     const { carried } = GOODS[good];
+    const handling = HANDLING[carried] * (cargo.use ? WAGON_SPEED : 1);
     const bed = cargo instanceof TippingBed ? cargo : null;
     /** How much of what is left can be handled by now: whole animals and bales only. */
     const portion = (left: number) => {
@@ -300,7 +303,7 @@ function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: readon
             // Nobody may want it any more: what is loaded by then still goes there.
             const open = from && standsYet(world, from) && wanted.some((request) => request.to === to && request.good === good);
             if (!open || left <= 1e-6) return next(world, job, wanted);
-            job.ready += HANDLING[carried] * seconds;
+            job.ready += handling * seconds;
             const ask = portion(left);
             if (ask <= 0) return;
             const got = from.takeOut(good, ask);
@@ -318,7 +321,7 @@ function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: readon
                 job.stage = "lowering";
                 return;
             }
-            job.ready = bed ? bed.flow * seconds : job.ready + HANDLING[carried] * seconds;
+            job.ready = bed ? bed.flow * seconds : job.ready + handling * seconds;
             const ask = portion(cargo.amount);
             if (ask <= 0) return;
             const got = isStore(to) ? to.putIn(good, ask) : ask;

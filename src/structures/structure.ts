@@ -34,6 +34,9 @@ export type StructureKind =
     | "dairy"
     | "spinnery"
     | "butcher"
+    | "sheep-barn"
+    | "pigsty"
+    | "manure-store"
     | "market";
 
 /**
@@ -193,6 +196,11 @@ export abstract class Structure {
         return null;
     }
 
+    /** How much larger than it was made a node of the model is drawn along each axis, or null. What is on it isn't. */
+    protected nodeScale(_node: RigNode): Vec3 | null {
+        return null;
+    }
+
     /** Where a node of the model is in the world, or null (no such node, or drawn from its parts). */
     nodePose(name: string): Pose | null {
         const i = this.rig?.nodes.findIndex((node) => node.name === name) ?? -1;
@@ -283,10 +291,12 @@ export abstract class Structure {
             }
             this.nodePoses = poses;
             for (const [i, entity] of this.entities.entries()) {
-                const { translation, rotation, scale } = poses[this.rig.primitiveNodes[i]!]!;
+                const node = this.rig.primitiveNodes[i]!;
+                const { translation, rotation, scale } = poses[node]!;
+                const [x, y, z] = this.nodeScale(this.rig.nodes[node]!) ?? [1, 1, 1];
                 transform.translation.set(entity, ...translation);
                 transform.rotation.set(entity, ...rotation);
-                transform.scale.set(entity, scale, scale, scale);
+                transform.scale.set(entity, scale * x, scale * y, scale * z);
             }
             return;
         }

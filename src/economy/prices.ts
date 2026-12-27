@@ -24,7 +24,6 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     "carport-large": { cost: 11_000, months: 1 },
     farmhouse: { cost: 80_000, months: 5 },
     "workers-cabin": { cost: 18_000, months: 1.5 },
-    "livestock-barn": { cost: 60_000, months: 4 },
     shed: { cost: 12_000, months: 1 },
     greenhouse: { cost: 18_000, months: 1.5 },
     silo: { cost: 25_000, months: 2 },
@@ -42,6 +41,11 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     dairy: { cost: 180_000, months: 4 },
     spinnery: { cost: 90_000, months: 3 },
     butcher: { cost: 120_000, months: 3 },
+    // And these, with the animals in them, in ../animals/herds.
+    "livestock-barn": { cost: 90_000, months: 4 },
+    "sheep-barn": { cost: 35_000, months: 3 },
+    pigsty: { cost: 70_000, months: 4 },
+    "manure-store": { cost: 12_000, months: 1 },
     // Not the player's own building: it only has to be put somewhere.
     market: { cost: 0, months: 0 },
 };

@@ -93,6 +93,9 @@ function unclaimed(world: World, good: Good): number {
     return Math.max(0, there - claims.reduce((sum, claim) => sum + claim, 0));
 }
 
+/** How much of a good in store may be taken for the farm's own use: nobody is coming for it, and no market is to buy that amount. */
+export const freeStock = (world: World, good: Good): number => Math.max(0, unclaimed(world, good) - ordered(world, good));
+
 /** How much of an input a production wants now, what is on its way included. */
 function wanted(world: World, production: Production, good: Good): number {
     const room = production.spaceFor(good);
