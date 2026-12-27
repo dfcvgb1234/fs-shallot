@@ -41,12 +41,16 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     truck: { cost: 60_000, months: 2 },
     trailer: { cost: 15_000, months: 1 },
     drill: { cost: 20_000, months: 1 },
-    support: { cost: 25_000, months: 1 },
     header: { cost: 35_000, months: 1 },
     plough: { cost: 18_000, months: 1 },
     cultivator: { cost: 20_000, months: 1 },
     "disc-harrow": { cost: 24_000, months: 1 },
     seedbed: { cost: 14_000, months: 1 },
+    spreader: { cost: 9_000, months: 1 },
+    sprayer: { cost: 14_000, months: 1 },
+    "self-propelled": { cost: 290_000, months: 3 },
+    baler: { cost: 22_000, months: 1 },
+    "bale-trailer": { cost: 16_000, months: 1 },
 };
 
 /** Models that are not priced as their kind is: the larger ones. */
@@ -66,6 +70,12 @@ const MODEL_PRICES: Record<string, Price> = {
     "Disc harrow 12 m": { cost: 135_000, months: 2 },
     "Seedbed cultivator 8 m": { cost: 45_000, months: 1 },
     "Seedbed cultivator 12 m": { cost: 110_000, months: 2 },
+    "Fertilizer spreader 24 m": { cost: 24_000, months: 1 },
+    "Fertilizer spreader 36 m": { cost: 70_000, months: 2 },
+    "Field sprayer 24 m": { cost: 65_000, months: 2 },
+    "Medium baler": { cost: 65_000, months: 2 },
+    "Large baler": { cost: 160_000, months: 2 },
+    "Self-loading bale trailer": { cost: 48_000, months: 1 },
 };
 
 /** What a vehicle or implement costs, and how long until it is delivered. */

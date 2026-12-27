@@ -102,7 +102,7 @@ describe("land for sale", () => {
         withWorld((world, step) => {
             const state = world.resource(Auctions);
             const { plots } = world.resource(Land);
-            const fields = plots.map((p) => createField(world, p.points, { id: 8000 + p.id, owner: p.owner! }));
+            const fields = plots.map((p) => createField(world, p.points, { id: 4000 + p.id, owner: p.owner! }));
             for (const f of fields) plant(world, f.id, "rye", standingRipe("rye", today(world)));
             const money = world.resource(Money);
             money.balance = 500_000;
@@ -137,7 +137,7 @@ describe("land for sale", () => {
             const won = plots.find((p) => p.id === live.plot)!;
             expect(won.owner).toBe(PLAYER);
             const [mine, ...others] = ownFields(world);
-            expect([mine!.id, mine!.crop, mine!.name, others.length]).toEqual([8000 + won.id, "rye", "Field 1", 0]);
+            expect([mine!.id, mine!.crop, mine!.name, others.length]).toEqual([4000 + won.id, "rye", "Field 1", 0]);
             expect(world.resource(Fields).list.length).toBe(3);
             leaveAuction(world);
             expect([state.live, world.resource(Clock).paused]).toEqual([null, false]);

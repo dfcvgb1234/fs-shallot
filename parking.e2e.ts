@@ -40,7 +40,7 @@ test("a space is built and set to tractors, and the shop shows a tractor and par
     await click(page, ".bay-filter", "For");
     await until(frames, () => texts(page, ".filter-row")).toContain("Tractors");
     // What is too big for it can't be ticked.
-    expect((await texts(page, ".filter-row.too-big")).sort()).toEqual(["Combine harvester", "Combines", "Disc harrow 12 m", "Draper header", "Grain header", "Headers", "Large combine", "Medium combine", "Seed drill 15 m", "Seed drill 8 m", "Seedbed cultivator 12 m", "Stubble cultivator 6 m", "Stubble cultivator 9 m", "Trucks", "Twelve-furrow plough"]);
+    expect((await texts(page, ".filter-row.too-big")).sort()).toEqual(["Bale trailer", "Bale trailers", "Combine harvester", "Combines", "Disc harrow 12 m", "Draper header", "Fertilizer spreader 36 m", "Field sprayer 24 m", "Grain header", "Headers", "Large baler", "Large combine", "Medium baler", "Medium combine", "Seed drill 15 m", "Seed drill 8 m", "Seedbed cultivator 12 m", "Self-loading bale trailer", "Stubble cultivator 6 m", "Stubble cultivator 9 m", "Trucks", "Twelve-furrow plough"]);
     const tick = (label: string) =>
         page.evaluate((l) => [...document.querySelectorAll<HTMLElement>(".filter-row")].find((n) => n.textContent === l)!.querySelector("input")!.click(), label);
     await tick("Anything");

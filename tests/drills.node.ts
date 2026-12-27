@@ -201,7 +201,7 @@ test("drills of all three widths share a field, each unfolding for its own strip
     until(() => tractors.every((tractor) => !tractor.task), () => {
         for (const { vehicle, tool: drill, workFrom, workTo } of jobs) {
             const inside = vehicle.target >= workFrom && vehicle.target < workTo;
-            if (vehicle.speed > 0 && workTo > 0 && vehicle.implement === drill) expect(drill.open).toBe(drill.folds && inside ? 1 : 0);
+            if (vehicle.speed > 0 && workTo > 0 && drill.tractor === vehicle) expect(drill.open).toBe(drill.folds && inside ? 1 : 0);
         }
     });
     const { set, total } = countCells(world.resource(Ground).cover, field, CROP);

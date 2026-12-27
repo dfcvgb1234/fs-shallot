@@ -8,10 +8,40 @@ const CONCRETE: Color = [0.5, 0.48, 0.44];
 const SHADE: Color = [0.1, 0.08, 0.07];
 const DARK_STEEL: Color = [0.33, 0.36, 0.39];
 
-/** A building with a grate in front of it that vehicles reverse up to, one at a time, and tip grain onto. */
-export abstract class GrainDock extends Structure {
-    /** room for a trailer to line up and reverse to the grate */
+/** A building that vehicles reverse up to, one at a time, to load or unload. */
+export abstract class Dock extends Structure {
+    /** room for a trailer to line up and reverse */
     override readonly yard: number = 24;
+
+    /** z where a docked vehicle's back end is */
+    protected abstract get stopZ(): number;
+    /** what it backs up to, e.g. "the silo's grate" */
+    abstract get spot(): string;
+
+    /** Where a vehicle is clear of the building, in line with it: its approach starts and its way out ends here. */
+    apron(length: number, towed: number): Point2 {
+        return this.toWorld(0, this.dockZ(length, towed) + 10);
+    }
+
+    /** Waypoints to reverse up to it, coming in from `from`'s side and around the building if it is behind. */
+    dock(from: Point2, length: number, towed: number): Waypoint[] {
+        const [lx, lz] = this.toLocal(...from);
+        const side = lx < 0 ? -1 : 1;
+        const at = this.dockZ(length, towed);
+        const path = this.reverseTo(0, at, at + 10, side * 5, length, towed, this.spot);
+        if (lz > at) return path;
+        const [x, z] = this.toWorld(side * (this.width / 2 + 6.5), -4);
+        return [{ x, z, why: `Go round the ${this.label.toLowerCase()} to its front` }, ...path];
+    }
+
+    /** z of a docked vehicle's middle. */
+    private dockZ(length: number, towed: number): number {
+        return this.stopZ + length / 2 + towed;
+    }
+}
+
+/** A building with a grate in front of it that vehicles tip grain onto. */
+export abstract class GrainDock extends Dock {
     /** liters per second the grate takes */
     readonly drainRate: number = 300;
 
@@ -52,25 +82,13 @@ export abstract class GrainDock extends Structure {
         if (down > 0) this.take(down, this.heapCrop);
     }
 
-    /** Where a vehicle is clear of the grate, in line with it: its approach starts and its way out ends here. */
-    apron(length: number, towed: number): Point2 {
-        return this.toWorld(0, this.dockZ(length, towed) + 10);
+    /** Just short of the grate, so the grain lands on it. */
+    protected get stopZ(): number {
+        return this.grateZ + 0.7;
     }
 
-    /** Waypoints to reverse up to the grate, coming in from `from`'s side and around the building if it is behind. */
-    dock(from: Point2, length: number, towed: number): Waypoint[] {
-        const [lx, lz] = this.toLocal(...from);
-        const side = lx < 0 ? -1 : 1;
-        const at = this.dockZ(length, towed);
-        const path = this.reverseTo(0, at, at + 10, side * 5, length, towed, `the ${this.kind}'s grate`);
-        if (lz > at) return path;
-        const [x, z] = this.toWorld(side * (this.width / 2 + 6.5), -4);
-        return [{ x, z, why: `Go round the ${this.kind} to its front` }, ...path];
-    }
-
-    /** z of a docked vehicle's middle: its back end is just short of the grate, so the grain lands on it. */
-    private dockZ(length: number, towed: number): number {
-        return this.grateZ + 0.7 + length / 2 + towed;
+    get spot(): string {
+        return `the ${this.kind}'s grate`;
     }
 
     /** The grate, in a concrete apron. */

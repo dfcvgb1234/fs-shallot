@@ -4,13 +4,13 @@ import { type Crop, CROP_TYPES, CROPS, Fields } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Berth } from "../fields/field-work";
 import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, returnImplement, shelve, unhitch } from "../hitching";
-import { Roads, route } from "../roads";
-import { avoidBuildings, DREGS, type GrainDock, Market, parkVehicle, Silo, Structures, StructuresPlugin } from "../structures";
+import { DREGS, type GrainDock, Market, parkVehicle, Silo, Structures, StructuresPlugin } from "../structures";
 import { MarketPlugin, markets } from "../economy/market";
 import { Terrain } from "../terrain";
 import { type Harvester, type TippingBed, Tractor, Trailer, Truck, VehicleJobs, Vehicles, type Vehicle, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { angleDelta } from "../vehicles/rig";
 import { driverStays, freeDrivers, lentDrivers } from "../workers";
+import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
 import { GrainView, syncGrain } from "./view";
 
 /** A combine this full calls for its tank to be emptied where the hauler can pull up without crushing crop. */
@@ -158,18 +158,6 @@ export function waitingText(world: World, combine: Harvester): string {
     return problem ? `Combine's tank is full. ${problem}` : "Combine waiting for a free trailer or truck";
 }
 
-/** Drive to a point along the roads, first going straight on through `exit`. */
-function travel(world: World, vehicle: Vehicle, exit: Waypoint[], to: Point2, arrive?: string): Waypoint[] {
-    const last = exit[exit.length - 1];
-    const from: Point2 = last ? [last.x, last.z] : vehicle.position;
-    return [...exit, ...route(world.resource(Roads).graph, from, to, vehicle.topSpeed, { preferRoads: true, arrive })];
-}
-
-/** Set off along a path, round any building in the way. */
-function setOff(world: World, vehicle: Vehicle, path: readonly Waypoint[]): void {
-    vehicle.drive(avoidBuildings(world.resource(Structures).list, vehicle.position, path));
-}
-
 /** The way out of where a hauler stands: a bay, a silo's grate, or from beside a combine. On its way home there is nothing in the way. */
 function wayOut(job: HaulJob): Waypoint[] {
     const { vehicle, berth } = job;
@@ -228,14 +216,7 @@ function deliver(world: World, job: HaulJob): boolean {
 
 /** Send a hauler to back up to a silo's or market's grate. */
 function driveTo(world: World, job: HaulJob, silo: GrainDock): void {
-    const { vehicle } = job;
-    const trip = travel(world, vehicle, wayOut(job), silo.apron(vehicle.length, vehicle.towed), `Reach the front of the ${silo.kind}`);
-    trip.pop();
-    const last = trip[trip.length - 1];
-    const dock = silo.dock(last ? [last.x, last.z] : vehicle.position, vehicle.length, vehicle.towed);
-    setOff(world, vehicle, [...trip, ...dock]);
-    // Wait to one side in front of it until its grate is free: before the last forward run and reverse.
-    vehicle.stopAt = vehicle.path.findIndex((point) => point.reverse) - (vehicle.towed ? 2 : 1);
+    backUpTo(world, job.vehicle, wayOut(job), silo);
     job.dock = silo;
     job.docked = false;
     job.combine = null;
@@ -437,13 +418,7 @@ function advanceJob(world: World, job: HaulJob, seconds: number): void {
         case "delivering": {
             // Its silo or market was pulled down on the way: find something else to do.
             if (!docks.includes(dock!) && !job.docked) return next(world, job);
-            const free = !world.resource(Haul).jobs.some((other) => other !== job && other.docked && other.dock === dock);
-            const near = vehicle.stopAt === null || vehicle.target >= vehicle.stopAt - 1;
-            if (!job.docked && free && near) {
-                job.docked = true;
-                vehicle.stopAt = null;
-                vehicle.holding = false;
-            }
+            reachDock(world, job, vehicle);
             if (vehicle.moving) return;
             const tipping = job.stage === "delivering";
             job.stage = tipping ? "tipping" : "filling";
@@ -561,6 +536,7 @@ export const HaulPlugin: Plugin = {
     dependencies: [HarvestPlugin, MarketPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(haulStep);
+        world.resource(DockUsers).push(() => world.resource(Haul).jobs);
         world.resource(GrainView).warm(world);
     },
     systems: [{ name: "Haul/Grain", update: syncGrain }],

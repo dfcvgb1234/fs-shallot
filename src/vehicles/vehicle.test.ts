@@ -3,6 +3,8 @@ import { loadGltf } from "@dylanebert/shallot/gltf";
 import type { Point2 } from "../fields/geometry";
 import { type Quat, rotate } from "./rig";
 import {
+    Baler,
+    BaleTrailer,
     CombineHarvester,
     CompactCombine,
     Cultivator,
@@ -10,11 +12,12 @@ import {
     Drill,
     Plough,
     SeedbedCultivator,
-    FuelBowser,
+    SelfPropelledSprayer,
+    Sprayer,
+    Spreader,
     GrainTruck,
     Harvester,
     Header,
-    Support,
     Tractor,
     Trailer,
     Truck,
@@ -26,7 +29,7 @@ import {
 } from ".";
 
 test("every model is a Vehicle of its category, with the category's standard values", () => {
-    const categories = { harvester: Harvester, tractor: Tractor, truck: Truck, support: Support, trailer: Trailer, drill: Drill, header: Header, plough: Plough, cultivator: Cultivator, "disc-harrow": DiscHarrow, seedbed: SeedbedCultivator };
+    const categories = { harvester: Harvester, tractor: Tractor, truck: Truck, trailer: Trailer, drill: Drill, header: Header, plough: Plough, cultivator: Cultivator, "disc-harrow": DiscHarrow, seedbed: SeedbedCultivator, spreader: Spreader, sprayer: Sprayer, "self-propelled": SelfPropelledSprayer, baler: Baler, "bale-trailer": BaleTrailer };
     const names = new Set<string>();
     for (const Model of VEHICLE_MODELS) {
         const vehicle = new Model();
@@ -50,7 +53,6 @@ test("every model is a Vehicle of its category, with the category's standard val
     expect(compact.grainTankCapacity).toBeLessThan(combine.grainTankCapacity);
     expect(new UtilityTractor().power).toBeGreaterThan(0);
     expect(new GrainTruck().cargoCapacity).toBeGreaterThan(0);
-    expect(new FuelBowser().supplyCapacity).toBeGreaterThan(0);
     // Trucks are the fast road vehicles; harvesters the slowest.
     expect(new GrainTruck().topSpeed).toBeGreaterThan(new UtilityTractor().topSpeed);
     expect(new UtilityTractor().topSpeed).toBeGreaterThan(combine.topSpeed);
@@ -124,17 +126,17 @@ test("vehicles slow to their turn speed for sharp corners and to working speed o
 });
 
 test("driving uses fuel by distance, and an empty tank stops the vehicle", () => {
-    const bowser = new FuelBowser();
-    run(bowser, [{ x: 0, z: 1000 }]);
-    expect(bowser.fuel).toBeCloseTo(bowser.fuelCapacity - bowser.fuelPerKm, 6);
+    const tractor = new UtilityTractor();
+    run(tractor, [{ x: 0, z: 1000 }]);
+    expect(tractor.fuel).toBeCloseTo(tractor.fuelCapacity - tractor.fuelPerKm, 6);
 
-    bowser.place([0, 0]);
-    bowser.fuel = bowser.fuelPerKm * 0.1; // 100 m left
-    bowser.drive([{ x: 0, z: 1000 }]);
-    for (let i = 0; i < 6000 && bowser.moving && bowser.fuel > 0; i++) bowser.advance(1 / 60);
-    expect(bowser.fuel).toBe(0);
-    expect(bowser.position[1]).toBeGreaterThan(99);
-    expect(bowser.position[1]).toBeLessThan(102);
+    tractor.place([0, 0]);
+    tractor.fuel = tractor.fuelPerKm * 0.1; // 100 m left
+    tractor.drive([{ x: 0, z: 1000 }]);
+    for (let i = 0; i < 6000 && tractor.moving && tractor.fuel > 0; i++) tractor.advance(1 / 60);
+    expect(tractor.fuel).toBe(0);
+    expect(tractor.position[1]).toBeGreaterThan(99);
+    expect(tractor.position[1]).toBeLessThan(102);
 });
 
 test("the combine's model has the parts it animates, and wheels roll by their own radius", async () => {

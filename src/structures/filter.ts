@@ -20,7 +20,6 @@ export const PLURALS: Record<VehicleCategory, string> = {
     harvester: "Combines",
     tractor: "Tractors",
     truck: "Trucks",
-    support: "Support vehicles",
     trailer: "Trailers",
     drill: "Seeders",
     header: "Headers",
@@ -28,6 +27,11 @@ export const PLURALS: Record<VehicleCategory, string> = {
     cultivator: "Stubble cultivators",
     "disc-harrow": "Disc harrows",
     seedbed: "Seedbed cultivators",
+    spreader: "Fertilizer spreaders",
+    sprayer: "Field sprayers",
+    "self-propelled": "Self-propelled sprayers",
+    baler: "Balers",
+    "bale-trailer": "Bale trailers",
 };
 
 const FOR_SALE = SHOP.map((Type) => new Type());
@@ -43,8 +47,8 @@ function group(label: string, categories: readonly VehicleCategory[]): FilterNod
 
 /** Everything a bay can be set to, from broad to narrow. */
 export const FILTER_TREE: readonly FilterNode[] = [
-    group("Vehicles", ["harvester", "tractor", "truck", "support"]),
-    group("Implements", ["trailer", "drill", "plough", "cultivator", "disc-harrow", "seedbed", "header"]),
+    group("Vehicles", ["harvester", "tractor", "truck", "self-propelled"]),
+    group("Implements", ["trailer", "drill", "plough", "cultivator", "disc-harrow", "seedbed", "spreader", "sprayer", "baler", "bale-trailer", "header"]),
 ];
 
 /** Whether a filter lets a model in. */

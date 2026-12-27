@@ -26,8 +26,8 @@ test("a silo shows what it holds, and a market takes an order, and a cabin a wor
     await place(".grain-row", [[420, 380], [350, 400], [560, 380], [590, 330], [400, 200], [560, 200]]);
     // One price for every grain, and an order for the one picked.
     const grains = await texts(page, ".grain-row");
-    expect(grains.map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize"]);
-    for (const row of grains) expect(row).toMatch(/^\w+ €(1,\d|\d)\d{2} [▲▼–] 0 L$/);
+    expect(grains.map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize", "Straw"]);
+    for (const row of grains) expect(row).toMatch(/^\w+ €(1,\d|\d)\d{2} [▲▼–] 0 (L|kg)$/);
     await click(page, ".grain-row", "Barley");
     await until(frames, () => texts(page, ".grain-row.active .grain-price")).toHaveLength(1);
     expect((await texts(page, ".decor-card .card-section")).map((s) => s.toLowerCase())).toContain("sell barley");
@@ -38,6 +38,12 @@ test("a silo shows what it holds, and a market takes an order, and a cabin a wor
     await until(frames, async () => (await texts(page, ".market-status"))[0]).toMatch(/^12,000 L still to sell · Buy a truck, or a grain trailer, to haul the grain$/);
     if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/market-card.png` });
     await click(page, ".market-stop", "Stop");
+    // Straw is weighed, and has trailers of its own.
+    await click(page, ".grain-row", "Straw");
+    await page.evaluate(() => document.querySelector<HTMLElement>(".market-keep")!.click());
+    await until(frames, async () => (await texts(page, ".market-status"))[0]).toBe("Selling all there is · Buy a bale trailer in the shop");
+    expect((await texts(page, ".grain-row.active"))[0]).toMatch(/selling · 0 kg$/);
+    await click(page, ".market-stop", "Stop");
     await until(frames, () => texts(page, ".market-status")).toEqual([]);
 
     // A cabin is told how many workers to hire for what, and takes one by hand. The sandbox pays no wages.
@@ -45,9 +51,9 @@ test("a silo shows what it holds, and a market takes an order, and a cabin a wor
     await click(page, ".build-tool", "Workers' cabin");
     await frames.run();
     await place(".wanted-row", [[480, 260], [340, 260], [480, 180], [520, 330], [640, 240], [420, 120], [340, 180]]);
-    const wanted = (harvesting: number) => ["Cultivating − 0 +", "Sowing − 0 +", `Harvesting − ${harvesting} +`];
+    const wanted = (harvesting: number) => ["Cultivating − 0 +", "Sowing − 0 +", "Crop care − 0 +", `Harvesting − ${harvesting} +`];
     await until(frames, () => texts(page, ".wanted-row")).toEqual(wanted(0));
-    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".wanted-row")[2]!.querySelectorAll("button")[1]!.click());
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".wanted-row")[3]!.querySelectorAll("button")[1]!.click());
     await until(frames, () => texts(page, ".wanted-row")).toEqual(wanted(1));
     expect(await texts(page, ".hire-worker")).toEqual(["Hire for 3 months · €0 a month"]);
     await click(page, ".hire-worker", "Hire");

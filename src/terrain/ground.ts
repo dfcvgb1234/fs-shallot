@@ -194,8 +194,12 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
     }
 }
 
-/** Bits of a cover cell: the id of the field on it (0 = none), whether a crop was sown there, and whether it is cut. CUT alone is a seedbed. */
-export const FIELD_ID = 0x3fff;
+/**
+ * Bits of a cover cell: the id of the field on it (0 = none), whether a row of straw lies there, whether a crop was sown there, and
+ * whether it is cut. CUT alone is a seedbed. Straw lies on cut ground only.
+ */
+export const FIELD_ID = 0x1fff;
+export const STRAW = 0x2000;
 export const CROP = 0x4000;
 export const CUT = 0x8000;
 
@@ -220,6 +224,10 @@ export function decodeRoad(value: number): number {
 export const SURFACES = ["asphalt", "gravel", "dirt", "grass"] as const;
 export type Surface = (typeof SURFACES)[number];
 
+/** Crops the field looks tell apart, and how finely they tell how weedy one is. */
+export const CROP_SLOTS = 8;
+export const WEED_STEPS = 31;
+
 /** Texels along a side of the field looks: one for every field id. */
 export const LOOKS = 128;
 
@@ -229,10 +237,11 @@ export class FieldLooks {
     readonly data = new Uint8Array(LOOKS * LOOKS * 4);
     private dirty = new Set<number>();
 
-    set(id: number, look: readonly [crop: number, height: number, ripeness: number, spoiled: number]): void {
+    /** `weeds` is the share of the ground they cover. It goes in the crop's byte, in steps of `WEED_STEPS`. */
+    set(id: number, look: readonly [crop: number, height: number, ripeness: number, spoiled: number], weeds = 0): void {
         const at = id * 4;
         const [crop, ...shares] = look;
-        const bytes = [crop, ...shares.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255))];
+        const bytes = [crop + CROP_SLOTS * Math.round(Math.max(0, Math.min(1, weeds)) * WEED_STEPS), ...shares.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255))];
         if (bytes.every((v, i) => this.data[at + i] === v)) return;
         this.data.set(bytes, at);
         this.dirty.add(id);
@@ -302,7 +311,7 @@ export class OverlayColors {
 /** The ground's cover: fields and crops, surfaced areas, and distances to the nearest asphalt and dirt road edges. */
 export const Ground = {
     create: () => ({
-        /** FIELD_ID | CROP | CUT per cell; written by the Fields and Harvest plugins */
+        /** FIELD_ID | STRAW | CROP | CUT per cell; written by the Fields and Harvest plugins */
         cover: new PagedGrid<Uint16Array<ArrayBuffer>>("ground cover", Uint16Array, "r16uint", 1, 0),
         /** what grows on each field; written by the Fields plugin */
         looks: new FieldLooks(),

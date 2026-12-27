@@ -178,7 +178,7 @@ export abstract class ParkingSpace extends Parking {
     }
 }
 
-/** Room for a tractor, a support vehicle or an implement, in the open. */
+/** Room for a tractor or an implement, in the open. */
 export class SmallSpace extends ParkingSpace {
     readonly kind: "parking-small" | "carport-small" = "parking-small";
     readonly label: string = "Small space";

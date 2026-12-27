@@ -1,19 +1,27 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { type Calendar, Clock, monthText, today } from "../economy/clock";
+import { balesOn, clearBales } from "../bales";
+import { canAfford } from "../economy/money";
 import { haulProblem } from "../haul";
+import { BaleHaulPlugin, collectProblem, collectStatus, missingToCollect } from "../haul/bales";
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
-import { type Crop, CROP_TYPES, type Field, Fields, sowable } from ".";
+import type { Treatment } from "../vehicles";
+import { type Crop, CROP_TYPES, type Field, Fields, lookAt, sowable } from ".";
+import { baleStatus, BalingPlugin, balingMonths, cancelBaling, missingToBale, startBaling } from "./baling";
 import { crewTimeLeft, FieldWorks } from "./crew";
 import { center } from "./geometry";
 import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, missingToHarvest, startHarvest } from "./harvest";
 import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom, type Step } from "./rotation";
 import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing, widestSowing } from "./sowing";
-import { cancelTilling, chooseTool, missingToTill, startTilling, Tilling, TillagePlugin, usableTools } from "./tillage";
+import { cancelTilling, chooseTool, missingToTill, monthsToSow, startTilling, Tilling, TillagePlugin, usableTools } from "./tillage";
+import { cancelTreatment, canTreat, startTreatment, Treating, TreatmentPlugin, treatmentCost, treatProblem, untimely } from "./treatment";
+import { weedCover } from "./weeds";
 
 /**
  * Fields that follow a rotation are sown when its next crop's months come, and harvested as soon as they are ripe.
- * In between their soil is worked, with what tools there are.
+ * In between their straw is baled, if the rotation says so, and their soil worked, and while they grow they are
+ * fertilized and sprayed, with what machines there are.
  */
 
 /** Seconds of game time between looks at the fields. */
@@ -21,12 +29,48 @@ const EVERY = 5;
 /** Seconds sooner that help must have a machine done with its part of a field to be sent. */
 const WORTH_HELPING = 60;
 
+/** Share of the ground weeds have to cover before a rotation has them sprayed: later than one could, so none come up after. */
+const WEEDS_WORTH = 0.12;
+/** How many times what a treatment costs there has to be, so that it never takes the money for seed. */
+const TO_SPARE = 4;
+
 export const Automation = { create: () => ({ next: 0 }) };
 
 const nameOf = (crop: Crop) => CROP_TYPES[crop].name;
 
 /** The date a bare field is to be sown at next: today, or when it is done waiting. */
 const waitsUntil = (field: Field, now: Calendar) => Math.max(now, field.notBefore ?? 0);
+
+/**
+ * Have the straw on a bare field baled, if its rotation says so, and wait until the bales are off it. When time runs short to
+ * work the soil and sow, what isn't done by then is left out, with a note. Returns whether everything else has to wait.
+ */
+function bringInStraw(world: World, field: Field, step: Step): boolean {
+    const { id } = field;
+    const lying = balesOn(world, id);
+    const baling = baleStatus(world, id).state;
+    if (!lying.length && baling === "none" && !(field.straw && rotationOf(world, field)?.bale)) return false;
+    const now = today(world);
+    if (step !== "fallow") field.sowBy ??= sowEnd(step, waitsUntil(field, now));
+    const left = (field.sowBy ?? Infinity) - now - monthsToSow(usableTools(world), field, widestSowing(world) ?? undefined);
+    // Machines that are on it already finish.
+    if (baling === "waiting") {
+        if (left > balingMonths(world, field)) return true;
+        cancelBaling(world, id);
+    } else if (baling !== "none" && baling !== "returning") return true;
+    if (lying.length) {
+        if (left > 0 || collectStatus(world, id).state === "collecting") return true;
+        clearBales(world, id);
+        field.note = "Its bales weren't brought in before it had to be sown, so they were cleared away";
+        return false;
+    }
+    if (!field.straw || !rotationOf(world, field)?.bale) return false;
+    const missing = missingToBale(world) ?? missingToCollect(world);
+    if (missing) field.note = `Its straw wasn't baled: ${missing.replace(/^./, (c) => c.toLowerCase())}`;
+    else if (left <= balingMonths(world, field)) field.note = "There was no time to bale its straw before it had to be sown";
+    else return startBaling(world, id) || fieldBusy(world, id) !== null;
+    return false;
+}
 
 /**
  * Have a bare field's soil worked before its next crop: new ground and stubble as soon as there is any, then a seedbed if there is
@@ -55,7 +99,7 @@ function advance(world: World, field: Field): void {
         if (step !== null && order.crop !== step) cancelSowing(world, field.id);
         else return;
     }
-    if (step === null || prepare(world, field, step)) return;
+    if (step === null || bringInStraw(world, field, step) || prepare(world, field, step)) return;
     if (step === "fallow") {
         if (now - (field.bareSince ?? now) >= FALLOW_MONTHS) goToStep(world, field, field.step + 1);
         return;
@@ -68,6 +112,31 @@ function advance(world: World, field: Field): void {
     // Its season counts in the sandbox too, or a field would be sown and cut without end.
     if (waitsUntil(field, now) > now || !sowable(step, now)) return;
     if (sowProblem(world, field.id, step) === null) startSowing(world, field.id, step);
+}
+
+/** What a growing crop is to be given now, or null. Liquid fertilizer gives more, so granules are for farms without a sprayer. */
+function wantedCare(world: World, field: Field): Treatment | null {
+    const { fertilize, herbicide } = rotationOf(world, field)!;
+    const { growth } = field;
+    if (!growth || field.bareSince !== null) return null;
+    const now = today(world);
+    const kind = canTreat(world, "liquid") ? "liquid" : "solid";
+    // Its season counts in the sandbox too, or a ripe crop would wait for it.
+    const due = (treatment: Treatment) => canTreat(world, treatment) && untimely(field, treatment, now) === null;
+    if (herbicide && weedCover(growth, now) >= WEEDS_WORTH && due("herbicide")) return "herbicide";
+    return fertilize && due(kind) && lookAt(growth, now).height >= 0.02 ? kind : null;
+}
+
+/** Have a growing crop fertilized and sprayed when it is time, with what nothing else needs. */
+function care(world: World, field: Field): void {
+    const order = world.resource(Treating).waiting.find((o) => o.field === field.id);
+    const wanted = wantedCare(world, field);
+    if (order) {
+        if (order.treatment !== wanted && order.spare) cancelTreatment(world, field.id);
+        return;
+    }
+    if (wanted === null || treatProblem(world, field.id, wanted) !== null) return;
+    if (canAfford(world, TO_SPARE * treatmentCost(world, field.id, wanted))) startTreatment(world, field.id, wanted, true);
 }
 
 /** Send the free combines out: to what spoils first, and of that to what is nearest to one. */
@@ -107,6 +176,7 @@ function helpOut(world: World): void {
 export function runRotations(world: World): void {
     for (const field of world.resource(Fields).list) if (field.rotation) advance(world, field);
     harvestRipe(world);
+    for (const field of world.resource(Fields).list) if (field.rotation && rotationOf(world, field)) care(world, field);
     helpOut(world);
 }
 
@@ -147,6 +217,11 @@ export function attention(world: World, field: Field): { short: string; full: st
         const haul = haulProblem(world, field.crop);
         return haul === null ? null : { short: `Can't store ${CROP_TYPES[field.crop].grain}`, full: haul };
     }
+    const [bale] = balesOn(world, field.id);
+    if (bale) {
+        const problem = collectProblem(world, bale.kind);
+        return problem === null ? null : { short: "Can't store bales", full: problem };
+    }
     if ((field.soil === "stubble" || field.soil === "unbroken") && fieldBusy(world, field.id) === null && !world.resource(Intake).sandbox) {
         // With a tool it is only a moment until it is ordered.
         const problem = missingToTill(world, field);
@@ -171,7 +246,7 @@ export function plansText(world: World, field: Field): string {
 
 export const RotationPlugin: Plugin = {
     name: "Rotation",
-    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin],
+    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, BalingPlugin, BaleHaulPlugin],
     systems: [
         {
             name: "Rotation/Run",

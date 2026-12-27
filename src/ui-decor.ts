@@ -1,13 +1,14 @@
 import type { World } from "@dylanebert/shallot";
 import { type Area, Areas, deleteArea, renameArea, SURFACE_LABELS } from "./areas";
+import { BALE_KINDS } from "./bales";
 import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, deleteGate } from "./barriers";
 import { select } from "./build";
 import { grainName } from "./fields/crop-types";
 import { perimeter, polygonArea } from "./fields/geometry";
-import { deleteProblem, deleteStructure, Housing, Market, Parking, renameStructure, Silo, type Structure, Structures } from "./structures";
+import { deleteProblem, deleteStructure, HayShelter, Housing, Market, Parking, renameStructure, Silo, type Structure, Structures } from "./structures";
 import { SURFACES } from "./terrain";
 import { Planning, planSurface, plannedSurface } from "./planning";
-import { deleteButton, element, formatArea, row } from "./ui-fields";
+import { deleteButton, element, formatArea, row, tonnes } from "./ui-fields";
 import { marketRows } from "./ui-market";
 import { housingRows } from "./ui-workers";
 import { Workers } from "./workers";
@@ -60,6 +61,14 @@ function siloLevel(silo: Silo): string {
     return silo.holds ? `${grainName(silo.holds)} · ${amount}` : amount;
 }
 
+/** What is in a hay shelter: how many bales of each size, and how full it is. */
+function shelterLevel(shelter: HayShelter): string {
+    const bales = BALE_KINDS.filter((kind) => shelter.holds(kind) > 0).map((kind) => `${shelter.holds(kind)} ${kind} bales`);
+    return bales.length ? `${bales.join(", ")} · ${tonnes(shelter.straw)}` : "Empty";
+}
+
+const levelOf = (structure: Structure | undefined) => (structure instanceof Silo ? siloLevel(structure) : structure instanceof HayShelter ? shelterLevel(structure) : null);
+
 function structureRows(world: World, structure: Structure): HTMLElement[] {
     const own = !structure.public;
     const top = head(world, `structure ${structure.id}`, structure.name, own ? () => deleteStructure(world, structure.id) : null, own ? (name) => renameStructure(world, structure.id, name) : undefined);
@@ -72,6 +81,7 @@ function structureRows(world: World, structure: Structure): HTMLElement[] {
         ...(structure.construction === null ? [] : [row("Status", "Under construction")]),
         row("Footprint", `${structure.width} × ${structure.depth} m`),
         ...(structure instanceof Silo ? [row("In store", element("span", { className: "silo-level" }, siloLevel(structure)), "A silo holds one grain at a time, until it is empty")] : []),
+        ...(structure instanceof HayShelter ? [row("In store", element("span", { className: "silo-level" }, shelterLevel(structure)), "Each of its three bays holds bales of one size, until it is empty")] : []),
     ];
 }
 
@@ -90,9 +100,10 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
         node,
         update() {
             const selected = structures.list.find((s) => s.id === structures.selected);
-            const level = selected instanceof Silo ? node.querySelector(".silo-level") : null;
-            // Written in place, so the card's buttons stay put while grain flows in.
-            if (level) level.textContent = siloLevel(selected as Silo);
+            const text = levelOf(selected);
+            const level = text === null ? null : node.querySelector(".silo-level");
+            // Written in place, so the card's buttons stay put while grain or bales come in.
+            if (level && level.textContent !== text) level.textContent = text;
             const key = `${areas.version}:${barriers.version}:${structures.version}:${planning.version}:${staff.version}`;
             if (key === shown) return live?.();
             shown = key;

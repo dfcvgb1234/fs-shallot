@@ -11,8 +11,12 @@ import { type Crop, CROP_TYPES, type Field, Fields, FieldsPlugin, plant, polygon
 import { cropGrows } from "./cover";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
+import { balesOn } from "../bales";
+import { baleStatus, Baling } from "./baling";
 import { yieldFactor } from "./rotation";
 import { soilFactor, Tilling, tillStatus } from "./tillage";
+import { fertilizerFactor, treating, Treating } from "./treatment";
+import { weedPressure } from "./weeds";
 import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
 
 /** A tractor sowing a field, or its share of one, with the widest seed drill it can pull. */
@@ -74,7 +78,7 @@ export function seedCost(world: World, id: number, crop: Crop): number {
 export function expectedYield(world: World, id: number, crop: Crop): number {
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const past = field ? yieldFactor(field.bareSince === null ? field.crop : field.previous, field.bareSince, crop, today(world)) : 1;
-    return past * (field ? soilFactor(field) : 1) * groundYield(world, id, crop);
+    return past * (field ? soilFactor(field) * fertilizerFactor(field) : 1) * groundYield(world, id, crop);
 }
 
 /** Liters a square meter of a field's soil gives of a crop, whatever grew on it before. */
@@ -93,6 +97,12 @@ export function fieldBusy(world: World, id: number): string | null {
     const work = tillStatus(world, id).state;
     if (work === "waiting") return "Its soil waits to be worked";
     if (work !== "none" && work !== "returning") return "Its soil is being worked";
+    const care = treating(world, id);
+    if (care) return care;
+    const baling = baleStatus(world, id).state;
+    if (baling === "waiting") return "Its straw waits to be baled";
+    if (baling !== "none" && baling !== "returning") return "Its straw is being baled";
+    if (balesOn(world, id).length) return "Bales lie on it: collect them first";
     if (!field.crop) return null;
     const { state } = harvestStatus(world, id);
     return state === "done" || state === "returning" ? null : `Already growing ${CROP_TYPES[field.crop].grain}`;
@@ -188,7 +198,8 @@ function dispatch(world: World): void {
         const now = today(world);
         const liters = expectedYield(world, field.id, order.crop);
         const { sandbox } = world.resource(Intake);
-        plant(world, field.id, order.crop, sandbox ? { ...standingRipe(order.crop, now), yield: liters, drilled: true } : sowing(order.crop, now, liters));
+        const weeds = weedPressure(field, order.crop, now);
+        plant(world, field.id, order.crop, sandbox ? { ...standingRipe(order.crop, now), yield: liters, drilled: true } : sowing(order.crop, now, liters, weeds));
         state.jobs = sendTractor(world, WORK, state.jobs, field, sower, wholeField(world, field, sower));
     }
 }
@@ -220,7 +231,7 @@ const SowWork: FieldWork = {
     },
     spare(world) {
         const { jobs, waiting } = world.resource(Sowing);
-        if (waiting.length || world.resource(Tilling).waiting.length) return false;
+        if (waiting.length || world.resource(Tilling).waiting.length || world.resource(Baling).waiting.length || world.resource(Treating).waiting.some((order) => !order.spare)) return false;
         if (jobs.some((job) => canGoOn(world, job))) return true;
         const idle = world.resource(Vehicles).list.filter(isIdle);
         const tractors = idle.filter((v): v is Tractor => v instanceof Tractor);

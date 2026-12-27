@@ -1,4 +1,4 @@
-import { DiscHarrow, Drill, Harvester, Header, Implement, Plough, Support, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
+import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Plough, SelfPropelledSprayer, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -6,7 +6,6 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     harvester: "Harvester",
     tractor: "Tractor",
     truck: "Truck",
-    support: "Support",
     trailer: "Trailer",
     drill: "Seed drill",
     header: "Header",
@@ -14,6 +13,11 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     cultivator: "Stubble cultivator",
     "disc-harrow": "Disc harrow",
     seedbed: "Seedbed cultivator",
+    spreader: "Fertilizer spreader",
+    sprayer: "Field sprayer",
+    "self-propelled": "Self-propelled sprayer",
+    baler: "Baler",
+    "bale-trailer": "Bale trailer",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -68,11 +72,29 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             [vehicle instanceof Plough ? "Furrows" : vehicle instanceof DiscHarrow ? "Discs" : "Tines", `${vehicle.tools}`],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
-    if (vehicle instanceof Support)
+    if (vehicle instanceof Baler) {
+        const { height, width, length, mass } = vehicle.bale;
         return [
-            ["Fuel to hand out", `${whole(vehicle.supplyCapacity)} L`],
-            ["Refuelling", `${whole(vehicle.supplyRate)} L/s`],
-            ["Service range", `${vehicle.serviceRange} m`],
+            ["Pickup width", `${vehicle.pickupWidth} m`],
+            ["Bales", `${height} × ${width} × ${length} m, ${whole(mass)} kg`],
+            ["Power needed", `${whole(vehicle.powerNeeded)} hp`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    }
+    if (vehicle instanceof BaleTrailer)
+        return [
+            ["Cargo capacity", `${whole(vehicle.cargoCapacity)} kg`],
+            ["Bales it holds", `${whole(vehicle.capacity("small"))} small, ${vehicle.capacity("medium")} medium or ${vehicle.capacity("large")} large`],
+            ["Loads", vehicle.selfLoading ? "By itself, off the field" : "At a hay shelter"],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer)
+        return [
+            ["Working width", `${vehicle.toolWidth} m`],
+            [vehicle.care === "spreader" ? "Hopper" : "Tank", `${whole(vehicle.tank)} L`],
+            ["Use", vehicle.care === "spreader" ? "Solid fertilizer" : "Liquid fertilizer, herbicide"],
+            ...(vehicle instanceof SelfPropelledSprayer ? [["Power", `${whole(vehicle.power)} hp`] as [string, string]] : []),
+            ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     return [];
 }

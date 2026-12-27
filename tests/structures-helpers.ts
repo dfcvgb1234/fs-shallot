@@ -31,8 +31,8 @@ export function placeBarnNear(world: World, near: Point2, from = 45): VehicleBar
     throw new Error("no place for a barn");
 }
 
-/** Place a silo or market around a field, with room in front of it to line up and reverse in. */
-export function placeNear(world: World, kind: "silo" | "market", near: Point2, barn: VehicleBarn, keepOff = 60): Structure {
+/** Place a silo, market or hay shelter around a field, with room in front of it to line up and reverse in. */
+export function placeNear(world: World, kind: "silo" | "market" | "hay-shelter", near: Point2, barn: VehicleBarn, keepOff = 60): Structure {
     startPlacing(world, kind);
     const state = world.resource(Structures);
     for (let radius = keepOff; radius < keepOff + 140; radius += 8)

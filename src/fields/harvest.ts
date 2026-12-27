@@ -2,14 +2,16 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { monthText, today } from "../economy/clock";
 import { berthOf, canTurnBack, fetchImplement, isIdle, nearest, returnImplement, shelve, unhitch } from "../hitching";
 import { homeParking, parkVehicle, StructuresPlugin } from "../structures";
-import { CROP, CUT, Ground, PAGE, Terrain } from "../terrain";
+import { CROP, CUT, Ground, PAGE, STRAW, Terrain } from "../terrain";
 import { advanceVehicles, Harvester, Header, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
-import { type Crop, type Field, Fields, FieldsPlugin, harvested, shareLeft } from ".";
+import { type Crop, type Field, Fields, FieldsPlugin, harvested, shareLeft, strawOf } from ".";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type Machine, setOutOn, type Share, type ShareState, shareState, TOO_LITTLE, unfinished, wholeField } from "./crew";
-import { type Departure, leaving, markSwath, wayHome } from "./field-work";
+import { type Departure, leaving, markSwath, resized, STRAW_WIDTH, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
 import { beingSown } from "./sowing";
+import { treating } from "./treatment";
+import { weedLoss } from "./weeds";
 
 /**
  * A combine harvesting a field, or its share of one: out of its bay, over the field, and back. One whose headers come
@@ -103,6 +105,8 @@ export function harvestProblem(world: World, id: number): string | null {
     if (!field?.crop) return "Nothing is planted";
     if (harvestJobs(world, id).length) return "Already harvesting";
     if (beingSown(world, id)) return "Still being sown";
+    const care = treating(world, id);
+    if (care) return care;
     const now = today(world);
     if (field.growth!.ripe > now) return `Ripe in ${monthText(field.growth!.ripe, now)}`;
     return machineProblem(world);
@@ -195,7 +199,7 @@ function setOut(world: World, job: HarvestJob, field: Field, departure: Departur
     const { vehicle, crop, cutter } = job;
     const growth = field.growth!;
     setOutOn(world, field, job, "Cut", departure);
-    const liters = growth.yield * (growth.kept ?? 1);
+    const liters = growth.yield * (growth.kept ?? 1) * (1 - weedLoss(growth, today(world)));
     vehicle.task = `Harvesting ${field.name}`;
     vehicle.onMove = (from, to, heading) => {
         // Only field work cuts; the trips there and back don't.
@@ -204,6 +208,14 @@ function setOut(world: World, job: HarvestJob, field: Field, departure: Departur
         const cut = markSwath(world, field.id, from, to, heading, cutter, (value) => ((value & (CROP | CUT)) === CROP ? value | CUT : value));
         if (cut > 0) vehicle.crop = crop;
         vehicle.grain = Math.min(vehicle.grainTankCapacity, vehicle.grain + cut * liters);
+        if (strawOf(crop) === 0) return;
+        const straw = (field.straw ??= { kg: 0, cells: 0, rows: [] });
+        straw.kg += cut * liters * strawOf(crop);
+        if (!vehicle.path[vehicle.target]!.working) return;
+        // The straw falls out behind it, in a row down the middle of what it cut.
+        const [bx, bz] = [Math.sin(heading) * (vehicle.length / 2), Math.cos(heading) * (vehicle.length / 2)];
+        const fallen = (value: number) => ((value & (CROP | CUT)) === (CROP | CUT) ? value | STRAW : value);
+        straw.cells += markSwath(world, field.id, [from[0] - bx, from[1] - bz], [to[0] - bx, to[1] - bz], heading, { workWidth: STRAW_WIDTH, reach: 1 }, fallen);
     };
 }
 
@@ -222,6 +234,7 @@ function clear(world: World, job: HarvestJob): void {
     if (job.cleared) return;
     job.cleared = true;
     const field = world.resource(Fields).list.find((f) => f.id === job.field);
+    if (field?.sown === job.sown) field.straw?.rows.push(...job.lanes.map((lane) => resized(lane, -job.cutter.reach / 2)));
     if (field?.sown === job.sown && harvestJobs(world, job.field).every((other) => other.cleared)) harvested(world, field);
 }
 

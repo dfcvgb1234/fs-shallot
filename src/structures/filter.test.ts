@@ -1,15 +1,15 @@
 import { expect, test } from "bun:test";
-import { CombineHarvester, DraperHeader, FuelBowser, GrainHeader, Header, LargeCombine, MediumCombine, RowCropTractor, TrackedTractor, GrainTrailer, GrainTruck, Implement, REVERSE_SPEED, SmallSeedDrill, SHOP, UtilityTractor } from "../vehicles";
+import { CombineHarvester, DraperHeader, GrainHeader, Header, LargeCombine, MediumCombine, RowCropTractor, TrackedTractor, GrainTrailer, GrainTruck, Implement, REVERSE_SPEED, SmallSeedDrill, SHOP, UtilityTractor } from "../vehicles";
 import { accepts, breadth, FILTER_TREE, filterText, fitsIn, modelsFor, nodeState, withNode } from "./filter";
 import { HeaderSpace, LargeCarport, LargeSpace, PARKING_SPACES, SmallCarport, SmallSpace } from "./parking";
 
 const [vehicles, implements_] = FILTER_TREE as [(typeof FILTER_TREE)[number], (typeof FILTER_TREE)[number]];
 const child = (label: string) => [...vehicles.children, ...implements_.children].find((node) => node.label === label)!;
 
-test("small spaces take tractors, implements and the bowser; large ones take everything but headers", () => {
+test("small spaces take tractors and implements; large ones take everything but headers", () => {
     for (const Type of [LargeSpace, LargeCarport]) for (const Model of SHOP) expect(fitsIn(new Type(), new Model())).toBe(!(new Model() instanceof Header));
     for (const Type of [SmallSpace, SmallCarport]) {
-        for (const Model of [UtilityTractor, RowCropTractor, GrainTrailer, SmallSeedDrill, FuelBowser]) expect(fitsIn(new Type(), new Model())).toBe(true);
+        for (const Model of [UtilityTractor, RowCropTractor, GrainTrailer, SmallSeedDrill]) expect(fitsIn(new Type(), new Model())).toBe(true);
         for (const Model of [CombineHarvester, MediumCombine, LargeCombine, GrainTruck, GrainHeader, DraperHeader]) expect(fitsIn(new Type(), new Model())).toBe(false);
     }
 });

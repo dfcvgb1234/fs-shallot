@@ -10,7 +10,7 @@ import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { DEFAULT_SETTINGS, RESOLUTION, SEA_LEVEL, type TerrainSettings } from "./generate";
 import { CROP_TYPES, CROPS } from "../fields/crop-types";
-import { ATLAS_PAGES, CROP, CROP_DISTANCE, CUT, FIELD_ID, Ground, LOOKS, PAGE, ROAD_DEEP, ROAD_FAR, TABLE } from "./ground";
+import { ATLAS_PAGES, CROP, CROP_DISTANCE, CROP_SLOTS, CUT, FIELD_ID, Ground, LOOKS, PAGE, ROAD_DEEP, ROAD_FAR, STRAW, TABLE, WEED_STEPS } from "./ground";
 
 /** GPU-side copy of the heightmap; written by the Terrain plugin. */
 export const TerrainTexture = {
@@ -145,11 +145,12 @@ const coverCell = tgpu.fn(
         return d.vec4f(0);
     }
     const value = d.f32(std.textureLoad(layout.$.cover, atlasTexel(entry, cell), 0).r);
-    // The bits, by arithmetic: CUT, then CROP, then the field's id.
+    // The bits, by arithmetic: CUT, then CROP, then STRAW, then the field's id.
     const cut = std.step(CUT, value);
     const rest = value - cut * CUT;
     const crop = std.step(CROP, rest);
-    const id = rest - crop * CROP;
+    const strewn = rest - crop * CROP;
+    const id = strewn - std.step(STRAW, strewn) * STRAW;
     return d.vec4f(std.step(0.5, id), crop, cut, std.step(0.5, id) * std.step(std.abs(id - selected), 0.5));
 });
 
@@ -169,6 +170,34 @@ const coverAt = tgpu.fn(
     return std.mix(std.mix(a, b, t.x), std.mix(c, e, t.x), t.y);
 });
 
+/** 1 where a row of straw lies on a cell. */
+const strawCell = tgpu.fn(
+    [d.vec2i],
+    d.f32,
+)((cell) => {
+    "use gpu";
+    const entry = std.textureLoad(layout.$.coverPages, pageOf(cell), 0).r;
+    if (entry === d.u32(0)) {
+        return 0;
+    }
+    const bit = std.textureLoad(layout.$.cover, atlasTexel(entry, cell), 0).r & d.u32(STRAW);
+    return std.step(0.5, d.f32(bit));
+});
+
+/** How much straw lies at a ground point, bilinear like `coverAt`: a row is thickest along its middle. */
+const strawAt = tgpu.fn(
+    [d.vec2f, d.f32],
+    d.f32,
+)((xz, mapSize) => {
+    "use gpu";
+    const f = xz.add(d.vec2f(mapSize * 0.5 - 0.5));
+    const i = d.vec2i(std.floor(f));
+    const t = std.fract(f);
+    const low = std.mix(strawCell(i), strawCell(i.add(d.vec2i(1, 0))), t.x);
+    const high = std.mix(strawCell(i.add(d.vec2i(0, 1))), strawCell(i.add(d.vec2i(1, 1))), t.x);
+    return std.mix(low, high, t.y);
+});
+
 /** Id of the field on a cell, or 0. */
 const fieldCell = tgpu.fn(
     [d.vec2i],
@@ -182,7 +211,7 @@ const fieldCell = tgpu.fn(
     return d.i32(std.textureLoad(layout.$.cover, atlasTexel(entry, cell), 0).r & d.u32(FIELD_ID));
 });
 
-/** What grows on the field around a ground point: the crop's number, how grown, how ripe and how far gone. */
+/** What grows on the field around a ground point: the crop's number and how weedy it is, how grown, how ripe and how far gone. */
 const lookNear = tgpu.fn(
     [d.vec2f, d.f32],
     d.vec4f,
@@ -270,6 +299,15 @@ export const valueNoise = tgpu.fn(
     const c = hash2(i.add(d.vec2f(0, 1)));
     const e = hash2(i.add(d.vec2f(1, 1)));
     return std.mix(std.mix(a, b, u.x), std.mix(c, e, u.x), u.y);
+});
+
+/** Where weeds come up first, 0, and where last, 1: patches some ten meters across. */
+export const weedPatches = tgpu.fn(
+    [d.vec2f],
+    d.f32,
+)((xz) => {
+    "use gpu";
+    return std.saturate((valueNoise(xz.mul(0.09)) * 0.7 + valueNoise(xz.mul(0.31)) * 0.3) * 1.7 - 0.35);
 });
 
 /** Three octaves of value noise, in [0, 1). */
@@ -464,14 +502,30 @@ export const TerrainMaterial = materialType({
         const chaff = std.mix(0.5, detail(xz.mul(6.3)), near);
         const stubble = std.mix(d.vec3f(0.15, 0.12, 0.065), d.vec3f(0.30, 0.25, 0.13), chaff * (0.6 + ridge * 0.4));
         soil = std.mix(soil, stubble, cropped * harvested);
+        // Straw in rows behind the combine: a loose golden heap, lit on the side to the sun and shaded on the other.
+        if (cover.y * cover.z > 0) {
+            const ragged = (std.mix(0.5, detail(xz.mul(1.9)), near) - 0.5) * 0.5;
+            const heap = strawAt(xz, mapSize);
+            const sunward = strawAt(xz.add(d.vec2f(0.45, 0.33)), mapSize);
+            const stalks = std.mix(0.5, detail(xz.mul(9.7)), near);
+            const lit = std.clamp(0.78 + (heap - sunward) * 0.7, 0.35, 1.25);
+            const straws = std.mix(d.vec3f(0.36, 0.23, 0.065), d.vec3f(0.68, 0.49, 0.19), stalks).mul(lit);
+            soil = std.mix(soil, straws, std.smoothstep(0.35, 0.6, heap + ragged) * std.smoothstep(0.1, 0.3, heap));
+        }
         // Too far off for stalks: the ground takes on the color of the standing crop.
         const away = std.distance(ctx.world, d.vec3f(p.eyeX, p.eyeY, p.eyeZ));
         // Tufts get sparser on the way there, so the ground between them starts to turn earlier.
         const sparse = 0.65 * std.smoothstep(p.cropDistance * 0.15, p.cropDistance * 0.45, away);
         const distant = std.max(sparse, std.smoothstep(p.cropDistance * 0.6, p.cropDistance * 0.9, away));
-        const golden = DISTANT.$[d.i32(look.x)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
+        const weediness = std.floor(look.x / CROP_SLOTS);
+        const golden = DISTANT.$[d.i32(look.x - weediness * CROP_SLOTS)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
         const green = std.mix(d.vec3f(0.052, 0.140, 0.018), d.vec3f(0.078, 0.185, 0.026), coarse * 0.6 + fine * 0.4);
-        const standing = std.mix(std.mix(green, golden, look.z), d.vec3f(0.100, 0.080, 0.055), look.w * 0.85);
+        // The same patches as its tufts have, yellow once the weeds flower.
+        const patch = weedPatches(xz);
+        const weedy = std.smoothstep(patch * 0.62, patch * 0.62 + 0.38, (weediness / WEED_STEPS) * 0.95) * std.step(0.5, weediness);
+        const wild = std.mix(d.vec3f(0.050, 0.110, 0.022), d.vec3f(0.120, 0.150, 0.025), std.smoothstep(0.55, 1, look.y));
+        const grain = std.mix(std.mix(green, golden, look.z), wild, weedy * 0.8);
+        const standing = std.mix(grain, d.vec3f(0.100, 0.080, 0.055), look.w * 0.85);
         soil = std.mix(soil, standing, closed * (1 - harvested) * distant);
         color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
 

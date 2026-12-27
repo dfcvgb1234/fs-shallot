@@ -4,8 +4,8 @@ import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { RESOLUTION } from "../terrain/generate";
-import { CROP, CUT, Ground, LOOKS, ROAD_DEEP, ROAD_FAR } from "../terrain/ground";
-import { atlasTexel, pageOf, TerrainTexture } from "../terrain/material";
+import { CROP, CROP_SLOTS, CUT, Ground, LOOKS, ROAD_DEEP, ROAD_FAR, WEED_STEPS } from "../terrain/ground";
+import { atlasTexel, pageOf, TerrainTexture, weedPatches } from "../terrain/material";
 import { CROP_TYPES, CROPS, type CropType } from "./crop-types";
 
 const CELLS = RESOLUTION - 1;
@@ -14,6 +14,10 @@ const CELLS = RESOLUTION - 1;
 export const STALKS_PER_CARD = 7;
 /** Maize plants drawn across one. */
 export const MAIZE_PER_CARD = 2;
+/** Weeds drawn across one. */
+const WEEDS_PER_CARD = 3;
+/** Meters weeds stand when the crop is grown. */
+const WEED_HEIGHT = 1.12;
 /** Default sway of an ear in the wind, in meters for a crop 1 m tall. */
 export const CROP_WIND = 0.09;
 
@@ -175,11 +179,35 @@ const maize = tgpu.fn(
     return d.vec3f(std.max(std.max(stem, blade), std.max(cob, tassel)), cob, tassel);
 });
 
+/** A weed at a point of a card: x whether something is there, y whether it is one of its yellow flowers. */
+const weed = tgpu.fn(
+    [d.f32, d.f32, d.vec3f, d.f32, d.f32],
+    d.vec2f,
+)((u, t, h, pixel, grown) => {
+    "use gpu";
+    const top = 0.7 + 0.3 * h.x;
+    const x = u - (0.38 + 0.24 * h.y) - (h.z - 0.5) * 0.2 * t;
+    const side = std.step(0, x);
+    const far = std.abs(x);
+    const stem = std.step(far, std.max(0.035, pixel * 0.6)) * std.step(t, top - 0.06);
+    // Broad leaves in turn on either side, large at the bottom and small at the top.
+    const y = t * 5 + side * 0.5 + h.y;
+    const reach = 0.44 * (1.1 - t / top) + 0.04;
+    const rise = std.fract(y) - 0.35 - far * 0.5;
+    const leaf = ellipse((far - reach * 0.55) / std.max(reach * 0.6, pixel), rise / 0.3) * std.step(t, top - 0.12);
+    // A loose head of small flowers on side shoots.
+    const head = (t - top + 0.24) / 0.24;
+    const wide = 0.27 * (1.15 - 0.75 * std.saturate(head));
+    const dots = ellipse((std.fract(x * 7 + h.x) - 0.5) * 2.6, (std.fract(head * 4 + h.z) - 0.5) * 2.4);
+    const flower = dots * std.step(far, wide) * std.step(0, head) * std.step(head, 1) * std.step(0.55 + 0.7 * h.z, grown);
+    return d.vec2f(std.max(std.max(stem, leaf), flower), flower);
+});
+
 /**
  * Every grain crop, on the tuft cards built by `src/fields/crops.ts`. A card's uv.x runs across it and uv.y up it
  * (0 at the ground, 1 at the tip); uv1.x carries a per-tuft seed in 0–255 that varies the stalks. What grows at a
  * tuft's root, and how far it has come, is read from the field's texel in the looks texture. Tufts whose root has
- * no standing crop shrink to nothing.
+ * no standing crop shrink to nothing. Where a field is weedy, some tufts are weeds instead.
  */
 export const GrainMaterial = materialType({
     name: "Grain",
@@ -197,8 +225,8 @@ export const GrainMaterial = materialType({
         };
     },
     fragmentInputs: { uv: true, uv1: true },
-    /** the crop's number, how grown, how ripe and how far gone it is */
-    varyings: { look: d.vec4f },
+    /** the crop's number, how grown, how ripe and how far gone it is; and 1 for a tuft of weeds */
+    varyings: { look: d.vec4f, weeds: d.f32 },
     vertex: (input) => {
         "use gpu";
         const t = input.uv.y;
@@ -208,11 +236,18 @@ export const GrainMaterial = materialType({
         const inMap = std.step(std.max(std.abs(root.x), std.abs(root.y)), mapSize * 0.5);
         const id = standingField(cell) * inMap;
         const texel = std.textureLoad(layout.$.looks, d.vec2i(d.i32(id) % LOOKS, d.i32(std.floor(id / LOOKS))), 0);
-        const crop = std.round(texel.r * 255);
+        const packed = std.round(texel.r * 255);
+        const weediness = std.floor(packed / CROP_SLOTS);
+        const crop = packed - weediness * CROP_SLOTS;
+        const cover = weediness / WEED_STEPS;
         const stands = std.step(0.5, id) * std.step(0.015, texel.g);
         // Some plants are ahead of others, and what is left too long goes down.
         const ahead = 0.85 + 0.3 * hash2(std.floor(root.mul(5)));
-        const tall = HEIGHTS.$[d.i32(crop)] * std.min(texel.g * ahead, 0.9 + 0.1 * texel.g) * (1 - 0.5 * texel.a);
+        const stem = HEIGHTS.$[d.i32(crop)] * std.min(texel.g * ahead, 0.9 + 0.1 * texel.g) * (1 - 0.5 * texel.a);
+        // Weeds come in patches, small at first, and over the top of a young crop.
+        const weeds = std.step(0.004, cover) * std.step(weedPatches(root) * 0.62 + hash2(std.floor(root.mul(9)).add(d.vec2f(3.7, 9.1))) * 0.38, cover * 0.95);
+        const lush = std.smoothstep(0, 0.3, cover) * (0.75 + 0.5 * hash2(std.floor(root.mul(7))));
+        const tall = std.mix(stem, WEED_HEIGHT * (0.14 + 0.86 * texel.g) * lush, weeds);
         const xz = std.mix(root, input.world.xz, stands);
         const y = groundHeight(root, mapSize) + input.localPos.y * tall * stands;
         const time = input.parameters.time;
@@ -225,6 +260,7 @@ export const GrainMaterial = materialType({
             world: d.vec4f(xz.x + bend * 0.8, y - bend * bend * 0.6, xz.y + bend * 0.6, 1),
             worldNormal: input.worldNormal,
             look: d.vec4f(crop, texel.g, texel.b, texel.a),
+            weeds,
         };
     },
     fragment: (ctx) => {
@@ -234,7 +270,8 @@ export const GrainMaterial = materialType({
         const crop = std.round(ctx.look.x);
         const grown = ctx.look.y;
         const tallCrop = std.step(3.5, crop);
-        const across = ctx.uv.x * std.mix(STALKS_PER_CARD, MAIZE_PER_CARD, tallCrop);
+        const isWeed = std.step(0.5, ctx.weeds);
+        const across = ctx.uv.x * std.mix(std.mix(STALKS_PER_CARD, MAIZE_PER_CARD, tallCrop), WEEDS_PER_CARD, isWeed);
         const pixel = std.fwidth(across);
         const slot = std.floor(across);
         const u = across - slot;
@@ -244,7 +281,8 @@ export const GrainMaterial = materialType({
         const h = d.vec3f(h1, h2, h3);
         const thin = cereal(crop, u, t, h, pixel, grown);
         const thick = maize(u, t, h, pixel, grown);
-        const alpha = std.mix(thin.x, thick.x, tallCrop);
+        const wild = weed(u, t, h, pixel, grown);
+        const alpha = std.mix(std.mix(thin.x, thick.x, tallCrop), wild.x, isWeed);
         const ear = std.mix(thin.y, thick.y, tallCrop);
 
         // Each stalk turns at its own time.
@@ -257,6 +295,8 @@ export const GrainMaterial = materialType({
         const milk = d.vec3f(0.110, 0.220, 0.036);
         let color = std.mix(std.mix(leaf, straw, ripe), std.mix(milk, head, ripe), ear);
         color = std.mix(color, d.vec3f(0.30, 0.20, 0.07), thick.z * tallCrop);
+        const herb = std.mix(std.mix(d.vec3f(0.045, 0.110, 0.030), d.vec3f(0.085, 0.170, 0.040), tone), d.vec3f(0.150, 0.130, 0.050), ctx.look.z * 0.55);
+        color = std.mix(color, std.mix(herb, d.vec3f(0.780, 0.560, 0.020), wild.y), isWeed);
         // Gone over, it turns gray.
         color = std.mix(color, d.vec3f(0.105, 0.085, 0.060), ctx.look.w * 0.85);
         // Darker low in the crop, where little light reaches; seedlings are lit to the ground.

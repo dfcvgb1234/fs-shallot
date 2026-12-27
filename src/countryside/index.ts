@@ -3,7 +3,7 @@ import { CROP_TYPES, CROPS } from "../fields/crop-types";
 import { center, type Point2 } from "../fields/geometry";
 import { STARTING_MONEY } from "../economy/prices";
 import { Roads, RoadsPlugin } from "../roads";
-import { addStructure, Market, Structures, StructuresPlugin } from "../structures";
+import { addStructure, Market, STRAW_PRICE, Structures, StructuresPlugin } from "../structures";
 import { type Heightmap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { lookAtStart, RtsCamera } from "../rts-camera";
@@ -81,6 +81,8 @@ function apply(world: World, key: string, layout: Layout): void {
         market.public = true;
         market.name = name;
         for (const crop of CROPS) market.trade[crop].base = CROP_TYPES[crop].price * pays[crop];
+        // Who pays well for the corn straw is cut from has a use for the straw.
+        market.straw.base = STRAW_PRICE * pays.wheat;
     }
     Object.assign(state, { layout, key, pending: "", ready: null });
     state.version++;

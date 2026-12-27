@@ -10,7 +10,7 @@ import { MapDebug } from "../map-debug";
 import { PathDebug } from "../path-debug";
 import { Planning } from "../planning";
 import { RtsCamera } from "../rts-camera";
-import { Silo, Structures } from "../structures";
+import { HayShelter, Silo, Structures } from "../structures";
 import { Terrain } from "../terrain";
 import { CombineHarvester, Vehicles } from "../vehicles";
 import { complete, Console, execute, MOST_LINES } from ".";
@@ -151,6 +151,19 @@ test("ripen works on the selected field, growing or bare", () =>
         expect(field.growth!.ripe).toBeLessThanOrEqual(now);
     }));
 
+test("weeds puts them in the crop on the selected field, whatever has been sprayed", () =>
+    withConsole((world, run) => {
+        expect(run("weeds 40")).toContain("Select a field first");
+        const field = createField(world, [[0, 0], [100, 0], [100, 100], [0, 100]]);
+        world.resource(Fields).selected = field.id;
+        expect(run("weeds 40")).toContain("Nothing grows on Field 1");
+        run("ripen oats");
+        for (const wrong of ["weeds", "weeds 101", "weeds many"]) expect(run(wrong)).toStartWith("error: ");
+        field.growth!.sprayed = today(world);
+        expect(run("weeds 40")).toBe("output: Field 1: 40% weeds");
+        expect(field.growth).toMatchObject({ weeds: 0.4, sprayed: null });
+    }));
+
 test("fill works on the selected silo, and keeps grains apart on its grate", () =>
     withConsole((world, run) => {
         expect(run("fill")).toContain("Select a grain silo first");
@@ -167,6 +180,18 @@ test("fill works on the selected silo, and keeps grains apart on its grate", () 
         silo.receive(500, "oats");
         expect(run("fill wheat")).toContain("There is still oats on its grate");
         expect(silo.grain).toBe(0);
+    }));
+
+test("fill stacks a hay shelter with bales of one size", () =>
+    withConsole((world, run) => {
+        const shelter = Object.assign(new HayShelter(), { id: 4, name: "Hay shelter 1" });
+        const state = world.resource(Structures);
+        state.list.push(shelter);
+        state.selected = 4;
+        expect(run("fill large")).toBe("output: Hay shelter 1: 198 large bales");
+        expect(run("fill")).toBe("output: Hay shelter 1: 225 medium bales");
+        expect([shelter.holds("large"), shelter.roomFor("medium")]).toEqual([0, 0]);
+        expect(run("fill wheat")).toContain("Bales are small, medium, large.");
     }));
 
 test("goto moves the camera within the map; vehicles and stats tell what there is", () =>
