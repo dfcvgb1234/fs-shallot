@@ -12,6 +12,8 @@ export interface Rotation {
     id: number;
     name: string;
     steps: Step[];
+    /** whether the straw is baled and brought in before the soil is worked */
+    bale: boolean;
 }
 
 /** Share of its yield a crop loses when it follows itself. */
@@ -25,8 +27,8 @@ export const MAX_STEPS = 8;
 export const Rotations = {
     create: () => ({
         list: [
-            { id: 1, name: "Wheat, maize, barley", steps: ["wheat", "maize", "barley"] },
-            { id: 2, name: "Barley, rye", steps: ["barley", "rye"] },
+            { id: 1, name: "Wheat, maize, barley", steps: ["wheat", "maize", "barley"], bale: false },
+            { id: 2, name: "Barley, rye", steps: ["barley", "rye"], bale: false },
         ] as Rotation[],
         nextId: 3,
         /** bumped on any change the UI should show */
@@ -140,7 +142,7 @@ export function assignRotation(world: World, ids: Iterable<number>, rotation: nu
 export function createRotation(world: World, steps: Step[] = [], name = ""): Rotation {
     const state = world.resource(Rotations);
     const id = state.nextId++;
-    const rotation = { id, name: name || `Rotation ${id}`, steps: [...steps] };
+    const rotation = { id, name: name || `Rotation ${id}`, steps: [...steps], bale: false };
     state.list.push(rotation);
     state.version++;
     return rotation;
@@ -151,6 +153,15 @@ export function renameRotation(world: World, id: number, name: string): void {
     const rotation = state.list.find((r) => r.id === id);
     if (!rotation) return;
     rotation.name = name.trim() || `Rotation ${id}`;
+    state.version++;
+}
+
+/** Say whether the fields of a rotation have their straw baled. */
+export function setBaling(world: World, id: number, bale: boolean): void {
+    const state = world.resource(Rotations);
+    const rotation = state.list.find((r) => r.id === id);
+    if (!rotation) return;
+    rotation.bale = bale;
     state.version++;
 }
 

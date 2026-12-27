@@ -96,6 +96,13 @@ export function missingToTill(world: World, { soil }: Pick<Field, "soil">): stri
 /** Months a tool takes over a field, with some for turning, and for getting there and back. */
 const monthsFor = (area: number, { workingWidth, workingSpeed }: Pick<Tillage, "workingWidth" | "workingSpeed">) =>
     0.2 + (1.4 * area) / (workingWidth * LANE_OVERLAP * workingSpeed) / MONTH;
+/** Months it takes to work a field's stubble with the quickest tool there is, and to sow it with a drill `sowingWidth` wide. */
+export function monthsToSow(usable: UsableTools, { points }: Pick<Field, "points">, sowingWidth = 4): number {
+    const area = polygonArea(points);
+    const tools = (["plough", "cultivator", "disc-harrow"] as const).flatMap((c) => usable[c] ?? []);
+    return (tools.length ? Math.min(...tools.map((tool) => monthsFor(area, tool))) : 0) + monthsFor(area, { workingWidth: sowingWidth, workingSpeed: 6 });
+}
+
 /**
  * The kind of tool to work a field with next when it has to be sown within `months`: for new ground a plough; for stubble the one that adds
  * most of those that leave time to sow, else the fastest; for worked soil the seedbed cultivator if there is time. `sowingWidth` is that

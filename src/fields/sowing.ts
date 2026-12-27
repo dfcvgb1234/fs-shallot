@@ -12,7 +12,7 @@ import { cropGrows } from "./cover";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
 import { balesOn } from "../bales";
-import { baleStatus } from "./baling";
+import { baleStatus, Baling } from "./baling";
 import { yieldFactor } from "./rotation";
 import { soilFactor, Tilling, tillStatus } from "./tillage";
 import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
@@ -226,7 +226,7 @@ const SowWork: FieldWork = {
     },
     spare(world) {
         const { jobs, waiting } = world.resource(Sowing);
-        if (waiting.length || world.resource(Tilling).waiting.length) return false;
+        if (waiting.length || world.resource(Tilling).waiting.length || world.resource(Baling).waiting.length) return false;
         if (jobs.some((job) => canGoOn(world, job))) return true;
         const idle = world.resource(Vehicles).list.filter(isIdle);
         const tractors = idle.filter((v): v is Tractor => v instanceof Tractor);

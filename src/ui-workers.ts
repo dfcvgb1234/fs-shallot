@@ -13,7 +13,7 @@ const STEP_NAMES = { cultivating: "Cultivating", sowing: "Sowing", harvesting: "
 const STEP_HELP = {
     cultivating: "While a field's soil waits to be worked or is being worked",
     sowing: "While a field waits to be sown or is being sown",
-    harvesting: "While a field of yours is ripe or being harvested",
+    harvesting: "While a field of yours is ripe or being harvested, or its straw baled and brought in",
 };
 
 /** What a worker is doing, and how long a seasonal one stays. */

@@ -17,8 +17,8 @@ import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
  * one takes them from there to a market that was asked to buy straw. Both go by themselves, as grain does.
  */
 
-/** m/s past the bales while picking them up. */
-const PICK_SPEED = 2.5;
+/** m/s past the bales while picking them up: the small ones lie closer together. */
+export const PICK_SPEED: Record<BaleKind, number> = { small: 2.5, medium: 4.5, large: 4.5 };
 /** kg a second that go on or off a trailer at a shelter or a market. */
 const HANDLING = 110;
 /** Meters straight ahead from a shelter or a market before turning off. */
@@ -145,7 +145,7 @@ function collect(world: World, job: BaleJob, field: number, kind: BaleKind): voi
             const before = rows[i - 1]!.end;
             path.push(...avoidBuildings(list, before, [{ x: row.start[0], z: row.start[1], maxSpeed: 4, why: `Turn to row ${i + 1} of ${rows.length}` }]));
         }
-        path.push({ x: row.end[0], z: row.end[1], maxSpeed: PICK_SPEED, why: `Pick up the bales in row ${i + 1} of ${rows.length}` });
+        path.push({ x: row.end[0], z: row.end[1], maxSpeed: PICK_SPEED[kind], why: `Pick up the bales in row ${i + 1} of ${rows.length}` });
         return { row, end: path.length - 1 };
     });
     vehicle.drive(path);

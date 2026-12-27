@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { MONTH } from "../economy/clock";
 import { BALE_SIZES, Bales, balesOn, clearBales, dropBale } from "../bales";
 import { StructuresPlugin } from "../structures";
 import { FIELD_ID, Ground, STRAW, Terrain } from "../terrain";
@@ -6,7 +7,7 @@ import { Baler, Tractor, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicl
 import { type Field, Fields, FieldsPlugin } from ".";
 import { pagesOf } from "./cover";
 import { crewStatus, wholeField } from "./crew";
-import { approachField, followRows, type Lane, STRAW_WIDTH } from "./field-work";
+import { approachField, followRows, type Lane, laneMeters, STRAW_WIDTH } from "./field-work";
 import { type Point2, pointInPolygon } from "./geometry";
 import { fieldBusy } from "./sowing";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
@@ -73,6 +74,14 @@ export function cancelBaling(world: World, id: number): void {
     if (!state.waiting.some((o) => o.field === id)) return;
     state.waiting = state.waiting.filter((o) => o.field !== id);
     world.resource(Fields).version++;
+}
+
+/** Months it takes to bale a field's straw and to bring the bales in, at a guess, with the quickest baler there is. */
+export function balingMonths(world: World, { straw }: Pick<Field, "straw">): number {
+    const speeds = world.resource(Vehicles).list.flatMap((v) => (v instanceof Baler ? v.workingSpeed : []));
+    if (!straw || !speeds.length) return 0;
+    // The trailer drives past every row as well, about as fast. The rest is for turning, and for getting there and back.
+    return 0.6 + (1.4 * 2 * laneMeters(straw.rows)) / Math.max(...speeds) / MONTH;
 }
 
 /** Send tractors to the fields that wait, first come first served. */

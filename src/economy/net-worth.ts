@@ -2,7 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import { ownPlots } from "../countryside/land";
 import { CROP_TYPES } from "../fields/crop-types";
 import { Planning, refundFor } from "../planning";
-import { parkings, Silo, type Structure, Structures } from "../structures";
+import { HayShelter, parkings, Silo, STRAW_PRICE, type Structure, Structures } from "../structures";
 import { type Vehicle, Vehicles } from "../vehicles";
 import { type Calendar, today } from "./clock";
 import { Money } from "./money";
@@ -19,13 +19,17 @@ export const machineShare = (months: number): number => Math.max(MACHINE_LEAST, 
 export const vehicleValue = (vehicle: Vehicle, now: Calendar): number => vehiclePrice(vehicle).cost * machineShare(now - vehicle.boughtAt);
 /** A finished building; one going up is counted with its project. */
 export const structureValue = (structure: Structure): number => (structure.public || structure.construction !== null ? 0 : STRUCTURE_PRICES[structure.kind].cost * BUILDING_SHARE);
-/** The grain in a silo, at usual prices. */
-export const grainValue = (structure: Structure): number => (structure instanceof Silo && structure.holds ? ((structure.grain + structure.heap) / 1000) * CROP_TYPES[structure.holds].price * GRAIN_SHARE : 0);
+/** The grain in a silo, or the straw in a hay shelter, at usual prices. */
+export function grainValue(structure: Structure): number {
+    if (structure instanceof HayShelter) return (structure.straw / 1000) * STRAW_PRICE * GRAIN_SHARE;
+    return structure instanceof Silo && structure.holds ? ((structure.grain + structure.heap) / 1000) * CROP_TYPES[structure.holds].price * GRAIN_SHARE : 0;
+}
 
 export interface Assets {
     land: number;
     machines: number;
     buildings: number;
+    /** and straw */
     grain: number;
 }
 
