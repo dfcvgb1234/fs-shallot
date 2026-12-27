@@ -30,6 +30,9 @@ const MODELS: [file: string, size: V3, bottom: number, kilobytes: number, nodes:
     ["sheep-barn", [18.04, 6.25, 10], -1, 400, []],
     ["pigsty", [20, 6.78, 11.05], -1, 400, []],
     ["manure-store", [10.04, 3.07, 8.02], -1, 100, ["Heap"]],
+    ["cow", [0.79, 1.55, 2.72], 0, 60, []],
+    ["sheep", [0.59, 1.01, 1.53], 0, 40, []],
+    ["pig", [0.51, 0.87, 1.85], 0, 40, []],
 ];
 
 test.each(MODELS)("%s has its size, stands where it should and has its parts", async (file, size, bottom, kilobytes, names) => {

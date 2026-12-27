@@ -1,0 +1,24 @@
+partdown 3
+part "Cow: black patches" {
+  material "Modelled animal" (density: 1000 kg/m3)
+  color "#1d1a19"
+  made by print
+
+  // The same shape a little larger, kept only where the patches are
+  body = sculpt([
+    limb([[0, 860 mm, 1020 mm], [0, 350 mm, 1000 mm], [0, -200 mm, 960 mm], [0, -620 mm, 1020 mm]], d: [[602 mm, 442 mm, 702 mm], [762 mm, 542 mm, 842 mm], [722 mm, 542 mm, 842 mm], [542 mm, 442 mm, 762 mm]]),
+    limb([[0, 950 mm, 1360 mm], [0, 300 mm, 1330 mm], [0, -550 mm, 1360 mm]], d: [[342 mm, 202 mm, 182 mm], [242 mm, 242 mm, 202 mm], [262 mm, 242 mm, 202 mm]], blend: 120 mm),
+    ball([0, 720 mm, 1260 mm], d: [662 mm, 262 mm, 262 mm]),
+    limb([[0, -600 mm, 1120 mm], [0, -920 mm, 1240 mm], [0, -1120 mm, 1360 mm]], d: [[402 mm, 442 mm, 662 mm], [312 mm, 342 mm, 462 mm], [262 mm, 282 mm, 322 mm]], blend: 120 mm),
+    limb([[0, -1100 mm, 1410 mm], [0, -1260 mm, 1320 mm], [0, -1410 mm, 1200 mm]], d: [[322 mm, 302 mm, 342 mm], [277 mm, 242 mm, 312 mm], [242 mm, 182 mm, 242 mm]], blend: 50 mm),
+    limb([[150 mm, -1080 mm, 1460 mm], [270 mm, -1050 mm, 1460 mm], [360 mm, -1030 mm, 1420 mm]], d: [[102 mm, 92 mm, 122 mm], [102 mm, 92 mm, 192 mm], [82 mm, 72 mm, 112 mm]], blend: 30 mm, pair: true),
+    limb([[170 mm, -580 mm, 980 mm], [180 mm, -550 mm, 700 mm], [170 mm, -560 mm, 420 mm], [170 mm, -550 mm, 120 mm]], d: [[242 mm, 362 mm, 462 mm], [192 mm, 222 mm, 242 mm], [147 mm, 152 mm, 162 mm], [142 mm, 142 mm, 142 mm]], blend: 80 mm, pair: true),
+    limb([[190 mm, 800 mm, 1000 mm], [200 mm, 760 mm, 760 mm], [180 mm, 930 mm, 540 mm], [180 mm, 880 mm, 120 mm]], d: [[262 mm, 502 mm, 542 mm], [202 mm, 312 mm, 302 mm], [142 mm, 172 mm, 182 mm], [142 mm, 142 mm, 142 mm]], blend: 80 mm, pair: true),
+    limb([[0, 1040 mm, 1340 mm], [0, 1130 mm, 1120 mm], [0, 1120 mm, 700 mm]], d: [112 mm, 87 mm, 77 mm], blend: 30 mm),
+    ball([0, 1120 mm, 680 mm], d: [90 mm, 90 mm, 240 mm], blend: 30 mm),
+    keep(group([ball([340 mm, -420 mm, 1240 mm], d: [500 mm, 440 mm, 600 mm]), ball([360 mm, -200 mm, 1020 mm], d: [500 mm, 440 mm, 460 mm]), ball([300 mm, -120 mm, 1360 mm], d: [400 mm, 300 mm, 300 mm]), ball([360 mm, 500 mm, 1120 mm], d: [500 mm, 500 mm, 440 mm]), ball([360 mm, 340 mm, 900 mm], d: [400 mm, 300 mm, 360 mm]), ball([120 mm, 420 mm, 1420 mm], d: [340 mm, 500 mm, 300 mm]), ball([-80 mm, 300 mm, 1420 mm], d: [300 mm, 300 mm, 240 mm]), ball([-340 mm, -300 mm, 1200 mm], d: [500 mm, 400 mm, 560 mm]), ball([-360 mm, 20 mm, 1000 mm], d: [500 mm, 500 mm, 500 mm]), ball([-320 mm, 120 mm, 1280 mm], d: [400 mm, 400 mm, 340 mm]), ball([-320 mm, 800 mm, 1240 mm], d: [500 mm, 360 mm, 600 mm]), ball([-320 mm, 620 mm, 1000 mm], d: [400 mm, 360 mm, 300 mm]), ball([-50 mm, 950 mm, 1420 mm], d: [400 mm, 240 mm, 240 mm]), ball([180 mm, 1040 mm, 1160 mm], d: [240 mm, 240 mm, 400 mm]), ball([0, -900 mm, 1300 mm], d: [700 mm, 300 mm, 560 mm]), ball([0, -780 mm, 1120 mm], d: [500 mm, 240 mm, 400 mm]), ball([200 mm, -1160 mm, 1440 mm], d: [240 mm, 300 mm, 460 mm]), ball([-200 mm, -1160 mm, 1440 mm], d: [240 mm, 300 mm, 460 mm]), ball([300 mm, -1050 mm, 1450 mm], d: [340 mm, 160 mm, 340 mm]), ball([-300 mm, -1050 mm, 1450 mm], d: [340 mm, 160 mm, 340 mm]), ball([0, 1120 mm, 700 mm], d: [200 mm, 200 mm, 340 mm])], blend: 45 mm), blend: 4 mm)
+  ], blend: 100 mm, detail: 20 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

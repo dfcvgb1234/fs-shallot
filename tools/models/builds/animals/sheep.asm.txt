@@ -1,0 +1,11 @@
+partdown 3
+assembly "Sheep" {
+  use body_wool = part("sheep_body_wool.part")
+  use body_sheep_face = part("sheep_body_sheep_face.part")
+  use body_cow_white = part("sheep_body_cow_white.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_wool_on = fixed(node_body, body_wool.base, same_way: true)
+  joint body_sheep_face_on = fixed(node_body, body_sheep_face.base, same_way: true)
+  joint body_cow_white_on = fixed(node_body, body_cow_white.base, same_way: true)
+}

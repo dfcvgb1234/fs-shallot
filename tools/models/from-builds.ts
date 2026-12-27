@@ -27,9 +27,9 @@ const FINISH: Record<string, [rough: number, metal: number]> = {
     "Loose material": [1, 0],
 };
 
-/** How far a simplified surface may lie from the design, in meters, and the triangles that are few enough for one body. */
-const MACHINE = [0.002, 0] as const;
-const ANIMAL = [0.05, 700] as const;
+/** How far a simplified surface may lie from the design, in meters, and the sharpest edge that is drawn smooth, a cosine. */
+const MACHINE = [0.002, undefined] as const;
+const ANIMAL = [0.012, 0] as const;
 
 const SOURCES = new URL("./builds/", import.meta.url);
 /** Partdown is in mm with z up and the front toward -y; the game is in meters with y up and the front toward +z. */
@@ -74,8 +74,8 @@ export function assemble(source: string, built: Built): Part {
         const triangles = Array.from({ length: indices.length / 3 }, (_, i): [V3, V3, V3] => [point(indices[i * 3]!), point(indices[i * 3 + 1]!), point(indices[i * 3 + 2]!)]);
         const key = `${body.material} ${body.color}`;
         if (!paints.has(key)) paints.set(key, paint(key, Number.parseInt(body.color.slice(1), 16), ...(FINISH[body.material] ?? [0.58, 0])));
-        const [slack, most] = body.material === "Modelled animal" ? ANIMAL : MACHINE;
-        parts.get(node)!.solid(paints.get(key)!, simplify(triangles, slack, most));
+        const [slack, crease] = body.material === "Modelled animal" ? ANIMAL : MACHINE;
+        parts.get(node)!.solid(paints.get(key)!, simplify(triangles, slack), crease);
     }
     return root;
 }

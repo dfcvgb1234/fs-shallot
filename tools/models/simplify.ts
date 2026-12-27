@@ -18,9 +18,9 @@ const normal = (a: V3, b: V3, c: V3): V3 => {
 
 /**
  * Fewer triangles for the same solid: merges the ends of the edge that changes its shape the least, as long as that moves the
- * surface by less than `slack` meters, or until `most` triangles are left.
+ * surface by less than `slack` meters.
  */
-export function simplify(triangles: readonly Triangle[], slack: number, most = 0): Triangle[] {
+export function simplify(triangles: readonly Triangle[], slack: number): Triangle[] {
     const points: V3[] = [];
     const known = new Map<string, number>();
     const vertex = (p: V3) => {
@@ -42,7 +42,6 @@ export function simplify(triangles: readonly Triangle[], slack: number, most = 0
         const q = quadric(unit, -(unit[0] * a[0] + unit[1] * a[1] + unit[2] * a[2]), size / 2);
         for (const v of face!) quadrics[v] = quadrics[v]!.map((w, k) => w + q[k]!);
     });
-    let left = faces.length;
 
     // A heap of edges by what merging them costs. An edge is stale once an end has changed.
     const changed = points.map(() => 0);
@@ -88,7 +87,7 @@ export function simplify(triangles: readonly Triangle[], slack: number, most = 0
             const [l, m] = [Math.hypot(...was), Math.hypot(...now)];
             return m < 1e-10 ? l > 1e-10 : l > 1e-10 && was[0] * now[0] + was[1] * now[1] + was[2] * now[2] < TURN * l * m;
         });
-    while (heap.length && left > most) {
+    while (heap.length) {
         const { cost, a, b, to, age } = pop();
         if (cost > slack * slack) break;
         if (age !== changed[a]! + changed[b]! || !around[a]!.size || !around[b]!.size) continue;
@@ -102,7 +101,6 @@ export function simplify(triangles: readonly Triangle[], slack: number, most = 0
             if (face.includes(a)) {
                 for (const v of face) around[v]!.delete(f);
                 faces[f] = null;
-                left--;
             } else {
                 face[face.indexOf(b)] = a;
                 around[a]!.add(f);

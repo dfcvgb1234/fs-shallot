@@ -1,0 +1,11 @@
+partdown 3
+assembly "Pig" {
+  use body_pig_pink = part("pig_body_pig_pink.part")
+  use body_pig_snout = part("pig_body_pig_snout.part")
+  use body_horny = part("pig_body_horny.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_pig_pink_on = fixed(node_body, body_pig_pink.base, same_way: true)
+  joint body_pig_snout_on = fixed(node_body, body_pig_snout.base, same_way: true)
+  joint body_horny_on = fixed(node_body, body_horny.base, same_way: true)
+}
