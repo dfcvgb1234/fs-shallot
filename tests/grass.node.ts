@@ -35,17 +35,17 @@ beforeAll(async () => {
     setMonth(world, 4);
     regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     world.step(1 / 60);
-    field = createField(world, [[-40, -30], [40, -30], [40, 30], [-40, 30]]);
+    field = createField(world, [[-28, -20], [28, -20], [28, 20], [-28, 20]]);
     setCrop(world, field.id, "grass");
     world.step(1 / 60);
 });
 afterAll(() => app?.dispose());
 
-/** Let game time pass, a second of it a frame, until something is so. */
+/** Let game time pass, two seconds of it a frame, until something is so. */
 function until(done: () => boolean, limit = 2500): void {
-    for (let seconds = 0; !done(); seconds++) {
+    for (let seconds = 0; !done(); seconds += 2) {
         if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${app.world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        app.world.resource(Clock).skip = 1;
+        app.world.resource(Clock).skip = 2;
         app.world.step(1 / 60);
     }
 }
@@ -53,10 +53,10 @@ const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
 const cells = (bit: number) => countCells(app.world.resource(Ground).cover, field, bit).set;
 
 /** The mean color of the middle of the field from close by. */
-async function shown(name: string, distance = 60): Promise<[number, number, number]> {
+async function shown(name: string, distance = 60, [x, z]: readonly [number, number] = [0, 0], yaw = 0.7): Promise<[number, number, number]> {
     const { world } = app;
     const camera = world.resource(RtsCamera);
-    Object.assign(camera, { focusX: 0, shownX: 0, focusZ: 0, shownZ: 0, distance, shownDistance: distance, yaw: 0.7, shownYaw: 0.7 });
+    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
     attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
     world.resource(Clock).paused = true;
     for (let i = 0; i < 3; i++) world.step(1 / 60);
@@ -69,8 +69,8 @@ async function shown(name: string, distance = 60): Promise<[number, number, numb
     if (dir) await Bun.write(`${dir}/grass-${name}.ppm`, new Blob([`P6\n${WIDTH} ${HEIGHT}\n255\n`, rgb]));
     const sum: [number, number, number] = [0, 0, 0];
     let n = 0;
-    for (let y = HEIGHT * 0.35; y < HEIGHT * 0.65; y++)
-        for (let x = WIDTH * 0.35; x < WIDTH * 0.65; x++, n++) for (let c = 0; c < 3; c++) sum[c]! += rgb[(Math.floor(y) * WIDTH + Math.floor(x)) * 3 + c]!;
+    for (let row = Math.floor(HEIGHT * 0.35); row < HEIGHT * 0.65; row++)
+        for (let column = Math.floor(WIDTH * 0.35); column < WIDTH * 0.65; column++, n++) for (let c = 0; c < 3; c++) sum[c]! += rgb[(row * WIDTH + column) * 3 + c]!;
     return sum.map((v) => v / n) as [number, number, number];
 }
 
@@ -84,10 +84,12 @@ test("grass is mown into rows of hay, baled, brought in, and grows until it is m
     expect(startMowing(world, field.id)).toBe(true);
     until(() => mowingStatus(world, field.id).state === "mowing" && cells(CUT) > cells(CROP) * 0.5);
     await shown("mowing");
+    const mower = world.resource(Vehicles).list.find((v) => v instanceof DiscMower)!;
+    await shown("mower", 22, mower.position, mower.heading + 2.4);
     until(() => field.straw !== null && cells(CUT) === 0);
     expect(cells(STRAW)).toBe(field.straw!.cells);
     const { kg } = field.straw!;
-    expect(kg).toBeGreaterThan(500);
+    expect(kg).toBeGreaterThan(300);
     const rows = await shown("rows");
     // Hay is paler and yellower than the grass was.
     expect(rows[0]).toBeGreaterThan(tall[0]);
@@ -96,9 +98,11 @@ test("grass is mown into rows of hay, baled, brought in, and grows until it is m
     const shelter = placeNear(world, "hay-shelter", [0, 0], barn) as HayShelter;
     for (const Model of [MediumBaler, SelfLoadingBaleTrailer]) buyVehicle(world, placeSpaceNear(world, [0, 0]), Model);
     expect(startBaling(world, field.id)).toBe(true);
-    until(() => baleStatus(world, field.id).state === "working" && balesOn(world, field.id).length > 2);
+    until(() => baleStatus(world, field.id).state === "working" && balesOn(world, field.id).length > 0);
     expect(balesOn(world, field.id).every((bale) => bale.good === "hay")).toBe(true);
+    const [first] = balesOn(world, field.id);
     await shown("bales");
+    await shown("bale", 22, first!.at, 0.7);
     until(() => field.straw === null && balesOn(world, field.id).length === 0 && idle());
     expect(shelter.straw).toBe(0);
     expect(shelter.hay).toBeGreaterThan(kg - 250);

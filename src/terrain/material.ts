@@ -501,7 +501,9 @@ export const TerrainMaterial = materialType({
         // Grass covers the ground however short it is.
         const closed = cropped * std.smoothstep(0.01, std.mix(0.3, 0.12, grassy), look.y);
         const leaves = std.mix(d.vec3f(0.028, 0.075, 0.010), d.vec3f(0.050, 0.120, 0.016), ridge * clods);
-        soil = std.mix(soil, leaves, closed * (1 - harvested) * 0.75);
+        // Grass is an even green, with no furrows to be seen under it.
+        const turf = std.mix(d.vec3f(0.048, 0.112, 0.018), d.vec3f(0.078, 0.158, 0.030), clods * 0.6 + (1 - damp) * 0.4);
+        soil = std.mix(soil, std.mix(leaves, turf, grassy), closed * (1 - harvested) * std.mix(0.75, 0.95, grassy));
         // Under a tall crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
         const straw = std.mix(d.vec3f(0.060, 0.042, 0.014), d.vec3f(0.120, 0.085, 0.030), ridge * clods);
         soil = std.mix(soil, straw, cropped * std.max(look.z, harvested));
