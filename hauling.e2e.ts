@@ -65,7 +65,7 @@ test("a silo shows what it holds, a seed silo sells seed, a market takes an orde
     await frames.run();
     await place(".supply-row", [[540, 220], [400, 300], [640, 330], [300, 200], [460, 330], [680, 200], [380, 160], [520, 400]]);
     const seeds = await texts(page, ".supply-row");
-    expect(seeds.slice(0, 5).map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize"]);
+    expect(seeds.slice(0, 5).map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oat", "Maize"]);
     await click(page, ".supply-row", "Rye seed");
     await until(frames, () => texts(page, ".supply-row.active .supply-stock")).toEqual(["0 L"]);
     await click(page, ".supply-buy", "Buy · €0");
