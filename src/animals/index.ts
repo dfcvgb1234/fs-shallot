@@ -3,7 +3,7 @@ import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
 import { MarketPlugin, markets, priceNow, setSellOrder } from "../economy/market";
 import { earn, shortage, spend } from "../economy/money";
 import { amountText, type Good, goodName, GOODS, type MarketGood, worthOf } from "../goods";
-import { carrierProblem, comingTo, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, requestProblem, sellProblem } from "../haul/goods";
+import { carrierProblem, comingTo, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, KeptGoods, requestProblem, sellProblem } from "../haul/goods";
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
 import { freeStock } from "../production";
@@ -69,13 +69,37 @@ function wants(world: World, barn: AnimalBarn, goods: readonly Good[]): GoodsReq
     const priority = 3 + barn.spaceFor(goods[0]!) / all;
     // One kind at a time: the cheapest that there is enough of.
     const there = (good: Good) => Math.min(room, freeStock(world, good));
-    const next = barn.herd && room >= all * REFILL_AT ? brought(barn, goods).filter((good) => there(good) >= all * LEAST_IN).sort((a, b) => GOODS[a].price - GOODS[b].price)[0] : undefined;
+    const next = barn.herd && room >= all * REFILL_AT ? brought(barn, goods).filter((good) => there(good) >= all * LEAST_IN).sort(byPrice)[0] : undefined;
     return goods.flatMap((good, i): GoodsRequest[] => {
         const amount = coming[i]! + (good === next ? there(good) : 0);
         return amount > TINY ? [{ good, to: barn, amount, priority }] : [];
     });
 }
 
+/**
+ * What is kept of a good in the farm's stores for its animals: enough to fill their barns once more, by how full those are
+ * of animals. A market that is to buy all there is leaves it, and so do productions; an order for an amount goes first.
+ */
+export function keptForAnimals(world: World, good: Good): number {
+    if (world.resource(Intake).sandbox) return 0;
+    const left = new Map<Good, number>();
+    let kept = 0;
+    for (const barn of animalBarns(world))
+        for (const goods of [barn.type.feeds, ["straw"] as const]) {
+            if (!goods.includes(good as never)) continue;
+            let need = (barn.capacityOf(goods[0]!) * barn.herd) / barn.type.places;
+            for (const kind of brought(barn, goods).sort(byPrice)) {
+                const there = left.get(kind) ?? storesWith(world, kind).reduce((sum, store) => sum + store.stockOf(kind), 0);
+                const share = Math.min(need, there);
+                left.set(kind, there - share);
+                need -= share;
+                if (kind === good) kept += share;
+            }
+        }
+    return kept;
+}
+
+const byPrice = (a: Good, b: Good) => GOODS[a].price - GOODS[b].price;
 const brought = (barn: AnimalBarn, goods: readonly Good[]) => goods.filter((good) => !barn.unsupplied.has(good));
 
 /** What all barns want brought. Animals go before productions and markets. */
@@ -150,7 +174,7 @@ export function breedingProblem(barn: AnimalBarn): string | null {
 /** Euros a month a barn's animals earn at usual prices as they are kept now: what they give, less feed and straw. */
 export function monthlyWorth(barn: AnimalBarn): number {
     const { feeds, eats, straw, product, gives } = barn.type;
-    const feed = feeds.find((good) => barn.stockOf(good) > TINY) ?? [...feeds].sort((a, b) => GOODS[a].price - GOODS[b].price)[0]!;
+    const feed = feeds.find((good) => barn.stockOf(good) > TINY) ?? [...feeds].sort(byPrice)[0]!;
     return barn.herd * (worthOf(product, gives * givingAt(barn.care)) - worthOf(feed, eats) - worthOf("straw", straw));
 }
 
@@ -254,6 +278,7 @@ export const AnimalsPlugin: Plugin = {
     dependencies: [ClockPlugin, StructuresPlugin, MarketPlugin, GoodsHaulPlugin],
     initialize(world) {
         world.resource(GoodsRequests).push(animalRequests);
+        world.resource(KeptGoods).push(keptForAnimals);
     },
     systems: [
         {

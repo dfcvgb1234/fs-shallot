@@ -10,6 +10,7 @@ import { avoidBuildings, type Dock, DREGS, HayShelter, type Market, parkVehicle,
 import { Terrain } from "../terrain";
 import { BaleTrailer, SelfLoadingBaleTrailer, Tractor, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
+import { goodsClaimed, saleable } from "./goods-jobs";
 import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
 
 /**
@@ -211,11 +212,15 @@ export function balesOnTheWay(world: World, market: Market, good: BaleGood): num
         .reduce((sum, { stage, amount, kind, trailer }) => sum + (["hitching", "fetching", "loading"].includes(stage) ? Math.max(amount, trailer.count) * BALE_SIZES[kind].mass : trailer.load), 0);
 }
 
-/** Bales of a kind in a shelter that nobody is coming for. */
-function spare(world: World, shelter: HayShelter, lot: Lot): number {
-    const { jobs } = world.resource(BaleHaul);
-    return jobs.reduce((left, job) => left - (job.dock === shelter && job.market && alike(job, lot) ? Math.max(0, job.amount - job.trailer.count) : 0), shelter.holds(lot.kind, lot.good));
-}
+/** Bales of a kind in a shelter that are still to be fetched for a market. */
+const balesClaimed = (world: World, shelter: unknown, lot: Lot): number =>
+    world.resource(BaleHaul).jobs.reduce((sum, job) => sum + (job.dock === shelter && job.market && alike(job, lot) ? Math.max(0, job.amount - job.trailer.count) : 0), 0);
+/** kg of straw or hay in a shelter that are still to be fetched for a market. */
+export const baleWeightClaimed = (world: World, shelter: unknown, good: BaleGood): number => BALE_KINDS.reduce((sum, kind) => sum + balesClaimed(world, shelter, { kind, good }) * BALE_SIZES[kind].mass, 0);
+
+/** kg of straw or hay in all shelters that a market's order takes: not what is fetched already, or kept for the animals. */
+const forSale = (world: World, good: BaleGood, order: number): number =>
+    saleable(world, good, order, shelters(world).reduce((sum, s) => sum + s.stockOf(good) - baleWeightClaimed(world, s, good) - goodsClaimed(world, s, good), 0));
 
 /** A load worth hauling with an empty trailer from where it is, or null: for one market and good, or any. */
 function findSale(world: World, trailer: BaleTrailer, from: Point2, only?: { market: Market; good: BaleGood }): Sale | null {
@@ -227,10 +232,11 @@ function findSale(world: World, trailer: BaleTrailer, from: Point2, only?: { mar
         const { order } = market.trade[good];
         const need = order ? order.left - balesOnTheWay(world, market, good) : 0;
         if (need <= DREGS) continue;
+        const open = forSale(world, good, order!.left);
         const loads = shelters(world).flatMap((shelter) =>
             BALE_KINDS.map((kind) => {
                 const { mass } = BALE_SIZES[kind];
-                const amount = Math.min(Math.ceil(need / mass), trailer.capacity(kind), spare(world, shelter, { kind, good }));
+                const amount = Math.min(Math.ceil(need / mass), trailer.capacity(kind), shelter.holds(kind, good) - balesClaimed(world, shelter, { kind, good }), Math.floor(open / mass + 1e-6));
                 // The end of an order is worth any trip, and so are the last bales; otherwise wait until there is half a load.
                 const worth = coming(shelter) ? Math.min(Math.ceil(need / mass), trailer.capacity(kind) / 2) : 1;
                 return { market, shelter, kind, good, amount, worth, position: shelter.position };
@@ -262,6 +268,7 @@ export function baleSaleProblem(world: World, market: Market, good: BaleGood): s
     if (machines) return machines;
     if (!shelters(world).length) return "Build a hay shelter to sell from";
     if (!shelters(world).some((s) => s.stockOf(good) > 0)) return `There are no ${good} bales in the hay shelter`;
+    if (forSale(world, good, market.trade[good].order!.left) <= DREGS) return `The ${good} there is, is kept for your animals`;
     if (freeDrivers(world) <= 0) return "Waiting for a free worker";
     if (!findRig(world, market.position, isFlatbed)) return "Waiting for a free tractor and bale trailer";
     return "Waiting for more bales";

@@ -4,7 +4,7 @@ import { MarketPlugin, markets } from "../economy/market";
 import { spend, spendable } from "../economy/money";
 import { type Grain, isGrain } from "../fields/crop-types";
 import { type Good, goodName, GOODS, type MarketGood } from "../goods";
-import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, requestProblem, sellProblem } from "../haul/goods";
+import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, keptOf, requestProblem, sellProblem } from "../haul/goods";
 import { nearest } from "../hitching";
 import { Intake } from "../planning/intake";
 import { Market, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
@@ -104,8 +104,8 @@ function wanted(world: World, production: Production, good: Good): number {
     if (asked !== undefined) return Math.max(coming, Math.min(room, asked));
     if (!production.on || production.unsupplied.has(good)) return 0;
     const all = production.capacityOf(good);
-    // What was sold already stays for the market.
-    const more = room - coming < all * REFILL_AT ? 0 : Math.min(room - coming, unclaimed(world, good) - ordered(world, good));
+    // What was sold already stays for the market, and what the animals need for them.
+    const more = room - coming < all * REFILL_AT ? 0 : Math.min(room - coming, unclaimed(world, good) - ordered(world, good) - keptOf(world, good));
     return coming + (more >= all * LEAST_IN ? more : 0);
 }
 
@@ -197,7 +197,9 @@ export function supplyProblem(world: World, production: Production): string | nu
     const free = there.filter((good) => wanted(world, production, good) > TINY);
     if (free.length) return requestProblem(world, { good: free[0]!, to: production, amount: production.spaceFor(free[0]!) });
     const sold = there.find((good) => ordered(world, good) > 0);
-    return sold ? `The ${goodName(sold)} in store is kept for a market's order` : `Waiting for more ${either(there)}: there is too little for a trip`;
+    if (sold) return `The ${goodName(sold)} in store is kept for a market's order`;
+    const kept = there.find((good) => keptOf(world, good) > 0);
+    return kept ? `The ${goodName(kept)} in store is kept for your animals` : `Waiting for more ${either(there)}: there is too little for a trip`;
 }
 
 /** What a production is doing, or why it stands still and what to do. */

@@ -11,7 +11,7 @@ import { type Harvester, TippingBed, Tractor, Trailer, Truck, VehicleJobs, Vehic
 import { angleDelta } from "../vehicles/rig";
 import { driverStays, freeDrivers, lentDrivers } from "../workers";
 import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
-import { GoodsHaul } from "./goods-jobs";
+import { GoodsHaul, goodsClaimed, keptOf, saleable } from "./goods-jobs";
 import { GrainView, syncGrain } from "./view";
 
 /** A combine this full calls for its tank to be emptied where the hauler can pull up without crushing crop. */
@@ -238,10 +238,9 @@ export function onTheWay(world: World, market: Market, crop: Grain): number {
 }
 
 /** Liters in a silo that no hauler is coming for. */
-function spare(world: World, silo: Silo): number {
-    const { jobs } = world.resource(Haul);
-    return jobs.reduce((left, job) => left - (job.dock === silo && job.market ? Math.max(0, job.amount - job.bed.load) : 0), silo.grain);
-}
+const spare = (world: World, silo: Silo): number => silo.grain - grainClaimed(world, silo) - (silo.holds ? goodsClaimed(world, silo, silo.holds) : 0);
+/** Liters in a silo that are still to be fetched for a market. */
+export const grainClaimed = (world: World, silo: unknown): number => world.resource(Haul).jobs.reduce((sum, job) => sum + (job.dock === silo && job.market ? Math.max(0, job.amount - job.bed.load) : 0), 0);
 
 /** A load to sell: the market it is for, and the silo it is in. */
 interface Sale {
@@ -259,10 +258,12 @@ function findSale(world: World, bed: TippingBed, from: Point2): Sale | null {
             const { order } = market.trade[crop];
             const need = order ? order.left - onTheWay(world, market, crop) : 0;
             if (need <= DREGS) continue;
+            const full = silos(world).filter((s) => s.holds === crop);
+            const open = saleable(world, crop, order!.left, full.reduce((sum, s) => sum + spare(world, s), 0));
             // The end of an order is worth any trip; otherwise wait until there is half a load.
             const worth = Math.min(need, bed.capacity / 2);
-            const silo = nearest(silos(world).filter((s) => s.holds === crop && spare(world, s) >= worth), from);
-            if (silo) return { market, crop, silo, amount: Math.min(need, bed.room, spare(world, silo)) };
+            const silo = open < worth ? null : nearest(full.filter((s) => spare(world, s) >= worth), from);
+            if (silo) return { market, crop, silo, amount: Math.min(need, bed.room, spare(world, silo), open) };
         }
     return null;
 }
@@ -289,6 +290,7 @@ export function saleProblem(world: World, market: Market, crop: Grain): string |
     if (machines) return machines;
     if (!silos(world).length) return "Build a grain silo to sell from";
     if (!silos(world).some((s) => s.holds === crop)) return `There is no ${CROP_TYPES[crop].grain} in the silos`;
+    if (!saleable(world, crop, market.trade[crop].order!.left, silos(world).reduce((sum, s) => sum + (s.holds === crop ? s.grain : 0), 0))) return `The ${CROP_TYPES[crop].grain} there is, is kept for your animals`;
     if (freeDrivers(world) <= 0) return "Waiting for a free worker";
     if (!findHauler(world, market.position, () => true)) return "Waiting for a free truck or trailer";
     return "Waiting for more grain, or an empty truck or trailer";

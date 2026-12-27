@@ -9,12 +9,12 @@ import { DREGS, isStore, Market, parkVehicle, type StoreDock, storesFor, storesW
 import { Terrain } from "../terrain";
 import { BaleTrailer, type BarnUse, BarnWagon, type Cargo, cargoOf, type Implement, LivestockTrailer, Tanker, TippingBed, Tractor, Trailer, Truck, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
-import { HaulPlugin, onTheWay, saleProblem } from ".";
-import { BaleHaulPlugin, baleSaleProblem, balesOnTheWay } from "./bales";
-import { type Destination, GoodsHaul, type GoodsJob } from "./goods-jobs";
+import { grainClaimed, HaulPlugin, onTheWay, saleProblem } from ".";
+import { BaleHaulPlugin, baleSaleProblem, balesOnTheWay, baleWeightClaimed } from "./bales";
+import { type Destination, goodsClaimed, GoodsHaul, type GoodsJob } from "./goods-jobs";
 import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
 
-export { type Destination, GoodsHaul } from "./goods-jobs";
+export { type Destination, GoodsHaul, KeptGoods, keptOf } from "./goods-jobs";
 
 /**
  * Goods on the road: whatever a store or a market asks for is fetched from a store that has it, by a truck or a tractor
@@ -80,7 +80,7 @@ const sources = (world: World, { good, to, from }: GoodsRequest): StoreDock[] =>
 
 /** How much of a good in a store nobody is coming for. */
 const spare = (world: World, store: StoreDock, good: Good): number =>
-    world.resource(GoodsHaul).jobs.reduce((left, job) => left - (job.from === store && job.good === good && job.to ? Math.max(0, job.amount - job.cargo.amount) : 0), store.stockOf(good));
+    store.stockOf(good) - goodsClaimed(world, store, good) - (isBaleGood(good) ? baleWeightClaimed(world, store, good) : isGrain(good) ? grainClaimed(world, store) : 0);
 
 /** A load to haul: from where to where. */
 interface Load {

@@ -8,14 +8,15 @@ import { STRUCTURE_PRICES } from "../economy/prices";
 import type { Point2 } from "../fields/geometry";
 import { type Good, GOODS, worthOf } from "../goods";
 import { haulStep } from "../haul";
-import { carrierProblem, GoodsHaul, GoodsRequests, haulGoods } from "../haul/goods";
+import { haulBales } from "../haul/bales";
+import { carrierProblem, GoodsHaul, GoodsRequests, haulGoods, KeptGoods, sellProblem } from "../haul/goods";
 import { DockUsers } from "../haul/trips";
 import { Intake } from "../planning/intake";
-import { Dairy, gainOf, productionRequests, RECIPES } from "../production";
-import { contentsText, Market, type Parking, Storehouse, type Structure, type StructurePart, Structures, VehicleBarn } from "../structures";
+import { Dairy, gainOf, GrainMill, productionRequests, RECIPES } from "../production";
+import { contentsText, HayShelter, Market, type Parking, Silo, Storehouse, type Structure, type StructurePart, Structures, VehicleBarn } from "../structures";
 import { FeedMixer, FlatBaleTrailer, GrainTruck, LivestockHauler, MilkTanker, StrawBlower, TrackedTractor, type Vehicle, Vehicles } from "../vehicles";
 import {
-    type AnimalBarn, animalRequests, AnimalsPlugin, atOncePrice, BARNS, barnStatus, breedingProblem, buyAnimals, buyProblem, CattleBarn, fillBarn, givingAt, HERDS, keepAnimals, keepBack, MANURE_REACH, ManureStore,
+    type AnimalBarn, animalRequests, AnimalsPlugin, atOncePrice, BARNS, barnStatus, breedingProblem, buyAnimals, buyProblem, CattleBarn, fillBarn, givingAt, HERDS, keepAnimals, keepBack, keptForAnimals, MANURE_REACH, ManureStore,
     monthlyWorth, needs, Pigsty, sellAtOnce, sendProblem, sendToMarket, setBrought, SheepBarn,
 } from ".";
 
@@ -64,10 +65,12 @@ async function onFarm(machines: Vehicle[], check: (farm: Farm) => void) {
             world.resource(Vehicles).list.push(vehicle);
         });
         world.resource(GoodsRequests).push(productionRequests, animalRequests);
+        world.resource(KeptGoods).push(keptForAnimals);
         world.resource(DockUsers).push(() => world.resource(GoodsHaul).jobs);
         const step = () => {
             for (const vehicle of world.resource(Vehicles).list) vehicle.advance(0.1);
             haulStep(world, 0.1);
+            haulBales(world, 0.1);
             haulGoods(world, 0.1);
             keepAnimals(world, 0.1);
         };
@@ -396,3 +399,61 @@ test("the plugin keeps the animals in the game", () => {
     expect(AnimalsPlugin.systems?.length).toBe(1);
     expect(Object.keys(HERDS)).toEqual(["cattle", "sheep", "pigs"]);
 });
+
+test("a market that buys all the hay leaves what the animals need, but gets an amount it was promised", () =>
+    onFarm([new TrackedTractor(), new FlatBaleTrailer()], ({ world, put, until }) => {
+        const shelter = put(new HayShelter(), [0, 100]);
+        const market = put(new Market(), [120, 100]);
+        const barn = put(new SheepBarn(), [-60, 200]);
+        shelter.putIn("hay", 12_000);
+        barn.herd = 30;
+        expect(keptForAnimals(world, "hay")).toBe(3000);
+        setSellOrder(world, market, "hay", Infinity);
+        until(() => market.trade.hay.unpaid >= 9000);
+        expect(shelter.stockOf("hay")).toBe(3000);
+        expect(sellProblem(world, market, "hay")).toBe("The hay there is, is kept for your animals");
+        // Straw isn't touched by that, nor by what isn't there.
+        expect(keptForAnimals(world, "straw")).toBe(0);
+        setSellOrder(world, market, "hay", 1000);
+        until(() => market.trade.hay.unpaid > 9000);
+        // Nothing is kept for an empty barn.
+        barn.herd = 0;
+        setSellOrder(world, market, "hay", Infinity);
+        until(() => shelter.stockOf("hay") === 0);
+    }));
+
+test("the feed grain of pigs is left by a market and a mill, which take the rest", () =>
+    onFarm([new GrainTruck()], ({ world, put, until }) => {
+        const silo = put(new Silo(), [0, 100]);
+        silo.putIn("wheat", 20_000);
+        const sty = put(new Pigsty(), [-60, 200]);
+        sty.herd = 20;
+        expect([keptForAnimals(world, "wheat"), keptForAnimals(world, "barley")]).toEqual([8000, 0]);
+        const mill = put(new GrainMill(), [80, 100]);
+        until(() => silo.stockOf("wheat") <= 8001 && world.resource(GoodsHaul).jobs.length === 0);
+        expect(silo.stockOf("wheat")).toBeCloseTo(8000, 3);
+        expect(mill.stockOf("wheat")).toBeCloseTo(12_000, 3);
+        mill.unsupplied.add("wheat");
+        silo.putIn("wheat", 20_000 - silo.grain);
+        const market = put(new Market(), [160, 100]);
+        setSellOrder(world, market, "wheat", Infinity);
+        until(() => market.trade.wheat.unpaid > 0);
+        until(() => world.resource(Vehicles).list[0]!.task === null);
+        expect(silo.stockOf("wheat")).toBeGreaterThanOrEqual(8000);
+        // The pigs do without it: it goes as well.
+        setBrought(world, sty, "wheat", false);
+        until(() => silo.stockOf("wheat") < 7000);
+    }));
+
+test("hay is fetched out of a shelter in whole bales, and not what a trailer is coming for", () =>
+    onFarm([new TrackedTractor(), new FeedMixer(), new TrackedTractor(), new FlatBaleTrailer()], ({ world, put, until }) => {
+        const shelter = put(new HayShelter(), [0, 100]);
+        const barn = put(new CattleBarn(), [100, 100]);
+        const market = put(new Market(), [0, 300]);
+        shelter.putIn("hay", 18_000);
+        setSellOrder(world, market, "hay", 6000);
+        barn.herd = 20;
+        until(() => market.trade.hay.unpaid >= 6000 && barn.stockOf("hay") > 5000);
+        expect(market.trade.hay.unpaid).toBe(6000);
+        until(() => shelter.stockOf("hay") === 0);
+    }));
