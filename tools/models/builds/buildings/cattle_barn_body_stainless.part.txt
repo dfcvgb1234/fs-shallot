@@ -1,0 +1,20 @@
+partdown 3
+part "Cattle barn: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by form then weld
+
+  // Water trough
+  sketch water_trough_plan on xy(600 mm) {
+    s0 = rect(1600 mm, 450 mm, center: [-6700 mm, 1200 mm])
+  }
+  water_trough = extrude(water_trough_plan, 300 mm)
+  // Water trough
+  sketch water_trough_2_plan on xy(600 mm) {
+    s0 = rect(1600 mm, 450 mm, center: [6700 mm, 1200 mm])
+  }
+  water_trough_2 = extrude(water_trough_2_plan, 300 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

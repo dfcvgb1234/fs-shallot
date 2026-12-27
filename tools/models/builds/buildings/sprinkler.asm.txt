@@ -1,0 +1,18 @@
+partdown 3
+assembly "Sprinkler" {
+  use body_concrete = part("sprinkler_body_concrete.part")
+  use body_dsteel = part("sprinkler_body_dsteel.part")
+  use body_skyblue = part("sprinkler_body_skyblue.part")
+  use gun_sprinkler_red = part("sprinkler_gun_sprinkler_red.part")
+  use gun_siding = part("sprinkler_gun_siding.part")
+  use gun_ochre = part("sprinkler_gun_ochre.part")
+
+  frame node_gun = place(origin: [0, 0, 1200 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_skyblue_on = fixed(node_body, body_skyblue.base, same_way: true)
+  joint gun_sprinkler_red_on = fixed(node_gun, gun_sprinkler_red.base, same_way: true)
+  joint gun_siding_on = fixed(node_gun, gun_siding.base, same_way: true)
+  joint gun_ochre_on = fixed(node_gun, gun_ochre.base, same_way: true)
+}

@@ -1,0 +1,16 @@
+partdown 3
+part "Liquid tank: steel sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#c8cdd0"
+  made by form then coat
+
+  // Pump motor
+  pump_motor = tube(along: [[-500 mm, -2000 mm, 520 mm], [50 mm, -2000 mm, 520 mm]], d: 400 mm)
+  // Suction pipe
+  suction_pipe = tube(along: [[-750 mm, -2000 mm, 500 mm], [-750 mm, -1050 mm, 500 mm]], d: 140 mm)
+  // Delivery pipe
+  delivery_pipe = tube(along: [[-750 mm, -2000 mm, 600 mm], [-750 mm, -2000 mm, 1150 mm], [-1450 mm, -2000 mm, 1150 mm], [-1450 mm, -2000 mm, 3550 mm], [-1450 mm, -2500 mm, 3550 mm]], d: 120 mm, bend: 150 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

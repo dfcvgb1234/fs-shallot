@@ -1,0 +1,17 @@
+partdown 3
+part "Dairy: green doors" {
+  material "Timber" (density: 500 kg/m3)
+  color "#6f9986"
+  made by saw
+
+  // Door leaves
+  sketch door_leaves_plan on xz(5000 mm) {
+    s0 = rect(2170 mm, 3650 mm, center: [-1115 mm, 1875 mm])
+    s1 = rect(2170 mm, 3650 mm, center: [1115 mm, 1875 mm])
+    outline = s0 + s1
+  }
+  door_leaves = extrude(door_leaves_plan, 130 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

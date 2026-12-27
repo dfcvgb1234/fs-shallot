@@ -1,0 +1,54 @@
+partdown 3
+part "Grain mill: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Rail over the door
+  sketch rail_over_the_door_plan on xz(5050 mm) {
+    s0 = rect(6200 mm, 120 mm, center: [-100 mm, 3960 mm])
+  }
+  rail_over_the_door = extrude(rail_over_the_door_plan, 150 mm)
+  // Hoist rope
+  hoist_rope = tube(along: [[-100 mm, -5600 mm, 9050 mm], [-100 mm, -5600 mm, 6200 mm]], d: 40 mm)
+  // Hook
+  sketch hook_plan on xy(6050 mm) {
+    s0 = rect(120 mm, 120 mm, center: [-100 mm, -5600 mm])
+  }
+  hook = extrude(hook_plan, 200 mm)
+  // Hoops
+  sketch hoops_plan on xy(1000 mm) {
+    s0 = circle(d: 3070 mm, center: [-5400 mm, 4000 mm])
+    c0 = circle(d: 2900 mm, center: [-5400 mm, 4000 mm])
+    outline = s0 - c0
+  }
+  hoops = extrude(hoops_plan, 90 mm)
+  // Hoops higher up
+  hoops_row = repeat(hoops, count: 7, by: [0, 0, 1350 mm])
+  // Hoops
+  sketch hoops_2_plan on xy(1000 mm) {
+    s0 = circle(d: 3070 mm, center: [-5400 mm, 900 mm])
+    c0 = circle(d: 2900 mm, center: [-5400 mm, 900 mm])
+    outline = s0 - c0
+  }
+  hoops_2 = extrude(hoops_2_plan, 90 mm)
+  // Hoops higher up
+  hoops_2_row = repeat(hoops_2, count: 7, by: [0, 0, 1350 mm])
+  // Hoops
+  sketch hoops_3_plan on xy(1000 mm) {
+    s0 = circle(d: 3070 mm, center: [-5400 mm, -2200 mm])
+    c0 = circle(d: 2900 mm, center: [-5400 mm, -2200 mm])
+    outline = s0 - c0
+  }
+  hoops_3 = extrude(hoops_3_plan, 90 mm)
+  // Hoops higher up
+  hoops_3_row = repeat(hoops_3, count: 7, by: [0, 0, 1350 mm])
+  // Bridge roof
+  sketch bridge_roof_plan on xz(-4700 mm) {
+    s0 = polygon([[-5950 mm, 10900 mm], [-4850 mm, 10900 mm], [-5400 mm, 11250 mm]])
+  }
+  bridge_roof = extrude(bridge_roof_plan, 7600 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

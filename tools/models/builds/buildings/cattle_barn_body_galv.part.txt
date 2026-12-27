@@ -1,0 +1,80 @@
+partdown 3
+part "Cattle barn: galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Portal posts
+  sketch portal_posts_plan on xy {
+    s0 = rect(220 mm, 220 mm, center: [-13400 mm, 6100 mm])
+    s1 = rect(220 mm, 220 mm, center: [-13400 mm, 2000 mm])
+    s2 = rect(220 mm, 220 mm, center: [-13400 mm, -2600 mm])
+    s3 = rect(220 mm, 220 mm, center: [-8933.33 mm, 6100 mm])
+    s4 = rect(220 mm, 220 mm, center: [-8933.33 mm, 2000 mm])
+    s5 = rect(220 mm, 220 mm, center: [-8933.33 mm, -2600 mm])
+    s6 = rect(220 mm, 220 mm, center: [-4466.67 mm, 6100 mm])
+    s7 = rect(220 mm, 220 mm, center: [-4466.67 mm, 2000 mm])
+    s8 = rect(220 mm, 220 mm, center: [-4466.67 mm, -2600 mm])
+    s9 = rect(220 mm, 220 mm, center: [0, 6100 mm])
+    s10 = rect(220 mm, 220 mm, center: [0, 2000 mm])
+    s11 = rect(220 mm, 220 mm, center: [0, -2600 mm])
+    s12 = rect(220 mm, 220 mm, center: [4466.67 mm, 6100 mm])
+    s13 = rect(220 mm, 220 mm, center: [4466.67 mm, 2000 mm])
+    s14 = rect(220 mm, 220 mm, center: [4466.67 mm, -2600 mm])
+    s15 = rect(220 mm, 220 mm, center: [8933.33 mm, 6100 mm])
+    s16 = rect(220 mm, 220 mm, center: [8933.33 mm, 2000 mm])
+    s17 = rect(220 mm, 220 mm, center: [8933.33 mm, -2600 mm])
+    s18 = rect(220 mm, 220 mm, center: [13400 mm, 6100 mm])
+    s19 = rect(220 mm, 220 mm, center: [13400 mm, 2000 mm])
+    s20 = rect(220 mm, 220 mm, center: [13400 mm, -2600 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11 + s12 + s13 + s14 + s15 + s16 + s17 + s18 + s19 + s20
+  }
+  portal_posts = extrude(portal_posts_plan, 4000 mm)
+  // Front posts
+  sketch front_posts_plan on xy {
+    s0 = rect(220 mm, 220 mm, center: [-13400 mm, -6100 mm])
+    s1 = rect(220 mm, 220 mm, center: [-8933.33 mm, -6100 mm])
+    s2 = rect(220 mm, 220 mm, center: [-4466.67 mm, -6100 mm])
+    s3 = rect(220 mm, 220 mm, center: [0, -6100 mm])
+    s4 = rect(220 mm, 220 mm, center: [4466.67 mm, -6100 mm])
+    s5 = rect(220 mm, 220 mm, center: [8933.33 mm, -6100 mm])
+    s6 = rect(220 mm, 220 mm, center: [13400 mm, -6100 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  front_posts = extrude(front_posts_plan, 4000 mm)
+  // Rafters
+  sketch rafters_plan on yz(-13480 mm) {
+    s0 = polygon([[6300 mm, 3650 mm], [6300 mm, 3950 mm], [0, 5850 mm], [-6300 mm, 3950 mm], [-6300 mm, 3650 mm], [0, 5500 mm]])
+  }
+  rafters = extrude(rafters_plan, 160 mm)
+  // The other rafters
+  rafters_row = repeat(rafters, count: 7, by: [4466.67 mm, 0, 0])
+  // Tall posts
+  sketch tall_posts_plan on yz(-13480 mm) {
+    s0 = rect(200 mm, 1296.83 mm, center: [2000 mm, 4548.41 mm])
+    s1 = rect(200 mm, 1115.87 mm, center: [-2600 mm, 4457.94 mm])
+    outline = s0 + s1
+  }
+  tall_posts = extrude(tall_posts_plan, 160 mm)
+  // The other tall posts
+  tall_posts_row = repeat(tall_posts, count: 7, by: [4466.67 mm, 0, 0])
+  // Ridge brackets
+  sketch ridge_brackets_plan on yz(-13500 mm) {
+    s0 = rect(80 mm, 670.79 mm, center: [-540 mm, 5984.6 mm])
+    s1 = rect(80 mm, 670.79 mm, center: [540 mm, 5984.6 mm])
+    outline = s0 + s1
+  }
+  ridge_brackets = extrude(ridge_brackets_plan, 60 mm)
+  // The other brackets
+  ridge_brackets_row = repeat(ridge_brackets, count: 13, by: [2245 mm, 0, 0])
+  // Eaves beams
+  sketch eaves_beams_plan on yz(-13600 mm) {
+    s0 = rect(200 mm, 280 mm, center: [-6100 mm, 3840 mm])
+    s1 = rect(200 mm, 280 mm, center: [6100 mm, 3840 mm])
+    outline = s0 + s1
+  }
+  eaves_beams = extrude(eaves_beams_plan, 27200 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

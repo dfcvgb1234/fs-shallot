@@ -1,0 +1,46 @@
+partdown 3
+part "Water tank: green roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#73897c"
+  made by form then coat
+
+  // Shallow roof
+  frame shallow_roof_at = place(origin: [0, 200 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch shallow_roof_plan on shallow_roof_at { half = polygon([[0, 3380 mm], [2770 mm, 3380 mm], [2770 mm, 3440 mm], [300 mm, 4150 mm], [0, 4150 mm]]) }
+  shallow_roof = revolve(shallow_roof_plan, axis: y)
+  // Roof seam
+  frame roof_seam_at = place(origin: [245.02 mm, 150.33 mm, 4170 mm], z: [0.94278, -0.19111, -0.2732], x: [0.19867, 0.98007, 0])
+  sketch roof_seam_plan on roof_seam_at { outline = rect(70 mm, 70 mm) }
+  roof_seam = extrude(roof_seam_plan, 2598.87 mm)
+  // Roof seam
+  frame roof_seam_2_at = place(origin: [138.13 mm, -8.37 mm, 4170 mm], z: [0.53151, -0.80178, -0.2732], x: [0.83349, 0.55253, 0])
+  sketch roof_seam_2_plan on roof_seam_2_at { outline = rect(70 mm, 70 mm) }
+  roof_seam_2 = extrude(roof_seam_2_plan, 2598.87 mm)
+  // Roof seam
+  frame roof_seam_3_at = place(origin: [-49.67 mm, -45.02 mm, 4170 mm], z: [-0.19111, -0.94278, -0.2732], x: [0.98007, -0.19867, 0])
+  sketch roof_seam_3_plan on roof_seam_3_at { outline = rect(70 mm, 70 mm) }
+  roof_seam_3 = extrude(roof_seam_3_plan, 2598.87 mm)
+  // Roof seam
+  frame roof_seam_4_at = place(origin: [-208.37 mm, 61.87 mm, 4170 mm], z: [-0.80178, -0.53151, -0.2732], x: [0.55253, -0.83349, 0])
+  sketch roof_seam_4_plan on roof_seam_4_at { outline = rect(70 mm, 70 mm) }
+  roof_seam_4 = extrude(roof_seam_4_plan, 2598.87 mm)
+  // Roof seam
+  frame roof_seam_5_at = place(origin: [-245.02 mm, 249.67 mm, 4170 mm], z: [-0.94278, 0.19111, -0.2732], x: [-0.19867, -0.98007, 0])
+  sketch roof_seam_5_plan on roof_seam_5_at { outline = rect(70 mm, 70 mm) }
+  roof_seam_5 = extrude(roof_seam_5_plan, 2598.87 mm)
+  // Roof seam
+  frame roof_seam_6_at = place(origin: [-138.13 mm, 408.37 mm, 4170 mm], z: [-0.53151, 0.80178, -0.2732], x: [-0.83349, -0.55253, 0])
+  sketch roof_seam_6_plan on roof_seam_6_at { outline = rect(70 mm, 70 mm) }
+  roof_seam_6 = extrude(roof_seam_6_plan, 2598.87 mm)
+  // Roof seam
+  frame roof_seam_7_at = place(origin: [49.67 mm, 445.02 mm, 4170 mm], z: [0.19111, 0.94278, -0.2732], x: [-0.98007, 0.19867, 0])
+  sketch roof_seam_7_plan on roof_seam_7_at { outline = rect(70 mm, 70 mm) }
+  roof_seam_7 = extrude(roof_seam_7_plan, 2598.87 mm)
+  // Roof seam
+  frame roof_seam_8_at = place(origin: [208.37 mm, 338.13 mm, 4170 mm], z: [0.80178, 0.53151, -0.2732], x: [-0.55253, 0.83349, 0])
+  sketch roof_seam_8_plan on roof_seam_8_at { outline = rect(70 mm, 70 mm) }
+  roof_seam_8 = extrude(roof_seam_8_plan, 2598.87 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

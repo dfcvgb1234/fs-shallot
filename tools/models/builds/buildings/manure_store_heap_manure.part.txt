@@ -1,0 +1,22 @@
+partdown 3
+part "Manure store: heap, manure" {
+  material "Loose material" (density: 700 kg/m3)
+  color "#65523c"
+  made by "heaping"
+
+  // Heap, 1 m high at its top
+  sketch heap_1_m_high_at_its_top_0 on xy { outline = polygon([[4183 mm, 200 mm], [4345.59 mm, -1895.16 mm], [3567.37 mm, -2765.3 mm], [2702.46 mm, -2871.78 mm], [0, -3353.5 mm], [-2623.75 mm, -3036.93 mm], [-3824.81 mm, -2565.72 mm], [-4089.97 mm, -1834.14 mm], [-4539 mm, 200 mm], [-3962.15 mm, 2173.12 mm], [-3677.7 mm, 3079.77 mm], [-2545.03 mm, 3569.05 mm], [0, 3477.5 mm], [2492.56 mm, 3370.87 mm], [3714.48 mm, 3051.25 mm], [4175.17 mm, 2132.43 mm]]) }
+  sketch heap_1_m_high_at_its_top_1 on xy(420 mm) { outline = polygon([[4120 mm, 350 mm], [3638.08 mm, -1458.91 mm], [3305.8 mm, -1917.37 mm], [2452.76 mm, -2559.03 mm], [0, -2541 mm], [-2405.59 mm, -2389.57 mm], [-3074.4 mm, -2088.03 mm], [-3829.56 mm, -1424.12 mm], [-3880 mm, 350 mm], [-3944.44 mm, 2106.73 mm], [-3140.51 mm, 2836.79 mm], [-2382.01 mm, 3033.08 mm], [0, 3182 mm], [2216.92 mm, 3174.3 mm], [3371.92 mm, 2666.13 mm], [3714.67 mm, 1984.98 mm]]) }
+  heap_1_m_high_at_its_top = loft([heap_1_m_high_at_its_top_0, heap_1_m_high_at_its_top_1])
+  // Shoulder of the heap
+  sketch shoulder_of_the_heap_0 on xy(420 mm) { outline = polygon([[4120 mm, 350 mm], [3638.08 mm, -1458.91 mm], [3305.8 mm, -1917.37 mm], [2452.76 mm, -2559.03 mm], [0, -2541 mm], [-2405.59 mm, -2389.57 mm], [-3074.4 mm, -2088.03 mm], [-3829.56 mm, -1424.12 mm], [-3880 mm, 350 mm], [-3944.44 mm, 2106.73 mm], [-3140.51 mm, 2836.79 mm], [-2382.01 mm, 3033.08 mm], [0, 3182 mm], [2216.92 mm, 3174.3 mm], [3371.92 mm, 2666.13 mm], [3714.67 mm, 1984.98 mm]]) }
+  sketch shoulder_of_the_heap_1 on xy(820 mm) { outline = polygon([[2592 mm, 500 mm], [2636.65 mm, -590.77 mm], [2075.22 mm, -952.49 mm], [1591.94 mm, -1164.9 mm], [0, -1405.5 mm], [-1639.69 mm, -1342.02 mm], [-2119.85 mm, -921.91 mm], [-2610.8 mm, -623.49 mm], [-2646 mm, 500 mm], [-2429.85 mm, 1558.05 mm], [-2276.04 mm, 2028.93 mm], [-1544.18 mm, 2306.59 mm], [0, 2294.5 mm], [1512.34 mm, 2288.88 mm], [2231.42 mm, 2059.51 mm], [2688.35 mm, 1536.23 mm]]) }
+  shoulder_of_the_heap = loft([shoulder_of_the_heap_0, shoulder_of_the_heap_1])
+  // Top of the heap
+  sketch top_of_the_heap_0 on xy(820 mm) { outline = polygon([[2592 mm, 500 mm], [2636.65 mm, -590.77 mm], [2075.22 mm, -952.49 mm], [1591.94 mm, -1164.9 mm], [0, -1405.5 mm], [-1639.69 mm, -1342.02 mm], [-2119.85 mm, -921.91 mm], [-2610.8 mm, -623.49 mm], [-2646 mm, 500 mm], [-2429.85 mm, 1558.05 mm], [-2276.04 mm, 2028.93 mm], [-1544.18 mm, 2306.59 mm], [0, 2294.5 mm], [1512.34 mm, 2288.88 mm], [2231.42 mm, 2059.51 mm], [2688.35 mm, 1536.23 mm]]) }
+  sketch top_of_the_heap_1 on xy(1000 mm) { outline = polygon([[1164 mm, 550 mm], [1183.33 mm, 107.8 mm], [942.15 mm, -82.23 mm], [707.53 mm, -146.5 mm], [0, -207.5 mm], [-679.23 mm, -182.4 mm], [-1011.58 mm, -38.85 mm], [-1068.45 mm, 125.48 mm], [-1200 mm, 550 mm], [-1114.4 mm, 970.09 mm], [-1021.49 mm, 1132.65 mm], [-672.15 mm, 1289.58 mm], [0, 1330 mm], [693.38 mm, 1217.78 mm], [932.24 mm, 1188.43 mm], [1171.84 mm, 983.36 mm]]) }
+  top_of_the_heap = loft([top_of_the_heap_0, top_of_the_heap_1])
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

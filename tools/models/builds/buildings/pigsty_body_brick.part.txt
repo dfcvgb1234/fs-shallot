@@ -1,0 +1,41 @@
+partdown 3
+part "Pigsty: brick walls" {
+  material "Brick" (density: 1900 kg/m3)
+  color "#b1735d"
+  made by "bricklaying"
+
+  // Walls and gables
+  sketch walls_and_gables_plan on yz(-9700 mm) {
+    s0 = polygon([[5200 mm, 0], [-1200 mm, 0], [-1200 mm, 2600 mm], [2000 mm, 4300 mm], [5200 mm, 2600 mm]])
+  }
+  walls_and_gables = extrude(walls_and_gables_plan, 19400 mm)
+  // Walls between the pens
+  sketch walls_between_the_pens_plan on xy {
+    s0 = rect(200 mm, 4000 mm, center: [-9650 mm, -3200 mm])
+    s1 = rect(200 mm, 4000 mm, center: [-5820 mm, -3200 mm])
+    s2 = rect(200 mm, 4000 mm, center: [-1940 mm, -3200 mm])
+    s3 = rect(200 mm, 4000 mm, center: [1940 mm, -3200 mm])
+    s4 = rect(200 mm, 4000 mm, center: [5820 mm, -3200 mm])
+    s5 = rect(200 mm, 4000 mm, center: [9650 mm, -3200 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  walls_between_the_pens = extrude(walls_between_the_pens_plan, 1050 mm)
+  // Front wall of the pens
+  sketch front_wall_of_the_pens_plan on xz(5000 mm) {
+    s0 = rect(1191.6 mm, 1050 mm, center: [-9054.2 mm, 525 mm])
+    s1 = rect(1191.6 mm, 1050 mm, center: [-5174.2 mm, 525 mm])
+    s2 = rect(1191.6 mm, 1050 mm, center: [-1294.2 mm, 525 mm])
+    s3 = rect(1191.6 mm, 1050 mm, center: [2585.8 mm, 525 mm])
+    s4 = rect(1191.6 mm, 1050 mm, center: [6465.8 mm, 525 mm])
+    s5 = rect(1191.6 mm, 1050 mm, center: [-6465.8 mm, 525 mm])
+    s6 = rect(1191.6 mm, 1050 mm, center: [-2585.8 mm, 525 mm])
+    s7 = rect(1191.6 mm, 1050 mm, center: [1294.2 mm, 525 mm])
+    s8 = rect(1191.6 mm, 1050 mm, center: [5174.2 mm, 525 mm])
+    s9 = rect(1191.6 mm, 1050 mm, center: [9054.2 mm, 525 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9
+  }
+  front_wall_of_the_pens = extrude(front_wall_of_the_pens_plan, 200 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

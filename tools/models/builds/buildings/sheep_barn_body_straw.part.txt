@@ -1,0 +1,25 @@
+partdown 3
+part "Sheep barn: straw" {
+  material "Loose material" (density: 700 kg/m3)
+  color "#ceb67c"
+  made by "heaping"
+
+  // Straw bedding
+  sketch straw_bedding_plan on xy {
+    s0 = rect(17100 mm, 8850 mm, center: [0, 125 mm])
+  }
+  straw_bedding = extrude(straw_bedding_plan, 100 mm)
+  // Hay in the rack
+  sketch hay_in_the_rack_plan on yz(-6080 mm) {
+    s0 = polygon([[2050 mm, 650 mm], [1750 mm, 650 mm], [1400 mm, 1200 mm], [1600 mm, 1500 mm], [2200 mm, 1500 mm], [2400 mm, 1200 mm]])
+  }
+  hay_in_the_rack = extrude(hay_in_the_rack_plan, 3360 mm)
+  // Hay in the rack
+  sketch hay_in_the_rack_2_plan on yz(2720 mm) {
+    s0 = polygon([[2050 mm, 650 mm], [1750 mm, 650 mm], [1400 mm, 1200 mm], [1600 mm, 1500 mm], [2200 mm, 1500 mm], [2400 mm, 1200 mm]])
+  }
+  hay_in_the_rack_2 = extrude(hay_in_the_rack_2_plan, 3360 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

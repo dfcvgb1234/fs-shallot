@@ -1,0 +1,135 @@
+partdown 3
+part "Spinnery: white trim" {
+  material "Timber" (density: 500 kg/m3)
+  color "#f6f3ec"
+  made by saw
+
+  // Bars of the north light
+  sketch bars_of_the_north_light_plan on xz(-5500 mm) {
+    s0 = polygon([[-7800 mm, 4800 mm], [-7500 mm, 4800 mm], [-7250 mm, 6800 mm], [-7500 mm, 6800 mm]])
+  }
+  bars_of_the_north_light = extrude(bars_of_the_north_light_plan, 120 mm)
+  // The other bars
+  bars_of_the_north_light_row = repeat(bars_of_the_north_light, count: 7, by: [0, -1680 mm, 0])
+  // Bars of the north light
+  sketch bars_of_the_north_light_2_plan on xz(-5500 mm) {
+    s0 = polygon([[-4400 mm, 4800 mm], [-4100 mm, 4800 mm], [-3850 mm, 6800 mm], [-4100 mm, 6800 mm]])
+  }
+  bars_of_the_north_light_2 = extrude(bars_of_the_north_light_2_plan, 120 mm)
+  // The other bars
+  bars_of_the_north_light_2_row = repeat(bars_of_the_north_light_2, count: 7, by: [0, -1680 mm, 0])
+  // Bars of the north light
+  sketch bars_of_the_north_light_3_plan on xz(-5500 mm) {
+    s0 = polygon([[-1000 mm, 4800 mm], [-700 mm, 4800 mm], [-450 mm, 6800 mm], [-700 mm, 6800 mm]])
+  }
+  bars_of_the_north_light_3 = extrude(bars_of_the_north_light_3_plan, 120 mm)
+  // The other bars
+  bars_of_the_north_light_3_row = repeat(bars_of_the_north_light_3, count: 7, by: [0, -1680 mm, 0])
+  // Bars of the north light
+  sketch bars_of_the_north_light_4_plan on xz(-5500 mm) {
+    s0 = polygon([[2400 mm, 4800 mm], [2700 mm, 4800 mm], [2950 mm, 6800 mm], [2700 mm, 6800 mm]])
+  }
+  bars_of_the_north_light_4 = extrude(bars_of_the_north_light_4_plan, 120 mm)
+  // The other bars
+  bars_of_the_north_light_4_row = repeat(bars_of_the_north_light_4, count: 7, by: [0, -1680 mm, 0])
+  // Cornice under the roof
+  sketch cornice_under_the_roof_plan on xz(4980 mm) {
+    s0 = rect(13700 mm, 230 mm, center: [-900 mm, 4365 mm])
+  }
+  cornice_under_the_roof = extrude(cornice_under_the_roof_plan, 120 mm)
+  // Cornice at the back
+  sketch cornice_at_the_back_plan on xz(-5900 mm) {
+    s0 = rect(13700 mm, 230 mm, center: [-900 mm, 4365 mm])
+  }
+  cornice_at_the_back = extrude(cornice_at_the_back_plan, 120 mm)
+  // Door frame
+  sketch door_frame_plan on xz(4950 mm) {
+    s0 = rect(4760 mm, 3880 mm, center: [0, 1940 mm])
+  }
+  door_frame = extrude(door_frame_plan, 130 mm)
+  // Braces on the door
+  sketch braces_on_the_door_plan on xz(5050 mm) {
+    s0 = stroke([[2100 mm, 200 mm], [150 mm, 1800 mm]], width: 120 mm)
+    s1 = stroke([[-2100 mm, 200 mm], [-150 mm, 1800 mm]], width: 120 mm)
+    s2 = rect(2130 mm, 120 mm, center: [1115 mm, 1850 mm])
+    s3 = rect(2130 mm, 120 mm, center: [-1115 mm, 1850 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  braces_on_the_door = extrude(braces_on_the_door_plan, 110 mm)
+  // Window frames
+  sketch window_frames_plan on xz(4980 mm) {
+    s0 = rect(2140 mm, 2340 mm, center: [-6100 mm, 2350 mm])
+    s1 = rect(2140 mm, 2340 mm, center: [-6100 mm, 2350 mm])
+    outline = s0 + s1
+  }
+  window_frames = extrude(window_frames_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_plan on xz(5000 mm) {
+    s0 = rect(60 mm, 2100 mm, center: [-6100 mm, 2350 mm])
+    s1 = rect(60 mm, 2100 mm, center: [-6100 mm, 2350 mm])
+    s2 = rect(1900 mm, 60 mm, center: [-6100 mm, 2350 mm])
+    s3 = rect(1900 mm, 60 mm, center: [-6100 mm, 2350 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  glazing_bars = extrude(glazing_bars_plan, 100 mm)
+  // Window frames
+  sketch window_frames_2_plan on xz(4980 mm) {
+    s0 = rect(1840 mm, 2340 mm, center: [4300 mm, 2350 mm])
+  }
+  window_frames_2 = extrude(window_frames_2_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_2_plan on xz(5000 mm) {
+    s0 = rect(60 mm, 2100 mm, center: [4300 mm, 2350 mm])
+    s1 = rect(1600 mm, 60 mm, center: [4300 mm, 2350 mm])
+    outline = s0 + s1
+  }
+  glazing_bars_2 = extrude(glazing_bars_2_plan, 100 mm)
+  // Window frames
+  sketch window_frames_3_plan on xz(-5860 mm) {
+    s0 = rect(2140 mm, 2340 mm, center: [-6000 mm, 2400 mm])
+    s1 = rect(2140 mm, 2340 mm, center: [-2600 mm, 2400 mm])
+    s2 = rect(2140 mm, 2340 mm, center: [800 mm, 2400 mm])
+    s3 = rect(2140 mm, 2340 mm, center: [4200 mm, 2400 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  window_frames_3 = extrude(window_frames_3_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_3_plan on xz(-5900 mm) {
+    s0 = rect(60 mm, 2100 mm, center: [-6000 mm, 2400 mm])
+    s1 = rect(60 mm, 2100 mm, center: [-2600 mm, 2400 mm])
+    s2 = rect(60 mm, 2100 mm, center: [800 mm, 2400 mm])
+    s3 = rect(60 mm, 2100 mm, center: [4200 mm, 2400 mm])
+    s4 = rect(1900 mm, 60 mm, center: [-6000 mm, 2400 mm])
+    s5 = rect(1900 mm, 60 mm, center: [-2600 mm, 2400 mm])
+    s6 = rect(1900 mm, 60 mm, center: [800 mm, 2400 mm])
+    s7 = rect(1900 mm, 60 mm, center: [4200 mm, 2400 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7
+  }
+  glazing_bars_3 = extrude(glazing_bars_3_plan, 100 mm)
+  // Window frames
+  sketch window_frames_4_plan on yz(-7760 mm) {
+    s0 = rect(2140 mm, 2340 mm, center: [4000 mm, 2400 mm])
+    s1 = rect(2140 mm, 2340 mm, center: [400 mm, 2400 mm])
+    s2 = rect(2140 mm, 2340 mm, center: [-3200 mm, 2400 mm])
+    outline = s0 + s1 + s2
+  }
+  window_frames_4 = extrude(window_frames_4_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_4_plan on yz(-7800 mm) {
+    s0 = rect(60 mm, 2100 mm, center: [4000 mm, 2400 mm])
+    s1 = rect(60 mm, 2100 mm, center: [400 mm, 2400 mm])
+    s2 = rect(60 mm, 2100 mm, center: [-3200 mm, 2400 mm])
+    s3 = rect(1900 mm, 60 mm, center: [4000 mm, 2400 mm])
+    s4 = rect(1900 mm, 60 mm, center: [400 mm, 2400 mm])
+    s5 = rect(1900 mm, 60 mm, center: [-3200 mm, 2400 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  glazing_bars_4 = extrude(glazing_bars_4_plan, 100 mm)
+  // Chimney band
+  frame chimney_band_at = place(origin: [6850 mm, -2000 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch chimney_band_plan on chimney_band_at { half = polygon([[400 mm, 12050 mm], [580 mm, 12050 mm], [580 mm, 12250 mm], [400 mm, 12250 mm]]) }
+  chimney_band = revolve(chimney_band_plan, axis: y)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

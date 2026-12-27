@@ -1,0 +1,37 @@
+partdown 3
+part "Pigsty: window panes" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#869baa"
+  made by cut
+
+  // Window panes
+  sketch window_panes_plan on xz(1200 mm) {
+    s0 = rect(700 mm, 600 mm, center: [-6410 mm, 1750 mm])
+    s1 = rect(700 mm, 600 mm, center: [-9110 mm, 1750 mm])
+    s2 = rect(700 mm, 600 mm, center: [-2530 mm, 1750 mm])
+    s3 = rect(700 mm, 600 mm, center: [-5230 mm, 1750 mm])
+    s4 = rect(700 mm, 600 mm, center: [1350 mm, 1750 mm])
+    s5 = rect(700 mm, 600 mm, center: [-1350 mm, 1750 mm])
+    s6 = rect(700 mm, 600 mm, center: [5230 mm, 1750 mm])
+    s7 = rect(700 mm, 600 mm, center: [2530 mm, 1750 mm])
+    s8 = rect(700 mm, 600 mm, center: [9110 mm, 1750 mm])
+    s9 = rect(700 mm, 600 mm, center: [6410 mm, 1750 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9
+  }
+  window_panes = extrude(window_panes_plan, 75 mm)
+  // Window panes
+  sketch window_panes_2_plan on xz(-5275 mm) {
+    s0 = rect(1000 mm, 800 mm, center: [-7800 mm, 1600 mm])
+    s1 = rect(1000 mm, 800 mm, center: [-5200 mm, 1600 mm])
+    s2 = rect(1000 mm, 800 mm, center: [-2600 mm, 1600 mm])
+    s3 = rect(1000 mm, 800 mm, center: [0, 1600 mm])
+    s4 = rect(1000 mm, 800 mm, center: [2600 mm, 1600 mm])
+    s5 = rect(1000 mm, 800 mm, center: [5200 mm, 1600 mm])
+    s6 = rect(1000 mm, 800 mm, center: [7800 mm, 1600 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  window_panes_2 = extrude(window_panes_2_plan, 75 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

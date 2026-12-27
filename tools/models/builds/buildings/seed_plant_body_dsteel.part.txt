@@ -1,0 +1,62 @@
+partdown 3
+part "Seed plant: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Tower corners
+  sketch tower_corners_plan on xy(5000 mm) {
+    s0 = rect(160 mm, 160 mm, center: [-7000 mm, 5200 mm])
+    s1 = rect(160 mm, 160 mm, center: [-7000 mm, 800 mm])
+    s2 = rect(160 mm, 160 mm, center: [-2600 mm, 5200 mm])
+    s3 = rect(160 mm, 160 mm, center: [-2600 mm, 800 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  tower_corners = extrude(tower_corners_plan, 5600 mm)
+  // Hoops
+  sketch hoops_plan on xy(6600 mm) {
+    s0 = circle(d: 2370 mm, center: [5200 mm, 3900 mm])
+    c0 = circle(d: 2200 mm, center: [5200 mm, 3900 mm])
+    outline = s0 - c0
+  }
+  hoops = extrude(hoops_plan, 70 mm)
+  // Hoops higher up
+  hoops_row = repeat(hoops, count: 4, by: [0, 0, 850 mm])
+  // Hoops
+  sketch hoops_2_plan on xy(6600 mm) {
+    s0 = circle(d: 2370 mm, center: [5200 mm, 1300 mm])
+    c0 = circle(d: 2200 mm, center: [5200 mm, 1300 mm])
+    outline = s0 - c0
+  }
+  hoops_2 = extrude(hoops_2_plan, 70 mm)
+  // Hoops higher up
+  hoops_2_row = repeat(hoops_2, count: 4, by: [0, 0, 850 mm])
+  // Rail over the door
+  sketch rail_over_the_door_plan on xz(5050 mm) {
+    s0 = rect(7000 mm, 120 mm, center: [0, 4060 mm])
+  }
+  rail_over_the_door = extrude(rail_over_the_door_plan, 150 mm)
+  // Canopy stay
+  frame canopy_stay_at = place(origin: [2900 mm, -5000 mm, 3950 mm], z: [0, -0.89443, 0.44721], x: [1, 0, 0])
+  sketch canopy_stay_plan on canopy_stay_at { outline = rect(80 mm, 80 mm) }
+  canopy_stay = extrude(canopy_stay_plan, 1229.84 mm)
+  // Canopy stay
+  frame canopy_stay_2_at = place(origin: [-2900 mm, -5000 mm, 3950 mm], z: [0, -0.89443, 0.44721], x: [1, 0, 0])
+  sketch canopy_stay_2_plan on canopy_stay_2_at { outline = rect(80 mm, 80 mm) }
+  canopy_stay_2 = extrude(canopy_stay_2_plan, 1229.84 mm)
+  // Gutters
+  sketch gutters_plan on yz(-7900 mm) {
+    s0 = rect(180 mm, 140 mm, center: [-5290 mm, 4810 mm])
+  }
+  gutters = extrude(gutters_plan, 15800 mm)
+  // Downpipes
+  sketch downpipes_plan on xy {
+    s0 = circle(d: 140 mm, center: [-7600 mm, -5120 mm])
+    s1 = circle(d: 140 mm, center: [7600 mm, -5120 mm])
+    outline = s0 + s1
+  }
+  downpipes = extrude(downpipes_plan, 4800 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

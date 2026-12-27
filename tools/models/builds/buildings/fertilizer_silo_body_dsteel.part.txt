@@ -1,0 +1,119 @@
+partdown 3
+part "Fertilizer silo: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Filling lid
+  sketch filling_lid_plan on xy(9800 mm) {
+    s0 = circle(d: 680 mm, center: [0, 600 mm])
+  }
+  filling_lid = extrude(filling_lid_plan, 220 mm)
+  // Legs
+  sketch legs_plan on xy {
+    s0 = rect(160 mm, 160 mm, center: [1280 mm, -680 mm])
+    s1 = rect(160 mm, 160 mm, center: [1280 mm, 1880 mm])
+    s2 = rect(160 mm, 160 mm, center: [-1280 mm, -680 mm])
+    s3 = rect(160 mm, 160 mm, center: [-1280 mm, 1880 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  legs = extrude(legs_plan, 5600 mm)
+  // Ring beam
+  sketch ring_beam_plan on xy(4920 mm) {
+    s0 = rect(2720 mm, 2720 mm, center: [0, 600 mm])
+    c0 = rect(2400 mm, 2400 mm, center: [0, 600 mm])
+    outline = s0 - c0
+  }
+  ring_beam = extrude(ring_beam_plan, 180 mm)
+  // Lower beams
+  sketch lower_beams_plan on xy(2350 mm) {
+    s0 = rect(2680 mm, 2680 mm, center: [0, 600 mm])
+    c0 = rect(2440 mm, 2440 mm, center: [0, 600 mm])
+    outline = s0 - c0
+  }
+  lower_beams = extrude(lower_beams_plan, 120 mm)
+  // Bracing
+  sketch bracing_plan on yz(1255 mm) {
+    s0 = stroke([[1880 mm, 150 mm], [-680 mm, 2400 mm]], width: 60 mm)
+    s1 = stroke([[1880 mm, 2400 mm], [-680 mm, 150 mm]], width: 60 mm)
+    outline = s0 + s1
+  }
+  bracing = extrude(bracing_plan, 50 mm)
+  // Bracing
+  sketch bracing_2_plan on yz(-1305 mm) {
+    s0 = stroke([[1880 mm, 150 mm], [-680 mm, 2400 mm]], width: 60 mm)
+    s1 = stroke([[1880 mm, 2400 mm], [-680 mm, 150 mm]], width: 60 mm)
+    outline = s0 + s1
+  }
+  bracing_2 = extrude(bracing_2_plan, 50 mm)
+  // Bracing at the back
+  sketch bracing_at_the_back_plan on xz(-1905 mm) {
+    s0 = stroke([[-1280 mm, 150 mm], [1280 mm, 2400 mm]], width: 60 mm)
+    s1 = stroke([[-1280 mm, 2400 mm], [1280 mm, 150 mm]], width: 60 mm)
+    outline = s0 + s1
+  }
+  bracing_at_the_back = extrude(bracing_at_the_back_plan, 50 mm)
+  // Mouth of the spout
+  mouth_of_the_spout = tube(along: [[0, -2320 mm, 2620 mm], [0, -2380 mm, 2150 mm]], d: 460 mm)
+  // Spout stay
+  frame spout_stay_at = place(origin: [0, -600 mm, 3600 mm], z: [0, -0.83205, -0.5547], x: [1, 0, 0])
+  sketch spout_stay_plan on spout_stay_at { outline = rect(60 mm, 60 mm) }
+  spout_stay = extrude(spout_stay_plan, 1802.78 mm)
+  // Ladder rail
+  sketch ladder_rail_plan on xy {
+    s0 = rect(50 mm, 50 mm, center: [1740 mm, 380 mm])
+  }
+  ladder_rail = extrude(ladder_rail_plan, 9600 mm)
+  // Ladder rail
+  sketch ladder_rail_2_plan on xy {
+    s0 = rect(50 mm, 50 mm, center: [1740 mm, 820 mm])
+  }
+  ladder_rail_2 = extrude(ladder_rail_2_plan, 9600 mm)
+  // Ladder rungs
+  sketch ladder_rungs_plan on yz(1722 mm) {
+    s0 = rect(440 mm, 36 mm, center: [600 mm, 300 mm])
+    s1 = rect(440 mm, 36 mm, center: [600 mm, 700 mm])
+    s2 = rect(440 mm, 36 mm, center: [600 mm, 1100 mm])
+    s3 = rect(440 mm, 36 mm, center: [600 mm, 1500 mm])
+    s4 = rect(440 mm, 36 mm, center: [600 mm, 1900 mm])
+    s5 = rect(440 mm, 36 mm, center: [600 mm, 2300 mm])
+    s6 = rect(440 mm, 36 mm, center: [600 mm, 2700 mm])
+    s7 = rect(440 mm, 36 mm, center: [600 mm, 3100 mm])
+    s8 = rect(440 mm, 36 mm, center: [600 mm, 3500 mm])
+    s9 = rect(440 mm, 36 mm, center: [600 mm, 3900 mm])
+    s10 = rect(440 mm, 36 mm, center: [600 mm, 4300 mm])
+    s11 = rect(440 mm, 36 mm, center: [600 mm, 4700 mm])
+    s12 = rect(440 mm, 36 mm, center: [600 mm, 5100 mm])
+    s13 = rect(440 mm, 36 mm, center: [600 mm, 5500 mm])
+    s14 = rect(440 mm, 36 mm, center: [600 mm, 5900 mm])
+    s15 = rect(440 mm, 36 mm, center: [600 mm, 6300 mm])
+    s16 = rect(440 mm, 36 mm, center: [600 mm, 6700 mm])
+    s17 = rect(440 mm, 36 mm, center: [600 mm, 7100 mm])
+    s18 = rect(440 mm, 36 mm, center: [600 mm, 7500 mm])
+    s19 = rect(440 mm, 36 mm, center: [600 mm, 7900 mm])
+    s20 = rect(440 mm, 36 mm, center: [600 mm, 8300 mm])
+    s21 = rect(440 mm, 36 mm, center: [600 mm, 8700 mm])
+    s22 = rect(440 mm, 36 mm, center: [600 mm, 9100 mm])
+    s23 = rect(440 mm, 36 mm, center: [600 mm, 9500 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11 + s12 + s13 + s14 + s15 + s16 + s17 + s18 + s19 + s20 + s21 + s22 + s23
+  }
+  ladder_rungs = extrude(ladder_rungs_plan, 36 mm)
+  // Ladder bracket
+  sketch ladder_bracket_plan on xy(2975 mm) {
+    s0 = rect(260 mm, 400 mm, center: [1620 mm, 600 mm])
+  }
+  ladder_bracket = extrude(ladder_bracket_plan, 50 mm)
+  // Ladder bracket
+  sketch ladder_bracket_2_plan on xy(5975 mm) {
+    s0 = rect(260 mm, 400 mm, center: [1620 mm, 600 mm])
+  }
+  ladder_bracket_2 = extrude(ladder_bracket_2_plan, 50 mm)
+  // Ladder bracket
+  sketch ladder_bracket_3_plan on xy(8375 mm) {
+    s0 = rect(260 mm, 400 mm, center: [1620 mm, 600 mm])
+  }
+  ladder_bracket_3 = extrude(ladder_bracket_3_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

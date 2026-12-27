@@ -15,6 +15,21 @@ const MODELS: [file: string, size: V3, bottom: number, kilobytes: number, nodes:
     ["milk-tanker", [2.48, 2.81, 8.41], 0, 400, TANDEM],
     ["livestock-trailer", [2.55, 2.91, 8.79], 0, 400, ["Ramp", ...TANDEM]],
     ["pallet", [1.2, 1.14, 0.8], 0, 40, []],
+    ["seed-silo", [6, 8.56, 6], -1, 300, []],
+    ["fertilizer-silo", [5, 11.03, 5.1], -1, 300, []],
+    ["liquid-tank", [5, 6.1, 5.19], -1, 300, []],
+    ["water-tank", [6, 5.4, 6.19], -1, 400, []],
+    ["water-pump", [3, 4.48, 3.37], -1, 100, []],
+    ["sprinkler", [1.76, 2.9, 1.88], -1, 100, ["Gun"]],
+    ["seed-plant", [16, 12.85, 12.35], -1, 400, []],
+    ["grain-mill", [14.1, 14.56, 12.32], -1, 400, []],
+    ["dairy", [16.1, 10.2, 12.35], -1, 400, []],
+    ["spinnery", [16, 13.9, 12], -1, 400, []],
+    ["butcher", [14.24, 9.01, 12.2], -1, 400, []],
+    ["cattle-barn", [28, 7.6, 13], -1, 400, []],
+    ["sheep-barn", [18.04, 6.25, 10], -1, 400, []],
+    ["pigsty", [20, 6.78, 11.05], -1, 400, []],
+    ["manure-store", [10.04, 3.07, 8.02], -1, 100, ["Heap"]],
 ];
 
 test.each(MODELS)("%s has its size, stands where it should and has its parts", async (file, size, bottom, kilobytes, names) => {

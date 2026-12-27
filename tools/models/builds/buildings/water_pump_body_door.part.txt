@@ -1,0 +1,24 @@
+partdown 3
+part "Water pump: green doors" {
+  material "Timber" (density: 500 kg/m3)
+  color "#6f9986"
+  made by saw
+
+  // Door
+  sketch door_plan on xz(450 mm) {
+    s0 = rect(720 mm, 1630 mm, center: [-400 mm, 855 mm])
+  }
+  door = extrude(door_plan, 90 mm)
+  // Door planks
+  sketch door_planks_plan on xz(500 mm) {
+    s0 = rect(120 mm, 1500 mm, center: [-640 mm, 850 mm])
+    s1 = rect(120 mm, 1500 mm, center: [-470 mm, 850 mm])
+    s2 = rect(120 mm, 1500 mm, center: [-300 mm, 850 mm])
+    s3 = rect(120 mm, 1500 mm, center: [-130 mm, 850 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  door_planks = extrude(door_planks_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

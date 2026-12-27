@@ -1,0 +1,108 @@
+partdown 3
+part "Dairy: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Roof fan
+  frame roof_fan_at = place(origin: [-5000 mm, 400 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch roof_fan_plan on roof_fan_at { half = polygon([[0, 6200 mm], [420 mm, 6200 mm], [420 mm, 6850 mm], [620 mm, 6900 mm], [620 mm, 7000 mm], [150 mm, 7250 mm], [0, 7250 mm]]) }
+  roof_fan = revolve(roof_fan_plan, axis: y)
+  // Roof fan
+  frame roof_fan_2_at = place(origin: [-1500 mm, 400 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch roof_fan_2_plan on roof_fan_2_at { half = polygon([[0, 6200 mm], [420 mm, 6200 mm], [420 mm, 6850 mm], [620 mm, 6900 mm], [620 mm, 7000 mm], [150 mm, 7250 mm], [0, 7250 mm]]) }
+  roof_fan_2 = revolve(roof_fan_2_plan, axis: y)
+  // Roof fan
+  frame roof_fan_3_at = place(origin: [2000 mm, 400 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch roof_fan_3_plan on roof_fan_3_at { half = polygon([[0, 6200 mm], [420 mm, 6200 mm], [420 mm, 6850 mm], [620 mm, 6900 mm], [620 mm, 7000 mm], [150 mm, 7250 mm], [0, 7250 mm]]) }
+  roof_fan_3 = revolve(roof_fan_3_plan, axis: y)
+  // Rail over the door
+  sketch rail_over_the_door_plan on xz(5050 mm) {
+    s0 = rect(6800 mm, 120 mm, center: [0, 3860 mm])
+  }
+  rail_over_the_door = extrude(rail_over_the_door_plan, 150 mm)
+  // Canopy stay
+  frame canopy_stay_at = place(origin: [2800 mm, -5000 mm, 3700 mm], z: [0, -0.89443, 0.44721], x: [1, 0, 0])
+  sketch canopy_stay_plan on canopy_stay_at { outline = rect(80 mm, 80 mm) }
+  canopy_stay = extrude(canopy_stay_plan, 1229.84 mm)
+  // Canopy stay
+  frame canopy_stay_2_at = place(origin: [-2800 mm, -5000 mm, 3700 mm], z: [0, -0.89443, 0.44721], x: [1, 0, 0])
+  sketch canopy_stay_2_plan on canopy_stay_2_at { outline = rect(80 mm, 80 mm) }
+  canopy_stay_2 = extrude(canopy_stay_2_plan, 1229.84 mm)
+  // Silo lid
+  sketch silo_lid_plan on xy(8000 mm) {
+    s0 = circle(d: 560 mm, center: [6250 mm, 4050 mm])
+  }
+  silo_lid = extrude(silo_lid_plan, 250 mm)
+  // Silo lid
+  sketch silo_lid_2_plan on xy(8000 mm) {
+    s0 = circle(d: 560 mm, center: [6250 mm, 650 mm])
+  }
+  silo_lid_2 = extrude(silo_lid_2_plan, 250 mm)
+  // Silo lid
+  sketch silo_lid_3_plan on xy(8000 mm) {
+    s0 = circle(d: 560 mm, center: [6250 mm, -2750 mm])
+  }
+  silo_lid_3 = extrude(silo_lid_3_plan, 250 mm)
+  // Walkway over the silos
+  sketch walkway_over_the_silos_plan on xy(8020 mm) {
+    s0 = rect(600 mm, 9200 mm, center: [7050 mm, 600 mm])
+  }
+  walkway_over_the_silos = extrude(walkway_over_the_silos_plan, 80 mm)
+  // Rail of the walkway
+  sketch rail_of_the_walkway_plan on yz(7330 mm) {
+    s0 = rect(9200 mm, 50 mm, center: [600 mm, 8975 mm])
+    s1 = rect(9200 mm, 40 mm, center: [600 mm, 8520 mm])
+    s2 = rect(50 mm, 950 mm, center: [5150 mm, 8525 mm])
+    s3 = rect(50 mm, 950 mm, center: [2900 mm, 8525 mm])
+    s4 = rect(50 mm, 950 mm, center: [600 mm, 8525 mm])
+    s5 = rect(50 mm, 950 mm, center: [-1700 mm, 8525 mm])
+    s6 = rect(50 mm, 950 mm, center: [-3950 mm, 8525 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  rail_of_the_walkway = extrude(rail_of_the_walkway_plan, 50 mm)
+  // Ladder rail
+  sketch ladder_rail_plan on xy(350 mm) {
+    s0 = rect(50 mm, 50 mm, center: [7970 mm, -4050 mm])
+  }
+  ladder_rail = extrude(ladder_rail_plan, 8650 mm)
+  // Ladder rail
+  sketch ladder_rail_2_plan on xy(350 mm) {
+    s0 = rect(50 mm, 50 mm, center: [7530 mm, -4050 mm])
+  }
+  ladder_rail_2 = extrude(ladder_rail_2_plan, 8650 mm)
+  // Ladder rungs
+  sketch ladder_rungs_plan on xz(4032 mm) {
+    s0 = rect(440 mm, 36 mm, center: [7750 mm, 650 mm])
+    s1 = rect(440 mm, 36 mm, center: [7750 mm, 1050 mm])
+    s2 = rect(440 mm, 36 mm, center: [7750 mm, 1450 mm])
+    s3 = rect(440 mm, 36 mm, center: [7750 mm, 1850 mm])
+    s4 = rect(440 mm, 36 mm, center: [7750 mm, 2250 mm])
+    s5 = rect(440 mm, 36 mm, center: [7750 mm, 2650 mm])
+    s6 = rect(440 mm, 36 mm, center: [7750 mm, 3050 mm])
+    s7 = rect(440 mm, 36 mm, center: [7750 mm, 3450 mm])
+    s8 = rect(440 mm, 36 mm, center: [7750 mm, 3850 mm])
+    s9 = rect(440 mm, 36 mm, center: [7750 mm, 4250 mm])
+    s10 = rect(440 mm, 36 mm, center: [7750 mm, 4650 mm])
+    s11 = rect(440 mm, 36 mm, center: [7750 mm, 5050 mm])
+    s12 = rect(440 mm, 36 mm, center: [7750 mm, 5450 mm])
+    s13 = rect(440 mm, 36 mm, center: [7750 mm, 5850 mm])
+    s14 = rect(440 mm, 36 mm, center: [7750 mm, 6250 mm])
+    s15 = rect(440 mm, 36 mm, center: [7750 mm, 6650 mm])
+    s16 = rect(440 mm, 36 mm, center: [7750 mm, 7050 mm])
+    s17 = rect(440 mm, 36 mm, center: [7750 mm, 7450 mm])
+    s18 = rect(440 mm, 36 mm, center: [7750 mm, 7850 mm])
+    s19 = rect(440 mm, 36 mm, center: [7750 mm, 8250 mm])
+    s20 = rect(440 mm, 36 mm, center: [7750 mm, 8650 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11 + s12 + s13 + s14 + s15 + s16 + s17 + s18 + s19 + s20
+  }
+  ladder_rungs = extrude(ladder_rungs_plan, 36 mm)
+  // Rail to the ladder
+  sketch rail_to_the_ladder_plan on xy(8020 mm) {
+    s0 = rect(800 mm, 350 mm, center: [7600 mm, -3875 mm])
+  }
+  rail_to_the_ladder = extrude(rail_to_the_ladder_plan, 80 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
