@@ -43,7 +43,7 @@ test("a harvested field's soil is worked from its card", async ({ page }) => {
         for (let i = 0; i < 3; i++) await frames.run();
     }
     await press("Enter");
-    await until(frames, () => texts(page, ".crop-row")).toHaveLength(5);
+    await until(frames, () => texts(page, ".crop-row")).toHaveLength(6);
     // New ground is ready: only a seedbed can make more of it.
     expect(await ground()).toEqual(["Ground Tilled"]);
     expect(await texts(page, ".till")).toEqual(["Prepare seedbed · +5%"]);

@@ -1,5 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
+import { balesText } from "./bales";
 import { deleteRoad, ROAD_TYPES, Roads } from "./roads";
 import { amountText } from "./goods";
 import { misplaced } from "./relocate";
@@ -29,7 +30,7 @@ import { driverOf } from "./workers";
 /** What a vehicle is doing, and the goods or bales on board. */
 export function machineStatus(vehicle: Vehicle): string {
     const task = vehicleActivity(vehicle);
-    if (vehicle instanceof BaleTrailer && vehicle.count > 0) return `${task} · ${vehicle.count} ${vehicle.kind} bale${vehicle.count === 1 ? "" : "s"}`;
+    if (vehicle instanceof BaleTrailer && vehicle.count > 0) return `${task} · ${balesText(vehicle.count, vehicle)}`;
     const { good, amount } = vehicle instanceof Harvester ? { good: vehicle.crop, amount: vehicle.grain } : (cargoOf(vehicle) ?? suppliesIn(vehicle) ?? { good: "wheat", amount: 0 } as const);
     return Math.round(amount) > 0 ? `${task} · ${amountText(good, amount)}` : task;
 }

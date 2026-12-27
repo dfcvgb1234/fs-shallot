@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { isBaleGood } from "../bales/stack";
 import { deliverTo, MarketPlugin, markets } from "../economy/market";
 import { isGrain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
@@ -9,7 +10,7 @@ import { Terrain } from "../terrain";
 import { BaleTrailer, type BarnUse, BarnWagon, type Cargo, cargoOf, type Implement, LivestockTrailer, Tanker, TippingBed, Tractor, Trailer, Truck, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
 import { HaulPlugin, onTheWay, saleProblem } from ".";
-import { BaleHaulPlugin, strawOnTheWay, strawProblem } from "./bales";
+import { BaleHaulPlugin, baleSaleProblem, balesOnTheWay } from "./bales";
 import { type Destination, GoodsHaul, type GoodsJob } from "./goods-jobs";
 import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
 
@@ -17,7 +18,7 @@ export { type Destination, GoodsHaul } from "./goods-jobs";
 
 /**
  * Goods on the road: whatever a store or a market asks for is fetched from a store that has it, by a truck or a tractor
- * with the right trailer. Grain from the field, grain to market and straw go their own ways, see ./index and ./bales.
+ * with the right trailer. Grain from the field, grain to market, straw and hay to market go their own ways, see ./index and ./bales.
  */
 
 /** Something that wants a load of a good. */
@@ -37,10 +38,10 @@ export interface GoodsRequest {
 /** What asks for goods: lists of requests, asked for anew at every step. Push your own in a plugin's `initialize`. */
 export const GoodsRequests = { create: () => [sellOrders] as ((world: World) => readonly GoodsRequest[])[] };
 
-/** The orders of markets for what isn't grain or straw. */
+/** The orders of markets for what isn't grain or in bales. */
 function sellOrders(world: World): GoodsRequest[] {
     return markets(world).flatMap((to) =>
-        MARKET_GOODS.filter((good) => !isGrain(good) && good !== "straw" && to.trade[good].order).map((good): GoodsRequest => ({ good, to, amount: to.trade[good].order!.left, least: SALE_WORTH / (GOODS[good].price / lotOf(good)) })),
+        MARKET_GOODS.filter((good) => !isGrain(good) && !isBaleGood(good) && to.trade[good].order).map((good): GoodsRequest => ({ good, to, amount: to.trade[good].order!.left, least: SALE_WORTH / (GOODS[good].price / lotOf(good)) })),
     );
 }
 
@@ -58,7 +59,7 @@ const PIECE: Partial<Record<Carried, number>> = { livestock: 1, bale: 300 };
 /** How much of a good is on its way to somewhere. */
 export function comingTo(world: World, to: Destination, good: Good): number {
     if (to instanceof Market && isGrain(good)) return onTheWay(world, to, good);
-    if (to instanceof Market && good === "straw") return strawOnTheWay(world, to);
+    if (to instanceof Market && isBaleGood(good)) return balesOnTheWay(world, to, good);
     return world
         .resource(GoodsHaul)
         .jobs.filter((job) => job.to === to && job.good === good)
@@ -194,7 +195,7 @@ export function requestProblem(world: World, request: GoodsRequest): string | nu
 /** What keeps a market's order for a good from being filled, for the player, or null. */
 export function sellProblem(world: World, market: Market, good: MarketGood): string | null {
     if (isGrain(good)) return saleProblem(world, market, good);
-    if (good === "straw") return strawProblem(world, market);
+    if (isBaleGood(good)) return baleSaleProblem(world, market, good);
     const request = sellOrders(world).find((r) => r.to === market && r.good === good);
     return request ? requestProblem(world, request) : null;
 }
@@ -409,7 +410,7 @@ export function haulGoods(world: World, seconds: number): void {
 
 export const GoodsHaulPlugin: Plugin = {
     name: "GoodsHaul",
-    // After the others, so that grain and straw have first pick of the machines.
+    // After the others, so that grain and bales have first pick of the machines.
     dependencies: [MarketPlugin, StructuresPlugin, VehiclesPlugin, HaulPlugin, BaleHaulPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(haulGoods);

@@ -1,5 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { isGrain } from "../fields/crop-types";
+import { isBaleGood } from "../bales/stack";
 import { GOODS, lotOf, type MarketGood } from "../goods";
 import { DREGS, type GoodTrade, Market, MAX_GLUT, Structures, StructuresPlugin } from "../structures";
 import { Clock, ClockPlugin, gameDelta, MONTH } from "./clock";
@@ -10,10 +11,10 @@ export const MAX_DRIFT = 0.25;
 const PULL = 0.35;
 /** Most the drift changes by chance in a month. */
 const WANDER = 0.12;
-/** How much of a good brings its price about two thirds of the way to its lowest: of grain and straw 100,000 L or kg, of others what is worth as many euros. */
+/** How much of a good brings its price about two thirds of the way to its lowest: of grain, straw and hay 100,000 L or kg, of others what is worth as many euros. */
 const GLUT_AMOUNT = 100_000;
 const GLUT_WORTH = 130_000;
-const glutOf = (good: MarketGood): number => (isGrain(good) || good === "straw" ? GLUT_AMOUNT : (GLUT_WORTH / GOODS[good].price) * lotOf(good));
+const glutOf = (good: MarketGood): number => (isGrain(good) || isBaleGood(good) ? GLUT_AMOUNT : (GLUT_WORTH / GOODS[good].price) * lotOf(good));
 /** Share of the glut that is left after a month without sales. */
 const GLUT_LEFT = 0.75;
 

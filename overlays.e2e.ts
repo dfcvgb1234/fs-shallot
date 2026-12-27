@@ -50,7 +50,7 @@ test("the soil of the player's land is unknown until it is sampled, and then sho
     await until(frames, () => rows(page, "Fertility")).toHaveLength(1);
 
     // Its map, with a key to the colors and what is under the mouse.
-    expect(await texts(page, ".overlay-choice")).toEqual(["None", "Soil types", "Winter wheat", "Rye", "Barley", "Oats", "Maize"]);
+    expect(await texts(page, ".overlay-choice")).toEqual(["None", "Soil types", "Winter wheat", "Rye", "Barley", "Oats", "Maize", "Grass"]);
     await click(page, ".soil-map", "Show the soil types");
     await until(frames, async () => (await texts(page, ".overlay-legend .land-key")).length).toBeGreaterThan(0);
     await page.mouse.move(480, 260);
@@ -112,7 +112,7 @@ test("a field on unsampled land doesn't tell which crop does best, and has the b
     // It can be ploughed another time, and not be sown before.
     await until(frames, () => rows(page, "Ground")).toEqual(["Ground Unploughed"]);
     expect(await texts(page, ".till")).toEqual(["Plough · +10%"]);
-    await until(frames, () => texts(page, ".crop-row")).toHaveLength(5);
+    await until(frames, () => texts(page, ".crop-row")).toHaveLength(6);
     expect((await texts(page, ".crop-yield, .crop-row .fit")).join("")).toBe("");
     expect(await rows(page, "Texture")).toEqual([]);
     await shot(page, "field-unsampled");

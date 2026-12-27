@@ -9,23 +9,26 @@ import { Intake } from "../planning/intake";
 import type { Treatment } from "../vehicles";
 import { needsWater } from "../weather/moisture";
 import { weatherNow } from "../weather/state";
-import { type Crop, CROP_TYPES, type Field, Fields, isGrain, lookAt, sowable } from ".";
+import { type Crop, CROP_TYPES, type Field, Fields, isGrain, lookAt, seasonEnd, sowable } from ".";
 import { baleStatus, BalingPlugin, balingMonths, cancelBaling, missingToBale, startBaling } from "./baling";
 import { crewTimeLeft, FieldWorks } from "./crew";
 import { center } from "./geometry";
 import { cancelIrrigation, irrigateProblem, irrigating, Irrigating, IrrigationPlugin, missingToIrrigate, startIrrigation } from "./irrigation";
 import { sprinkled } from "./sprinkling";
 import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, missingToHarvest, startHarvest } from "./harvest";
+import { cancelMowing, missingToMow, mowingProblem, mowingStatus, MowingPlugin, startMowing } from "./mowing";
 import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom, type Step } from "./rotation";
-import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing, widestSowing } from "./sowing";
+import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing, widestSowing, workedOn } from "./sowing";
 import { refillProblem } from "./refill";
 import { type Lack, supplyProblem } from "./supplies";
+import { endSward, hasSward } from "./sward";
 import { cancelTilling, chooseTool, missingToTill, monthsToSow, startTilling, Tilling, TillagePlugin, usableTools } from "./tillage";
 import { cancelTreatment, canTreat, startTreatment, Treating, TreatmentPlugin, TREATMENTS, treatProblem, treatStatus, untimely } from "./treatment";
 import { weedCover } from "./weeds";
 
 /**
  * Fields that follow a rotation are sown when its next crop's months come, and harvested as soon as they are ripe.
+ * Grass is mown each time it is ready, its hay baled, and it is ploughed up after its season if something else comes next.
  * In between their straw is baled, if the rotation says so, and their soil worked, and while they grow they are
  * fertilized and sprayed, with what machines there are.
  */
@@ -46,16 +49,19 @@ const nameOf = (crop: Crop) => CROP_TYPES[crop].name;
 const waitsUntil = (field: Field, now: Calendar) => Math.max(now, field.notBefore ?? 0);
 
 /**
- * Have the straw on a bare field baled, if its rotation says so, and wait until the bales are off it. When time runs short to
+ * Have the straw on a bare field baled, if its rotation says so, or the hay on grass, and wait until the bales are off it. When time runs short to
  * work the soil and sow, what isn't done by then is left out, with a note. Returns whether everything else has to wait.
  */
 function bringInStraw(world: World, field: Field, step: Step): boolean {
     const { id } = field;
     const lying = balesOn(world, id);
     const baling = baleStatus(world, id).state;
-    if (!lying.length && baling === "none" && !(field.straw && rotationOf(world, field)?.bale)) return false;
+    const sward = hasSward(field) ? field.growth!.sward! : null;
+    const wanted = field.straw !== null && (sward !== null || rotationOf(world, field)?.bale === true);
+    if (!lying.length && baling === "none" && !wanted) return false;
     const now = today(world);
-    if (step !== "fallow") field.sowBy ??= sowEnd(step, waitsUntil(field, now));
+    // Grass that stays has all the time there is.
+    if (step !== "fallow" && !(sward && step === "grass")) field.sowBy ??= sowEnd(step, Math.max(waitsUntil(field, now), sward?.until ?? 0));
     const left = (field.sowBy ?? Infinity) - now - monthsToSow(usableTools(world), field, widestSowing(world) ?? undefined);
     // Machines that are on it already finish.
     if (baling === "waiting") {
@@ -68,8 +74,10 @@ function bringInStraw(world: World, field: Field, step: Step): boolean {
         field.note = "Its bales weren't brought in before it had to be sown, so they were cleared away";
         return false;
     }
-    if (!field.straw || !rotationOf(world, field)?.bale) return false;
+    if (!wanted) return false;
     const missing = missingToBale(world) ?? missingToCollect(world);
+    // Hay waits for the machines as long as it can.
+    if (sward) return left > balingMonths(world, field) && (missing !== null || startBaling(world, id) || workedOn(world, id) !== null);
     if (missing) field.note = `Its straw wasn't baled: ${missing.replace(/^./, (c) => c.toLowerCase())}`;
     else if (left <= balingMonths(world, field)) field.note = "There was no time to bale its straw before it had to be sown";
     else return startBaling(world, id) || fieldBusy(world, id) !== null;
@@ -93,6 +101,37 @@ function prepare(world: World, field: Field, step: Step): boolean {
     return tool !== null && startTilling(world, field.id, tool);
 }
 
+/** Months from the last mowing until the bales are off the field, at a guess. */
+const HAY_MONTHS = 0.8;
+
+/**
+ * Look after a field's grass: mow it whenever it is ready, and bring in its hay. When its season is over, or a cut would keep the
+ * next crop from being sown in time, it is given up, unless grass comes next again. Returns whether it still stands.
+ */
+function tendSward(world: World, field: Field, step: Step): boolean {
+    if (!hasSward(field)) return false;
+    const { state } = mowingStatus(world, field.id);
+    if ((state !== "none" && state !== "returning" && state !== "ordered") || bringInStraw(world, field, step)) return true;
+    const growth = field.growth!;
+    const { until } = growth.sward!;
+    const next = Math.max(today(world), growth.ripe);
+    const by = step === "grass" || step === "fallow" ? Infinity : sowEnd(step, until);
+    if (next < until && next + HAY_MONTHS + monthsToSow(usableTools(world), field, widestSowing(world) ?? undefined) <= by) {
+        if (mowingProblem(world, field.id) === null) startMowing(world, field.id);
+        return true;
+    }
+    if (step === "grass") {
+        // The same grass stays for another season.
+        growth.sward!.until = seasonEnd(next);
+        goToStep(world, field, field.step + 1);
+        return true;
+    }
+    cancelMowing(world, field.id);
+    if (workedOn(world, field.id)) return true;
+    endSward(world, field);
+    return false;
+}
+
 /** Take a field's rotation on: past a rest that is over or a season that was missed, or have it sown. */
 function advance(world: World, field: Field): void {
     const now = today(world);
@@ -103,7 +142,7 @@ function advance(world: World, field: Field): void {
         if (step !== null && order.crop !== step) cancelSowing(world, field.id);
         else return;
     }
-    if (step === null || bringInStraw(world, field, step) || prepare(world, field, step)) return;
+    if (step === null || tendSward(world, field, step) || bringInStraw(world, field, step) || prepare(world, field, step)) return;
     if (step === "fallow") {
         if (now - (field.bareSince ?? now) >= FALLOW_MONTHS) goToStep(world, field, field.step + 1);
         return;
@@ -220,11 +259,12 @@ export function skipStep(world: World, field: Field): void {
     if (skipped && skipped !== "fallow" && nextStep(world, field) === skipped) field.notBefore = sowEnd(skipped, today(world));
 }
 
-/** When the next step's crop is sown at the earliest, given what stands on the field. */
+/** When the next step's crop is sown at the earliest, given what stands on the field. Null for a rest, and for grass that stays. */
 export function nextSowing(world: World, field: Field): Calendar | null {
     const step = nextStep(world, field);
-    if (step === null || step === "fallow") return null;
-    const free = fieldBusy(world, field.id) !== null && field.growth ? field.growth.ripe : 0;
+    if (step === null || step === "fallow" || (step === "grass" && hasSward(field))) return null;
+    const standing = hasSward(field) ? field.growth!.sward!.until : field.growth?.ripe;
+    const free = fieldBusy(world, field.id) !== null && standing ? standing : 0;
     return sowFrom(step, Math.max(waitsUntil(field, today(world)), free));
 }
 
@@ -259,9 +299,15 @@ export function attention(world: World, field: Field): Lack | null {
         const haul = haulProblem(world, field.crop);
         return haul === null ? null : { short: `Can't store ${CROP_TYPES[field.crop].grain}`, full: haul };
     }
+    if (hasSward(field)) {
+        const missing = missingToMow(world);
+        if (missing && field.growth!.ripe <= now) return { short: `No ${missing}`, full: mowingProblem(world, field.id) ?? "" };
+        const idle = field.straw && workedOn(world, field.id) === null ? missingToBale(world) : null;
+        if (idle) return { short: idle === "Buy a baler in the shop" ? "No baler" : "Tractor too weak", full: idle };
+    }
     const [bale] = balesOn(world, field.id);
     if (bale) {
-        const problem = collectProblem(world, bale.kind);
+        const problem = collectProblem(world, bale.kind, bale.good);
         return problem === null ? null : { short: "Can't store bales", full: problem };
     }
     if ((field.soil === "stubble" || field.soil === "unbroken") && fieldBusy(world, field.id) === null && !world.resource(Intake).sandbox) {
@@ -292,7 +338,7 @@ export function plansText(world: World, field: Field): string {
 
 export const RotationPlugin: Plugin = {
     name: "Rotation",
-    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, IrrigationPlugin, BalingPlugin, BaleHaulPlugin],
+    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, IrrigationPlugin, MowingPlugin, BalingPlugin, BaleHaulPlugin],
     systems: [
         {
             name: "Rotation/Run",

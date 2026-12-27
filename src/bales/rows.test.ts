@@ -3,7 +3,7 @@ import type { Point2 } from "../fields/geometry";
 import type { Bale } from ".";
 import { baleRows } from "./rows";
 
-const bale = (x: number, z: number, heading: number): Bale => ({ kind: "medium", at: [x, z], heading });
+const bale = (x: number, z: number, heading: number): Bale => ({ kind: "medium", good: "straw", at: [x, z], heading });
 const passing = { reach: [2, 2.5] as Point2, ahead: 6 };
 
 test("bales dropped along lanes make rows, driven the way they were dropped", () => {

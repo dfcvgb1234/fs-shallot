@@ -36,6 +36,20 @@ test("sizes don't share a bay, and an emptied one takes any", () => {
     expect(shelter.holds("medium")).toBe(1);
 });
 
+test("hay and straw are counted apart, and share the shelter but no bay", () => {
+    const shelter = new HayShelter();
+    const all = shelter.roomFor("medium");
+    expect([shelter.put("medium", "hay"), shelter.put("medium")]).toEqual([true, true]);
+    expect([shelter.hay, shelter.straw]).toEqual([BALE_SIZES.medium.mass, BALE_SIZES.medium.mass]);
+    expect(shelter.bays.map((bay) => bay.count)).toEqual([1, 1, 0]);
+    // The third bay is open to either.
+    expect([shelter.roomFor("medium"), shelter.roomFor("medium", "hay")]).toEqual([(all / 3) * 2 - 1, (all / 3) * 2 - 1]);
+    while (shelter.put("medium", "hay"));
+    expect([shelter.roomFor("medium", "hay"), shelter.roomFor("medium")]).toEqual([0, all / 3 - 1]);
+    expect([shelter.take("medium", "hay"), shelter.take("small", "hay")]).toEqual([true, false]);
+    expect(shelter.holds("medium")).toBe(1);
+});
+
 test("only the bales that can be seen are drawn", () => {
     const { deck } = new HayShelter().bays[0]!;
     // Nine across, six along: 7 × 4 in each layer have others all round and on them.

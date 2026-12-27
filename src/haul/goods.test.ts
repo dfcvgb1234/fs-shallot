@@ -4,7 +4,7 @@ import { advanceMarkets, setSellOrder } from "../economy/market";
 import { Money } from "../economy/money";
 import type { Point2 } from "../fields/geometry";
 import type { Good } from "../goods";
-import { Market, type Parking, Silo, Storehouse, type Structure, type StructurePart, Structures, VehicleBarn } from "../structures";
+import { HayShelter, Market, type Parking, Silo, Storehouse, type Structure, type StructurePart, Structures, VehicleBarn } from "../structures";
 import { Terrain } from "../terrain";
 import { FlatBaleTrailer, GrainTrailer, GrainTruck, LivestockTrailer, Tanker, TrackedTractor, type Vehicle, type VehiclePart, Vehicles } from "../vehicles";
 import { haulStep } from ".";
@@ -124,7 +124,6 @@ for (const [good, amount, carrier] of [
     ["cheese", 3000, () => new FlatBaleTrailer()],
     ["milk", 12_000, () => new MilkTanker()],
     ["pigs", 80, () => new Float()],
-    ["hay", 9000, () => new FlatBaleTrailer()],
 ] as const)
     test(`a market that is asked to buy ${good} is brought it, and pays`, () => {
         const trailer = carrier();
@@ -147,6 +146,26 @@ for (const [good, amount, carrier] of [
             expect(sellProblem(world, market, good)).toBe(`There is no ${good} in store`);
         });
     });
+
+test("hay is sold from a shelter by the bale, apart from the straw beside it, and brought to a store that asks", () =>
+    onFarm([new TrackedTractor(), new FlatBaleTrailer()], ({ world, wanted, put, until }) => {
+        const shelter = put(new HayShelter(), [40, 0]);
+        const market = put(new Market(), [140, 0]);
+        setSellOrder(world, market, "hay", Infinity);
+        shelter.putIn("straw", 5000);
+        expect(sellProblem(world, market, "hay")).toBe("There are no hay bales in the hay shelter");
+        shelter.putIn("hay", 9000);
+        until(() => comingTo(world, market, "hay") > 0);
+        expect(comingTo(world, market, "straw")).toBe(0);
+        until(() => shelter.hay === 0 && comingTo(world, market, "hay") === 0, 6000);
+        expect([market.trade.hay.unpaid, market.trade.straw.unpaid, shelter.straw]).toEqual([9000, 0, 5000]);
+        setSellOrder(world, market, "hay", 0);
+        const barn = put(new Works({ hay: 5000 }, ["hay"]), [120, 60]);
+        shelter.putIn("hay", 4000);
+        wanted.push({ good: "hay", to: barn, amount: 4000 });
+        until(() => barn.stockOf("hay") >= 4000, 6000);
+        expect(shelter.straw).toBe(5000);
+    }));
 
 test("an order ends when it is filled, and the rest stays in store", () =>
     onFarm([new TrackedTractor(), new FlatBaleTrailer()], ({ world, put, until }) => {

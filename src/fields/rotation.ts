@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { type Calendar, nextMonth, today } from "../economy/clock";
-import { type Crop, CROP_TYPES, sowable } from "./crop-types";
+import { type Crop, CROP_TYPES, seasonEnd, sowable, sowing, sowWindows } from "./crop-types";
 import { type Field, Fields } from ".";
 
 /** Crop rotations: what fields grow in turn. Many fields can share one. ./automation has them carried out. */
@@ -17,7 +17,7 @@ export interface Rotation {
     herbicide: boolean;
     /** whether its crops are watered when they are dry, once there is a water tanker */
     irrigate: boolean;
-    /** whether the straw is baled and brought in before the soil is worked */
+    /** whether the straw is baled and brought in before the soil is worked; hay always is */
     bale: boolean;
 }
 
@@ -45,11 +45,11 @@ const isCrop = (step: Step): step is Crop => step !== "fallow";
 
 /** The first date at or after `from` a crop may be sown. */
 export function sowFrom(crop: Crop, from: Calendar): Calendar {
-    return sowable(crop, from) ? from : nextMonth(from, CROP_TYPES[crop].sow[0]);
+    return sowable(crop, from) ? from : Math.min(...sowWindows(crop).map(([first]) => nextMonth(from, first)));
 }
 
 /** When the sowing months that a date is in, or that come next after it, are over. */
-export const sowEnd = (crop: Crop, now: Calendar): Calendar => nextMonth(Math.floor(now) + 1, CROP_TYPES[crop].sow[1] + 1);
+export const sowEnd = (crop: Crop, now: Calendar): Calendar => Math.min(...sowWindows(crop).map(([, last]) => nextMonth(Math.floor(now) + 1, last + 1)));
 
 /** The step whose crop can be sown soonest: where a bare field begins. */
 export function firstStep(steps: readonly Step[], now: Calendar): number {
@@ -80,7 +80,8 @@ export function cycle(steps: readonly Step[]): { harvests: number; years: number
             }
             const sown = sowFrom(step, now);
             start ??= sown;
-            now = nextMonth(sown + 1, CROP_TYPES[step].harvest[0]);
+            // Grass is cut until its season is over.
+            now = step === "grass" ? sowing(step, sown, 0).sward!.until : nextMonth(sown + 1, CROP_TYPES[step].harvest[0]);
         }
         years = Math.round((start! - last) / 12);
         last = start!;
@@ -92,14 +93,15 @@ export function cycle(steps: readonly Step[]): { harvests: number; years: number
 export function stepEffect(steps: readonly Step[], i: number): "rested" | "repeat" | null {
     const step = steps[i]!;
     const before = steps[(i + steps.length - 1) % steps.length]!;
-    if (!isCrop(step)) return null;
+    // Grass after grass is the same grass.
+    if (!isCrop(step) || (step === "grass" && before === step)) return null;
     return before === "fallow" ? "rested" : before === step ? "repeat" : null;
 }
 
 /** What a field's past does to a crop's yield. `bareSince` is null while something stands on it: `previous`. */
 export function yieldFactor(previous: Crop | null, bareSince: Calendar | null, crop: Crop, now: Calendar): number {
     if (bareSince !== null && now - bareSince >= FALLOW_MONTHS) return 1 + FALLOW_GAIN;
-    return previous === crop ? 1 - REPEAT_LOSS : 1;
+    return previous === crop && crop !== "grass" ? 1 - REPEAT_LOSS : 1;
 }
 
 /** The rotation a field follows, or null when it is worked by hand. */
@@ -125,11 +127,12 @@ export function goToStep(world: World, field: Field, step: number): void {
 /** Whether a crop still stands on a field, or is being sown. */
 const standing = (field: Field) => field.crop !== null && field.bareSince === null;
 
-/** Begin a field's rotation: after the crop standing on it, or with what can be sown soonest. */
+/** Begin a field's rotation: after the crop standing on it, or with what can be sown soonest. Grass has the season that its next cut is in. */
 function begin(world: World, field: Field): void {
     const steps = rotationOf(world, field)?.steps ?? [];
     const at = standing(field) ? steps.indexOf(field.crop!) : -1;
     const from = standing(field) ? Math.max(today(world), field.growth!.ripe) : today(world);
+    if (standing(field) && field.growth!.sward) field.growth!.sward.until = seasonEnd(from);
     goToStep(world, field, at < 0 ? firstStep(steps, from) : at + 1);
 }
 

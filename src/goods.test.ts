@@ -19,7 +19,7 @@ class ColdStore extends Storehouse {
 }
 
 test("markets buy grain, straw and what a farm makes, and no supplies", () => {
-    expect(MARKET_GOODS.slice(0, 6)).toEqual([...GRAINS, "straw"]);
+    expect(MARKET_GOODS.slice(0, 7)).toEqual([...GRAINS, "straw", "hay"]);
     for (const good of ALL_GOODS) expect(GOODS[good].sold).toBe(good in new Market().trade);
     expect(GOODS[seedOf("wheat")].sold).toBe(false);
     expect([goodName("wheat-seed"), amountText("flour", 1200), amountText("pigs", 3)]).toEqual(["wheat seed", "1,200 kg", "3 head"]);
@@ -51,6 +51,7 @@ test("a store takes no more than fits and gives no more than it has", () => {
     const shelter = new HayShelter();
     expect([shelter.putIn("straw", 1100), shelter.stockOf("straw")]).toEqual([1000, 1000]);
     expect([shelter.takeOut("straw", 300), shelter.takeOut("straw", 9999), shelter.stockOf("straw")]).toEqual([500, 500, 0]);
+    expect([shelter.putIn("hay", 600), shelter.stockOf("hay"), shelter.stockOf("straw"), shelter.takeOut("straw", 1), shelter.takeOut("hay", 1)]).toEqual([500, 500, 0, 0, 250]);
 });
 
 test("only finished stores of one's own count", async () => {

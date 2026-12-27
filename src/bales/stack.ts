@@ -1,12 +1,17 @@
 /** The sizes bales are pressed in, one for each baler. */
 export type BaleKind = "small" | "medium" | "large";
 
+/** What they are pressed from. */
+export type BaleGood = "straw" | "hay";
+export const BALE_GOODS: readonly BaleGood[] = ["straw", "hay"];
+export const isBaleGood = (good: string): good is BaleGood => (BALE_GOODS as readonly string[]).includes(good);
+
 export interface BaleSize {
     /** meters */
     height: number;
     width: number;
     length: number;
-    /** kg of straw in one */
+    /** kg of straw or hay in one */
     mass: number;
 }
 
@@ -62,5 +67,8 @@ export function visibleSlots(deck: Deck, kind: BaleKind, count: number): number[
     });
 }
 
-/** How many bales a baler has pressed from `kg` of straw. */
+/** "12 medium bales", or "1 small hay bale" */
+export const balesText = (count: number, { kind, good }: { kind: BaleKind; good: BaleGood }): string => `${count.toLocaleString("en")} ${kind}${good === "hay" ? " hay" : ""} bale${count === 1 ? "" : "s"}`;
+
+/** How many bales a baler has pressed from `kg` of straw or hay. */
 export const balesFrom = (kind: BaleKind, kg: number): number => Math.floor(kg / BALE_SIZES[kind].mass + 1e-6);

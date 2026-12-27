@@ -1,9 +1,9 @@
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "./rig";
-import type { RigNode } from "./vehicle";
-import type { BaleKind, Deck } from "../bales/stack";
+import type { RigNode, VehiclePart } from "./vehicle";
+import type { BaleGood, BaleKind, Deck } from "../bales/stack";
 import type { Point2 } from "../fields/geometry";
 import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower } from "./livestock";
-import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
+import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Mower, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -501,8 +501,32 @@ export class LargeSprayer extends SelfPropelledSprayer {
     readonly boom = -3.72;
 }
 
-// Balers in three sizes and the trailers for what they make (`public/models/`, in meters, with a `Hitch` node at the
+// A mower for grass, balers in three sizes and the trailers for what they make (`public/models/`, in meters, with a `Hitch` node at the
 // drawbar). A baler's `Pickup` and `Flywheel` nodes turn as it works.
+
+/** Rides behind the tractor on two wheels: a bar of discs under a hood, with a reel over it (`mower.glb`, with a `Reel` node). */
+export class DiscMower extends Mower {
+    readonly model = "Disc mower";
+    override readonly asset = "models/mower.glb";
+    override readonly width = 3.4;
+    override readonly length = 5.44;
+    override readonly height = 1.53;
+    readonly drawbar: Vec3 = [0, 0.49, 3.6];
+    readonly axle = -1.3;
+    readonly mass = 2200;
+    override readonly powerNeeded = 60;
+    readonly cuttingWidth = 3.1;
+    readonly bar = -0.22;
+
+    override parts(): VehiclePart[] {
+        return [
+            { offset: [0, 0.75, -0.3], size: [3.2, 0.7, 1.5], color: this.color },
+            { offset: [0, 0.3, 0.55], size: [3.1, 0.2, 0.3], color: [0.2, 0.2, 0.2] },
+            { offset: [0, 0.55, 2.1], size: [0.2, 0.2, 3.1], color: this.color },
+            ...[-1, 1].map((side): VehiclePart => ({ offset: [side * 1.42, 0.44, -1.3], size: [0.3, 0.88, 0.88], color: [0.08, 0.08, 0.08] })),
+        ];
+    }
+}
 
 /** Makes small bales a person can lift. Its chamber runs along the left, fed from the pickup beside it. */
 export class SmallBaler extends Baler {
@@ -609,8 +633,9 @@ export class SelfLoadingBaleTrailer extends BaleTrailer {
     }
 
     /** Take a bale off the ground beside it. */
-    pickUp(kind: BaleKind): void {
+    pickUp(kind: BaleKind, good: BaleGood = "straw"): void {
         this.kind = kind;
+        this.good = good;
         this.count++;
         this.swing = 0;
     }
@@ -706,6 +731,7 @@ export const VEHICLE_MODELS = [
     SmallSprayer,
     MediumSprayer,
     LargeSprayer,
+    DiscMower,
     TandemWaterTanker,
     SmallBaler,
     MediumBaler,
@@ -753,6 +779,7 @@ export const SHOP = [
     SmallSprayer,
     MediumSprayer,
     LargeSprayer,
+    DiscMower,
     TandemWaterTanker,
     SmallBaler,
     MediumBaler,

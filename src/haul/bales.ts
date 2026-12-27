@@ -1,5 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { BALE_KINDS, BALE_SIZES, type Bale, type BaleKind, Bales, balesOn, takeBale } from "../bales";
+import { BALE_GOODS, BALE_KINDS, BALE_SIZES, type Bale, type BaleGood, type BaleKind, Bales, balesOn, takeBale } from "../bales";
 import { type BaleRow, baleRows } from "../bales/rows";
 import { deliverTo, MarketPlugin, markets } from "../economy/market";
 import { Fields, FieldsPlugin } from "../fields";
@@ -14,7 +14,7 @@ import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
 
 /**
  * Bales on the road: a self-loading trailer picks them up off the fields and takes them to a hay shelter, and a plain
- * one takes them from there to a market that was asked to buy straw. Both go by themselves, as grain does.
+ * one takes them from there to a market that was asked to buy straw or hay. Both go by themselves, as grain does.
  */
 
 /** m/s past the bales while picking them up: the small ones lie closer together. */
@@ -49,6 +49,7 @@ interface BaleJob {
     /** the market its load is for, and the bales it goes to a shelter for */
     market: Market | null;
     kind: BaleKind;
+    good: BaleGood;
     amount: number;
     /** kg handled towards the next bale */
     handled: number;
@@ -62,23 +63,27 @@ const shelters = (world: World) => world.resource(Structures).list.filter((s): s
 const isLoader = (v: Vehicle): v is SelfLoadingBaleTrailer => v instanceof SelfLoadingBaleTrailer;
 const isFlatbed = (v: Vehicle): v is BaleTrailer => v instanceof BaleTrailer && !v.selfLoading;
 
-/** The nearest shelter with room for a size of bale, one nobody is heading for if there is one. */
-function pickShelter(world: World, from: Point2, kind: BaleKind): HayShelter | null {
-    const open = shelters(world).filter((s) => s.roomFor(kind) > 0);
+/** What bales are, of which only like ones go together. */
+type Lot = Pick<Bale, "kind" | "good">;
+const alike = (a: Lot, b: Lot) => a.kind === b.kind && a.good === b.good;
+
+/** The nearest shelter with room for a kind of bale, one nobody is heading for if there is one. */
+function pickShelter(world: World, from: Point2, { kind, good }: Lot): HayShelter | null {
+    const open = shelters(world).filter((s) => s.roomFor(kind, good) > 0);
     const taken = new Set(world.resource(BaleHaul).jobs.map((job) => job.dock));
     return nearest(open.filter((s) => !taken.has(s)), from) ?? nearest(open, from);
 }
 
-/** Whether a trailer can take on a bale of a size. */
-const takes = (trailer: BaleTrailer, kind: BaleKind) => trailer.roomFor(kind) > 0;
+/** Whether a trailer can take on a kind of bale. */
+const takes = (trailer: BaleTrailer, { kind, good }: Lot) => trailer.roomFor(kind, good) > 0;
 
 /** The fields with bales nobody is collecting, that the baler is done with. */
-function openFields(world: World): { id: number; position: Point2; kind: BaleKind }[] {
+function openFields(world: World): { id: number; position: Point2; lot: Lot }[] {
     const { jobs } = world.resource(BaleHaul);
     return world
         .resource(Fields)
         .list.filter(({ id }) => balesOn(world, id).length > 0 && !jobs.some((job) => job.field === id) && ["none", "returning"].includes(baleStatus(world, id).state))
-        .map(({ id, points }) => ({ id, position: center(points), kind: balesOn(world, id)[0]!.kind }));
+        .map(({ id, points }) => ({ id, position: center(points), lot: balesOn(world, id)[0]! }));
 }
 
 /** Which machine is missing to move bales at all, or null. */
@@ -94,11 +99,11 @@ export function missingToCollect(world: World): string | null {
     return machineProblem(world, isLoader, "self-loading bale trailer") ?? (shelters(world).length ? null : "Build a hay shelter to keep the bales in");
 }
 
-/** What keeps bales of a size from being brought in, for the player, or null. */
-export function collectProblem(world: World, kind: BaleKind): string | null {
+/** What keeps bales of a size and good from being brought in, for the player, or null. */
+export function collectProblem(world: World, kind: BaleKind, good: BaleGood = "straw"): string | null {
     const missing = missingToCollect(world);
     if (missing) return missing;
-    return shelters(world).some((s) => s.roomFor(kind) > 0) ? null : "The hay shelter is full: sell straw at a market, or build another";
+    return shelters(world).some((s) => s.roomFor(kind, good) > 0) ? null : `The hay shelter is full: sell ${good} at a market, or build another`;
 }
 
 export type CollectStatus = { state: "none" } | { state: "waiting" | "travelling" | "collecting"; left: number };
@@ -113,7 +118,7 @@ export function collectStatus(world: World, id: number): CollectStatus {
 
 /** Whether bales are being brought in from the fields, or could be. */
 export const collecting = (world: World): boolean =>
-    world.resource(BaleHaul).jobs.some((job) => job.field !== null) || openFields(world).some(({ kind }) => !collectProblem(world, kind));
+    world.resource(BaleHaul).jobs.some((job) => job.field !== null) || openFields(world).some(({ lot }) => !collectProblem(world, lot.kind, lot.good));
 
 /** The way out of where a tractor and trailer stand. */
 function wayOut(world: World, job: BaleJob): Waypoint[] {
@@ -130,10 +135,11 @@ function wayOut(world: World, job: BaleJob): Waypoint[] {
 }
 
 /** Send a tractor and trailer past all the bales that lie on a field, row by row. */
-function collect(world: World, job: BaleJob, field: number, kind: BaleKind): void {
+function collect(world: World, job: BaleJob, field: number, lot: Lot): void {
+    const { kind, good } = lot;
     const { vehicle } = job;
     const trailer = job.trailer as SelfLoadingBaleTrailer;
-    const all = baleRows(balesOn(world, field).filter((b) => b.kind === kind), { reach: trailer.reach, ahead: vehicle.reachTo(trailer) });
+    const all = baleRows(balesOn(world, field).filter((b) => alike(b, lot)), { reach: trailer.reach, ahead: vehicle.reachTo(trailer) });
     // From whichever end of them all is nearer.
     const rows = all.length > 1 && distance(all.at(-1)!.start, vehicle.position) < distance(all[0]!.start, vehicle.position) ? all.reverse() : all;
     const exit = job.stage === "collecting" || job.stage === "stowing" ? [] : wayOut(world, job);
@@ -150,7 +156,7 @@ function collect(world: World, job: BaleJob, field: number, kind: BaleKind): voi
     });
     vehicle.drive(path);
     vehicle.stopAt = from;
-    Object.assign(job, { stage: "travelling", field, kind, dock: null, docked: false, market: null });
+    Object.assign(job, { stage: "travelling", field, kind, good, dock: null, docked: false, market: null });
     vehicle.task = trailer.task = "Collecting bales";
 }
 
@@ -159,7 +165,7 @@ function pickUp(world: World, job: BaleJob): boolean {
     const { vehicle, passes, field } = job;
     const trailer = job.trailer as SelfLoadingBaleTrailer;
     const lying = new Set<Bale>(balesOn(world, field!));
-    if (!lying.size || !takes(trailer, job.kind) || !vehicle.moving) return true;
+    if (!lying.size || !takes(trailer, job) || !vehicle.moving) return true;
     const pass = passes.find(({ end }) => end >= vehicle.target);
     vehicle.holding = !trailer.ready;
     if (!pass || vehicle.target !== pass.end) return false;
@@ -172,7 +178,7 @@ function pickUp(world: World, job: BaleJob): boolean {
     vehicle.holding = !trailer.ready && ahead < 0.6;
     if (ahead > 0.05 || !trailer.ready) return false;
     takeBale(world, field!, next);
-    trailer.pickUp(next.kind);
+    trailer.pickUp(next.kind, next.good);
     return false;
 }
 
@@ -180,7 +186,7 @@ function pickUp(world: World, job: BaleJob): boolean {
 function deliver(world: World, job: BaleJob): boolean {
     const { vehicle, trailer } = job;
     const market = job.market && markets(world).includes(job.market) ? job.market : null;
-    const dock = market ?? pickShelter(world, vehicle.position, trailer.kind);
+    const dock = market ?? pickShelter(world, vehicle.position, trailer);
     if (!dock) return false;
     backUpTo(world, vehicle, wayOut(world, job), dock);
     Object.assign(job, { stage: "delivering", market, dock, docked: false, field: null, handled: 0 });
@@ -193,40 +199,41 @@ interface Sale {
     market: Market;
     shelter: HayShelter;
     kind: BaleKind;
+    good: BaleGood;
     amount: number;
 }
 
-/** kg of a market's order for straw that are on their way to it. */
-export function strawOnTheWay(world: World, market: Market): number {
+/** kg of a market's order for straw or hay that are on their way to it. */
+export function balesOnTheWay(world: World, market: Market, good: BaleGood): number {
     return world
         .resource(BaleHaul)
-        .jobs.filter((job) => job.market === market)
+        .jobs.filter((job) => job.market === market && job.good === good)
         .reduce((sum, { stage, amount, kind, trailer }) => sum + (["hitching", "fetching", "loading"].includes(stage) ? Math.max(amount, trailer.count) * BALE_SIZES[kind].mass : trailer.load), 0);
 }
 
-/** Bales of a size in a shelter that nobody is coming for. */
-function spare(world: World, shelter: HayShelter, kind: BaleKind): number {
+/** Bales of a kind in a shelter that nobody is coming for. */
+function spare(world: World, shelter: HayShelter, lot: Lot): number {
     const { jobs } = world.resource(BaleHaul);
-    return jobs.reduce((left, job) => left - (job.dock === shelter && job.market && job.kind === kind ? Math.max(0, job.amount - job.trailer.count) : 0), shelter.holds(kind));
+    return jobs.reduce((left, job) => left - (job.dock === shelter && job.market && alike(job, lot) ? Math.max(0, job.amount - job.trailer.count) : 0), shelter.holds(lot.kind, lot.good));
 }
 
-/** A load worth hauling with an empty trailer from where it is, or null. */
-function findSale(world: World, trailer: BaleTrailer, from: Point2): Sale | null {
+/** A load worth hauling with an empty trailer from where it is, or null: for one market and good, or any. */
+function findSale(world: World, trailer: BaleTrailer, from: Point2, only?: { market: Market; good: BaleGood }): Sale | null {
     if (trailer.count > 0 || trailer.freight.amount > 0) return null;
     const { jobs } = world.resource(BaleHaul);
     /** Whether more bales may be brought in before long. */
     const coming = (shelter: HayShelter) => openFields(world).length > 0 || jobs.some((job) => job.field !== null || (job.dock === shelter && !job.market));
-    for (const market of markets(world)) {
-        const { order } = market.trade.straw;
-        const need = order ? order.left - strawOnTheWay(world, market) : 0;
+    for (const { market, good } of only ? [only] : markets(world).flatMap((m) => BALE_GOODS.map((g) => ({ market: m, good: g })))) {
+        const { order } = market.trade[good];
+        const need = order ? order.left - balesOnTheWay(world, market, good) : 0;
         if (need <= DREGS) continue;
         const loads = shelters(world).flatMap((shelter) =>
             BALE_KINDS.map((kind) => {
                 const { mass } = BALE_SIZES[kind];
-                const amount = Math.min(Math.ceil(need / mass), trailer.capacity(kind), spare(world, shelter, kind));
+                const amount = Math.min(Math.ceil(need / mass), trailer.capacity(kind), spare(world, shelter, { kind, good }));
                 // The end of an order is worth any trip, and so are the last bales; otherwise wait until there is half a load.
                 const worth = coming(shelter) ? Math.min(Math.ceil(need / mass), trailer.capacity(kind) / 2) : 1;
-                return { market, shelter, kind, amount, worth, position: shelter.position };
+                return { market, shelter, kind, good, amount, worth, position: shelter.position };
             }).filter((load) => load.amount >= Math.max(1, load.worth)),
         );
         const load = nearest(loads, from);
@@ -236,7 +243,7 @@ function findSale(world: World, trailer: BaleTrailer, from: Point2): Sale | null
 }
 
 /** Keep a load for a trailer, so that no other comes for it. */
-const claim = (job: BaleJob, { market, shelter, kind, amount }: Sale) => Object.assign(job, { market, dock: shelter, kind, amount });
+const claim = (job: BaleJob, { market, shelter, kind, good, amount }: Sale) => Object.assign(job, { market, dock: shelter, kind, good, amount });
 
 /** Send a trailer to a shelter for a load to sell. Returns false when nothing is to be sold. */
 function fetchSale(world: World, job: BaleJob, sale = findSale(world, job.trailer, job.vehicle.position)): boolean {
@@ -248,13 +255,13 @@ function fetchSale(world: World, job: BaleJob, sale = findSale(world, job.traile
     return true;
 }
 
-/** What keeps a market's order for straw from being filled, for the player, or null. */
-export function strawProblem(world: World, market: Market): string | null {
-    if (!market.trade.straw.order || strawOnTheWay(world, market) > 0) return null;
+/** What keeps a market's order for straw or hay from being filled, for the player, or null. */
+export function baleSaleProblem(world: World, market: Market, good: BaleGood): string | null {
+    if (!market.trade[good].order || balesOnTheWay(world, market, good) > 0) return null;
     const machines = machineProblem(world, isFlatbed, "bale trailer");
     if (machines) return machines;
     if (!shelters(world).length) return "Build a hay shelter to sell from";
-    if (!shelters(world).some((s) => s.straw > 0)) return "There are no bales in the hay shelter";
+    if (!shelters(world).some((s) => s.stockOf(good) > 0)) return `There are no ${good} bales in the hay shelter`;
     if (freeDrivers(world) <= 0) return "Waiting for a free worker";
     if (!findRig(world, market.position, isFlatbed)) return "Waiting for a free tractor and bale trailer";
     return "Waiting for more bales";
@@ -275,8 +282,8 @@ function next(world: World, job: BaleJob): void {
     if (trailer.count > 0 && deliver(world, job)) return;
     if (driverStays(world, vehicle) && freeDrivers(world) >= 0) {
         if (trailer.selfLoading) {
-            const field = nearest(openFields(world).filter(({ kind }) => takes(trailer, kind) && pickShelter(world, vehicle.position, kind)), vehicle.position);
-            if (field) return collect(world, job, field.id, field.kind);
+            const field = nearest(openFields(world).filter(({ lot }) => takes(trailer, lot) && pickShelter(world, vehicle.position, lot)), vehicle.position);
+            if (field) return collect(world, job, field.id, field.lot);
         } else if (fetchSale(world, job)) return;
     }
     goHome(world, job);
@@ -284,11 +291,11 @@ function next(world: World, job: BaleJob): void {
 
 /** What a tractor does with the trailer it has just hitched: what it was sent out for, if that still wants doing. */
 function setOut(world: World, job: BaleJob): void {
-    const { field, market, kind, amount } = job;
+    const { field, market, kind, good, amount } = job;
     const shelter = job.dock as HayShelter | null;
     Object.assign(job, { field: null, dock: null, market: null });
-    if (field !== null && balesOn(world, field).some((b) => b.kind === kind)) return collect(world, job, field, kind);
-    if (market?.trade.straw.order && shelter && shelters(world).includes(shelter) && shelter.holds(kind) >= amount) return void fetchSale(world, job, { market, shelter, kind, amount });
+    if (field !== null && balesOn(world, field).some((b) => alike(b, job))) return collect(world, job, field, { kind, good });
+    if (market?.trade[good].order && shelter && shelters(world).includes(shelter) && shelter.holds(kind, good) >= amount) return void fetchSale(world, job, { market, shelter, kind, good, amount });
     next(world, job);
 }
 
@@ -324,10 +331,10 @@ function advanceJob(world: World, job: BaleJob, seconds: number): void {
             loader!.collecting = false;
             vehicle.holding = true;
             if (!loader!.ready) return;
-            const { field, kind } = job;
+            const { field, kind, good } = job;
             job.field = null;
             // Some may be left where it went wrong: past them once more.
-            if (takes(trailer, kind) && balesOn(world, field!).some((b) => b.kind === kind)) return collect(world, job, field!, kind);
+            if (takes(trailer, job) && balesOn(world, field!).some((b) => alike(b, job))) return collect(world, job, field!, { kind, good });
             return next(world, job);
         }
         case "fetching":
@@ -344,19 +351,20 @@ function advanceJob(world: World, job: BaleJob, seconds: number): void {
         case "loading": {
             // The order may have been stopped since it set out: what is loaded by then is sold.
             const shelter = shelters(world).find((s) => s === dock);
-            if (!shelter || !job.market?.trade.straw.order || trailer.count >= job.amount || shelter.holds(job.kind) === 0) return next(world, job);
-            for (let left = handle(job.kind); left > 0 && trailer.count < job.amount && shelter.take(job.kind); left--) {
+            if (!shelter || !job.market?.trade[job.good].order || trailer.count >= job.amount || shelter.holds(job.kind, job.good) === 0) return next(world, job);
+            for (let left = handle(job.kind); left > 0 && trailer.count < job.amount && shelter.take(job.kind, job.good); left--) {
                 trailer.kind = job.kind;
+                trailer.good = job.good;
                 trailer.count++;
             }
             return;
         }
         case "unloading": {
-            const { kind } = trailer;
+            const { kind, good } = trailer;
             const { mass } = BALE_SIZES[kind];
             const market = markets(world).find((m) => m === dock);
             const shelter = shelters(world).find((s) => s === dock);
-            const open = market !== undefined || (shelter?.roomFor(kind) ?? 0) > 0;
+            const open = market !== undefined || (shelter?.roomFor(kind, good) ?? 0) > 0;
             if (trailer.count === 0 || !open) {
                 job.stage = "lowering";
                 return;
@@ -366,8 +374,8 @@ function advanceJob(world: World, job: BaleJob, seconds: number): void {
                 if (loader.tip < loader.tipped) return;
             }
             for (let left = handle(kind); left > 0 && trailer.count > 0; left--) {
-                if (market) deliverTo(market, "straw", mass);
-                else if (!shelter!.put(kind)) break;
+                if (market) deliverTo(market, good, mass);
+                else if (!shelter!.put(kind, good)) break;
                 trailer.count--;
             }
             return;
@@ -402,7 +410,7 @@ export function haulBales(world: World, seconds: number): void {
     }
     /** Send a parked tractor for a trailer; the job keeps what it is for. */
     const start = ({ tractor, implement }: Rig<BaleTrailer, Tractor>, task: string): BaleJob => {
-        const job: BaleJob = { vehicle: tractor, trailer: implement, stage: "hitching", field: null, passes: [], dock: null, docked: false, market: null, kind: implement.kind, amount: 0, handled: 0, inBay: false };
+        const job: BaleJob = { vehicle: tractor, trailer: implement, stage: "hitching", field: null, passes: [], dock: null, docked: false, market: null, kind: implement.kind, good: implement.good, amount: 0, handled: 0, inBay: false };
         state.jobs.push(job);
         fetchImplement(world, { tractor, implement }, task);
         return job;
@@ -414,34 +422,37 @@ export function haulBales(world: World, seconds: number): void {
         return jobs.find((job) => job.vehicle === near);
     };
     // Bales brought home for want of a shelter go to one as soon as there is one.
-    const stuck = (trailer: BaleTrailer) => trailer.count > 0 && pickShelter(world, trailer.position, trailer.kind) !== null;
+    const stuck = (trailer: BaleTrailer) => trailer.count > 0 && pickShelter(world, trailer.position, trailer) !== null;
     const loaded = passing([0, 0], stuck);
     if (loaded) deliver(world, loaded);
     if (world.resource(Vehicles).list.some((v) => v instanceof BaleTrailer && isIdle(v) && stuck(v))) {
         const rig = findRig(world, [0, 0], (v): v is BaleTrailer => v instanceof BaleTrailer && stuck(v));
         if (rig) start(rig, "Hauling bales");
     }
-    for (const { id, position, kind } of openFields(world)) {
-        if (!pickShelter(world, position, kind)) continue;
-        const suits = (trailer: BaleTrailer) => trailer.selfLoading && takes(trailer, kind);
+    for (const { id, position, lot } of openFields(world)) {
+        if (!pickShelter(world, position, lot)) continue;
+        const suits = (trailer: BaleTrailer) => trailer.selfLoading && takes(trailer, lot);
         const back = freeDrivers(world) >= 0 ? passing(position, suits) : undefined;
         if (back) {
-            collect(world, back, id, kind);
+            collect(world, back, id, lot);
             continue;
         }
         const rig = findRig(world, position, (v): v is SelfLoadingBaleTrailer => isLoader(v) && suits(v));
-        if (rig) Object.assign(start(rig, "Collecting bales"), { field: id, kind });
+        if (rig) Object.assign(start(rig, "Collecting bales"), { field: id, kind: lot.kind, good: lot.good });
     }
     for (const market of markets(world)) {
-        if (!market.trade.straw.order) continue;
-        const suits = (trailer: BaleTrailer) => !trailer.selfLoading && findSale(world, trailer, trailer.position)?.market === market;
-        const back = freeDrivers(world) >= 0 ? passing(market.position, suits) : undefined;
-        if (back) {
-            fetchSale(world, back);
-            continue;
+        for (const good of BALE_GOODS) {
+            if (!market.trade[good].order) continue;
+            const wanted = { market, good };
+            const suits = (trailer: BaleTrailer) => !trailer.selfLoading && findSale(world, trailer, trailer.position, wanted) !== null;
+            const back = freeDrivers(world) >= 0 ? passing(market.position, suits) : undefined;
+            if (back) {
+                fetchSale(world, back, findSale(world, back.trailer, back.vehicle.position, wanted));
+                continue;
+            }
+            const rig = findRig(world, market.position, (v): v is BaleTrailer => isFlatbed(v) && suits(v));
+            if (rig) claim(start(rig, "Hauling bales"), findSale(world, rig.implement, rig.implement.position, wanted)!);
         }
-        const rig = findRig(world, market.position, (v): v is BaleTrailer => isFlatbed(v) && suits(v));
-        if (rig) claim(start(rig, "Hauling bales"), findSale(world, rig.implement, rig.implement.position)!);
     }
     for (const job of state.jobs) advanceJob(world, job, seconds);
     state.jobs = state.jobs.filter((job) => job.vehicle.task !== null);

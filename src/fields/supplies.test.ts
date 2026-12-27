@@ -12,6 +12,7 @@ import { hire, Workers } from "../workers";
 import { createField, type Field, plant, sowing, syncCover, workSoil } from ".";
 import { attention, careProblem, runDry, runRotations } from "./automation";
 import type { Point2 } from "./geometry";
+import { mowingProblem } from "./mowing";
 import { refillProblem } from "./refill";
 import { assignRotation, createRotation } from "./rotation";
 import { seedNeed, sowProblem, sowStatus, sowStep, startSowing } from "./sowing";
@@ -112,6 +113,21 @@ test("a drill fills up at the silo, runs out, waits for more to be bought and fi
         expect(500 - silo.total - drill.hold.amount).toBeLessThan(AREA * 0.02 * 1.02);
         expect(drill.hold.amount).toBeLessThan(25);
         expect(world.resource(Money).balance).toBe(balance);
+    });
+});
+
+test("grass is sown out of the seed silo as any crop, once, and then stands", () => {
+    const drill = new SmallSeedDrill();
+    return onFarm([new TrackedTractor(), drill], ({ world, field, put, until }) => {
+        const silo = put(new SeedSilo(), [-40, 60], Math.PI / 2);
+        expect(sowProblem(world, field.id, "grass")).toBe("There is no grass seed on the farm: buy some at a seed silo");
+        stocked(silo, seedOf("grass"), 400);
+        expect(startSowing(world, field.id, "grass")).toBe(true);
+        until(() => sowStatus(world, field.id).state === "none");
+        const used = 400 - silo.total - drill.hold.amount;
+        expect(used / (AREA * 0.02)).toBeCloseTo(1, 1);
+        expect([field.crop, field.growth!.sward !== undefined, field.bareSince]).toEqual(["grass", true, null]);
+        expect(mowingProblem(world, field.id)).toStartWith("Ready to cut in ");
     });
 });
 

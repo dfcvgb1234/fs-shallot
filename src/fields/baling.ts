@@ -1,21 +1,21 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { MONTH } from "../economy/clock";
-import { BALE_SIZES, Bales, balesOn, clearBales, dropBale } from "../bales";
+import { BALE_SIZES, type BaleGood, Bales, balesOn, clearBales, dropBale } from "../bales";
 import { StructuresPlugin } from "../structures";
-import { FIELD_ID, Ground, STRAW, Terrain } from "../terrain";
+import { Ground, STRAW, Terrain } from "../terrain";
 import { Baler, Tractor, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { type Field, Fields, FieldsPlugin } from ".";
-import { pagesOf } from "./cover";
+import { changeCells } from "./cover";
 import { crewStatus, wholeField } from "./crew";
 import { approachField, followRows, type Lane, laneMeters, STRAW_WIDTH } from "./field-work";
 import { type Point2, pointInPolygon } from "./geometry";
-import { fieldBusy } from "./sowing";
+import { fieldBusy, workedOn } from "./sowing";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
 
 /**
- * Baling the straw a harvest left in rows. The baler follows the combine's own lanes, so a narrow pickup is enough
- * behind the widest header, and drops a bale each time it has the straw for one. What is left over stays in it for
- * the next field.
+ * Baling the straw a harvest left in rows, and the hay a mower did. The baler follows the combine's or mower's own lanes, so a narrow pickup is enough
+ * behind the widest header, and drops a bale each time it has enough for one. What is left over stays in it for
+ * the next field, unless that is to be baled for something else.
  */
 
 type BaleJob = TractorJob<Baler>;
@@ -29,9 +29,12 @@ interface BaleOrder {
 
 export const Baling = { create: () => ({ jobs: [] as BaleJob[], waiting: [] as BaleOrder[], terrainVersion: -1 }) };
 
+/** What lies in rows on a field, or would: hay where grass grows. */
+export const lyingOn = ({ crop }: Pick<Field, "crop">): BaleGood => (crop === "grass" ? "hay" : "straw");
+
 export type BaleStatus = { state: "none" } | { state: "waiting" | "fetching" | "travelling" | "working" | "returning"; progress: number };
 
-/** What the tractor sent to bale a field's straw is doing, or whether the field waits for one. */
+/** What the tractor sent to bale a field's straw or hay is doing, or whether the field waits for one. */
 export function baleStatus(world: World, id: number): BaleStatus {
     const { jobs, waiting } = world.resource(Baling);
     if (waiting.some((o) => o.field === id)) return { state: "waiting", progress: 0 };
@@ -48,17 +51,26 @@ export function missingToBale(world: World): string | null {
     return list.some((v) => v instanceof Tractor && balers.some((b) => v.canTow(b))) ? null : "Buy a tractor strong enough to drive the baler";
 }
 
-/** Why a field's straw can't be baled now, or null. */
+/** Why a field's straw or hay can't be baled now, or null. */
 export function baleProblem(world: World, id: number): string | null {
     const field = world.resource(Fields).list.find((f) => f.id === id);
-    const busy = fieldBusy(world, id);
+    // Grass grows on under its hay.
+    const busy = field?.crop === "grass" ? workedOn(world, id) : fieldBusy(world, id);
     if (!field || busy) return busy;
     if (field.owner) return "It isn't your field";
-    if (!field.straw) return "There is no straw on it";
+    if (!field.straw) return `There is no ${lyingOn(field)} on it`;
     return missingToBale(world);
 }
 
-/** Have a field's straw baled, as soon as a tractor and a baler are free. */
+/** What baling keeps others from doing on a field, or null. */
+export function balingOn(world: World, id: number): string | null {
+    const { state } = baleStatus(world, id);
+    if (state === "none" || state === "returning") return null;
+    const good = lyingOn(world.resource(Fields).list.find((f) => f.id === id)!);
+    return state === "waiting" ? `Its ${good} waits to be baled` : `Its ${good} is being baled`;
+}
+
+/** Have a field's straw or hay baled, as soon as a tractor and a baler are free. */
 export function startBaling(world: World, id: number): boolean {
     const field = world.resource(Fields).list.find((f) => f.id === id);
     if (!field || baleProblem(world, id)) return false;
@@ -114,7 +126,7 @@ function press(world: World, field: Field, baler: Baler): void {
     const last = balesOn(world, field.id).at(-1);
     if (!pointInPolygon(...at, field.points) || (last && Math.hypot(last.at[0] - at[0], last.at[1] - at[1]) < length + GAP)) return;
     baler.chamber -= mass;
-    dropBale(world, field.id, { kind: baler.bales, at, heading: baler.shownHeading });
+    dropBale(world, field.id, { kind: baler.bales, good: baler.good, at, heading: baler.shownHeading });
 }
 
 /** Drop what there is still straw for once the field is done: back along its last lanes, wherever there is room. */
@@ -128,9 +140,14 @@ function empty(world: World, field: Field, baler: Baler, lanes: readonly Lane[])
             const at: Point2 = [end[0] - sin * back + cos * aside, end[1] - cos * back - sin * aside];
             if (!clear(at)) continue;
             baler.chamber -= mass;
-            dropBale(world, field.id, { kind: baler.bales, at, heading });
+            dropBale(world, field.id, { kind: baler.bales, good: baler.good, at, heading });
         }
     }
+}
+
+/** Have a baler go on with straw or hay: what it still had of the other is thrown out, for it makes no mixed bales. */
+function begin(baler: Baler, good: BaleGood): void {
+    if (baler.good !== good) Object.assign(baler, { good, chamber: 0 });
 }
 
 const WORK: TractorWork<Baler> = {
@@ -141,6 +158,7 @@ const WORK: TractorWork<Baler> = {
     mark: () => (value) => value & ~STRAW,
     passed(world, { tool }, field, marked) {
         const { straw } = field;
+        begin(tool, lyingOn(field));
         if (straw && marked > 0) {
             const taken = marked >= straw.cells ? straw.kg : (straw.kg * marked) / straw.cells;
             straw.kg -= taken;
@@ -150,16 +168,8 @@ const WORK: TractorWork<Baler> = {
         press(world, field, tool);
     },
     finish(world, job, field) {
-        const { cover } = world.resource(Ground);
-        for (const page of pagesOf(cover, field.points)) {
-            let left = false;
-            for (const [k, value] of page.data.entries())
-                if (value & STRAW && (value & FIELD_ID) === field.id) {
-                    page.data[k] = value & ~STRAW;
-                    left = true;
-                }
-            if (left) cover.touch(page);
-        }
+        changeCells(world.resource(Ground).cover, field, (value) => value & ~STRAW);
+        begin(job.tool, lyingOn(field));
         job.tool.chamber += field.straw?.kg ?? 0;
         field.straw = null;
         empty(world, field, job.tool, job.lanes);

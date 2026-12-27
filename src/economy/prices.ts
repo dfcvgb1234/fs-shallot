@@ -65,6 +65,7 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     spreader: { cost: 9_000, months: 1 },
     sprayer: { cost: 14_000, months: 1 },
     "self-propelled": { cost: 290_000, months: 3 },
+    mower: { cost: 14_000, months: 1 },
     baler: { cost: 22_000, months: 1 },
     "bale-trailer": { cost: 16_000, months: 1 },
     tanker: { cost: 18_000, months: 1 },

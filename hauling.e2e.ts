@@ -26,7 +26,7 @@ test("a silo shows what it holds, a seed silo sells seed, a market takes an orde
     await place(".grain-row", [[420, 380], [350, 400], [560, 380], [590, 330], [400, 200], [560, 200]]);
     // One price for every grain, and an order for the one picked.
     const grains = await texts(page, ".grain-row");
-    expect(grains.map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize", "Straw"]);
+    expect(grains.map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize", "Straw", "Hay"]);
     for (const row of grains) expect(row).toMatch(/^\w+ €(1,\d|\d)\d{2} [▲▼–] 0 (L|kg)$/);
     await click(page, ".grain-row", "Barley");
     await until(frames, () => texts(page, ".grain-row.active .grain-price")).toHaveLength(1);

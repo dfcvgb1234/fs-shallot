@@ -48,11 +48,11 @@ async function frame(name: string, [x, z]: Point2, distance: number, yaw: number
     await Bun.write(`${dir}/irrigation-${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
 }
 
-/** Let game time pass, half a second of it a frame, until something is so. */
+/** Let game time pass, two seconds of it a frame, until something is so. */
 function until(done: () => boolean, limit = 2000): void {
-    for (let seconds = 0; !done(); seconds += 0.5) {
+    for (let seconds = 0; !done(); seconds += 2) {
         if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${app.world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        app.world.resource(Clock).skip = 0.5;
+        app.world.resource(Clock).skip = 2;
         app.world.step(1 / 60);
     }
 }

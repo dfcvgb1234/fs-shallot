@@ -12,7 +12,9 @@ import { cropGrows } from "./cover";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
 import { balesOn } from "../bales";
-import { baleStatus, Baling } from "./baling";
+import { Baling, balingOn } from "./baling";
+import { irrigating } from "./irrigation";
+import { Mowing, mowingOn } from "./mowing";
 import { yieldFactor } from "./rotation";
 import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
 import { soilFactor, Tilling, tillStatus } from "./tillage";
@@ -93,8 +95,8 @@ export function groundYield(world: World, id: number, crop: Crop): number {
     return best * soilYield(stats?.suitability[soil] ?? 0, stats?.soil?.fertility ?? 0);
 }
 
-/** What keeps a field from being sown with anything now, or null. */
-export function fieldBusy(world: World, id: number): string | null {
+/** What is being done on a field, or lies on it, that keeps all other work off, or null. */
+export function workedOn(world: World, id: number): string | null {
     const field = world.resource(Fields).list.find((f) => f.id === id);
     if (!field) return "No such field";
     if (world.resource(Sowing).waiting.some((order) => order.field === id)) return "Waiting to be sown";
@@ -104,11 +106,19 @@ export function fieldBusy(world: World, id: number): string | null {
     if (work !== "none" && work !== "returning") return "Its soil is being worked";
     const care = treating(world, id);
     if (care) return care;
-    const baling = baleStatus(world, id).state;
-    if (baling === "waiting") return "Its straw waits to be baled";
-    if (baling !== "none" && baling !== "returning") return "Its straw is being baled";
-    if (balesOn(world, id).length) return "Bales lie on it: collect them first";
-    if (!field.crop) return null;
+    const watering = irrigating(world, id);
+    if (watering) return watering;
+    const hay = mowingOn(world, id) ?? balingOn(world, id);
+    if (hay) return hay;
+    return balesOn(world, id).length ? "Bales lie on it: collect them first" : null;
+}
+
+/** What keeps a field from being sown with anything now, or null. */
+export function fieldBusy(world: World, id: number): string | null {
+    const field = world.resource(Fields).list.find((f) => f.id === id);
+    const work = workedOn(world, id);
+    // Grass that was given up is stubble like any other.
+    if (work || !field?.crop || (field.growth?.sward && field.bareSince !== null)) return work;
     const { state } = harvestStatus(world, id);
     return state === "done" || state === "returning" ? null : `Already growing ${CROP_TYPES[field.crop].grain}`;
 }
@@ -234,7 +244,7 @@ const SowWork: FieldWork = {
     },
     spare(world) {
         const { jobs, waiting } = world.resource(Sowing);
-        if (waiting.length || world.resource(Tilling).waiting.length || world.resource(Baling).waiting.length || world.resource(Treating).waiting.some((order) => !order.spare)) return false;
+        if (waiting.length || world.resource(Tilling).waiting.length || world.resource(Mowing).waiting.length || world.resource(Baling).waiting.length || world.resource(Treating).waiting.some((order) => !order.spare)) return false;
         if (jobs.some((job) => canGoOn(world, job))) return true;
         const idle = world.resource(Vehicles).list.filter(isIdle);
         const tractors = idle.filter((v): v is Tractor => v instanceof Tractor);

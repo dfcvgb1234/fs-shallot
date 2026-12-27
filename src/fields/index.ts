@@ -12,7 +12,7 @@ import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
 import type { TillageCategory, Treatment } from "../vehicles/categories";
 import { type Calendar, ClockPlugin, today } from "../economy/clock";
-import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, shareLeft, standingRipe } from "./crop-types";
+import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, nextCut, seasonEnd, shareLeft, standingRipe } from "./crop-types";
 import { coverField, regrowField, uncoverField } from "./cover";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
 import {
@@ -36,12 +36,12 @@ export * from "./geometry";
 export * from "./outline";
 export * from "./stats";
 
-/** The straw a harvest left on a field, in rows. */
+/** The straw a harvest left on a field, in rows, or what a mower cut on grass (see `lyingOn`). */
 export interface Straw {
     /** kg still lying there, and how many cells of the ground it lies on */
     kg: number;
     cells: number;
-    /** the rows: the combines' lanes, as far as the field goes */
+    /** the rows: the combines' or mowers' lanes, as far as the field goes */
     rows: Lane[];
 }
 
@@ -266,6 +266,7 @@ export function ripenCrop(world: World, id: number): void {
     const growth = state.list.find((f) => f.id === id)?.growth;
     if (!growth) return;
     Object.assign(growth, { ripe: Math.min(growth.ripe, today(world)), spoils: Infinity });
+    if (growth.sward) growth.sward.since = -Infinity;
     changed(state);
 }
 
@@ -299,6 +300,8 @@ export function growCrops(world: World): void {
             field.note = `The ${CROP_TYPES[crop].grain} was left standing too long and is lost`;
             continue;
         }
+        // Grass nobody cut in time lies down over winter, and what the weather did to it is over too.
+        if (growth.sward && growth.kept === null && growth.sward.since !== -Infinity && now >= seasonEnd(growth.ripe)) Object.assign(growth, { ripe: nextCut(now), weather: undefined });
         const { height, ripeness, spoiled } = lookAt(growth, now);
         looks.set(id, [CROPS.indexOf(crop), height, ripeness, spoiled], weedCover(growth, now));
         const stage = `${id}:${Math.floor(now * 6)}`;

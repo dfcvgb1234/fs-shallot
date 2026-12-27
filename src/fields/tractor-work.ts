@@ -10,7 +10,7 @@ import { center, type Point2 } from "./geometry";
 import { beginRefill, endRefill, isLow, type Refill, refillDeparture, type Supply, stepRefill, useSupply } from "./refill";
 
 /**
- * What sowing, working the soil, baling and looking after a crop share: a tractor fetches a tool from its bay, pulls it over a field or its share
+ * What sowing, working the soil, mowing, baling and looking after a crop share: a tractor fetches a tool from its bay, pulls it over a field or its share
  * of one in lanes, and brings it back before it parks, unless another field is waiting for the same. One that folds
  * is unfolded where it enters the field, and folded again before it leaves. A tool that drives itself is its own
  * tractor: it has nothing to fetch, and goes straight to its own bay.
@@ -48,8 +48,8 @@ export interface TractorWork<T extends WorkTool> {
     verb(tool: T): string;
     /** what the machines say they do, e.g. "Sowing Field 1" */
     task(tool: T, field: Field): string;
-    /** what becomes of a cell the tool passes over, if anything */
-    mark?(world: World, tool: T): (value: number, x: number, z: number) => number;
+    /** what becomes of a cell the tool passes over, if anything; `field` is what the job is for, unless that is over */
+    mark?(world: World, tool: T, job: TractorJob<T>, field: Field | undefined): (value: number, x: number, z: number) => number;
     /** meters across that it marks in a lane, when that isn't the tool's width */
     width?: number;
     /** called as it drives a lane, with the m² it has just marked, or without a mark been over first */
@@ -162,7 +162,7 @@ function workBehind<T extends WorkTool>(world: World, work: TractorWork<T>, job:
     const field = world.resource(Fields).list.find((f) => f.id === job.field);
     const wanted = field?.sown === job.sown;
     let marked = 0;
-    if (work.mark) marked = markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool), field?.soil === "unbroken" ? field.points : undefined);
+    if (work.mark) marked = markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool, job, wanted ? field : undefined), field?.soil === "unbroken" ? field.points : undefined);
     else marked = cover(world, job, at(job.along), at(reached), heading, cutter);
     job.along = reached;
     if (!wanted) return;

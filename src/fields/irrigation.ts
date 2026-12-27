@@ -12,7 +12,8 @@ import { Baling } from "./baling";
 import { crewStatus, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
 import { drawWatering } from "./irrigation-view";
-import { beingSown, Sowing } from "./sowing";
+import { Mowing } from "./mowing";
+import { beingSown, Sowing, workedOn } from "./sowing";
 import { sprinklingStep } from "./sprinkling";
 import { Tilling } from "./tillage";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
@@ -93,6 +94,9 @@ export function missingToIrrigate(world: World): { short: string; full: string }
 /** Whether there is a tanker and a tractor for it, busy or not. */
 export const canIrrigate = (world: World): boolean => missingMachine(world) === null;
 
+/** What mowing and baling keep a tanker from on a field of grass, or null. */
+const makingHay = (world: World, { id, growth, straw }: Field): string | null => (growth?.sward ? (straw ? "Bale its hay first" : workedOn(world, id)) : null);
+
 /** Why a field can't be watered now, or null. */
 export function irrigateProblem(world: World, id: number): string | null {
     const field = fieldOf(world, id);
@@ -104,6 +108,8 @@ export function irrigateProblem(world: World, id: number): string | null {
     if (!standing(field)) return "There is no crop to water";
     const busy = irrigating(world, id) ?? treating(world, id) ?? (beingSown(world, id) ? "Still being sown" : harvestStatus(world, id).state === "none" ? null : "It is being harvested");
     if (busy) return busy;
+    const hay = makingHay(world, field);
+    if (hay) return hay;
     if (lookAt(field.growth!, today(world)).ripeness >= 0.5) return "The crop ripens and needs no more water";
     if (level > ENOUGH) return "The soil has water enough for now";
     return missingToIrrigate(world)?.full ?? null;
@@ -134,9 +140,9 @@ export function cancelIrrigation(world: World, id: number): void {
 
 /** Whether a tractor can go without keeping it or its driver from sowing, soil work, crop care, baling, a harvest or hauling. */
 function isSpare(world: World, tractor: Vehicle): boolean {
-    if ([Sowing, Tilling, Baling].some((work) => world.resource(work as typeof Sowing).waiting.length > 0) || world.resource(Treating).waiting.some((order) => !order.spare)) return false;
+    if ([Sowing, Tilling, Mowing, Baling].some((work) => world.resource(work as typeof Sowing).waiting.length > 0) || world.resource(Treating).waiting.some((order) => !order.spare)) return false;
     const now = today(world);
-    const ripe = world.resource(Fields).list.some((f) => !f.owner && standing(f) && f.growth!.ripe <= now);
+    const ripe = world.resource(Fields).list.some((f) => !f.owner && standing(f) && !f.growth!.sward && f.growth!.ripe <= now);
     if (!ripe && !world.resource(Harvest).jobs.some((job) => !job.done)) return true;
     // One worker stays to haul the grain and, if a trailer is to do it, a tractor.
     if (isIdle(tractor) && freeDrivers(world) <= 1) return false;
@@ -155,7 +161,7 @@ function dispatch(world: World): void {
             cancelIrrigation(world, order.field);
             continue;
         }
-        if (treating(world, order.field) || beingSown(world, order.field)) continue;
+        if (treating(world, order.field) || beingSown(world, order.field) || makingHay(world, field)) continue;
         const machine = pickTractor(world, field, state.jobs, (v): v is WaterTanker => v instanceof WaterTanker);
         if (!machine) return;
         if (order.spare && !isSpare(world, machine.vehicle)) continue;

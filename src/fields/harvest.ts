@@ -6,12 +6,13 @@ import { CROP, CUT, Ground, PAGE, STRAW, Terrain } from "../terrain";
 import { advanceVehicles, Harvester, Header, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { weatherLoss } from "../weather/loss";
 import { tooWetToCut, wetProblem } from "../weather/state";
-import { driverStays, freeDrivers, lentDrivers } from "../workers";
+import { driverStays, freeDrivers } from "../workers";
 import { CROP_TYPES, type Field, Fields, FieldsPlugin, type Grain, harvested, isGrain, shareLeft, strawOf } from ".";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type Machine, setOutOn, type Share, type ShareState, shareState, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { type Departure, leaving, markSwath, resized, STRAW_WIDTH, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
 import { irrigating } from "./irrigation";
+import { waitOutRain } from "./rain";
 import { beingSown } from "./sowing";
 import { treating } from "./treatment";
 import { weedLoss } from "./weeds";
@@ -251,19 +252,8 @@ function complete(world: World, job: HarvestJob): void {
     job.worked = job.total;
 }
 
-/**
- * Stop the combines that are in their lanes while it is too wet to cut, and let them go on when it is dry. This is apart
- * from `holding`, which is for their tanks and ../haul to say: one that is rained off can still be emptied.
- */
-export function mindTheRain(world: World): void {
-    const wet = tooWetToCut(world);
-    for (const { vehicle, stage, done, workFrom, workTo } of world.resource(Harvest).jobs) {
-        if (done || (!wet && !vehicle.rainedOff)) continue;
-        if (wet) vehicle.rainedOff = stage === "working" && vehicle.target >= workFrom && vehicle.target < workTo;
-        // Its driver may be out emptying another. One that waits for its tank as well needs none yet.
-        else if (vehicle.holding || lentDrivers(world) > 0) vehicle.rainedOff = false;
-    }
-}
+/** Stop the combines that are in their lanes while it is too wet to cut. */
+export const mindTheRain = (world: World): void => waitOutRain(world, world.resource(Harvest).jobs.filter((job) => !job.done));
 
 /** Move the harvests along: note the fields that are cut, put headers on and off, and park the combines that are back. */
 function finish(world: World): void {

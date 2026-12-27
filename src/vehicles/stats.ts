@@ -1,4 +1,4 @@
-import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Plough, SelfPropelledSprayer, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck, WaterTanker } from "./categories";
+import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Mower, Plough, SelfPropelledSprayer, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 import { BarnWagon, LivestockTrailer, Tanker } from "./cargo";
 import { amountText, goodName } from "../goods";
 import type { Vehicle, VehicleCategory } from "./vehicle";
@@ -18,6 +18,7 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     spreader: "Fertilizer spreader",
     sprayer: "Field sprayer",
     "self-propelled": "Self-propelled sprayer",
+    mower: "Mower",
     baler: "Baler",
     "bale-trailer": "Bale trailer",
     tanker: "Tanker",
@@ -79,6 +80,12 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Working width", `${vehicle.workingWidth} m`],
             ["Next crop's yield", `+${whole(TILLAGE_GAIN[vehicle.category] * 100)}%`],
             [vehicle instanceof Plough ? "Furrows" : vehicle instanceof DiscHarrow ? "Discs" : "Tines", `${vehicle.tools}`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof Mower)
+        return [
+            ["Cutting width", `${vehicle.cuttingWidth} m`],
+            ["Power needed", `${whole(vehicle.powerNeeded)} hp`],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof Baler) {

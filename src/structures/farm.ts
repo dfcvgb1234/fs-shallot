@@ -2,7 +2,7 @@ import type { Color } from "../boxes";
 import { axisAngle } from "../vehicles/rig";
 import { type Grain, GRAINS } from "../fields/crop-types";
 import type { Good } from "../goods";
-import { BALE_KINDS, BALE_SIZES, type BaleKind, type Deck, deckCapacity } from "../bales/stack";
+import { BALE_GOODS, BALE_KINDS, BALE_SIZES, type BaleGood, type BaleKind, type Deck, deckCapacity, isBaleGood } from "../bales/stack";
 import { Dock, GrainDock } from "./dock";
 import type { Store } from "./store";
 import { Housing, type SeasonalStep } from "./housing";
@@ -306,15 +306,16 @@ export interface BaleBay {
     /** x of its middle */
     readonly x: number;
     kind: BaleKind;
+    good: BaleGood;
     count: number;
 }
 
-/** kg of straw that goes in one bay, at most. */
+/** kg of straw or hay that goes in one bay, at most. */
 const BAY_CAPACITY = 20_000;
 
-/** Open-sided shelter that bales are stacked in: each of its bays takes one size. */
+/** Open-sided shelter that bales are stacked in: each of its bays takes one size, of straw or of hay. */
 export class HayShelter extends Dock implements Store {
-    readonly goods: readonly Good[] = ["straw"];
+    readonly goods: readonly Good[] = BALE_GOODS;
     readonly kind = "hay-shelter" as const;
     readonly label = "Hay shelter";
     readonly width = 15;
@@ -324,6 +325,7 @@ export class HayShelter extends Dock implements Store {
         deck: { width: 4.3, length: 7.4, height: 4.3, floor: 0.03, middle: 0 },
         x: i * 4.9,
         kind: "medium" as const,
+        good: "straw" as const,
         count: 0,
     }));
 
@@ -336,13 +338,18 @@ export class HayShelter extends Dock implements Store {
     }
 
     /** How many bales of a size are in it. */
-    holds(kind: BaleKind): number {
-        return this.bays.reduce((sum, bay) => sum + (bay.kind === kind ? bay.count : 0), 0);
+    holds(kind: BaleKind, good: BaleGood = "straw"): number {
+        return this.bays.reduce((sum, bay) => sum + (bay.kind === kind && bay.good === good ? bay.count : 0), 0);
     }
 
     /** kg of straw in it. */
     get straw(): number {
-        return BALE_KINDS.reduce((sum, kind) => sum + this.holds(kind) * BALE_SIZES[kind].mass, 0);
+        return this.stockOf("straw");
+    }
+
+    /** kg of hay in it. */
+    get hay(): number {
+        return this.stockOf("hay");
     }
 
     /** kg it could hold of a size, were it all for that. */
@@ -350,53 +357,54 @@ export class HayShelter extends Dock implements Store {
         return this.bays.reduce((sum, { deck }) => sum + deckCapacity(deck, kind, BAY_CAPACITY) * BALE_SIZES[kind].mass, 0);
     }
 
-    /** How many more bales of a size go in: beside others of that size, or in an empty bay. */
-    roomFor(kind: BaleKind): number {
-        return this.bays.reduce((sum, bay) => sum + (bay.count === 0 || bay.kind === kind ? deckCapacity(bay.deck, kind, BAY_CAPACITY) - bay.count : 0), 0);
+    /** How many more bales of a size go in: beside others of that size and good, or in an empty bay. */
+    roomFor(kind: BaleKind, good: BaleGood = "straw"): number {
+        return this.bays.reduce((sum, bay) => sum + (bay.count === 0 || (bay.kind === kind && bay.good === good) ? deckCapacity(bay.deck, kind, BAY_CAPACITY) - bay.count : 0), 0);
     }
 
     /** Stack a bale in it. Returns whether there was room. */
-    put(kind: BaleKind): boolean {
+    put(kind: BaleKind, good: BaleGood = "straw"): boolean {
         const fits = (bay: BaleBay) => bay.count < deckCapacity(bay.deck, kind, BAY_CAPACITY);
-        const bay = this.bays.find((b) => b.count > 0 && b.kind === kind && fits(b)) ?? this.bays.find((b) => b.count === 0);
+        const bay = this.bays.find((b) => b.count > 0 && b.kind === kind && b.good === good && fits(b)) ?? this.bays.find((b) => b.count === 0);
         if (!bay) return false;
         bay.kind = kind;
+        bay.good = good;
         bay.count++;
         return true;
     }
 
     /** Take a bale out of it: from the bay with the fewest of that size, so one is soon free. Returns whether there was one. */
-    take(kind: BaleKind): boolean {
-        const [bay] = this.bays.filter((b) => b.count > 0 && b.kind === kind).sort((a, b) => a.count - b.count);
+    take(kind: BaleKind, good: BaleGood = "straw"): boolean {
+        const [bay] = this.bays.filter((b) => b.count > 0 && b.kind === kind && b.good === good).sort((a, b) => a.count - b.count);
         if (!bay) return false;
         bay.count--;
         return true;
     }
 
     stockOf(good: Good): number {
-        return good === "straw" ? this.straw : 0;
+        return isBaleGood(good) ? BALE_KINDS.reduce((sum, kind) => sum + this.holds(kind, good) * BALE_SIZES[kind].mass, 0) : 0;
     }
 
     capacityOf(good: Good): number {
-        return good === "straw" ? this.capacity("medium") : 0;
+        return isBaleGood(good) ? this.capacity("medium") : 0;
     }
 
     spaceFor(good: Good): number {
-        return good === "straw" ? this.roomFor("medium") * BALE_SIZES.medium.mass : 0;
+        return isBaleGood(good) ? this.roomFor("medium", good) * BALE_SIZES.medium.mass : 0;
     }
 
     /** As many medium bales as that makes. */
     putIn(good: Good, amount: number): number {
         const { mass } = BALE_SIZES.medium;
         let kg = 0;
-        while (good === "straw" && kg + mass <= amount && this.put("medium")) kg += mass;
+        while (isBaleGood(good) && kg + mass <= amount && this.put("medium", good)) kg += mass;
         return kg;
     }
 
     /** Whole bales, the smallest first, until that much is out. */
     takeOut(good: Good, amount: number): number {
         let kg = 0;
-        if (good === "straw") for (const kind of BALE_KINDS) while (kg < amount && this.take(kind)) kg += BALE_SIZES[kind].mass;
+        if (isBaleGood(good)) for (const kind of BALE_KINDS) while (kg < amount && this.take(kind, good)) kg += BALE_SIZES[kind].mass;
         return kg;
     }
 

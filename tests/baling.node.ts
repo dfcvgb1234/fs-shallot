@@ -14,7 +14,7 @@ import { harvestStatus, startHarvest } from "../src/fields/harvest";
 import { sowProblem } from "../src/fields/sowing";
 import { tillProblem } from "../src/fields/tillage";
 import { GamePlugin } from "../src/game";
-import { collectProblem, collectStatus, strawProblem } from "../src/haul/bales";
+import { collectProblem, collectStatus, baleSaleProblem } from "../src/haul/bales";
 import { Intake } from "../src/planning/intake";
 import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, type HayShelter, type Market, type VehicleBarn } from "../src/structures";
@@ -167,7 +167,7 @@ test("a flat trailer takes bales from the shelter to a market that buys straw, f
     const market = placeNear(world, "market", [0, 0], barn, 90) as Market;
     const before = shelter.straw;
     setSellOrder(world, market, "straw", 4_100);
-    expect(strawProblem(world, market)).toBe("Buy a bale trailer in the shop");
+    expect(baleSaleProblem(world, market, "straw")).toBe("Buy a bale trailer in the shop");
     const flat = buyVehicle(world, placeSpaceNear(world, [0, 0]), FlatBaleTrailer) as FlatBaleTrailer;
     until(() => flat.count > 6);
     await frame("loading-flat", flat.position, 34, shelter.heading + 0.8);
@@ -184,7 +184,7 @@ test("a flat trailer takes bales from the shelter to a market that buys straw, f
     // Asked for all there is, it goes on until the shelter is empty.
     setSellOrder(world, market, "straw", Infinity);
     until(() => shelter.straw === 0 && idle(), 6000);
-    expect(strawProblem(world, market)).toBe("There are no bales in the hay shelter");
+    expect(baleSaleProblem(world, market, "straw")).toBe("There are no straw bales in the hay shelter");
     expect(market.trade.straw.bought).toBeCloseTo(before, 6);
     setSellOrder(world, market, "straw", 0);
 });

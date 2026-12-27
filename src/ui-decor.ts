@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { type Area, Areas, deleteArea, renameArea, SURFACE_LABELS } from "./areas";
-import { BALE_KINDS } from "./bales";
+import { BALE_GOODS, BALE_KINDS, balesText } from "./bales";
 import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, deleteGate } from "./barriers";
 import { select } from "./build";
 import { GOODS } from "./goods";
@@ -66,10 +66,13 @@ function siloLevel(silo: Silo): string {
     return silo.holds ? `${GOODS[silo.holds].name} · ${amount}` : amount;
 }
 
-/** What is in a hay shelter: how many bales of each size, and how full it is. */
+/** What is in a hay shelter: how many bales of each size and good, and how full it is. */
 function shelterLevel(shelter: HayShelter): string {
-    const bales = BALE_KINDS.filter((kind) => shelter.holds(kind) > 0).map((kind) => `${shelter.holds(kind)} ${kind} bales`);
-    return bales.length ? `${bales.join(", ")} · ${tonnes(shelter.straw)}` : "Empty";
+    const goods = BALE_GOODS.flatMap((good) => {
+        const bales = BALE_KINDS.filter((kind) => shelter.holds(kind, good) > 0).map((kind) => balesText(shelter.holds(kind, good), { kind, good }));
+        return bales.length ? [`${bales.join(", ")} · ${tonnes(shelter.stockOf(good))}`] : [];
+    });
+    return goods.join(" · ") || "Empty";
 }
 
 const levelOf = (structure: Structure | undefined) => (structure instanceof Silo ? siloLevel(structure) : structure instanceof HayShelter ? shelterLevel(structure) : null);
