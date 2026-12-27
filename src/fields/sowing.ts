@@ -121,7 +121,9 @@ export function fieldBusy(world: World, id: number): string | null {
     // Grass that was given up is stubble like any other.
     if (work || !field?.crop || (field.growth?.sward && field.bareSince !== null)) return work;
     const { state } = harvestStatus(world, id);
-    return state === "done" || state === "returning" ? null : `Already growing ${CROP_TYPES[field.crop].grain}`;
+    // A neighbour's was cut unseen.
+    const cut = state === "none" && field.bareSince !== null;
+    return cut || state === "done" || state === "returning" ? null : `Already growing ${CROP_TYPES[field.crop].grain}`;
 }
 
 /** Why a field can't be sown with a crop now, or null. */

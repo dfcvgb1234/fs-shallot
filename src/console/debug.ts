@@ -3,6 +3,7 @@ import { Devices } from "@dylanebert/shallot/input";
 import { areaAt, Areas, SURFACE_LABELS } from "../areas";
 import { BALE_GOODS, BALE_KINDS, balesText } from "../bales";
 import { Barriers } from "../barriers";
+import { contractTitle, hasContracts, makeOffers } from "../contracts";
 import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
 import { Clock, dateText, MONTH, today } from "../economy/clock";
@@ -172,6 +173,17 @@ export const DEBUG_COMMANDS: Command[] = [
             if (world.resource(Auctions).coming) return "There is one coming already";
             if (!announce(world, 0.1)) return "No neighbour has land to spare";
             return `Plot ${world.resource(Auctions).coming!.plot} is to be sold`;
+        },
+    },
+    {
+        name: "contracts",
+        usage: "",
+        help: "Has neighbours and markets offer all the work they have now",
+        run(world, args) {
+            nothingExpected(args);
+            if (!hasContracts(world)) return "There are no contracts here";
+            const made = makeOffers(world);
+            return made.length ? `${made.length} new offer${made.length === 1 ? "" : "s"}: ${made.map(contractTitle).join(", ")}` : "Nobody has any other work now";
         },
     },
     {

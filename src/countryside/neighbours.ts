@@ -148,7 +148,7 @@ export function finishWork(world: World, field: Field, work: ContractWork, crop:
         Object.assign(field, { previous, bareSince });
         world.resource(Neighbours).plans.delete(field.id);
     } else if (!growth || field.bareSince !== null) {
-        if (work === "sow") sow(world, field, crop, now);
+        if (work === "sow" && sowable(crop, now)) sow(world, field, crop, now);
     } else {
         const { fertilized } = field;
         plant(world, field.id, field.crop, { ...growth, drilled: false });

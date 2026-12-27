@@ -31,7 +31,7 @@ interface Deal {
     seen: boolean;
     /** where it takes grain to */
     market: Market | null;
-    /** liters that got there */
+    /** liters that got there, or were fetched out of a combine's tank */
     delivered: number;
     outcome: Outcome | null;
     /** when it ended, how much was done by then, 0 to 1, and what was paid */
