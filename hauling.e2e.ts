@@ -51,9 +51,9 @@ test("a silo shows what it holds, and a market takes an order, and a cabin a wor
     await click(page, ".build-tool", "Workers' cabin");
     await frames.run();
     await place(".wanted-row", [[480, 260], [340, 260], [480, 180], [520, 330], [640, 240], [420, 120], [340, 180]]);
-    const wanted = (harvesting: number) => ["Cultivating − 0 +", "Sowing − 0 +", `Harvesting − ${harvesting} +`];
+    const wanted = (harvesting: number) => ["Cultivating − 0 +", "Sowing − 0 +", "Crop care − 0 +", `Harvesting − ${harvesting} +`];
     await until(frames, () => texts(page, ".wanted-row")).toEqual(wanted(0));
-    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".wanted-row")[2]!.querySelectorAll("button")[1]!.click());
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".wanted-row")[3]!.querySelectorAll("button")[1]!.click());
     await until(frames, () => texts(page, ".wanted-row")).toEqual(wanted(1));
     expect(await texts(page, ".hire-worker")).toEqual(["Hire for 3 months · €0 a month"]);
     await click(page, ".hire-worker", "Hire");
