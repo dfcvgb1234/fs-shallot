@@ -21,8 +21,8 @@ export interface Tank {
 
 /** What a kind of field work takes along and uses up. Leave it out of a `TractorWork` that needs nothing. */
 export interface Supply<T extends WorkTool = WorkTool> {
-    /** the tool's own tank; its level is written to */
-    tank(tool: T): Tank;
+    /** the tool's own tank, as full as it is with what the job uses; its level is written to */
+    tank(tool: T, job: TractorJob<T>, world: World): Tank;
     /** how much goes on a m². With 0 nothing is ever fetched */
     used(world: World, job: TractorJob<T>, field: Field): number;
     /** the best place to fill up now, with some of it there, or null */
@@ -76,7 +76,7 @@ function areaLeft({ lanes, resumeAt, cutter, workFrom, workTo, vehicle, lane, al
 /** Whether a job has to fill up before it goes to its field. */
 export function isLow<T extends WorkTool>(world: World, { supply }: TractorWork<T>, job: TractorJob<T>, field: Field): boolean {
     if (!supply) return false;
-    const { level, capacity } = supply.tank(job.tool);
+    const { level, capacity } = supply.tank(job.tool, job, world);
     return level < Math.min(areaLeft(job) * supply.used(world, job, field), capacity * LOW);
 }
 
@@ -107,14 +107,16 @@ export function useSupply<T extends WorkTool>(world: World, { supply }: TractorW
     if (!supply) return;
     const { vehicle, tool, cutter } = job;
     const used = supply.used(world, job, field);
-    const tank = supply.tank(tool);
+    const tank = supply.tank(tool, job, world);
     // What it is short of is made up for when it is filled.
     job.lack += area * used;
     const out = Math.min(tank.level, job.lack);
     tank.level -= out;
     job.lack -= out;
     const reach = (vehicle.speed * vehicle.speed) / (2 * vehicle.braking) + SPARE;
-    if (job.refill || tank.level >= used * cutter.workWidth * reach || areaLeft(job) * used <= tank.level) return;
+    const stop = used * cutter.workWidth * reach;
+    // It isn't worth leaving for the last few meters of the field.
+    if (job.refill || tank.level >= stop || areaLeft(job) * used <= tank.level + stop) return;
     job.refill = { field: job.field, dock: null, docked: false, step: "stopping", at: "open", left: null, note: null };
     list(world, job.refill);
     vehicle.holding = true;
@@ -170,7 +172,7 @@ export function stepRefill<T extends WorkTool>(world: World, work: TractorWork<T
         vehicle.holding = false;
         refill.step = "looking";
     }
-    const tank = supply.tank(tool);
+    const tank = supply.tank(tool, job, world);
     const need = areaLeft(job) * supply.used(world, job, field) + job.lack;
     const full = supply.onlyNeeded ? Math.min(tank.capacity, need) : tank.capacity;
     if (refill.dock && !world.resource(Structures).list.includes(refill.dock)) {

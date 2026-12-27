@@ -7,7 +7,7 @@ import { heightAt, shownMap } from "../terrain";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
 import { buildRig, type Rig, type RigNode, type Waypoint } from "../vehicles/vehicle";
 
-/** The kinds of structure; each has a class (see `./barn`, `./parking` and `./farm`). */
+/** The kinds of structure; each has a class (see `./barn`, `./parking`, `./farm` and `../production/buildings`). */
 export type StructureKind =
     | "vehicle-barn"
     | "parking-small"
@@ -26,6 +26,14 @@ export type StructureKind =
     | "water-tank"
     | "water-pump"
     | "sprinkler"
+    | "seed-silo"
+    | "fertilizer-silo"
+    | "liquid-tank"
+    | "seed-plant"
+    | "grain-mill"
+    | "dairy"
+    | "spinnery"
+    | "butcher"
     | "market";
 
 /**

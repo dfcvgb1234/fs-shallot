@@ -59,10 +59,10 @@ test("a rotation is made, given to several fields at once, and runs them", async
     await until(frames, () => texts(page, ".rotation-row.selected .field-name")).toEqual(["Careful"]);
     // It has its crops looked after until told not to.
     const care = () => page.evaluate(() => [...document.querySelectorAll<HTMLInputElement>(".rotation-care input")].map((box) => box.checked));
-    expect(await texts(page, ".rotation-care")).toEqual(["Fertilize crops", "Spray weeds"]);
-    expect(await care()).toEqual([true, true]);
+    expect(await texts(page, ".rotation-care")).toEqual(["Fertilize crops", "Spray weeds", "Water dry crops"]);
+    expect(await care()).toEqual([true, true, false]);
     await page.evaluate(() => document.querySelector<HTMLElement>(".rotation-herbicide")!.click());
-    await until(frames, care).toEqual([true, false]);
+    await until(frames, care).toEqual([true, false, false]);
     // Whether the straw is baled is a choice for each, off to begin with.
     const bales = () => page.evaluate(() => document.querySelector<HTMLInputElement>(".rotation-bale")!.checked);
     expect(await bales()).toBe(false);

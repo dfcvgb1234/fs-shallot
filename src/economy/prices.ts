@@ -33,6 +33,15 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     "water-tank": { cost: 12_000, months: 1 },
     "water-pump": { cost: 22_000, months: 1.5 },
     sprinkler: { cost: 9_000, months: 0.5 },
+    "seed-silo": { cost: 12_000, months: 1 },
+    "fertilizer-silo": { cost: 9_000, months: 1 },
+    "liquid-tank": { cost: 8_000, months: 1 },
+    // What these earn, and how soon that pays for them, is reckoned in ../production/recipes.
+    "seed-plant": { cost: 45_000, months: 2 },
+    "grain-mill": { cost: 160_000, months: 4 },
+    dairy: { cost: 180_000, months: 4 },
+    spinnery: { cost: 90_000, months: 3 },
+    butcher: { cost: 120_000, months: 3 },
     // Not the player's own building: it only has to be put somewhere.
     market: { cost: 0, months: 0 },
 };

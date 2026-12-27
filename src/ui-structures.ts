@@ -22,15 +22,15 @@ import {
 } from "./structures";
 import { Clock, durationText, MONTH } from "./economy/clock";
 import { deleteButton, element, row } from "./ui-fields";
-import { BaleTrailer, cargoOf, Harvester, Implement, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from "./vehicles";
+import { BaleTrailer, cargoOf, Harvester, Implement, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from "./vehicles";
 import { Intake } from "./planning/intake";
 import { driverOf } from "./workers";
 
-/** What a vehicle is doing, and the grain or bales on board. */
+/** What a vehicle is doing, and the goods or bales on board. */
 export function machineStatus(vehicle: Vehicle): string {
     const task = vehicleActivity(vehicle);
     if (vehicle instanceof BaleTrailer && vehicle.count > 0) return `${task} · ${vehicle.count} ${vehicle.kind} bale${vehicle.count === 1 ? "" : "s"}`;
-    const { good, amount } = vehicle instanceof Harvester ? { good: vehicle.crop, amount: vehicle.grain } : (cargoOf(vehicle) ?? { good: "wheat", amount: 0 } as const);
+    const { good, amount } = vehicle instanceof Harvester ? { good: vehicle.crop, amount: vehicle.grain } : (cargoOf(vehicle) ?? suppliesIn(vehicle) ?? { good: "wheat", amount: 0 } as const);
     return Math.round(amount) > 0 ? `${task} · ${amountText(good, amount)}` : task;
 }
 

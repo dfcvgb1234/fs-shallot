@@ -37,7 +37,9 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | several machines, rotations | `crew`, `rotation` | `crew`, `rotations` |
 | weather, sky, light | `weather`, `seasons` | `weather` |
 | hauling, silos, markets | `hauling` | `hauling` |
+| seed, fertilizer and herbicide stores, filling up | `supplies`, `seasons` | `hauling` for the store's card |
 | prices, planning, orders | `economy` | `economy` |
+| productions: mill, dairy, seed plant and so on | `production` | `hauling` for the card |
 | land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
 | roads, bridges | `curved-roads`, `bridges` | `paths` |
 | buildings, vehicles, parking | `structures` (3.5 min), `parking` | `parking` |
