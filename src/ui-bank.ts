@@ -5,8 +5,10 @@ import { BEST_SCORE, EVERY, nextInstallment, overdraftRate, scoreText, WORST_SCO
 import { borrowable, creditLimit, type Loan, loanDebt, Loans, MOST_MISSES, payOff, payOffProblem } from "./economy/loans";
 import { formatMoney, Money } from "./economy/money";
 import { assets, netWorth } from "./economy/net-worth";
+import { productionBill } from "./production";
 import { element, row } from "./ui-fields";
 import { rateText } from "./ui-loan";
+import { wageBill } from "./workers";
 
 /** Seconds that news from the bank stays up. */
 const NEWS_FOR = 12;
@@ -56,7 +58,8 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
             const own = assets(world);
             const debt = loanDebt(world);
             const worth = netWorth(world, debt);
-            const key = [loans.version, Math.round(money.balance), Math.round(worth), Math.floor((clock.elapsed / MONTH) * DAYS_PER_MONTH)].join("|");
+            const [wages, productions] = [wageBill(world), productionBill(world)];
+            const key = [wages, productions, loans.version, Math.round(money.balance), Math.round(worth), Math.floor((clock.elapsed / MONTH) * DAYS_PER_MONTH)].join("|");
             if (key === shown) return;
             shown = key;
             total.textContent = `Worth ${formatMoney(worth)}`;
@@ -71,6 +74,7 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
                     row("Buildings", formatMoney(own.buildings)),
                     row("Goods in store", formatMoney(own.goods)),
                     row("Loans", formatMoney(-debt)),
+                    row("Running costs", element("span", { className: "bank-running" }, `${formatMoney(wages + productions)} a month`), `Wages ${formatMoney(wages)}, and ${formatMoney(productions)} for the productions that work now`),
                 ),
                 element(
                     "div",
