@@ -1,0 +1,27 @@
+partdown 3
+part "Water pump: white trim" {
+  material "Timber" (density: 500 kg/m3)
+  color "#f6f3ec"
+  made by saw
+
+  // Door frame
+  sketch door_frame_plan on xz(400 mm) {
+    s0 = rect(900 mm, 1750 mm, center: [-400 mm, 875 mm])
+  }
+  door_frame = extrude(door_frame_plan, 100 mm)
+  // Window frames
+  sketch window_frames_plan on yz(1030 mm) {
+    s0 = rect(740 mm, 840 mm, center: [400 mm, 1200 mm])
+  }
+  window_frames = extrude(window_frames_plan, 80 mm)
+  // Glazing bars
+  sketch glazing_bars_plan on yz(1050 mm) {
+    s0 = rect(60 mm, 600 mm, center: [400 mm, 1200 mm])
+    s1 = rect(500 mm, 60 mm, center: [400 mm, 1200 mm])
+    outline = s0 + s1
+  }
+  glazing_bars = extrude(glazing_bars_plan, 100 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

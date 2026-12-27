@@ -1,0 +1,26 @@
+partdown 3
+part "Disc mower: reel, black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Tines that crush the stems
+  frame tines_at = place(origin: [0, -95.53 mm, 29.55 mm], z: [0, -0.95534, 0.29552], x: [1, 0, 0])
+  sketch tines_plan on tines_at { tines = repeat(rect(28 mm, 40 mm), at: row(from: [-1500 mm, 0], to: [1300 mm, 0], count: 15)) }
+  tines = extrude(tines_plan, 170 mm)
+  // Tines that crush the stems
+  frame tines_2_at = place(origin: [0, 29.55 mm, 95.53 mm], z: [0, 0.29552, 0.95534], x: [1, 0, 0])
+  sketch tines_2_plan on tines_2_at { tines = repeat(rect(28 mm, 40 mm), at: row(from: [-1400 mm, 0], to: [1400 mm, 0], count: 15)) }
+  tines_2 = extrude(tines_2_plan, 170 mm)
+  // Tines that crush the stems
+  frame tines_3_at = place(origin: [0, 95.53 mm, -29.55 mm], z: [0, 0.95534, -0.29552], x: [1, 0, 0])
+  sketch tines_3_plan on tines_3_at { tines = repeat(rect(28 mm, 40 mm), at: row(from: [-1500 mm, 0], to: [1300 mm, 0], count: 15)) }
+  tines_3 = extrude(tines_3_plan, 170 mm)
+  // Tines that crush the stems
+  frame tines_4_at = place(origin: [0, -29.55 mm, -95.53 mm], z: [0, -0.29552, -0.95534], x: [1, 0, 0])
+  sketch tines_4_plan on tines_4_at { tines = repeat(rect(28 mm, 40 mm), at: row(from: [-1400 mm, 0], to: [1400 mm, 0], count: 15)) }
+  tines_4 = extrude(tines_4_plan, 170 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

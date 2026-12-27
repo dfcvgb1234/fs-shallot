@@ -1,0 +1,16 @@
+partdown 3
+part "Sprinkler: gun, yellow pump" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e1bf61"
+  made by laser then bend then weld then coat
+
+  // Nozzle ring
+  nozzle_ring = tube(along: [[0, -598.16 mm, 448.93 mm], [0, -670.67 mm, 482.74 mm]], d: 136 mm)
+  // Counterweight
+  frame counterweight_at = place(origin: [0, 538.9 mm, 95.25 mm], z: [0, -0.90631, 0.42262], x: [1, 0, 0])
+  sketch counterweight_plan on counterweight_at { outline = rect(110 mm, 120 mm) }
+  counterweight = extrude(counterweight_plan, 160 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

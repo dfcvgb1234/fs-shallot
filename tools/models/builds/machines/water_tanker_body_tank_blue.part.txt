@@ -1,0 +1,17 @@
+partdown 3
+part "Water tanker: blue tank" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2f6590"
+  made by laser then bend then weld then coat
+
+  // Tank for 12,000 liters
+  sketch tank_for_12_000_liters_plan on xz(-2700 mm) {
+    s0 = circle(d: 1860 mm, center: [0, 1860 mm])
+  }
+  tank_for_12_000_liters = extrude(tank_for_12_000_liters_plan, 5000 mm)
+  // Dished ends
+  tank_for_12_000_liters_ends = fillet(edges(tank_for_12_000_liters.start + tank_for_12_000_liters.end, tank_for_12_000_liters.sides), 300 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

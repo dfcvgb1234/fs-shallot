@@ -1,0 +1,32 @@
+partdown 3
+part "Grain mill: steel sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#c8cdd0"
+  made by form then coat
+
+  // Grain bin
+  frame grain_bin_at = place(origin: [-5400 mm, 4000 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch grain_bin_plan on grain_bin_at { half = polygon([[0, 0], [1500 mm, 0], [1500 mm, 9200 mm], [250 mm, 10200 mm], [0, 10200 mm]]) }
+  grain_bin = revolve(grain_bin_plan, axis: y)
+  // Grain bin
+  frame grain_bin_2_at = place(origin: [-5400 mm, 900 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch grain_bin_2_plan on grain_bin_2_at { half = polygon([[0, 0], [1500 mm, 0], [1500 mm, 9200 mm], [250 mm, 10200 mm], [0, 10200 mm]]) }
+  grain_bin_2 = revolve(grain_bin_2_plan, axis: y)
+  // Grain bin
+  frame grain_bin_3_at = place(origin: [-5400 mm, -2200 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch grain_bin_3_plan on grain_bin_3_at { half = polygon([[0, 0], [1500 mm, 0], [1500 mm, 9200 mm], [250 mm, 10200 mm], [0, 10200 mm]]) }
+  grain_bin_3 = revolve(grain_bin_3_plan, axis: y)
+  // Conveyor bridge
+  sketch conveyor_bridge_plan on xz(-4600 mm) {
+    s0 = rect(800 mm, 750 mm, center: [-5400 mm, 10575 mm])
+  }
+  conveyor_bridge = extrude(conveyor_bridge_plan, 7400 mm)
+  // Conveyor to the mill
+  sketch conveyor_to_the_mill_plan on yz(-5200 mm) {
+    s0 = rect(800 mm, 650 mm, center: [900 mm, 10575 mm])
+  }
+  conveyor_to_the_mill = extrude(conveyor_to_the_mill_plan, 2200 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

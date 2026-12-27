@@ -1,0 +1,40 @@
+partdown 3
+part "Cattle barn: concrete" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#bcb8b1"
+  made by cast
+
+  // Floor and foundation, 1 m into the ground
+  sketch floor_and_foundation_1_m_into_the_ground_plan on xy(-1000 mm) {
+    s0 = rect(28000 mm, 13000 mm, center: [0, 0])
+  }
+  floor_and_foundation_1_m_into_the_ground = extrude(floor_and_foundation_1_m_into_the_ground_plan, 1000 mm)
+  // Back wall
+  sketch back_wall_plan on xz(-6350 mm) {
+    s0 = rect(27200 mm, 1300 mm, center: [0, 650 mm])
+  }
+  back_wall = extrude(back_wall_plan, 200 mm)
+  // End wall
+  sketch end_wall_plan on yz(13400 mm) {
+    s0 = rect(9000 mm, 1300 mm, center: [1800 mm, 650 mm])
+  }
+  end_wall = extrude(end_wall_plan, 200 mm)
+  // End wall
+  sketch end_wall_2_plan on yz(-13600 mm) {
+    s0 = rect(9000 mm, 1300 mm, center: [1800 mm, 650 mm])
+  }
+  end_wall_2 = extrude(end_wall_2_plan, 200 mm)
+  // Feed kerb
+  sketch feed_kerb_plan on xy {
+    s0 = rect(26800 mm, 220 mm, center: [0, -2610 mm])
+  }
+  feed_kerb = extrude(feed_kerb_plan, 500 mm)
+  // Raised beds
+  sketch raised_beds_plan on xy {
+    s0 = rect(26600 mm, 2450 mm, center: [0, 4975 mm])
+  }
+  raised_beds = extrude(raised_beds_plan, 160 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

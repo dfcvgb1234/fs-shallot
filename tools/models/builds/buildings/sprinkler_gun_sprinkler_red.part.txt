@@ -1,0 +1,16 @@
+partdown 3
+part "Sprinkler: gun, red sprinkler" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#a3221b"
+  made by laser then bend then weld then coat
+
+  // Swivel
+  swivel = tube(along: [[0, 0, 0], [0, 0, 200 mm]], d: 170 mm)
+  // Elbow
+  elbow = tube(along: [[0, 90.63 mm, 127.74 mm], [0, -163.14 mm, 246.07 mm]], d: 164 mm)
+  // Barrel
+  barrel = tube(along: [[0, -90.63 mm, 212.26 mm], [0, -652.54 mm, 474.29 mm]], d: 110 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

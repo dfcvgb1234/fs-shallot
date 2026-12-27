@@ -1,0 +1,29 @@
+partdown 3
+part "Wheel tyre" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#2e2e31"
+  made by mold
+
+  param radius = 800 mm in 100..1200 mm "Radius over the lugs"
+  param width = 500 mm in 60..900 mm "Width"
+  param rim = 400 mm in 50..800 mm "Radius of the rim"
+  param lugs: count = 16 in 0..30 "Lugs on each side"
+  let half = width / 2
+  let tread = radius - min(35 mm, radius * 0.05)
+  let bead = rim + (radius - rim) / 2
+
+  // The carcass, turned about the axle, which is X
+  sketch section on xy { wall = polygon([[-half * 0.86, rim], [-half, bead], [-half * 0.94, tread - 30 mm], [-half * 0.72, tread], [half * 0.72, tread], [half * 0.94, tread - 30 mm], [half, bead], [half * 0.86, rim]]) }
+  carcass = revolve(section, axis: x)
+
+  // Lugs on the outer half
+  sketch lugs_plan on yz(width * 0.02) { lug = spin(rect(radius * 0.08, radius * 0.1, center: [radius * 0.96, 0]), count: lugs) }
+  outer_lugs = extrude(lugs_plan, half * 0.9)
+
+  // Lugs on the inner half, between the outer ones
+  sketch lugs_inside on yz(-half * 0.94) { lug = turn(spin(rect(radius * 0.08, radius * 0.1, center: [radius * 0.96, 0]), count: lugs), 180 deg / lugs) }
+  inner_lugs = extrude(lugs_inside, half * 0.9)
+
+  // The middle of the axle
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

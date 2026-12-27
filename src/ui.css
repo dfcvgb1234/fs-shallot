@@ -234,6 +234,15 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--green); cursor
 .market-order { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .market-order .button { padding: 4px 7px; }
 .market-amount { width: 74px; flex: 1; padding: 4px; }
+.stock-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.stock-row .bar span { display: block; }
+.stock-amount { min-width: 112px; text-align: right; font-size: var(--small); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bring-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; }
+.bring-row .button { padding: 1px 9px; }
+.bring-coming { grid-column: 1 / -1; }
+.takes-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.takes-row .button { flex: 1; padding: 3px 6px; }
+.production-switch { margin-top: 6px; }
 .bay-row { display: grid; grid-template-columns: 14px 12px 1fr auto; gap: 8px; align-items: center; padding: 3px 0; }
 button.bay-row { padding: 3px 4px; margin: 0 -4px; width: calc(100% + 8px); border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer !important; }
 button.bay-row:hover { background: rgba(184, 132, 42, 0.14); }

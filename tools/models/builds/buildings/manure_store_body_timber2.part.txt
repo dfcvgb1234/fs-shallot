@@ -1,0 +1,18 @@
+partdown 3
+part "Manure store: timber" {
+  material "Timber" (density: 500 kg/m3)
+  color "#9b7e61"
+  made by saw
+
+  // Boards on the walls
+  sketch boards_on_the_walls_plan on xy(1990 mm) {
+    s0 = rect(10040 mm, 300 mm, center: [0, 3870 mm])
+    s1 = rect(340 mm, 6550 mm, center: [4850 mm, 725 mm])
+    s2 = rect(340 mm, 6550 mm, center: [-4850 mm, 725 mm])
+    outline = s0 + s1 + s2
+  }
+  boards_on_the_walls = extrude(boards_on_the_walls_plan, 80 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

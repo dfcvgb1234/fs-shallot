@@ -7,13 +7,14 @@ import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
 import { Clock, dateText, MONTH, today } from "../economy/clock";
 import { type Crop, CROP_TYPES, CROPS, Fields, GRAINS, isGrain, ownFields, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
-import { goodName, GOODS, seedOf } from "../goods";
+import { amountText, goodName, GOODS, seedOf } from "../goods";
 import { harvestStatus } from "../fields/harvest";
 import { weedCover } from "../fields/weeds";
 import { beingSown, expectedYield } from "../fields/sowing";
 import { Haul } from "../haul";
 import { BaleHaul } from "../haul/bales";
 import { MapDebug, roadNetworks } from "../map-debug";
+import { fillInputs, Production } from "../production";
 import { RtsCamera, snapPose } from "../rts-camera";
 import { ROAD_TYPES, Roads } from "../roads";
 import { HayShelter, SeedSilo, Silo, Structures, SupplyStore } from "../structures";
@@ -233,7 +234,7 @@ export const DEBUG_COMMANDS: Command[] = [
     {
         name: "fill",
         usage: `[${[...GRAINS, ...BALE_KINDS].join("|")}]`,
-        help: "Fills the selected grain silo, or hay shelter with bales of a size, in place of what is in it; or a seed silo, fertilizer silo or liquid tank",
+        help: "Fills the selected grain silo, or hay shelter with bales of a size, in place of what is in it; or a seed silo, fertilizer silo or liquid tank; a mill or the like with what it takes in",
         run(world, args) {
             if (args.length > 1) throw new CommandError("Name one crop.");
             const state = world.resource(Structures);
@@ -253,6 +254,13 @@ export const DEBUG_COMMANDS: Command[] = [
                 silo.putIn(good, silo.spaceFor(good));
                 state.version++;
                 return `${silo.name || silo.label}: ${whole(silo.stockOf(good))} L of ${goodName(good)}`;
+            }
+            if (silo instanceof Production) {
+                if (silo.construction !== null) return "It is still being built";
+                const goods = fillInputs(silo, args[0]?.toLowerCase());
+                if (!goods.length) throw new CommandError(`It takes in ${silo.recipe.makes.map(({ good }) => good).join(", ")}.`);
+                state.version++;
+                return `${silo.name || silo.label}: ${goods.map((good) => `${amountText(good, silo.stockOf(good))} ${goodName(good)}`).join(", ")}`;
             }
             const named = args[0] === undefined ? null : cropNamed(args[0]);
             if (!(silo instanceof Silo)) return "Select a grain silo first";

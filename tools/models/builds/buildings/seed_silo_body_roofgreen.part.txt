@@ -1,0 +1,22 @@
+partdown 3
+part "Seed silo: green roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#73897c"
+  made by form then coat
+
+  // Hopper roof
+  frame hopper_roof_at = place(origin: [-1900 mm, 1100 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch hopper_roof_plan on hopper_roof_at { half = polygon([[0, 6620 mm], [960 mm, 6600 mm], [960 mm, 6680 mm], [200 mm, 7240 mm], [200 mm, 7420 mm], [0, 7420 mm]]) }
+  hopper_roof = revolve(hopper_roof_plan, axis: y)
+  // Hopper roof
+  frame hopper_roof_2_at = place(origin: [0, 1100 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch hopper_roof_2_plan on hopper_roof_2_at { half = polygon([[0, 6620 mm], [960 mm, 6600 mm], [960 mm, 6680 mm], [200 mm, 7240 mm], [200 mm, 7420 mm], [0, 7420 mm]]) }
+  hopper_roof_2 = revolve(hopper_roof_2_plan, axis: y)
+  // Hopper roof
+  frame hopper_roof_3_at = place(origin: [1900 mm, 1100 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch hopper_roof_3_plan on hopper_roof_3_at { half = polygon([[0, 6620 mm], [960 mm, 6600 mm], [960 mm, 6680 mm], [200 mm, 7240 mm], [200 mm, 7420 mm], [0, 7420 mm]]) }
+  hopper_roof_3 = revolve(hopper_roof_3_plan, axis: y)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

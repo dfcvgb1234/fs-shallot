@@ -1,0 +1,109 @@
+partdown 3
+part "Straw blower: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Top rails
+  sketch top_rails_plan on xz(-2050 mm) {
+    s0 = rect(120 mm, 80 mm, center: [1140 mm, 2040 mm])
+    s1 = rect(120 mm, 80 mm, center: [-1140 mm, 2040 mm])
+    outline = s0 + s1
+  }
+  top_rails = extrude(top_rails_plan, 3000 mm)
+  // Side ribs
+  sketch side_ribs_plan on xz(-2035 mm) {
+    s0 = polygon([[740 mm, 630 mm], [810 mm, 630 mm], [810 mm, 980 mm], [1200 mm, 1270 mm], [1200 mm, 2020 mm], [1130 mm, 2020 mm], [1130 mm, 1300 mm], [740 mm, 1000 mm]])
+    s1 = polygon([[-740 mm, 630 mm], [-810 mm, 630 mm], [-810 mm, 980 mm], [-1200 mm, 1270 mm], [-1200 mm, 2020 mm], [-1130 mm, 2020 mm], [-1130 mm, 1300 mm], [-740 mm, 1000 mm]])
+    outline = s0 + s1
+  }
+  side_ribs = extrude(side_ribs_plan, 70 mm)
+  // Side ribs
+  sketch side_ribs_2_plan on xz(-1435 mm) {
+    s0 = polygon([[740 mm, 630 mm], [810 mm, 630 mm], [810 mm, 980 mm], [1200 mm, 1270 mm], [1200 mm, 2020 mm], [1130 mm, 2020 mm], [1130 mm, 1300 mm], [740 mm, 1000 mm]])
+    s1 = polygon([[-740 mm, 630 mm], [-810 mm, 630 mm], [-810 mm, 980 mm], [-1200 mm, 1270 mm], [-1200 mm, 2020 mm], [-1130 mm, 2020 mm], [-1130 mm, 1300 mm], [-740 mm, 1000 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_2 = extrude(side_ribs_2_plan, 70 mm)
+  // Side ribs
+  sketch side_ribs_3_plan on xz(-385 mm) {
+    s0 = polygon([[740 mm, 630 mm], [810 mm, 630 mm], [810 mm, 980 mm], [1200 mm, 1270 mm], [1200 mm, 2020 mm], [1130 mm, 2020 mm], [1130 mm, 1300 mm], [740 mm, 1000 mm]])
+    s1 = polygon([[-740 mm, 630 mm], [-810 mm, 630 mm], [-810 mm, 980 mm], [-1200 mm, 1270 mm], [-1200 mm, 2020 mm], [-1130 mm, 2020 mm], [-1130 mm, 1300 mm], [-740 mm, 1000 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_3 = extrude(side_ribs_3_plan, 70 mm)
+  // Side ribs
+  sketch side_ribs_4_plan on xz(165 mm) {
+    s0 = polygon([[740 mm, 630 mm], [810 mm, 630 mm], [810 mm, 980 mm], [1200 mm, 1270 mm], [1200 mm, 2020 mm], [1130 mm, 2020 mm], [1130 mm, 1300 mm], [740 mm, 1000 mm]])
+    s1 = polygon([[-740 mm, 630 mm], [-810 mm, 630 mm], [-810 mm, 980 mm], [-1200 mm, 1270 mm], [-1200 mm, 2020 mm], [-1130 mm, 2020 mm], [-1130 mm, 1300 mm], [-740 mm, 1000 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_4 = extrude(side_ribs_4_plan, 70 mm)
+  // Side ribs
+  sketch side_ribs_5_plan on xz(715 mm) {
+    s0 = polygon([[740 mm, 630 mm], [810 mm, 630 mm], [810 mm, 980 mm], [1200 mm, 1270 mm], [1200 mm, 2020 mm], [1130 mm, 2020 mm], [1130 mm, 1300 mm], [740 mm, 1000 mm]])
+    s1 = polygon([[-740 mm, 630 mm], [-810 mm, 630 mm], [-810 mm, 980 mm], [-1200 mm, 1270 mm], [-1200 mm, 2020 mm], [-1130 mm, 2020 mm], [-1130 mm, 1300 mm], [-740 mm, 1000 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_5 = extrude(side_ribs_5_plan, 70 mm)
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-2050 mm) {
+    s0 = rect(100 mm, 200 mm, center: [450 mm, 540 mm])
+    s1 = rect(100 mm, 200 mm, center: [-450 mm, 540 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 3750 mm)
+  // Cross members
+  sketch cross_members_plan on xy(460 mm) {
+    s0 = rect(1440 mm, 100 mm, center: [0, 1950 mm])
+    s1 = rect(1440 mm, 100 mm, center: [0, 1000 mm])
+    s2 = rect(1440 mm, 100 mm, center: [0, -300 mm])
+    s3 = rect(1440 mm, 100 mm, center: [0, -900 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  cross_members = extrude(cross_members_plan, 180 mm)
+  // Rotor housing
+  sketch rotor_housing_plan on yz(-740 mm) {
+    s0 = polygon([[-930 mm, 680 mm], [-930 mm, 1650 mm], [-1120 mm, 1500 mm], [-1200 mm, 1200 mm], [-1120 mm, 750 mm]])
+  }
+  rotor_housing = extrude(rotor_housing_plan, 1480 mm)
+  // Fan cover
+  sketch fan_cover_plan on xz(1500 mm) {
+    s0 = circle(d: 1000 mm, center: [0, 1200 mm])
+  }
+  fan_cover = extrude(fan_cover_plan, 40 mm)
+  // Outlet stay
+  frame outlet_stay_at = place(origin: [230 mm, -1180 mm, 1900 mm], z: [0, 1, 0], x: [-1, 0, 0])
+  sketch outlet_stay_plan on outlet_stay_at { outline = rect(100 mm, 100 mm) }
+  outlet_stay = extrude(outlet_stay_plan, 250 mm)
+  // Motor plate
+  frame motor_plate_at = place(origin: [400 mm, -1300 mm, 1930 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch motor_plate_plan on motor_plate_at { outline = rect(140 mm, 30 mm) }
+  motor_plate = extrude(motor_plate_plan, 220 mm)
+  // Axle
+  axle = tube(along: [[-980 mm, 950 mm, 460 mm], [980 mm, 950 mm, 460 mm]], d: 120 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [450 mm, -1650 mm, 540 mm], z: [-0.48655, -0.8733, 0.024951], x: [0.87357, -0.4867, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 160 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 801.56 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-450 mm, -1650 mm, 540 mm], z: [0.48655, -0.8733, 0.024951], x: [0.87357, 0.4867, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 160 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 801.56 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -2150 mm, 580 mm], z: [0, -0.99251, -0.12216], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 654.9 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-390 mm, -2212.5 mm, 680 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 250 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-2050 mm) {
+    s0 = rect(1800 mm, 50 mm, center: [0, 420 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

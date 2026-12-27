@@ -95,10 +95,14 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **What you can borrow** goes by your net worth: money, land, machines (less each year), buildings and everything in store, less what you owe. All your debt may be 40% to 65% of all you have, by your credit score. The same net worth gives a **credit line**: your money can go below zero by 5% to 15% of it, for anything you buy, and for wages and what a store buys by itself too. It shows in red, and costs interest every month.
   - **Credit score**, 300 to 850: installments paid on time raise it; missed ones and months that end below zero lower it. A lower score makes new loans and the credit line dearer and smaller. Installments aren't paid while your money is below zero: each month one is overdue counts as a miss, with a late fee, and it is paid as soon as your money allows. After three misses the bank lends no more until you catch up.
   - **Repossession**: a month after the third miss, the bank sells what that loan paid for, at 70% of its value, until the overdue installments are covered. The money pays the loan down, and anything over is yours. A building goes with the machines in it, and land with the buildings and fields on it. Workers who live there are given notice first. Turn this off under **Rules** when you start a new game.
-  - **Bank** (in the dock) shows your net worth, score, what you can still borrow, and your loans, which can be paid off early. Stopping work or losing an order bought on a loan pays that loan down first.
+  - **Bank** (in the dock) shows your net worth, what wages and productions cost a month, your score, what you can still borrow, and your loans, which can be paid off early. Stopping work or losing an order bought on a loan pays that loan down first.
   - **Markets** come with the map, beside its roads, and can't be removed; only in the sandbox can you place your own. Each has its own price for every grain, which drifts from month to month. It falls as you sell that grain there, by up to 40%, and recovers over the following months; the other grains' prices don't change.
   - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first. **Straw** is sold the same way, by weight and in whole bales, for about €600 per 1,000 kg: a tractor takes a plain **bale trailer** to a hay shelter, where it is loaded, and to the market.
-  - All prices and times are in `src/economy/prices.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
+  - **Productions** (**Productions** in the build menu) make one good of another, worth more: a **grain mill** makes flour of wheat, rye or oats, a **dairy** cheese of milk, a **spinnery** cloth of wool, a **butcher** meat of pigs, and a **seed plant** seed of the grain you set on its card, at about half of what seed costs to buy.
+    - Each works while it is switched on, has something to work up and has room for what comes of it. It is paid for by the time it works, and costs nothing while it stands still. Its card says what it is doing or why it isn't, what is in it, and what a month of work earns at usual prices. Without money it waits, and goes on when there is some.
+    - Trucks and trailers bring what it needs from your stores whenever a quarter of the room for it is empty. Untick **Keep … supplied** to have nothing brought by itself, and press **Bring** to have it filled once. What a market is to buy a set amount of is left in the store; a market that is to **Keep selling** shares what there is with your productions.
+    - What it makes waits in the building until you have a market buy it, which takes a **bale trailer** for everything but seed. Seed is taken to a store for seed.
+  - All prices and times are in `src/economy/prices.ts`, but for what productions make and cost to run, which is in `src/production/recipes.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
 - **Weather**: clear, cloudy, rain, storm, snow or hard frost, in spells of two to five days that suit the time of year. It follows from the map's seed and the date. Snow and frost come from December to March, storms mostly in autumn, and some summers are dry.
   - **The report** (**Weather** in the dock, or today's weather in the top bar) shows today and seven days ahead. The first three days are sure; after that it tells how likely rain is. It warns of what matters to your fields: rain before a harvest, frost on winter crops without snow, storms over tall crops, and drought.
   - **Water in the soil**: rain fills it, and warmth and growing crops empty it. Sandy soil dries out soonest, clay stays wet longest. A field's card shows whether it is dry, good or wet. Neighbours' fields do without.
@@ -227,7 +231,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `weather [kind] [days]` | sets the weather from today on, or for some days: `clear`, `cloudy`, `rain`, `storm`, `snow` or `frost`; `auto` goes back to the map's own, `off` does without any; alone it tells today's |
   | `ripen [crop]` | makes the selected field's crop ripe, or puts a ripe one there |
   | `weeds <0-100>` | puts so many weeds in the crop on the selected field, in percent of the ground |
-  | `fill [crop]` | fills the selected grain silo; a hay shelter takes `small`, `medium` or `large` bales, a seed silo the crop's seed, and a fertilizer silo or liquid tank what it keeps |
+  | `fill [crop]` | fills the selected grain silo; a hay shelter takes `small`, `medium` or `large` bales, a seed silo the crop's seed, a fertilizer silo or liquid tank what it keeps, and a mill, dairy or the like what it works up |
   | `goto <x> <z>` | looks at a place, given as `where` tells it |
 
 - **Farm buildings**: farmhouse, workers' cabin, livestock barn, shed, greenhouse, grain silo, hay shelter, slurry tank, seed silo, fertilizer silo and liquid tank. They are placed and turned like the vehicle barn. Workers live in the farmhouse and the cabin, the grain silo stores grain, the hay shelter bales and the last three what goes on the fields (see above); the others are scenery only.
@@ -335,6 +339,10 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/economy/repossession.ts` | what the bank takes back, and what that pays |
 | `src/economy/prices.ts` | what everything costs and how long it takes |
 | `src/economy/market.ts` | `MarketPlugin`: how a market's price drifts, falls and recovers, sell orders and payment |
+| `src/production/recipes.ts` | what each production makes of what, how fast and at what cost, and the reckoning behind it |
+| `src/production/production.ts`, `buildings.ts` | `Production`: a store that works up what is in it; and the five of them |
+| `src/production/index.ts` | `ProductionPlugin`: when they work and what that costs, and what is brought to them and taken away |
+| `src/ui-production.ts` | a production's card |
 | `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
 | `src/planning/jobs.ts` | turns a plan into priced jobs, and which of them stand on moved ground |
 | `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, sending a new field to be ploughed, cancelling and refunds, planned outlines |
@@ -489,6 +497,7 @@ bun test ./tests/hauling.node.ts   # empties a combine into a trailer and a truc
 bun test ./tests/map-debug.node.ts  # the console's map overlays, what it tells about the ground, and stepping and skipping time
 bun test ./tests/overlays.node.ts  # soil types and crop yields over sampled land, in winter and summer
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
+bun test ./tests/production.node.ts  # a mill is brought wheat, and its flour is sold to a market; each production in the frame
 bun test ./tests/seasons.node.ts   # a farm year: sows with the drill, harvests in time and too late, and keeps grains apart
 bun test ./tests/weather.node.ts   # rain stops a combine until it is dry; rain, storm and snow in the frame
 bun test ./tests/supplies.node.ts  # a drill fills at the seed silo, runs out, fills again and finishes, and a sprayer changes liquids

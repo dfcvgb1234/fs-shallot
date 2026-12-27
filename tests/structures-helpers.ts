@@ -3,7 +3,7 @@ import type { Point2 } from "../src/fields/geometry";
 import type { Good } from "../src/goods";
 import { Terrain } from "../src/terrain";
 import { hire, Workers } from "../src/workers";
-import { addStructure, type Housing, type Liquid, LiquidTank, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, type SupplyStore, VehicleBarn } from "../src/structures";
+import { addStructure, type Housing, type Liquid, LiquidTank, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, type StructureKind, Structures, type SupplyStore, VehicleBarn } from "../src/structures";
 
 export { buyVehicle, deleteStructure } from "../src/structures";
 
@@ -33,7 +33,7 @@ export function placeBarnNear(world: World, near: Point2, from = 45): VehicleBar
 }
 
 /** Place a silo, market or another building that vehicles back up to around a field, clear of a barn, with room in front of it to line up and reverse in. */
-export function placeNear(world: World, kind: "silo" | "market" | "hay-shelter" | SupplyStore["kind"], near: Point2, barn: Pick<Structure, "contains">, keepOff = 60): Structure {
+export function placeNear(world: World, kind: StructureKind, near: Point2, barn: Pick<Structure, "contains">, keepOff = 60): Structure {
     startPlacing(world, kind);
     const state = world.resource(Structures);
     for (let radius = keepOff; radius < keepOff + 140; radius += 8)

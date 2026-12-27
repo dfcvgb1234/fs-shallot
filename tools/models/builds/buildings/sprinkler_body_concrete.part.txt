@@ -1,0 +1,15 @@
+partdown 3
+part "Sprinkler: concrete" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#bcb8b1"
+  made by cast
+
+  // Footing, 1 m into the ground
+  sketch footing_1_m_into_the_ground_plan on xy(-1000 mm) {
+    s0 = circle(d: 900 mm, center: [0, 0])
+  }
+  footing_1_m_into_the_ground = extrude(footing_1_m_into_the_ground_plan, 1060 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

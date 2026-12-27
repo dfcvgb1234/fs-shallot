@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, Transform } from "@dylanebert/shallot";
 import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, type Harvester } from "../src/vehicles";
 import { vehicleActivity } from "../src/vehicles/stats";
 import { setWeather, Weather, type WeatherKind, withoutWeather } from "../src/weather";
+import { WeatherLook } from "../src/weather/look";
 import { startInSummer } from "./dates";
 import { placeBarnNear } from "./structures-helpers";
 
@@ -77,7 +78,23 @@ test("a combine stops in its lanes when it rains, and goes on by itself when it 
     expect(harvestStatus(world, field.id).state).toBe("harvesting");
 });
 
-/** What is seen from close to the ground, some time into a kind of weather. */
+/** Look at the field from so far away, and draw what is seen. Hardly any time passes from one picture to the next, so that nothing sways. */
+async function look(distance: number, name: string) {
+    const { world } = app;
+    const camera = world.resource(RtsCamera);
+    Object.assign(camera, { focusX: 0, shownX: 0, focusZ: 0, shownZ: 0, distance, shownDistance: distance });
+    attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
+    for (let i = 0; i < 3; i++) world.step(1e-6);
+    const image = await captureTexture(world, camera.camera);
+    detachView(world, camera.camera);
+    const rgb = new Uint8Array(WIDTH * HEIGHT * 3);
+    for (let p = 0; p < WIDTH * HEIGHT; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
+    const dir = process.env.SHALLOT_CAPTURE_DIR;
+    if (dir) await Bun.write(`${dir}/weather-${name}.ppm`, new Blob([`P6\n${WIDTH} ${HEIGHT}\n255\n`, rgb]));
+    return rgb;
+}
+
+/** What is seen some time into a kind of weather, with so much snow lying, and the game paused. */
 async function frame(kind: WeatherKind | null, snow = 0) {
     const { world } = app;
     if (kind) setWeather(world, kind);
@@ -90,27 +107,36 @@ async function frame(kind: WeatherKind | null, snow = 0) {
     }
     world.resource(Weather).snow = snow;
     clock.paused = true;
-    const camera = world.resource(RtsCamera);
-    Object.assign(camera, { focusX: 0, shownX: 0, focusZ: 0, shownZ: 0, distance: 60, shownDistance: 60 });
-    attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
-    for (let i = 0; i < 3; i++) world.step(1 / 60);
-    const image = await captureTexture(world, camera.camera);
-    detachView(world, camera.camera);
-    const rgb = new Uint8Array(WIDTH * HEIGHT * 3);
-    for (let p = 0; p < WIDTH * HEIGHT; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) await Bun.write(`${dir}/weather-${kind ?? "none"}.ppm`, new Blob([`P6\n${WIDTH} ${HEIGHT}\n255\n`, rgb]));
-    return rgb;
+    return look(60, kind ?? "none");
+}
+
+/**
+ * What falling rain or snow does to a picture: the share of it that it makes lighter and darker, against the same moment
+ * with nothing falling. Only the middle of the bare field counts, as grass and crops never look quite the same twice.
+ */
+async function fallen(kind: WeatherKind, distance: number) {
+    const { world } = app;
+    const falling = await look(distance, `${kind}-${distance}`);
+    const state = world.resource(WeatherLook);
+    const { entity } = state;
+    // Out of sight, and nothing brings it back.
+    state.entity = 0;
+    world.storage(Transform).translation.set(entity, 0, -10_000, 0);
+    const still = await look(distance, `${kind}-${distance}-without`);
+    state.entity = entity;
+    let [lighter, darker, all] = [0, 0, 0];
+    for (let y = Math.round(HEIGHT * 0.55); y < HEIGHT * 0.95; y++)
+        for (let x = Math.round(WIDTH * 0.35); x < WIDTH * 0.7; x++) {
+            const i = (y * WIDTH + x) * 3;
+            const change = [0, 1, 2].reduce((sum, k) => sum + falling[i + k]! - still[i + k]!, 0);
+            all++;
+            if (change > 9) lighter++;
+            else if (change < -9) darker++;
+        }
+    return { lighter: lighter / all, darker: darker / all };
 }
 const brightness = (rgb: Uint8Array) => rgb.reduce((sum, v) => sum + v, 0) / rgb.length;
-/** Mean difference between neighbors along the rows: what streaks and flakes add to. */
-const speckle = (rgb: Uint8Array) => {
-    let sum = 0;
-    for (let i = 3; i < rgb.length; i++) sum += Math.abs(rgb[i]! - rgb[i - 3]!);
-    return sum / rgb.length;
-};
-
-test("rain is darker than a clear day, snow whitens the land, and both are seen to fall", async () => {
+test("rain is darker than a clear day, and snow whitens the land", async () => {
     const none = await frame(null);
     const clear = await frame("clear");
     const rain = await frame("rain");
@@ -121,7 +147,17 @@ test("rain is darker than a clear day, snow whitens the land, and both are seen 
     expect(brightness(rain)).toBeLessThan(brightness(clear) - 5);
     expect(brightness(storm)).toBeLessThan(brightness(rain));
     expect(brightness(snow)).toBeGreaterThan(brightness(rain) + 10);
-    // Flakes on the same white ground: with none of them falling there is less to see.
-    const cloudy = await frame("cloudy", 10);
-    expect(speckle(snow)).toBeGreaterThan(speckle(cloudy));
+});
+
+test("rain and snow are pale against the land behind them, from close by and from higher up", async () => {
+    setCrop(app.world, field.id, null);
+    for (const kind of ["rain", "storm", "snow"] as const) {
+        await frame(kind);
+        for (const distance of [25, 60]) {
+            const { lighter, darker } = await fallen(kind, distance);
+            console.log(`${kind} from ${distance} m: ${(lighter * 100).toFixed(1)}% lighter, ${(darker * 100).toFixed(1)}% darker`);
+            expect(lighter).toBeGreaterThan(0.01);
+            expect(darker).toBeLessThan(lighter / 20);
+        }
+    }
 });

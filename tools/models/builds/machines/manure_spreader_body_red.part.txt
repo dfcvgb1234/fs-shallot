@@ -1,0 +1,42 @@
+partdown 3
+part "Manure spreader: red bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#a3221b"
+  made by laser then bend then weld then coat
+
+  // Narrow tub with flared sides
+  sketch narrow_tub_with_flared_sides_plan on xz(-3050 mm) {
+    s0 = polygon([[-720 mm, 920 mm], [720 mm, 920 mm], [720 mm, 1720 mm], [1020 mm, 1950 mm], [1020 mm, 2200 mm], [970 mm, 2200 mm], [970 mm, 1970 mm], [670 mm, 1750 mm], [670 mm, 980 mm], [-670 mm, 980 mm], [-670 mm, 1750 mm], [-970 mm, 1970 mm], [-970 mm, 2200 mm], [-1020 mm, 2200 mm], [-1020 mm, 1950 mm], [-720 mm, 1720 mm]])
+  }
+  narrow_tub_with_flared_sides = extrude(narrow_tub_with_flared_sides_plan, 6100 mm)
+  // Front wall
+  sketch front_wall_plan on xz(2990 mm) {
+    s0 = polygon([[-720 mm, 920 mm], [720 mm, 920 mm], [720 mm, 1720 mm], [1020 mm, 1950 mm], [1020 mm, 2200 mm], [800 mm, 2450 mm], [-800 mm, 2450 mm], [-1020 mm, 2200 mm], [-1020 mm, 1950 mm], [-720 mm, 1720 mm]])
+    c0 = rect(1000 mm, 550 mm, center: [0, 2025 mm])
+    outline = s0 - c0
+  }
+  front_wall = extrude(front_wall_plan, 60 mm)
+  // Beater hood
+  sketch beater_hood_plan on xy(2420 mm) {
+    s0 = polygon([[-950 mm, 3790 mm], [-800 mm, 3050 mm], [800 mm, 3050 mm], [950 mm, 3790 mm]])
+  }
+  beater_hood = extrude(beater_hood_plan, 80 mm)
+  // Hood lip
+  sketch hood_lip_plan on xy(2300 mm) {
+    s0 = polygon([[-970 mm, 3830 mm], [-970 mm, 3770 mm], [970 mm, 3770 mm], [970 mm, 3830 mm]])
+  }
+  hood_lip = extrude(hood_lip_plan, 200 mm)
+  // Beater side
+  sketch beater_side_plan on yz(910 mm) {
+    s0 = polygon([[3020 mm, 750 mm], [3020 mm, 2480 mm], [3770 mm, 2480 mm], [3770 mm, 2000 mm], [3370 mm, 1200 mm], [3370 mm, 750 mm]])
+  }
+  beater_side = extrude(beater_side_plan, 40 mm)
+  // Beater side
+  sketch beater_side_2_plan on yz(-950 mm) {
+    s0 = polygon([[3020 mm, 750 mm], [3020 mm, 2480 mm], [3770 mm, 2480 mm], [3770 mm, 2000 mm], [3370 mm, 1200 mm], [3370 mm, 750 mm]])
+  }
+  beater_side_2 = extrude(beater_side_2_plan, 40 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

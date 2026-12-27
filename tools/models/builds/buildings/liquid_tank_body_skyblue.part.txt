@@ -1,0 +1,15 @@
+partdown 3
+part "Liquid tank: blue roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#7ca2bc"
+  made by form then coat
+
+  // Level strip
+  sketch level_strip_plan on xz(1200 mm) {
+    s0 = rect(130 mm, 3600 mm, center: [615 mm, 2400 mm])
+  }
+  level_strip = extrude(level_strip_plan, 110 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,26 @@
+partdown 3
+part "Water tanker: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by form then weld
+
+  // Lid handle
+  sketch lid_handle_plan on xy(2890 mm) {
+    s0 = rect(400 mm, 60 mm, center: [0, -900 mm])
+  }
+  lid_handle = extrude(lid_handle_plan, 100 mm)
+  // Pump cover
+  sketch pump_cover_plan on xz(2900 mm) {
+    s0 = circle(d: 340 mm, center: [0, 1200 mm])
+  }
+  pump_cover = extrude(pump_cover_plan, 40 mm)
+  // Suction pipe
+  suction_pipe = tube(along: [[0, -2650 mm, 1350 mm], [620 mm, -2650 mm, 1350 mm], [620 mm, -2650 mm, 1000 mm], [1120 mm, -2650 mm, 1000 mm]], d: 120 mm, bend: 120 mm)
+  // Level gauge
+  level_gauge = tube(along: [[-500 mm, -2300 mm, 1300 mm], [-500 mm, -2300 mm, 2450 mm]], d: 60 mm)
+  // Feed pipe
+  feed_pipe = tube(along: [[0, 2700 mm, 1200 mm], [0, 3150 mm, 1200 mm], [0, 3150 mm, 2200 mm]], d: 100 mm, bend: 120 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

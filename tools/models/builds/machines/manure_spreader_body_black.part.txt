@@ -1,0 +1,20 @@
+partdown 3
+part "Manure spreader: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -2950 mm, 920 mm], [0, -4600 mm, 760 mm]], d: 110 mm)
+  // Hydraulic hose
+  hydraulic_hose = tube(along: [[-150 mm, -3130 mm, 1380 mm], [-90 mm, -3550 mm, 1300 mm], [-75 mm, -4400 mm, 850 mm]], d: 32 mm, bend: 120 mm)
+  // Hydraulic hose
+  hydraulic_hose_2 = tube(along: [[-50 mm, -3130 mm, 1380 mm], [-30 mm, -3550 mm, 1300 mm], [-25 mm, -4400 mm, 850 mm]], d: 32 mm, bend: 120 mm)
+  // Hydraulic hose
+  hydraulic_hose_3 = tube(along: [[50 mm, -3130 mm, 1380 mm], [30 mm, -3550 mm, 1300 mm], [25 mm, -4400 mm, 850 mm]], d: 32 mm, bend: 120 mm)
+  // Hydraulic hose
+  hydraulic_hose_4 = tube(along: [[150 mm, -3130 mm, 1380 mm], [90 mm, -3550 mm, 1300 mm], [75 mm, -4400 mm, 850 mm]], d: 32 mm, bend: 120 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

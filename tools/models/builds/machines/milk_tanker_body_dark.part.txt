@@ -1,0 +1,115 @@
+partdown 3
+part "Milk tanker: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Cabinet doors
+  sketch cabinet_doors_plan on xz(-3270 mm) {
+    s0 = rect(1000 mm, 1330 mm, center: [560 mm, 1715 mm])
+    s1 = rect(1000 mm, 1330 mm, center: [-560 mm, 1715 mm])
+    outline = s0 + s1
+  }
+  cabinet_doors = extrude(cabinet_doors_plan, 30 mm)
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-3150 mm) {
+    s0 = rect(120 mm, 250 mm, center: [450 mm, 875 mm])
+    s1 = rect(120 mm, 250 mm, center: [-450 mm, 875 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 6300 mm)
+  // Tank saddles
+  sketch tank_saddles_plan on xz(-2470 mm) {
+    s0 = polygon([[-550 mm, 850 mm], [550 mm, 850 mm], [950 mm, 1350 mm], [-950 mm, 1350 mm]])
+  }
+  tank_saddles = extrude(tank_saddles_plan, 140 mm)
+  // Tank saddles
+  sketch tank_saddles_2_plan on xz(-570 mm) {
+    s0 = polygon([[-550 mm, 850 mm], [550 mm, 850 mm], [950 mm, 1350 mm], [-950 mm, 1350 mm]])
+  }
+  tank_saddles_2 = extrude(tank_saddles_2_plan, 140 mm)
+  // Tank saddles
+  sketch tank_saddles_3_plan on xz(1130 mm) {
+    s0 = polygon([[-550 mm, 850 mm], [550 mm, 850 mm], [950 mm, 1350 mm], [-950 mm, 1350 mm]])
+  }
+  tank_saddles_3 = extrude(tank_saddles_3_plan, 140 mm)
+  // Tank saddles
+  sketch tank_saddles_4_plan on xz(2430 mm) {
+    s0 = polygon([[-550 mm, 850 mm], [550 mm, 850 mm], [950 mm, 1350 mm], [-950 mm, 1350 mm]])
+  }
+  tank_saddles_4 = extrude(tank_saddles_4_plan, 140 mm)
+  // Axle
+  axle = tube(along: [[-1000 mm, 350 mm, 520 mm], [1000 mm, 350 mm, 520 mm]], d: 120 mm)
+  // Spring seats
+  sketch spring_seats_plan on yz(-520 mm) {
+    s0 = rect(600 mm, 180 mm, center: [350 mm, 690 mm])
+  }
+  spring_seats = extrude(spring_seats_plan, 1040 mm)
+  // Axle
+  axle_2 = tube(along: [[-1000 mm, 1650 mm, 520 mm], [1000 mm, 1650 mm, 520 mm]], d: 120 mm)
+  // Spring seats
+  sketch spring_seats_2_plan on yz(-520 mm) {
+    s0 = rect(600 mm, 180 mm, center: [1650 mm, 690 mm])
+  }
+  spring_seats_2 = extrude(spring_seats_2_plan, 1040 mm)
+  // Mudguard stay
+  frame mudguard_stay_at = place(origin: [500 mm, 1000 mm, 950 mm], z: [0.96296, 0, 0.26963], x: [0, 1, 0])
+  sketch mudguard_stay_plan on mudguard_stay_at { outline = rect(50 mm, 50 mm) }
+  mudguard_stay = extrude(mudguard_stay_plan, 519.23 mm)
+  // Box hangers
+  sketch box_hangers_plan on xy(800 mm) {
+    s0 = rect(500 mm, 60 mm, center: [700 mm, -600 mm])
+    s1 = rect(500 mm, 60 mm, center: [700 mm, -1300 mm])
+    outline = s0 + s1
+  }
+  box_hangers = extrude(box_hangers_plan, 60 mm)
+  // Side rail posts
+  sketch side_rail_posts_plan on xy(550 mm) {
+    s0 = rect(60 mm, 60 mm, center: [1100 mm, -1700 mm])
+    s1 = rect(60 mm, 60 mm, center: [1100 mm, -2700 mm])
+    outline = s0 + s1
+  }
+  side_rail_posts = extrude(side_rail_posts_plan, 650 mm)
+  // Mudguard stay
+  frame mudguard_stay_2_at = place(origin: [-500 mm, 1000 mm, 950 mm], z: [-0.96296, 0, 0.26963], x: [0, -1, 0])
+  sketch mudguard_stay_2_plan on mudguard_stay_2_at { outline = rect(50 mm, 50 mm) }
+  mudguard_stay_2 = extrude(mudguard_stay_2_plan, 519.23 mm)
+  // Box hangers
+  sketch box_hangers_2_plan on xy(800 mm) {
+    s0 = rect(500 mm, 60 mm, center: [-700 mm, -600 mm])
+    s1 = rect(500 mm, 60 mm, center: [-700 mm, -1300 mm])
+    outline = s0 + s1
+  }
+  box_hangers_2 = extrude(box_hangers_2_plan, 60 mm)
+  // Side rail posts
+  sketch side_rail_posts_2_plan on xy(550 mm) {
+    s0 = rect(60 mm, 60 mm, center: [-1100 mm, -1700 mm])
+    s1 = rect(60 mm, 60 mm, center: [-1100 mm, -2700 mm])
+    outline = s0 + s1
+  }
+  side_rail_posts_2 = extrude(side_rail_posts_2_plan, 650 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [450 mm, -3100 mm, 870 mm], z: [-0.27102, -0.93816, -0.21543], x: [0.96071, -0.27754, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 180 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 1438.99 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-450 mm, -3100 mm, 870 mm], z: [0.27102, -0.93816, -0.21543], x: [0.96071, 0.27754, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 180 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 1438.99 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -4250 mm, 580 mm], z: [0, -0.99251, -0.12216], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 654.9 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-390 mm, -3955 mm, 680 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 250 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-3230 mm) {
+    s0 = rect(2200 mm, 50 mm, center: [0, 720 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

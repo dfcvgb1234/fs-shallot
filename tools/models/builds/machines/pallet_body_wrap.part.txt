@@ -1,0 +1,17 @@
+partdown 3
+part "Pallet: wrapped load" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#d9d6c8"
+  made by mold
+
+  // Wrapped load
+  sketch wrapped_load_plan on xy(144 mm) {
+    s0 = rect(1140 mm, 750 mm, center: [0, 0], corner: 50 mm)
+  }
+  wrapped_load = extrude(wrapped_load_plan, 1000 mm)
+  // Soft top edges
+  wrapped_load_edges = fillet(edges(wrapped_load.end, wrapped_load.sides), 40 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

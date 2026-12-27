@@ -1,0 +1,15 @@
+partdown 3
+part "Grain mill: brick walls" {
+  material "Brick" (density: 1900 kg/m3)
+  color "#b1735d"
+  made by "bricklaying"
+
+  // Walls and gables
+  sketch walls_and_gables_plan on xz(-5800 mm) {
+    s0 = polygon([[-3900 mm, 0], [3700 mm, 0], [3700 mm, 9800 mm], [-100 mm, 13200 mm], [-3900 mm, 9800 mm]])
+  }
+  walls_and_gables = extrude(walls_and_gables_plan, 10800 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

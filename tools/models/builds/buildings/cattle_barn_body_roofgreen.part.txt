@@ -1,0 +1,34 @@
+partdown 3
+part "Cattle barn: green roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#73897c"
+  made by form then coat
+
+  // Roof half
+  sketch roof_half_plan on yz(-14000 mm) {
+    s0 = polygon([[-450 mm, 5764.29 mm], [-6450 mm, 3955 mm], [-6450 mm, 4100 mm], [-450 mm, 5904.29 mm]])
+  }
+  roof_half = extrude(roof_half_plan, 28000 mm)
+  // Roof seam
+  sketch roof_seam_plan on yz(-14000 mm) {
+    s0 = polygon([[-450 mm, 5864.29 mm], [-6450 mm, 4060 mm], [-6450 mm, 4160 mm], [-450 mm, 5964.29 mm]])
+  }
+  roof_seam = extrude(roof_seam_plan, 80 mm)
+  // The other seams
+  roof_seam_row = repeat(roof_seam, count: 21, by: [1396 mm, 0, 0])
+  // Roof half
+  sketch roof_half_2_plan on yz(-14000 mm) {
+    s0 = polygon([[450 mm, 5764.29 mm], [6450 mm, 3955 mm], [6450 mm, 4100 mm], [450 mm, 5904.29 mm]])
+  }
+  roof_half_2 = extrude(roof_half_2_plan, 28000 mm)
+  // Roof seam
+  sketch roof_seam_2_plan on yz(-14000 mm) {
+    s0 = polygon([[450 mm, 5864.29 mm], [6450 mm, 4060 mm], [6450 mm, 4160 mm], [450 mm, 5964.29 mm]])
+  }
+  roof_seam_2 = extrude(roof_seam_2_plan, 80 mm)
+  // The other seams
+  roof_seam_2_row = repeat(roof_seam_2, count: 21, by: [1396 mm, 0, 0])
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

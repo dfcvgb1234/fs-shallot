@@ -1,0 +1,22 @@
+partdown 3
+part "Cow: white coat" {
+  material "Modelled animal" (density: 1000 kg/m3)
+  color "#e9e4d8"
+  made by print
+
+  // Body, neck, head, ears, legs and tail
+  body = sculpt([
+    limb([[0, 860 mm, 1020 mm], [0, 350 mm, 1000 mm], [0, -200 mm, 960 mm], [0, -620 mm, 1020 mm]], d: [[560 mm, 400 mm, 660 mm], [720 mm, 500 mm, 800 mm], [680 mm, 500 mm, 800 mm], [500 mm, 400 mm, 720 mm]]),
+    limb([[0, 950 mm, 1360 mm], [0, 300 mm, 1330 mm], [0, -550 mm, 1360 mm]], d: [[300 mm, 160 mm, 140 mm], [200 mm, 200 mm, 160 mm], [220 mm, 200 mm, 160 mm]], blend: 120 mm),
+    ball([0, 720 mm, 1260 mm], d: [620 mm, 220 mm, 220 mm]),
+    limb([[0, -600 mm, 1120 mm], [0, -920 mm, 1240 mm], [0, -1120 mm, 1360 mm]], d: [[360 mm, 400 mm, 620 mm], [270 mm, 300 mm, 420 mm], [220 mm, 240 mm, 280 mm]], blend: 120 mm),
+    limb([[0, -1100 mm, 1410 mm], [0, -1260 mm, 1320 mm], [0, -1410 mm, 1200 mm]], d: [[280 mm, 260 mm, 300 mm], [235 mm, 200 mm, 270 mm], [200 mm, 140 mm, 200 mm]], blend: 50 mm),
+    limb([[150 mm, -1080 mm, 1460 mm], [270 mm, -1050 mm, 1460 mm], [360 mm, -1030 mm, 1420 mm]], d: [[60 mm, 50 mm, 80 mm], [60 mm, 50 mm, 150 mm], [40 mm, 30 mm, 70 mm]], blend: 30 mm, pair: true),
+    limb([[170 mm, -580 mm, 980 mm], [180 mm, -550 mm, 700 mm], [170 mm, -560 mm, 420 mm], [170 mm, -550 mm, 120 mm]], d: [[200 mm, 320 mm, 420 mm], [150 mm, 180 mm, 200 mm], [105 mm, 110 mm, 120 mm], [100 mm, 100 mm, 100 mm]], blend: 80 mm, pair: true),
+    limb([[190 mm, 800 mm, 1000 mm], [200 mm, 760 mm, 760 mm], [180 mm, 930 mm, 540 mm], [180 mm, 880 mm, 120 mm]], d: [[220 mm, 460 mm, 500 mm], [160 mm, 270 mm, 260 mm], [100 mm, 130 mm, 140 mm], [100 mm, 100 mm, 100 mm]], blend: 80 mm, pair: true),
+    limb([[0, 1040 mm, 1340 mm], [0, 1130 mm, 1120 mm], [0, 1120 mm, 700 mm]], d: [70 mm, 45 mm, 35 mm], blend: 30 mm)
+  ], blend: 100 mm, detail: 20 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

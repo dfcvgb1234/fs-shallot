@@ -1,0 +1,21 @@
+partdown 3
+assembly "Spinnery" {
+  use body_concrete = part("spinnery_body_concrete.part")
+  use body_brick = part("spinnery_body_brick.part")
+  use body_trim = part("spinnery_body_trim.part")
+  use body_dsteel = part("spinnery_body_dsteel.part")
+  use body_slate = part("spinnery_body_slate.part")
+  use body_pane = part("spinnery_body_pane.part")
+  use body_door = part("spinnery_body_door.part")
+  use body_shade = part("spinnery_body_shade.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_brick_on = fixed(node_body, body_brick.base, same_way: true)
+  joint body_trim_on = fixed(node_body, body_trim.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_slate_on = fixed(node_body, body_slate.base, same_way: true)
+  joint body_pane_on = fixed(node_body, body_pane.base, same_way: true)
+  joint body_door_on = fixed(node_body, body_door.base, same_way: true)
+  joint body_shade_on = fixed(node_body, body_shade.base, same_way: true)
+}

@@ -1,0 +1,15 @@
+partdown 3
+part "Water tanker: boom r mid, stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by form then weld
+
+  // Spray line
+  sketch spray_line_plan on xz(-3550 mm) {
+    s0 = ngon(8, across: 32 mm, center: [-100 mm, -270 mm])
+  }
+  spray_line = extrude(spray_line_plan, 3500 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

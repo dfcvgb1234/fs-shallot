@@ -1,0 +1,51 @@
+partdown 3
+part "Disc mower: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Cutter bar
+  sketch cutter_bar_plan on xy(50 mm) {
+    s0 = rect(3200 mm, 350 mm, center: [0, -425 mm])
+  }
+  cutter_bar = extrude(cutter_bar_plan, 70 mm)
+  // Skids
+  sketch skids_plan on xy(20 mm) {
+    s0 = rect(200 mm, 400 mm, center: [-1450 mm, -420 mm])
+    s1 = rect(200 mm, 400 mm, center: [-870 mm, -420 mm])
+    s2 = rect(200 mm, 400 mm, center: [-290 mm, -420 mm])
+    s3 = rect(200 mm, 400 mm, center: [290 mm, -420 mm])
+    s4 = rect(200 mm, 400 mm, center: [870 mm, -420 mm])
+    s5 = rect(200 mm, 400 mm, center: [1450 mm, -420 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  skids = extrude(skids_plan, 40 mm)
+  // Stub axle
+  stub_axle = tube(along: [[1150 mm, 1300 mm, 440 mm], [1400 mm, 1300 mm, 440 mm]], d: 100 mm)
+  // Stub axle
+  stub_axle_2 = tube(along: [[-1150 mm, 1300 mm, 440 mm], [-1400 mm, 1300 mm, 440 mm]], d: 100 mm)
+  // Gearbox
+  sketch gearbox_plan on xy(980 mm) {
+    s0 = rect(400 mm, 450 mm, center: [0, -175 mm])
+  }
+  gearbox = extrude(gearbox_plan, 470 mm)
+  // Shaft bearing
+  frame shaft_bearing_at = place(origin: [0, -2100 mm, 930 mm], z: [0, 0, 1], x: [-1, 0, 0])
+  sketch shaft_bearing_plan on shaft_bearing_at { outline = rect(120 mm, 120 mm) }
+  shaft_bearing = extrude(shaft_bearing_plan, 120 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-1020 mm) {
+    s0 = rect(2300 mm, 50 mm, center: [0, 980 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+  // Light bar arms
+  sketch light_bar_arms_plan on xy(960 mm) {
+    s0 = rect(60 mm, 450 mm, center: [500 mm, 775 mm])
+    s1 = rect(60 mm, 450 mm, center: [-500 mm, 775 mm])
+    outline = s0 + s1
+  }
+  light_bar_arms = extrude(light_bar_arms_plan, 40 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

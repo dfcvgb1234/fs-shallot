@@ -1,0 +1,34 @@
+partdown 3
+part "Butcher: brick walls" {
+  material "Brick" (density: 1900 kg/m3)
+  color "#b1735d"
+  made by "bricklaying"
+
+  // Brick foot
+  sketch brick_foot_plan on xy {
+    s0 = rect(13740 mm, 7140 mm, center: [0, 2100 mm])
+    s1 = rect(7340 mm, 3770 mm, center: [0, -3185 mm])
+    outline = s0 + s1
+  }
+  brick_foot = extrude(brick_foot_plan, 800 mm)
+  // Smokehouse chimney
+  sketch smokehouse_chimney_plan on xy(3600 mm) {
+    s0 = rect(850 mm, 850 mm, center: [4400 mm, 3900 mm])
+  }
+  smokehouse_chimney = extrude(smokehouse_chimney_plan, 4200 mm)
+  // Smokehouse chimney
+  sketch smokehouse_chimney_2_plan on xy(3600 mm) {
+    s0 = rect(850 mm, 850 mm, center: [5600 mm, 3900 mm])
+  }
+  smokehouse_chimney_2 = extrude(smokehouse_chimney_2_plan, 4200 mm)
+  // Raised ramp edges
+  sketch raised_ramp_edges_plan on xy {
+    s0 = rect(200 mm, 4000 mm, center: [4000 mm, -3600 mm])
+    s1 = rect(200 mm, 4000 mm, center: [6700 mm, -3600 mm])
+    outline = s0 + s1
+  }
+  raised_ramp_edges = extrude(raised_ramp_edges_plan, 350 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
