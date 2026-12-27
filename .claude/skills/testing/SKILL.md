@@ -38,6 +38,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | weather, sky, light | `weather`, `seasons` | `weather` |
 | hauling, silos, markets | `hauling` | `hauling` |
 | prices, planning, orders | `economy` | `economy` |
+| productions: mill, dairy, seed plant and so on | `production` | `hauling` for the card |
 | land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
 | roads, bridges | `curved-roads`, `bridges` | `paths` |
 | buildings, vehicles, parking | `structures` (3.5 min), `parking` | `parking` |

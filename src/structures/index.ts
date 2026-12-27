@@ -10,6 +10,7 @@ import { type Point2, pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { landProblem } from "../countryside/land";
 import { confirmRemoval } from "../removal";
+import { PRODUCTIONS } from "../production/buildings";
 import { planGraph, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
@@ -36,7 +37,7 @@ export * from "./storehouse";
 export * from "./structure";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, Market];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, ...PRODUCTIONS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {

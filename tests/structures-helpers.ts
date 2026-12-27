@@ -2,7 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import type { Point2 } from "../src/fields/geometry";
 import { Terrain } from "../src/terrain";
 import { hire, Workers } from "../src/workers";
-import { addStructure, type Housing, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, VehicleBarn } from "../src/structures";
+import { addStructure, type Housing, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, type StructureKind, Structures, VehicleBarn } from "../src/structures";
 
 export { buyVehicle, deleteStructure } from "../src/structures";
 
@@ -31,8 +31,8 @@ export function placeBarnNear(world: World, near: Point2, from = 45): VehicleBar
     throw new Error("no place for a barn");
 }
 
-/** Place a silo, market or hay shelter around a field, with room in front of it to line up and reverse in. */
-export function placeNear(world: World, kind: "silo" | "market" | "hay-shelter", near: Point2, barn: VehicleBarn, keepOff = 60): Structure {
+/** Place a building around a field, with room in front of it to line up and reverse in. */
+export function placeNear(world: World, kind: StructureKind, near: Point2, barn: VehicleBarn, keepOff = 60): Structure {
     startPlacing(world, kind);
     const state = world.resource(Structures);
     for (let radius = keepOff; radius < keepOff + 140; radius += 8)
