@@ -65,6 +65,25 @@ function progressText(world: World, contract: Contract): string {
     return workState(world, contract) === "none" ? "Not started" : workText(world, contract.field);
 }
 
+/** The lines that tell how a contract comes along. They change all the time, and the buttons beside them have to stay put for a click. */
+const lines = new Map<HTMLElement, Contract>();
+
+function progressLine(world: World, contract: Contract): HTMLElement {
+    const node = element("div", { className: "harvest-status contract-progress" }, progressText(world, contract));
+    lines.set(node, contract);
+    return node;
+}
+
+function refreshLines(world: World): void {
+    for (const [node, contract] of lines) {
+        if (!node.isConnected) lines.delete(node);
+        else if (contract.state === "active") {
+            const text = progressText(world, contract);
+            if (node.textContent !== text) node.textContent = text;
+        }
+    }
+}
+
 /** What holds a contract up that was taken, or null. */
 function heldUp(world: World, contract: Contract): string | null {
     if (!isFieldContract(contract)) return onTheWay(world, contract.market, contract.crop, contract.id) > 0 ? null : fetchProblem(world, contract.market, contract.crop);
@@ -108,7 +127,7 @@ function workButtons(world: World, contract: Contract): HTMLElement[] {
 
 /** What changes on a contract's rows from day to day. */
 const keyOf = (world: World, contract: Contract): string =>
-    `${contract.id}${contract.state}${contract.state === "offered" ? acceptProblem(world, contract) : contract.state === "active" ? `${progressText(world, contract)}${heldUp(world, contract)}${isFieldContract(contract) ? waysFor(world, contract).map((way) => startProblem(world, contract, way)) : ""}` : ""}`;
+    `${contract.id}${contract.state}${contract.state === "offered" ? acceptProblem(world, contract) : contract.state === "active" ? `${heldUp(world, contract)}${isFieldContract(contract) ? workState(world, contract) + waysFor(world, contract).map((way) => startProblem(world, contract, way)) : ""}` : ""}`;
 
 const dayOf = (world: World) => Math.floor(today(world) * DAYS_PER_MONTH);
 
@@ -122,23 +141,23 @@ function contractRow(world: World, contract: Contract): HTMLElement {
     const note = (...text: string[]) => element("div", { className: "contract-note muted" }, text.join(" · "));
     const { state, outcome } = contract;
     const pay = element("span", { className: "field-size contract-pay" }, formatMoney(state === "ended" ? contract.paid : contract.pay));
-    const lines: HTMLElement[] = [];
+    const rows: HTMLElement[] = [];
     if (state === "offered") {
-        lines.push(
+        rows.push(
             note(contractFor(world, contract), needsText(contract)),
             note(`You have ${durationText(contract.months)} for it`, `the offer ends ${inDays(contract.until - now)}`),
             element("div", { className: "contract-buttons" }, ...offerButtons(world, contract)),
         );
-        if (isFieldContract(contract) && contract.market) lines.splice(1, 0, note(`The grain is theirs: it goes to ${contract.market.name}`));
-        if (!isFieldContract(contract)) lines.splice(1, 0, note(`${formatMoney(contract.price)} for 1,000 L, out of your silos`));
+        if (isFieldContract(contract) && contract.market) rows.splice(1, 0, note(`The grain is theirs: it goes to ${contract.market.name}`));
+        if (!isFieldContract(contract)) rows.splice(1, 0, note(`${formatMoney(contract.price)} for 1,000 L, out of your silos`));
     } else if (state === "active") {
         const problem = heldUp(world, contract);
-        lines.push(note(contractFor(world, contract), `until ${dayText(contract.by)}, ${inDays(contract.by - now)}`), element("div", { className: "harvest-status" }, progressText(world, contract)), ...(problem ? [hint(problem)] : []), element("div", { className: "contract-buttons" }, ...workButtons(world, contract)));
+        rows.push(note(contractFor(world, contract), `until ${dayText(contract.by)}, ${inDays(contract.by - now)}`), progressLine(world, contract), ...(problem ? [hint(problem)] : []), element("div", { className: "contract-buttons" }, ...workButtons(world, contract)));
     } else {
         const how = { done: "Done", late: "Not done in time", "given up": "Given up", sold: "The land was sold" }[outcome!];
-        lines.push(note(contractFor(world, contract), `${how}${contract.share < 1 ? `, ${Math.round(contract.share * 100)}% done` : ""}`, dayText(contract.ended)));
+        rows.push(note(contractFor(world, contract), `${how}${contract.share < 1 ? `, ${Math.round(contract.share * 100)}% done` : ""}`, dayText(contract.ended)));
     }
-    return element("div", { className: `contract-row ${state}` }, look, pay, ...lines);
+    return element("div", { className: `contract-row ${state}` }, look, pay, ...rows);
 }
 
 const TABS = { offered: "Offers", active: "Active", ended: "Done" } as const;
@@ -198,6 +217,7 @@ export function contractsNote(world: World): { node: HTMLElement; update(): void
     return {
         node,
         update() {
+            refreshLines(world);
             const { news } = state;
             if (news !== shown) {
                 shown = news;
@@ -230,7 +250,7 @@ export function contractRows(world: World, field: Field): HTMLElement[] {
     const problem = heldUp(world, contract);
     rows.push(row("Until", `${dayText(contract.by)}, ${inDays(contract.by - now)}`));
     if (contract.market) rows.push(row("Grain goes to", contract.market.name, "It is your neighbour’s"));
-    rows.push(element("div", { className: "harvest-status" }, progressText(world, contract)));
+    rows.push(progressLine(world, contract));
     if (field.note) rows.push(hint(field.note));
     if (problem) rows.push(hint(problem));
     return [...rows, ...helpRows(world, field.id), element("div", { className: "contract-buttons" }, ...workButtons(world, contract))];
