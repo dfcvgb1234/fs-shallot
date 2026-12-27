@@ -98,6 +98,9 @@ export const Auctions = {
         /** bumped on any change the UI should show */
         version: 0,
         random: Math.random as () => number,
+        /** seconds on the wall clock, and at the last look: the engine's own time runs slow when frames take long */
+        clock: () => performance.now() / 1000,
+        looked: 0,
     }),
 };
 
@@ -237,6 +240,10 @@ export const AuctionPlugin: Plugin = {
                 const { enforced, neighbours } = world.resource(Land);
                 if (!enforced || !neighbours.length) return;
                 const { live } = state;
+                const time = state.clock();
+                // One long wait, as in a hidden tab, is not to end it.
+                const seconds = Math.min(time - state.looked, 1);
+                state.looked = time;
                 if (live) {
                     // Time stands still, whatever is pressed.
                     world.resource(Clock).paused = true;
@@ -245,7 +252,7 @@ export const AuctionPlugin: Plugin = {
                     if (live.over || state.held) return;
                     const { called } = live;
                     const { length } = live.bids;
-                    tickAuction(live, Math.min(world.time.realDeltaTime, 1), state.random);
+                    tickAuction(live, seconds, state.random);
                     if (live.over) conclude(world, live);
                     else if (live.called !== called || live.bids.length !== length) state.version++;
                     return;

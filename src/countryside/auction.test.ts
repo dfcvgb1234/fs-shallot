@@ -61,10 +61,12 @@ async function withWorld(run: (world: World, step: (months?: number, seconds?: n
         world.resource(Terrain).map = map;
         Object.assign(world.resource(Land), { enforced: true, neighbours: [{ id: 1, name: "Holt" }, { id: 2, name: "Dunn" }], plots: [plot(1, 1), plot(2, 1), plot(3, 2)] });
         world.resource(Auctions).random = mulberry32(3);
+        let time = 0;
+        world.resource(Auctions).clock = () => time;
         const step = (months = 0, seconds = 0) => {
             const clock = world.resource(Clock);
             if (!clock.paused) clock.elapsed += months * MONTH;
-            Object.defineProperty(world.time, "realDeltaTime", { value: seconds, configurable: true, writable: true });
+            time += seconds;
             AuctionPlugin.systems![0]!.update!(world);
         };
         run(world, step);
