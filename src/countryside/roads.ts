@@ -1,6 +1,7 @@
 import type { Point2 } from "../fields/geometry";
 import { bendVia } from "../roads/curve";
-import { type Bridge, deckHeight, RoadGraph, type RoadType } from "../roads/graph";
+import { crossesWater, spanProblem } from "../roads/crossing";
+import type { Bridge, RoadGraph, RoadType } from "../roads/graph";
 import { type Heightmap, heightAt } from "../terrain/generate";
 
 /** Side of the squares ways are looked for on, meters. */
@@ -140,16 +141,7 @@ class Squares {
 
     /** Whether a bridge can stand between two points: over water, and clear of the ground on the way. */
     private spans(a: Point2, b: Point2): boolean {
-        const bridge: Bridge = { from: heightAt(this.map, ...a), to: heightAt(this.map, ...b) };
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (Math.abs(bridge.to - bridge.from) / length > 0.08) return false;
-        let wet = false;
-        for (let s = 1; s < length; s += 2) {
-            const h = heightAt(this.map, a[0] + ((b[0] - a[0]) * s) / length, a[1] + ((b[1] - a[1]) * s) / length);
-            if (h < 0) wet = true;
-            if (h > deckHeight(bridge, s / length) + 0.05) return false;
-        }
-        return wet;
+        return !spanProblem(this.map, a, b) && crossesWater(this.map, a, b);
     }
 
     /** Whether a road can run straight between two points. */

@@ -15,10 +15,11 @@
         <script type="module">
             import { runApp, shallotDark } from "@dylanebert/shallot";
             import { AppPlugin } from "./src/app";
+            import { pixelRatio } from "./src/light-drawing";
             import { hud } from "./src/ui";
 
             const bootstrap = document.querySelector("[data-shallot-bootstrap]");
-            await runApp({ plugins: [AppPlugin], ui: hud, loading: shallotDark({ bootstrap }) });
+            await runApp({ plugins: [AppPlugin], ui: hud, pixelRatio: pixelRatio(), loading: shallotDark({ bootstrap }) });
         </script>
     </body>
 </html>

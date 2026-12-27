@@ -439,6 +439,7 @@ export const TerrainPlugin: Plugin = {
         ground.looks.initialize(world);
         ground.roads.initialize(world);
         ground.areas.initialize(world);
+        ground.overlay.initialize(world);
 
         state.material = world.resource(TerrainMaterial).add(TERRAIN_DEFAULTS);
         for (let lod = 0; lod < CHUNK_LODS; lod++)
@@ -481,6 +482,7 @@ export const TerrainPlugin: Plugin = {
                 ground.looks.upload(world);
                 ground.roads.upload(world);
                 ground.areas.upload(world);
+                ground.overlay.upload(world);
             },
         },
         {

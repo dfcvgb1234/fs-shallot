@@ -270,7 +270,7 @@ function syncPlants(world: World, map: Heightmap): void {
     const fields = world.resource(Fields).list;
     const graph = world.resource(Roads).graph;
     const obstaclesFor = [
-        fields.map((f) => f.id).join(),
+        fields.map((f) => `${f.id}@${f.points[0]}`).join(";"),
         structures.map((s) => `${s.id}@${s.position}/${s.heading}`).join(";"),
         graph.version,
         world.resource(Areas).list.map((a) => a.id).join(),

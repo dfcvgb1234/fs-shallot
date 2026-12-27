@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { soilKnown } from "./countryside/samples";
 import { monthNames } from "./economy/clock";
 import { CROP_TYPES, CROPS, type Field, Fields } from "./fields";
 import { attention, chooseStep, plansText, skipStep } from "./fields/automation";
@@ -80,6 +81,7 @@ export function rotationRows(world: World, field: Field): HTMLElement[] {
     );
     const rotation = rotationOf(world, field);
     if (!rotation) return [picker];
+    const known = soilKnown(world, field.points);
     const next = nextStep(world, field) === null ? -1 : field.step % rotation.steps.length;
     return [
         picker,
@@ -90,7 +92,7 @@ export function rotationRows(world: World, field: Field): HTMLElement[] {
                 element("span", { className: "crop-name" }, `${i + 1}. ${stepName(step)}`, ...(i === next ? [element("span", { className: "step-next" }, " · next")] : [])),
                 element("span", { className: "step-marks" }, ...effectTag(rotation.steps, i)),
                 element("span", { className: "crop-months" }, stepMonths(step)),
-                element("span", { className: "crop-yield" }, step === "fallow" ? "" : `${perHectare(groundYield(world, field.id, step) * stepFactor(rotation.steps, i))} L/ha`),
+                element("span", { className: "crop-yield" }, step === "fallow" || !known ? "" : `${perHectare(groundYield(world, field.id, step) * stepFactor(rotation.steps, i))} L/ha`),
             );
             button.addEventListener("click", () => {
                 if (i !== next) chooseStep(world, field, i);

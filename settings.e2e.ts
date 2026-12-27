@@ -23,7 +23,7 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
 
     // Only the top bar, the dock and the menu's button are on the map.
     expect(await texts(page, ".sheet, .field-card, .build-bar, .plan-panel, .slider")).toEqual([]);
-    expect(await texts(page, ".dock-button")).toEqual(["Build L", "Fields", "Machines", "Land", "Shop V", "Plan"]);
+    expect(await texts(page, ".dock-button")).toEqual(["Build L", "Fields", "Machines", "Land", "Overlays", "Shop V", "Plan"]);
     await shot("play");
 
     // An open panel takes the first Esc, the menu the next.
@@ -70,13 +70,15 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
     await until(frames, () => texts(page, ".dock")).toHaveLength(1);
     await until(frames, stats).toContain("%");
     expect(await stats()).not.toBe(before);
-    expect(await page.evaluate(() => document.querySelector<HTMLInputElement>(".seed")!.value)).toBe("00000abc");
     expect(await texts(page, ".main-menu")).toEqual([]);
     await shows(".speed.active", ["1×"]);
 
     // Esc closes the menu too, and the graphics choices are there after a reload.
     await click(page, ".menu-button", "");
     await until(frames, () => texts(page, ".settings-window")).toHaveLength(1);
+    // The menu shows the land there is once it is open: it is the one that was asked for.
+    await click(page, ".settings-tab", "New map");
+    await until(frames, () => page.evaluate(() => document.querySelector<HTMLInputElement>(".seed")!.value)).toBe("00000abc");
     await click(page, ".settings-tab", "Graphics");
     await page.getByLabel("Depth of field", { exact: true }).evaluate((node: HTMLInputElement) => node.click());
     await page.getByLabel("Show frames per second").evaluate((node: HTMLInputElement) => node.click());

@@ -11,6 +11,7 @@ import { DEFAULT_SETTINGS, generateHeightmap, PRESETS, Terrain } from "../terrai
 import { mulberry32 } from "../terrain/noise";
 import { firstPlot, Land, type Plot } from "./land";
 import { layOut } from "./layout";
+import { farmable } from "./parcels";
 import { FIRST_FIELD, NeighboursPlugin, plantNeighbours, settle, tend } from "./neighbours";
 
 const BUDGET = STARTING_MONEY * 0.3;
@@ -28,7 +29,9 @@ describe.each([["Farmland", 4096, 1234], ["Farmland", 2048, 1], ["Highlands", 40
         expect(neighbours.length).toBeGreaterThan(1);
         expect(new Set(neighbours.map((n) => n.name)).size).toBe(neighbours.length);
         for (const { id } of neighbours) expect(plots.some((p) => p.owner === id)).toBe(true);
-        const owned = plots.filter((p) => p.owner !== null).length / plots.length;
+        const wanted = plots.filter((p) => p.byRoad && farmable(p));
+        expect(plots.every((p) => p.owner === null || wanted.includes(p))).toBe(true);
+        const owned = plots.filter((p) => p.owner !== null).length / wanted.length;
         expect(owned).toBeGreaterThan(0.35);
         expect(owned).toBeLessThan(0.7);
         const first = firstPlot(plots, near, BUDGET)!;
@@ -44,7 +47,7 @@ describe.each([["Farmland", 4096, 1234], ["Farmland", 2048, 1], ["Highlands", 40
             Object.assign(world.resource(Land), { plots, neighbours });
             plantNeighbours(world, near);
             const { list } = world.resource(Fields);
-            expect(list.length).toBeGreaterThan(plots.length * 0.15);
+            expect(list.length).toBeGreaterThan(plots.filter((p) => p.owner).length * 0.6);
             expect(list.reduce((sum, f) => sum + polygonArea(f.points), 0)).toBeLessThan(8_000_001);
             for (const f of list) {
                 expect(selfIntersects(f.points)).toBe(false);

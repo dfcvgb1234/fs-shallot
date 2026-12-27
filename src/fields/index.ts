@@ -348,14 +348,18 @@ export function click(world: World, x: number, y: number): void {
 export function syncCover(world: World, map: Heightmap): void {
     const state = world.resource(Fields);
     const cover = world.resource(Ground).cover;
-    const current = new Set(state.list.map((f) => f.id));
-    for (const [id, was] of state.covered) {
-        if (current.has(id)) continue;
+    const current = new Map(state.list.map((f) => [f.id, f.points]));
+    // Gone, or another field of the same number somewhere else.
+    const gone = [...state.covered].filter(([id, was]) => current.get(id) !== was.points);
+    for (const [id, was] of gone) {
         uncoverField(cover, id, was.points);
         state.covered.delete(id);
+    }
+    for (const [, was] of gone) {
         // Fields it lay over get their ground back, the latest first, as they were drawn.
         const [x0, z0, x1, z1] = bounds(was.points);
         for (const field of [...state.list].reverse()) {
+            if (!state.covered.has(field.id)) continue;
             const [a0, b0, a1, b1] = bounds(field.points);
             if (a0 < x1 && a1 > x0 && b0 < z1 && b1 > z0) coverField(cover, field, map, "free");
         }

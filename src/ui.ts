@@ -13,6 +13,7 @@ import { icon } from "./ui-icons";
 import { landPanel, plotCard } from "./ui-land";
 import { machinesPanel } from "./ui-machines";
 import { mainMenu } from "./ui-main-menu";
+import { overlaysPanel } from "./ui-overlays";
 import { pathOverlay } from "./ui-paths";
 import { planPanel } from "./ui-plan";
 import { settingsWindow } from "./ui-settings";
@@ -67,7 +68,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const settings = settingsWindow(world);
     const economy = economyBar(world);
     const title = mainMenu(world, container);
-    const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), dockBar(world)];
+    const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlaysPanel(world), dockBar(world)];
     const menu = element("button", { className: "button menu-button", title: "Menu: graphics, controls and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
     menu.addEventListener("click", () => openSettings(world));
 

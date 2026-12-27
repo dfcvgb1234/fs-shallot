@@ -25,6 +25,8 @@ export interface FieldStats {
     /** how well every crop suits it, 0–1, by name */
     suitability: Record<string, number>;
     warnings: string[];
+    /** the same about its soil, which a sample has to tell */
+    soilWarnings: string[];
 }
 
 const DEG = 180 / Math.PI;
@@ -102,8 +104,10 @@ export function fieldStats(points: readonly Point2[], map: Heightmap, noise: Per
         crops,
         suitability: suits,
         warnings: [],
+        soilWarnings: [],
     };
     stats.warnings = warningsFor(stats);
+    stats.soilWarnings = soilWarningsFor(stats);
     return stats;
 }
 
@@ -114,6 +118,11 @@ function warningsFor(stats: FieldStats): string[] {
     if (stats.water >= 0.02) out.push(`${pct(stats.water)} of this field is under water`);
     if (stats.rock >= 0.05) out.push(`${pct(stats.rock)} is above the rock line`);
     if (stats.slope.max >= 12) out.push(`Steep in places: up to ${stats.slope.max.toFixed(0)}°`);
+    return out;
+}
+
+function soilWarningsFor(stats: FieldStats): string[] {
+    const out: string[] = [];
     if (stats.soil && stats.soil.drainage < 0.25) out.push("Poorly drained: may waterlog");
     if (stats.soil && stats.soil.ph < 5.5) out.push("Acidic soil: needs liming for most crops");
     if (stats.soil && stats.soil.ph > 7.8) out.push("Alkaline soil");

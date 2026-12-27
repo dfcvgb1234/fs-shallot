@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
 import { buyPlot, buyProblem, Land, landArea, ownerName, ownPlots, PLAYER, type Plot, plotOf } from "./countryside/land";
+import { sampleState } from "./countryside/samples";
 import { attend, Auctions } from "./countryside/auction";
 import { FOR_SALE, OWN, ownerColor } from "./countryside/land-view";
 import { Dock } from "./dock";
@@ -10,20 +11,24 @@ import { RtsCamera } from "./rts-camera";
 import { Terrain } from "./terrain";
 import { soilNoise } from "./terrain/soil";
 import { element, formatArea, row } from "./ui-fields";
-
-const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
-
-function swatch(color: number): HTMLElement {
-    const node = element("span", { className: "swatch" });
-    node.style.background = hex(color);
-    return node;
-}
+import { sampleRow, soilMapButton, swatch } from "./ui-overlays";
+import { Overlay } from "./overlays";
+import { DAYS_PER_MONTH, today } from "./economy/clock";
 
 /** Bring a piece of land into view and open its card. */
 function visit(world: World, plot: Plot): void {
     const [x, z] = center(plot.points);
     Object.assign(world.resource(RtsCamera), { focusX: x, focusZ: z });
     select(world, { kind: "plot", id: plot.id });
+}
+
+/** How far a piece of land's soil sample is, as a stamp. */
+function sampleTag(world: World, plot: Plot): HTMLElement {
+    const state = sampleState(world, plot);
+    if (state === "none") return element("span");
+    const tag = element("span", { className: "tag" }, state === "lab" ? "At the lab" : "Sampled");
+    if (state === "lab") tag.dataset.tone = "busy";
+    return tag;
 }
 
 /** The dock's Land panel: what the player owns, and what the outlines on the map mean. */
@@ -52,7 +57,7 @@ export function landPanel(world: World): { node: HTMLElement; update(): void } {
             legend.replaceChildren(entry(OWN, "Yours"), entry(FOR_SALE, "For sale"), ...land.neighbours.map(({ id, name }) => entry(ownerColor(id), name)));
             list.replaceChildren(
                 ...own.map((plot) => {
-                    const line = element("button", { className: `field-row${plot.id === land.selected ? " selected" : ""}` }, swatch(OWN), element("span", { className: "field-name" }, `Plot ${plot.id}`), element("span"), element("span", { className: "field-size" }, formatArea(polygonArea(plot.points))));
+                    const line = element("button", { className: `field-row${plot.id === land.selected ? " selected" : ""}` }, swatch(OWN), element("span", { className: "field-name" }, `Plot ${plot.id}`), sampleTag(world, plot), element("span", { className: "field-size" }, formatArea(polygonArea(plot.points))));
                     line.addEventListener("click", () => visit(world, plot));
                     return line;
                 }),
@@ -66,6 +71,7 @@ export function plotCard(world: World): { node: HTMLElement; update(): void } {
     const land = world.resource(Land);
     const money = world.resource(Money);
     const auctions = world.resource(Auctions);
+    const overlay = world.resource(Overlay);
     const node = element("div", { className: "field-card plot-card", hidden: true });
     let shown = "";
     let measured = { id: 0, version: "", stats: null as FieldStats | null };
@@ -80,21 +86,24 @@ export function plotCard(world: World): { node: HTMLElement; update(): void } {
         node,
         update() {
             const plot = plotOf(world, land.selected);
-            const key = `${plot?.id}:${land.version}:${Math.round(money.balance)}:${auctions.version}`;
+            const key = `${plot?.id}:${land.version}:${Math.round(money.balance)}:${auctions.version}:${overlay.shown}:${plot?.sampledAt ? Math.ceil((plot.sampledAt - today(world)) * DAYS_PER_MONTH) : ""}`;
             if (key === shown) return;
             shown = key;
             node.hidden = !plot;
             if (!plot) return;
-            const stats = statsOf(plot);
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
             close.addEventListener("click", () => select(world, null));
             const rows: HTMLElement[] = [element("div", { className: "card-head" }, swatch(ownerColor(plot.owner)), element("span", { className: "card-title" }, `Plot ${plot.id}`), close)];
             rows.push(row("Owner", plot.owner === PLAYER ? "You" : plot.owner === null ? "Nobody: for sale" : ownerName(world, plot.owner)));
             rows.push(row("Size", formatArea(polygonArea(plot.points))));
             rows.push(row("Can be farmed", formatArea(plot.usable), "Dry ground that isn't too steep"));
+            const secret = plot.owner === PLAYER && sampleState(world, plot) !== "known";
+            const stats = secret ? null : statsOf(plot);
+            if (secret) rows.push(...sampleRow(world, plot));
             if (stats?.soil) {
                 rows.push(row("Soil", stats.soil.texture), row("Fertility", `${stats.soil.fertility} / 100`));
-                rows.push(row("Suits", stats.crops.slice(0, 2).map((c) => c.name).join(", ").toLowerCase()));
+                rows.push(row("Suits", stats.crops.slice(0, 2).map((c) => c.name).join(", ").toLowerCase() || "no grain well"));
+                if (plot.owner === PLAYER) rows.push(soilMapButton(world));
             }
             rows.push(row(plot.owner === null ? "Price" : "Worth", element("span", { className: "plot-price" }, formatMoney(plot.price))));
             if (plot.owner === null) {

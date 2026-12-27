@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { RESOLUTION } from "./generate";
 
 /**
  * What covers the ground, at 1 m per cell whatever the map's size: fields and their crops, and roads. A map
@@ -261,6 +262,43 @@ export class FieldLooks {
     }
 }
 
+/** Colors laid over the ground, one for each sample of the heightmap: sRGB, with alpha 255 where there is one and all 0 where not. */
+export class OverlayColors {
+    texture: GPUTexture | null = null;
+    readonly data = new Uint8Array(RESOLUTION * RESOLUTION * 4);
+    private dirty = false;
+
+    clear(): void {
+        this.data.fill(0);
+        this.dirty = true;
+    }
+
+    /** Color the sample `k`, e.g. 0xff8800. */
+    set(k: number, color: number): void {
+        this.data[k * 4] = color >> 16;
+        this.data[k * 4 + 1] = (color >> 8) & 255;
+        this.data[k * 4 + 2] = color & 255;
+        this.data[k * 4 + 3] = 255;
+        this.dirty = true;
+    }
+
+    initialize(world: World): void {
+        this.texture = world.gpu.device.createTexture({
+            label: "ground overlay",
+            size: [RESOLUTION, RESOLUTION],
+            format: "rgba8unorm-srgb",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+        });
+        world.own(this.texture);
+    }
+
+    upload(world: World): void {
+        if (!this.texture || !this.dirty) return;
+        this.dirty = false;
+        world.gpu.device.queue.writeTexture({ texture: this.texture }, this.data, { bytesPerRow: RESOLUTION * 4 }, [RESOLUTION, RESOLUTION]);
+    }
+}
+
 /** The ground's cover: fields and crops, surfaced areas, and distances to the nearest asphalt and dirt road edges. */
 export const Ground = {
     create: () => ({
@@ -272,5 +310,7 @@ export const Ground = {
         roads: new PagedGrid<Uint8Array<ArrayBuffer>>("road distances", Uint8Array, "rg8unorm", 2, 255),
         /** signed distance to the edge of each of SURFACES, see encodeRoad; written by the Areas plugin */
         areas: new PagedGrid<Uint8Array<ArrayBuffer>>("area distances", Uint8Array, "rgba8unorm", 4, 255),
+        /** soil types or how well a crop would do; written by the Overlay plugin */
+        overlay: new OverlayColors(),
     }),
 };

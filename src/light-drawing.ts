@@ -1,0 +1,13 @@
+declare global {
+    /** Set by the browser checks before the page loads; see tests/browser-helpers.ts. */
+    var farmLightDrawing: boolean | undefined;
+}
+
+/**
+ * Whether to draw as little as the game still works with. The browser checks ask for it: without a GPU a full
+ * frame takes seconds, and they look at the panels and at what a click does, not at the picture.
+ */
+export const lightDrawing = (): boolean => globalThis.farmLightDrawing === true;
+
+/** The render resolution to start the app with. The page, its panels and the mouse keep their size. */
+export const pixelRatio = (): number | "auto" => (lightDrawing() ? 0.25 : "auto");

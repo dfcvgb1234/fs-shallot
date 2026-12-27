@@ -1,11 +1,11 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { type Calendar, ClockPlugin, nextMonth, today } from "../economy/clock";
-import { createField, type Crop, CROP_TYPES, CROPS, type Field, Fields, FieldsPlugin, type Growth, plant, sowing, statsFor } from "../fields";
+import { createField, deleteField, type Crop, CROP_TYPES, CROPS, type Field, Fields, FieldsPlugin, type Growth, plant, sowing, statsFor } from "../fields";
 import { center, type Point2, polygonArea } from "../fields/geometry";
 import { groundYield } from "../fields/sowing";
 import { mulberry32 } from "../terrain/noise";
 import { firstPlot, Land, type Neighbour, type Plot } from "./land";
-import { inset } from "./polygons";
+import { farmable } from "./parcels";
 
 /** The farmers around the player: which land is theirs, and what they grow on it. Nobody is seen working it. */
 
@@ -19,15 +19,13 @@ const LEFT_FREE = 4;
 export const FIRST_FIELD = 8000;
 /** Most m² of fields they have in all: every one is drawn, sown and cut. */
 const MOST_FIELDS = 8_000_000;
-/** Meters a field keeps from the edge of its land, and the least of it that has to be good ground. */
-const HEADLAND = 5;
-const GOOD = 0.7;
 
 const middleOf = (plot: Plot): Point2 => center(plot.points);
 const apart = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** Give part of the land to neighbours, each with their pieces close together. Returns who they are. */
-export function settle(plots: readonly Plot[], near: Point2, budget: number, random: () => number): Neighbour[] {
+/** Give part of the land a farmer would want, along the roads, to neighbours, each with their pieces close together. Returns who they are. */
+export function settle(all: readonly Plot[], near: Point2, budget: number, random: () => number): Neighbour[] {
+    const plots = all.filter((p) => p.byRoad && farmable(p));
     const start = firstPlot(plots, near, budget);
     const from = start ? middleOf(start) : near;
     const free = new Set([...plots].sort((a, b) => apart(middleOf(a), from) - apart(middleOf(b), from)).slice(0, LEFT_FREE));
@@ -59,12 +57,6 @@ export function settle(plots: readonly Plot[], near: Point2, budget: number, ran
         }
     }
     return neighbours;
-}
-
-/** The outline of the field a piece of land has room for, or null where it is only good for grazing. */
-export function fieldOn(plot: Plot): Point2[] | null {
-    if (plot.usable < polygonArea(plot.points) * GOOD) return null;
-    return inset(plot.points, HEADLAND) ?? inset(plot.points, HEADLAND / 2);
 }
 
 /** A number from 0 to 1 that is the same every time for a field and what it is for. */
@@ -117,20 +109,24 @@ export function tend(world: World, field: Field): boolean {
     return true;
 }
 
+/** Take the neighbours' fields off the map. */
+export function dropNeighbours(world: World): void {
+    const state = world.resource(Fields);
+    world.resource(Neighbours).plans.clear();
+    for (const { id, owner } of [...state.list]) if (owner) deleteField(world, id);
+}
+
 /** Lay out the neighbours' fields on their land, nearest to a point first, with last autumn's crops standing on some. */
 export function plantNeighbours(world: World, near: Point2): void {
-    const state = world.resource(Fields);
     const { plots } = world.resource(Land);
-    world.resource(Neighbours).plans.clear();
-    state.list = state.list.filter((f) => f.owner === 0);
+    dropNeighbours(world);
     let id = FIRST_FIELD;
     let area = 0;
     for (const plot of plots.filter((p) => p.owner).sort((a, b) => apart(middleOf(a), near) - apart(middleOf(b), near))) {
-        const outline = fieldOn(plot);
-        if (!outline) continue;
-        area += polygonArea(outline);
+        if (!plot.field) continue;
+        area += polygonArea(plot.field);
         if (area > MOST_FIELDS) break;
-        const field = createField(world, outline, { id: id++, owner: plot.owner! });
+        const field = createField(world, plot.field, { id: id++, owner: plot.owner! });
         const winter = chance(field, 3);
         // Sown last autumn: September or October of the year before.
         if (winter < 0.5 && statsFor(world, field.id)) sow(world, field, winter < 0.32 ? "wheat" : "rye", nextMonth(today(world) - 12, 8) + 1.7 * chance(field, 4));
