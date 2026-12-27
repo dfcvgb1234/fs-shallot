@@ -120,7 +120,7 @@ export function lookAt(growth: Growth, now: Calendar): { height: number; ripenes
     const grown = ripe - 1.1;
     // What is sown in autumn sprouts, and waits for March.
     const spring = nextMonth(sown, 2);
-    const winter = spring < ripe - 2 && Math.floor(sown) % 12 >= 7;
+    const winter = spring < ripe - 2 && ((Math.floor(sown) % 12) + 12) % 12 >= 7;
     const height = winter
         ? WINTER_HEIGHT * ramp(sown + 0.2, sown + 1.4, now) + (1 - WINTER_HEIGHT) * ramp(spring, grown, now)
         : ramp(sown + 0.15, grown, now);

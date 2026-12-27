@@ -3,6 +3,7 @@ import type { Gltf } from "@dylanebert/shallot/gltf";
 import { boxMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { heightAt, shownMap } from "../terrain";
+import { Floors } from "./floors";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
@@ -442,14 +443,6 @@ export abstract class Vehicle {
         this.rig = null;
     }
 }
-
-/**
- * Built floors vehicles stand on where they are higher than the ground (a barn's floor). Each returns the
- * floor height at a point, or null where it has none.
- */
-export const Floors = {
-    create: () => [] as ((x: number, z: number) => number | null)[],
-};
 
 /** Height vehicles stand at: the ground, the water surface or a built floor, whichever is highest. */
 export function standingHeight(world: World, x: number, z: number): number {

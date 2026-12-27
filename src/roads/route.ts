@@ -106,12 +106,15 @@ export function route(
         const b = graph.node(edge.b);
         let start = 0;
         const near = closestOnSegment(from[0], from[1], a, b);
-        if (near.distance <= ROAD_REACH) {
+        // A bridge is only got onto and off at its ends, except by who is on it already.
+        const bridge = graph.bridgeOf(edge) !== undefined;
+        if (near.distance <= (bridge ? 1 : ROAD_REACH)) {
             start = add(near.at);
             link(START, start, null, false);
             link(start, edge.a, edge.type, false);
             link(start, edge.b, edge.type, false);
         }
+        if (bridge) continue;
         // Where to leave this edge for the goal. For an area: the closest pair, and where each corner of the
         // area and each end of the edge come closest, so a road running alongside is left where it first
         // comes near.

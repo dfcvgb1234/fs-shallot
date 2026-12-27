@@ -315,7 +315,7 @@ function mapPage(world: World): Page {
                 shownCreate = key;
                 create.disabled = problem !== null;
                 create.textContent = menu.open ? "Start farming" : asked ? "Sure? Create it" : "Create map";
-                note.textContent = menu.open ? "Start on the land you saw, or change it first." : problem ? `${problem}.` : "Your buildings and fields stay where they are, on the new land. Crops that are growing are lost.";
+                note.textContent = menu.open ? "Start on the land you saw, or change it first." : problem ? `${problem}.` : "This starts a new game on the new land. The farm you have is lost.";
             }
             if (state.version === shownDraft) return;
             shownDraft = state.version;

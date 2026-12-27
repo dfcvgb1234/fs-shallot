@@ -105,6 +105,7 @@ export function sowProblem(world: World, id: number, crop: Crop): string | null 
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const busy = fieldBusy(world, id);
     if (!field || busy) return busy;
+    if (field.owner) return "It isn't your field";
     // The sandbox can do without machines (see startSowing), money and the calendar.
     if (world.resource(Intake).sandbox) return null;
     if (!sowable(crop, today(world))) return `Sow in ${sowMonths(crop)}`;

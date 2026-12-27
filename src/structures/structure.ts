@@ -76,6 +76,8 @@ export abstract class Structure {
     ghost: { valid: boolean; planned?: boolean } | null = null;
     /** how much of it stands, 0 to 1, while it is being built; null once finished */
     construction: number | null = null;
+    /** came with the map: nobody's to pull down */
+    public = false;
 
     abstract parts(): StructurePart[];
 

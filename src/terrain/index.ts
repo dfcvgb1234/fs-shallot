@@ -232,22 +232,22 @@ function uploadHeights(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRec
 /**
  * Apply a terrain tool at ground point `at` for `dt` seconds: edit the heights, record the change in the
  * deformation layer, and update the GPU texture. While the planned ground shows, that is shaped instead.
- * Returns whether anything changed.
+ * `share` holds the brush back at some points, from 1 (not at all) to 0. Returns whether anything changed.
  */
-export function deformTerrain(world: World, at: readonly [number, number], brush: Brush, stroke: Stroke, dt: number): boolean {
+export function deformTerrain(world: World, at: readonly [number, number], brush: Brush, stroke: Stroke, dt: number, share?: (x: number, z: number) => number): boolean {
     const state = world.resource(Terrain);
     const map = state.map;
     if (!map || !state.base) return false;
     if (state.shown) {
         const { shown } = state;
-        const rect = applyBrush(shown.heights, map.heights, state.planned, map.settings.size, at, brush, stroke, dt);
+        const rect = applyBrush(shown.heights, map.heights, state.planned, map.settings.size, at, brush, stroke, dt, share);
         if (!rect) return false;
         widenBounds(world, shown, rect);
         uploadHeights(world, shown, rect);
         state.shape++;
         return true;
     }
-    const rect = applyBrush(map.heights, state.base, state.offsets, map.settings.size, at, brush, stroke, dt);
+    const rect = applyBrush(map.heights, state.base, state.offsets, map.settings.size, at, brush, stroke, dt, share);
     if (!rect) return false;
     widenBounds(world, map, rect);
     uploadHeights(world, map, rect);
