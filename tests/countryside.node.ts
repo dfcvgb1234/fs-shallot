@@ -21,6 +21,7 @@ import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src
 import { FIELD_ID, Ground } from "../src/terrain/ground";
 import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
 import { standingHeight } from "../src/vehicles/vehicle";
+import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear } from "./structures-helpers";
 
 // The roads, bridges and markets a map comes with, in the full game.
@@ -45,6 +46,7 @@ beforeAll(async () => {
     app.world.resource(Intake).sandbox = true;
     app.world.resource(Countryside).enabled = true;
     app.world.resource(Clock).paused = true;
+    withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     for (let i = 0; i < 3; i++) app.world.step(1 / 60);
 });

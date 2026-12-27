@@ -16,6 +16,7 @@ import { Intake } from "../src/planning/intake";
 import { buyVehicle, type Market, type Silo, type VehicleBarn } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTrailer, SmallSeedDrill, removeVehicle, SmallCultivator, UtilityTractor, Vehicles } from "../src/vehicles";
+import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
 
 // A year on the farm, in the full game: sowing with a drill, growing, harvesting in time, and storing by grain.
@@ -31,6 +32,7 @@ let market: Market;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });

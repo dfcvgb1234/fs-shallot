@@ -14,6 +14,7 @@ import { GamePlugin } from "../src/game";
 import { buyVehicle, type Silo, type VehicleBarn } from "../src/structures";
 import { CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTruck, SmallSeedDrill, SmallCultivator, TILLAGE_GAIN, UtilityTractor, Vehicles } from "../src/vehicles";
+import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
 
 // Fields that follow rotations, in the full game: nothing here sows, and what is harvested by hand says so.
@@ -26,6 +27,7 @@ let fields: Field[];
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });

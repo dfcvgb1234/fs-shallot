@@ -18,6 +18,7 @@ import { addStructure, buyVehicle, type Housing, type Parking, type Silo, Struct
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainHeader, GrainTruck, type Harvester, Implement, MediumCombine, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { hire } from "../src/workers";
+import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear, staff } from "./structures-helpers";
 
 // Several machines on one field, in the full game. How a field is divided is checked in src/fields/crew.test.ts.
@@ -36,6 +37,7 @@ beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
+    withoutWeather(app.world);
     regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     world.step(1 / 60);
     world.resource(Money).balance = 10_000_000;

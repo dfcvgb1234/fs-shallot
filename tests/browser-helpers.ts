@@ -2,6 +2,7 @@ import type { holdFrames } from "@dylanebert/shallot/testing";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page } from "playwright/test";
 import type {} from "../src/light-drawing";
+import type {} from "../src/weather/state";
 
 type Frames = Awaited<ReturnType<typeof holdFrames>>;
 
@@ -33,9 +34,16 @@ const drawLightly = (page: Page) =>
         globalThis.farmLightDrawing = true;
     });
 
+/** Go without weather, which would stop harvests and take its share of the yields. weather.e2e.ts asks for it first, and keeps it. */
+const calmly = (page: Page) =>
+    page.addInitScript(() => {
+        globalThis.farmWeather ??= false;
+    });
+
 /** Open the page and wait for its map, with the main menu in front unless it is the sandbox. */
 export async function load(page: Page, frames: Frames, address = "/") {
     await sameMap(page);
+    await calmly(page);
     if (!process.env.SHALLOT_CAPTURE_DIR) await drawLightly(page);
     await page.goto(address);
     await page.waitForSelector(".top-bar", { state: "attached", timeout: TIMEOUT.browser });

@@ -11,6 +11,7 @@ import { GamePlugin } from "../src/game";
 import { Overlay, type OverlayKind } from "../src/overlays";
 import { RtsCamera, snapPose } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
+import { withoutWeather } from "../src/weather";
 
 // Overlays over sampled land in the full game. Run by path: `bun test ./tests/overlays.node.ts`.
 setDefaultTimeout(TIMEOUT.node * 2);
@@ -32,6 +33,7 @@ beforeAll(async () => {
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     app.world.resource(Countryside).enabled = true;
     app.world.resource(Clock).paused = true;
+    withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     for (let i = 0; i < 3; i++) app.world.step(1 / 60);
 });
