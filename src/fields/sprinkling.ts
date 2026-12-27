@@ -97,6 +97,9 @@ export function sprinklingStep(world: World): void {
     }
 }
 
+/** Euros a month that the sprinklers that run now cost. */
+export const sprinklerBill = (world: World): number => (world.resource(Intake).sandbox ? 0 : sprinklers(world).filter((s) => s.running).length * SPRINKLER_DAY * DAYS_PER_MONTH);
+
 /** What a sprinkler is doing, for its card. */
 export const sprinklerText = (world: World, sprinkler: Sprinkler): string => {
     if (!sprinkler.on) return "Off";

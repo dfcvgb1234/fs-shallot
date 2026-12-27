@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
-import { Clock, MONTH, today } from "../economy/clock";
+import { Clock, DAYS_PER_MONTH, MONTH, today } from "../economy/clock";
 import { Money } from "../economy/money";
 import { SPRINKLER_DAY, WATER_PRICE } from "../economy/prices";
 import { isStore, makeStructure, placementProblem, PUMP_REACH, Sprinkler, storesWith, type Structure, type StructureKind, Structures, VehicleBarn, WaterPump, WaterTank } from "../structures";
@@ -14,7 +14,7 @@ import { harvestProblem } from "./harvest";
 import { cancelIrrigation, ENOUGH, irrigateProblem, irrigating, Irrigating, irrigationStatus, irrigationStep, PASS, startIrrigation } from "./irrigation";
 import { refillProblem } from "./refill";
 import { assignRotation, createRotation, Rotations, setCare } from "./rotation";
-import { fieldsInReach, sprinkled, SPRINKLE, SPRINKLED, sprinklerText, sprinklingStep, switchSprinkler, TANK_FILLS } from "./sprinkling";
+import { fieldsInReach, sprinkled, SPRINKLE, SPRINKLED, sprinklerBill, sprinklerText, sprinklingStep, switchSprinkler, TANK_FILLS } from "./sprinkling";
 import { treatProblem } from "./treatment";
 
 const DAY = MONTH / 30;
@@ -302,6 +302,7 @@ test("a sprinkler waters the share of a field it reaches, for a price, until tha
         dry(world, field);
         days(world, 1);
         expect([sprinkler.running, sprinklerText(world, sprinkler)]).toEqual([true, "Watering"]);
+        expect(sprinklerBill(world)).toBe(SPRINKLER_DAY * DAYS_PER_MONTH);
         expect(moistureOf(world, field)!).toBeCloseTo(0.1 + each, 6);
         expect(before - money.balance).toBeCloseTo(SPRINKLER_DAY, 6);
         // It goes on past the point where a dry field would have it begin.
@@ -315,7 +316,7 @@ test("a sprinkler waters the share of a field it reaches, for a price, until tha
         dry(world, field, DRY + 0.02);
         const paid = money.balance;
         days(world, 1);
-        expect([sprinkler.running, money.balance]).toEqual([false, paid]);
+        expect([sprinkler.running, money.balance, sprinklerBill(world)]).toEqual([false, paid, 0]);
     }));
 
 test("a sprinkler stands still when it is off, in the rain, without money or with nothing dry in reach", () =>

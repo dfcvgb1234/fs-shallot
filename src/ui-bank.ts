@@ -6,6 +6,7 @@ import { BEST_SCORE, EVERY, nextInstallment, overdraftRate, scoreText, WORST_SCO
 import { borrowable, creditLimit, type Loan, loanDebt, Loans, MOST_MISSES, payOff, payOffProblem } from "./economy/loans";
 import { formatMoney, Money } from "./economy/money";
 import { assets, netWorth } from "./economy/net-worth";
+import { sprinklerBill } from "./fields/sprinkling";
 import { productionBill } from "./production";
 import { element, row } from "./ui-fields";
 import { rateText } from "./ui-loan";
@@ -60,10 +61,10 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
             const own = assets(world);
             const debt = loanDebt(world);
             const worth = netWorth(world, debt);
-            const [wages, productions] = [wageBill(world), productionBill(world)];
+            const [wages, productions, watering] = [wageBill(world), productionBill(world), sprinklerBill(world)];
             const { year, amount } = contracts.earned;
             const earned = year === Math.floor(today(world) / 12) ? amount : 0;
-            const key = [earned, wages, productions, loans.version, Math.round(money.balance), Math.round(worth), Math.floor((clock.elapsed / MONTH) * DAYS_PER_MONTH)].join("|");
+            const key = [earned, wages, productions, watering, loans.version, Math.round(money.balance), Math.round(worth), Math.floor((clock.elapsed / MONTH) * DAYS_PER_MONTH)].join("|");
             if (key === shown) return;
             shown = key;
             total.textContent = `Worth ${formatMoney(worth)}`;
@@ -79,7 +80,7 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
                     row("Goods and animals", formatMoney(own.goods), "What is in store, and your animals"),
                     row("Loans", formatMoney(-debt)),
                     ...(hasContracts(world) ? [row("From contracts", element("span", { className: "bank-contracts" }, formatMoney(earned)), "What neighbours and markets paid you for contracts this year")] : []),
-                    row("Running costs", element("span", { className: "bank-running" }, `${formatMoney(wages + productions)} a month`), `Wages ${formatMoney(wages)}, and ${formatMoney(productions)} for the productions that work now`),
+                    row("Running costs", element("span", { className: "bank-running" }, `${formatMoney(wages + productions + watering)} a month`), `Wages ${formatMoney(wages)}, ${formatMoney(productions)} for the productions that work now, and ${formatMoney(watering)} for the sprinklers that run now`),
                 ),
                 element(
                     "div",
