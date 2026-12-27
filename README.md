@@ -70,7 +70,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
 
-- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Bank**, **Shop** (**V**) and **Plan**. The first six open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
+- **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Bank**, **Weather**, **Shop** (**V**) and **Plan**. The first seven open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
 - **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
   - **Graphics**: depth of field, how thick the grass is, and the FPS counter (off to begin with). These are kept for the next visit.
@@ -99,6 +99,11 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Markets** come with the map, beside its roads, and can't be removed; only in the sandbox can you place your own. Each has its own price for every grain, which drifts from month to month. It falls as you sell that grain there, by up to 40%, and recovers over the following months; the other grains' prices don't change.
   - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first. **Straw** is sold the same way, by weight and in whole bales, for about €600 per 1,000 kg: a tractor takes a plain **bale trailer** to a hay shelter, where it is loaded, and to the market.
   - All prices and times are in `src/economy/prices.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
+- **Weather**: clear, cloudy, rain, storm, snow or hard frost, in spells of two to five days that suit the time of year. It follows from the map's seed and the date. Snow and frost come from December to March, storms mostly in autumn, and some summers are dry.
+  - **The report** (**Weather** in the dock, or today's weather in the top bar) shows today and seven days ahead. The first three days are sure; after that it tells how likely rain is. It warns of what matters to your fields: rain before a harvest, frost on winter crops without snow, storms over tall crops, and drought.
+  - **Water in the soil**: rain fills it, and warmth and growing crops empty it. Sandy soil dries out soonest, clay stays wet longest. A field's card shows whether it is dry, good or wet. Neighbours' fields do without.
+  - **What crops lose**: soil that is too dry or too wet, hard frost on winter crops that no snow covers, and storms on tall crops each take some of the yield for as long as they last. The card tells what has been lost to which. In a usual year that is 5 to 15%, in a dry one up to about 30%, and never more than half. It never kills a crop.
+  - **Harvest** stops in rain, storm and snow: combines stand still in their lanes and go on by themselves when it is dry, and no others set out. Those on the road drive on, and a full tank is still emptied.
 - **Countryside**: every map comes with roads, bridges, markets, and land divided into plots, all worked out from its seed, so a seed always gives the same map.
   - **Roads** join up the farmable land, main ones of asphalt and side ones of dirt. They are public: join your own roads to them, but they can't be changed or removed. Where one meets a river it crosses on a **bridge**.
   - **Land** (in the dock) outlines every plot in its owner's color. Click one for its size, soil and price. What nobody owns can be bought at that price at any time, about €1 for each m² of good, level ground. You can only build, draw fields, move earth, plant and lay roads on your own land; plots that touch count as one. Vehicles may drive anywhere. All dry ground can be bought but the roads, their verges and the markets. Mountains, steep land and lakesides come in larger plots that cost far less for their size, and some plots lie away from any road.
@@ -210,6 +215,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `auction` | has a neighbour put land up for auction, in three days |
   | `skip <months>` | goes ahead in time, about a second and a half a month; everything still happens on the way |
   | `step [frames]` | pauses, and lets one frame pass, or some |
+  | `weather [kind] [days]` | sets the weather from today on, or for some days: `clear`, `cloudy`, `rain`, `storm`, `snow` or `frost`; `auto` goes back to the map's own, `off` does without any; alone it tells today's |
   | `ripen [crop]` | makes the selected field's crop ripe, or puts a ripe one there |
   | `weeds <0-100>` | puts so many weeds in the crop on the selected field, in percent of the ground |
   | `fill [crop]` | fills the selected grain silo; a hay shelter takes `small`, `medium` or `large` bales |
@@ -350,6 +356,14 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/fields/tractor-work.ts` | a tractor's job with a seed drill, a soil tool, a baler, a spreader or a sprayer, or that of a sprayer that drives itself: fetching it, the lanes, going on to the next field, and bringing it back |
 | `src/fields/grain-material.ts` | crop shader (TypeGPU): procedural stalks, ears and maize leaves on cut-out cards, with wind sway; stands them on the ground where a crop grows, as high and ripe as it is |
 | `src/seasons.ts` | how the land looks at a date: snow, autumn leaves, bare trees, dull and fresh grass |
+| `src/weather/spells.ts` | the weather of any day, from the map's seed and the date |
+| `src/weather/state.ts` | `Weather`: today's weather, setting it by hand, and whether it is too wet to cut |
+| `src/weather/soil-water.ts`, `moisture.ts` | how wet soil gets and dries, and the wetness of each of the player's fields; `water` adds some |
+| `src/weather/loss.ts` | what drought, wet, frost and storms take off a crop's yield |
+| `src/weather/forecast.ts` | the weather report and its warnings |
+| `src/weather/look.ts` | `WeatherLookPlugin`: sky and light by the weather, and rain and snow around the camera |
+| `src/ui-weather.ts` | the report, the top bar's weather, and the weather on a field's card |
+| `src/sound/rain.ts` | the sound of rain |
 | `src/areas/index.ts` | `AreasPlugin`: drawing, selecting, resurfacing and deleting ground areas |
 | `src/areas/surface.ts` | writes the areas' edge distances into the ground, one per surface |
 | `src/vehicles/vehicle.ts` | `Vehicle`: the base class, with standard values, path driving, fuel, terrain tilt, and its model (or box) entities |
@@ -463,6 +477,7 @@ bun test ./tests/map-debug.node.ts  # the console's map overlays, what it tells 
 bun test ./tests/overlays.node.ts  # soil types and crop yields over sampled land, in winter and summer
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
 bun test ./tests/seasons.node.ts   # a farm year: sows with the drill, harvests in time and too late, and keeps grains apart
+bun test ./tests/weather.node.ts   # rain stops a combine until it is dry; rain, storm and snow in the frame
 bun test ./tests/tillage.node.ts   # ploughs, harrows and prepares a seedbed, with wings opening on the field, and sows in it
 bun test ./tests/treatment.node.ts # spreads and sprays a field with each of the six machines, clears weeds, and leaves it to a rotation
 bun test ./tests/baling.node.ts    # bales a field with each baler, brings the bales in, and sells them to a market
@@ -476,7 +491,7 @@ bun test ./tests/terrain-tools.node.ts  # flattens, raises, lowers and smooths w
 bun test ./tests/decorations.node.ts  # builds a farmyard with simulated clicks: ground areas, farm buildings, hedges, fences, gates, planting and clearing
 bun test ./tests/vegetation.node.ts  # trees, bushes and grass in the frame; clearing for fields, roads and a barn; riding terrain edits
 bash tests/run.sh tests/fields.node.ts land.e2e.ts  # any of these on a machine without a GPU; `renderer` or `browser` for all of a kind
-bunx playwright test               # startup, the menu, the panels, buying land, sampling its soil, an auction, the plan, the console and the soundtrack in the browser
+bunx playwright test               # startup, the menu, the panels, buying land, sampling its soil, an auction, the weather report, the plan, the console and the soundtrack in the browser
 ```
 
 `bun run dev`, `bun run preview` and the native shell serve the page with cross-origin isolation.
