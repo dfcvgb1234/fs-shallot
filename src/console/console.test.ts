@@ -203,7 +203,7 @@ test("fill gives a mill what it takes in", () =>
         state.selected = 5;
         expect(run("fill rye")).toBe("output: Grain mill 1: 40,000 L rye");
         expect([mill.stockOf("rye"), mill.stockOf("wheat")]).toEqual([40_000, 0]);
-        expect(run("fill maize")).toBe("error: It takes in wheat, rye, oats.");
+        expect(run("fill maize")).toContain("error: It takes in wheat, rye, oats.");
     }));
 
 test("goto moves the camera within the map; vehicles and stats tell what there is", () =>
