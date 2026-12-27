@@ -193,7 +193,7 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
     }
 }
 
-/** Bits of a cover cell: the id of the field on it (0 = none), whether a crop was sown there, and whether it is cut. */
+/** Bits of a cover cell: the id of the field on it (0 = none), whether a crop was sown there, and whether it is cut. CUT alone is a seedbed. */
 export const FIELD_ID = 0x3fff;
 export const CROP = 0x4000;
 export const CUT = 0x8000;

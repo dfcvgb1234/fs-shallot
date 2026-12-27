@@ -10,8 +10,8 @@ import { Planning, planSurface, plannedSurface } from "./planning";
 import { deleteButton, element, formatArea, row } from "./ui-fields";
 import { marketRows } from "./ui-market";
 
-/** A card's top line: a name (editable with `rename`), Delete and close. */
-function head(world: World, subject: string, name: string, remove: () => void, rename?: (name: string) => void): HTMLElement {
+/** A card's top line: a name (editable with `rename`), Delete for what can be removed, and close. */
+function head(world: World, subject: string, name: string, remove: (() => void) | null, rename?: (name: string) => void): HTMLElement {
     let title: HTMLElement = element("span", { className: "card-title" }, name);
     if (rename) {
         const input = element("input", { className: "control-input field-title", value: name, maxLength: 40 });
@@ -21,10 +21,9 @@ function head(world: World, subject: string, name: string, remove: () => void, r
         });
         title = input;
     }
-    const drop = deleteButton(world, subject, "Delete", remove);
     const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
     close.addEventListener("click", () => select(world, null));
-    return element("div", { className: "card-head" }, title, drop, close);
+    return element("div", { className: "card-head" }, title, ...(remove ? [deleteButton(world, subject, "Delete", remove)] : []), close);
 }
 
 function areaRows(world: World, area: Area): HTMLElement[] {
@@ -60,8 +59,9 @@ function siloLevel(silo: Silo): string {
 }
 
 function structureRows(world: World, structure: Structure): HTMLElement[] {
+    const own = !structure.public;
     return [
-        head(world, `structure ${structure.id}`, structure.name, () => deleteStructure(world, structure.id), (name) => renameStructure(world, structure.id, name)),
+        head(world, `structure ${structure.id}`, structure.name, own ? () => deleteStructure(world, structure.id) : null, own ? (name) => renameStructure(world, structure.id, name) : undefined),
         row("Type", structure.label),
         ...(structure.construction === null ? [] : [row("Status", "Under construction")]),
         row("Footprint", `${structure.width} × ${structure.depth} m`),

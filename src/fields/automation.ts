@@ -2,16 +2,24 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { type Calendar, Clock, monthText, today } from "../economy/clock";
 import { haulProblem } from "../haul";
 import { distance } from "../hitching";
+import { Intake } from "../planning/intake";
 import { type Crop, CROP_TYPES, type Field, Fields, sowable } from ".";
+import { crewTimeLeft, FieldWorks } from "./crew";
 import { center } from "./geometry";
 import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, missingToHarvest, startHarvest } from "./harvest";
-import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom } from "./rotation";
-import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing } from "./sowing";
+import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom, type Step } from "./rotation";
+import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem, startSowing, widestSowing } from "./sowing";
+import { cancelTilling, chooseTool, missingToTill, startTilling, Tilling, TillagePlugin, usableTools } from "./tillage";
 
-/** Fields that follow a rotation are sown when its next crop's months come, and harvested as soon as they are ripe. */
+/**
+ * Fields that follow a rotation are sown when its next crop's months come, and harvested as soon as they are ripe.
+ * In between their soil is worked, with what tools there are.
+ */
 
 /** Seconds of game time between looks at the fields. */
 const EVERY = 5;
+/** Seconds sooner that help must have a machine done with its part of a field to be sent. */
+const WORTH_HELPING = 60;
 
 export const Automation = { create: () => ({ next: 0 }) };
 
@@ -19,6 +27,23 @@ const nameOf = (crop: Crop) => CROP_TYPES[crop].name;
 
 /** The date a bare field is to be sown at next: today, or when it is done waiting. */
 const waitsUntil = (field: Field, now: Calendar) => Math.max(now, field.notBefore ?? 0);
+
+/**
+ * Have a bare field's soil worked before its next crop: the stubble as soon as it is left, then a seedbed if there is
+ * time for it. An order still waiting is changed when time runs short for its tool. Returns whether sowing has to wait.
+ */
+function prepare(world: World, field: Field, step: Step): boolean {
+    const order = world.resource(Tilling).waiting.find((o) => o.field === field.id);
+    if (!order && fieldBusy(world, field.id) !== null) return true;
+    const now = today(world);
+    if (step !== "fallow") field.sowBy ??= sowEnd(step, waitsUntil(field, now));
+    const by = field.sowBy ?? Infinity;
+    // Resting ground is left alone until something is to be sown in it.
+    const tool = field.soil === "fine" || (field.soil === "worked" && step === "fallow") ? null : chooseTool(usableTools(world), field, by - now, widestSowing(world) ?? undefined);
+    if (order && order.category === tool) return true;
+    if (order) cancelTilling(world, field.id);
+    return tool !== null && startTilling(world, field.id, tool);
+}
 
 /** Take a field's rotation on: past a rest that is over or a season that was missed, or have it sown. */
 function advance(world: World, field: Field): void {
@@ -30,13 +55,12 @@ function advance(world: World, field: Field): void {
         if (step !== null && order.crop !== step) cancelSowing(world, field.id);
         else return;
     }
-    if (step === null || fieldBusy(world, field.id) !== null) return;
+    if (step === null || prepare(world, field, step)) return;
     if (step === "fallow") {
         if (now - (field.bareSince ?? now) >= FALLOW_MONTHS) goToStep(world, field, field.step + 1);
         return;
     }
-    field.sowBy ??= sowEnd(step, waitsUntil(field, now));
-    if (now >= field.sowBy) {
+    if (now >= field.sowBy!) {
         field.note ||= `${nameOf(step)} wasn't sown in time, so it was left out this time`;
         goToStep(world, field, field.step + 1);
         return;
@@ -65,10 +89,25 @@ function harvestRipe(world: World): void {
     }
 }
 
+/** Send machines that no field waits for to help on fields that are being worked, where most is left to do first. */
+function helpOut(world: World): void {
+    const fields = world.resource(Fields).list.filter((f) => f.rotation);
+    for (const work of world.resource(FieldWorks)) {
+        while (work.spare(world)) {
+            const busy = fields
+                .map(({ id }) => ({ id, left: crewTimeLeft(work.crew(world, id)) }))
+                .filter(({ left }) => left > WORTH_HELPING)
+                .sort((a, b) => b.left - a.left);
+            if (!busy.some(({ id }) => work.sendHelp(world, id, WORTH_HELPING))) break;
+        }
+    }
+}
+
 /** Look after every field that follows a rotation. */
 export function runRotations(world: World): void {
     for (const field of world.resource(Fields).list) if (field.rotation) advance(world, field);
     harvestRipe(world);
+    helpOut(world);
 }
 
 /** Have a field go on with another step, taking back an order for what was next. */
@@ -108,6 +147,11 @@ export function attention(world: World, field: Field): { short: string; full: st
         const haul = haulProblem(world, field.crop);
         return haul === null ? null : { short: `Can't store ${CROP_TYPES[field.crop].grain}`, full: haul };
     }
+    if (field.soil === "stubble" && fieldBusy(world, field.id) === null && !world.resource(Intake).sandbox) {
+        // With a tool it is only a moment until it is ordered.
+        const problem = missingToTill(world);
+        return problem === null ? null : { short: "No soil tool", full: problem };
+    }
     if (step === "fallow" || fieldBusy(world, field.id) !== null || waitsUntil(field, now) > now || !sowable(step, now)) return null;
     const problem = sowProblem(world, field.id, step);
     if (problem === null) return null;
@@ -127,7 +171,7 @@ export function plansText(world: World, field: Field): string {
 
 export const RotationPlugin: Plugin = {
     name: "Rotation",
-    dependencies: [HarvestPlugin, SowingPlugin],
+    dependencies: [HarvestPlugin, SowingPlugin, TillagePlugin],
     systems: [
         {
             name: "Rotation/Run",

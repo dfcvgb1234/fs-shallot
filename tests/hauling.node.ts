@@ -227,7 +227,7 @@ test("all the wheat ends in the silo, and everything is parked again", () => {
 test("without a silo the grain waits in the trailer, and goes as soon as there is one; a truck does the job too", async () => {
     const { world } = app;
     deleteStructure(world, silo.id);
-    expect(world.resource(Harvest).harvesters.get(field)!.done).toBe(true);
+    expect(world.resource(Harvest).jobs.find((j) => j.field === field)!.done).toBe(true);
     setCrop(world, field, null);
     setCrop(world, field, "wheat");
     world.step(1 / 60);

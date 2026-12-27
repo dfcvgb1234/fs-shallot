@@ -7,12 +7,13 @@ import { vehiclePrice } from "../economy/prices";
 import { fieldAt, FieldsPlugin, pickAt } from "../fields";
 import { type Point2, pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
+import { landProblem } from "../countryside/land";
 import { confirmRemoval } from "../removal";
 import { planGraph, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, Implement, removeVehicle, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
-import { Floors } from "../vehicles/vehicle";
+import { Floors } from "../vehicles/floors";
 import { VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
 import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
@@ -113,6 +114,8 @@ export function placementProblem(world: World, structure: Structure): string | n
     const half = map.settings.size / 2;
     if (structure.footprint().some(([x, z]) => Math.abs(x) > half - 2 || Math.abs(z) > half - 2))
         return "Too close to the edge of the map";
+    const land = landProblem(world, structure.footprint(), true);
+    if (land) return land;
     const heights = structure.groundSamples(world);
     if (Math.min(...heights) < 0.1) return "Can't build in water";
     if (Math.max(...heights) - Math.min(...heights) > structure.maxSlope) return "The ground is too steep";
@@ -262,6 +265,7 @@ export function renameStructure(world: World, id: number, name: string): void {
 /** Why a structure can't be removed now, or null. */
 export function deleteProblem(world: World, id: number): string | null {
     const structure = world.resource(Structures).list.find((s) => s.id === id);
+    if (structure?.public) return `This ${structure.label.toLowerCase()} isn't yours`;
     if (structure instanceof Parking && structure.bays.some((v) => v?.task))
         return structure.bayCount > 1 ? "A machine kept here is out working" : "The machine kept here is out working";
     return null;

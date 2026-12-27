@@ -170,9 +170,54 @@ export class GrainTrailer extends Trailer {
     override readonly height = 2.32;
 }
 
-/** A 6 m seed drill on its own wheels. */
-export class SeedDrill extends Drill {
-    readonly model = "Seed drill";
+// Seed drills in three sizes (`public/models/`, in meters, with a `Hitch` node at the drawbar).
+
+/** A box drill on the tractor's arms, with disc coulters. */
+export class SmallSeedDrill extends Drill {
+    readonly model = "Seed drill 4 m";
+    override readonly asset = "models/drill-small.glb";
+    override readonly width = 4.26;
+    override readonly length = 2.56;
+    override readonly height = 2.12;
+    override readonly drawbar: Vec3 = [0, 0.49, 1.25];
+    override readonly mounted = true;
+    override readonly mass = 1150;
+    override readonly sowingWidth = 4;
+    override readonly coulters = -0.57;
+}
+
+/** A tine drill that opens strips in the stubble and sows into them. */
+export class MediumSeedDrill extends Drill {
+    readonly model = "Seed drill 8 m";
+    override readonly asset = "models/drill-medium.glb";
+    override readonly width = 4.08;
+    override readonly length = 5.14;
+    override readonly height = 3.78;
+    override readonly color: [number, number, number] = [0.85, 0.65, 0.07];
+    override readonly drawbar: Vec3 = [0, 0.49, 4.4];
+    override readonly axle = 0.95;
+    override readonly mass = 11200;
+    override readonly sowingWidth = 8;
+    override readonly coulters = -1;
+    override readonly folds = true;
+    override readonly clearance = 0.18;
+}
+
+/** Two rows of disc coulters behind a large hopper. Its wings fold twice. */
+export class LargeSeedDrill extends Drill {
+    readonly model = "Seed drill 15 m";
+    override readonly asset = "models/drill-large.glb";
+    override readonly width = 3.86;
+    override readonly length = 8.44;
+    override readonly height = 4.08;
+    override readonly color: [number, number, number] = [0.18, 0.49, 0.26];
+    override readonly drawbar: Vec3 = [0, 0.49, 5.3];
+    override readonly axle = -1;
+    override readonly mass = 10500;
+    override readonly sowingWidth = 15;
+    override readonly coulters = -3.17;
+    override readonly folds = true;
+    override readonly clearance = 0.18;
 }
 
 // Machines that work the soil, in three sizes each (`public/models/`, in meters, with a `Hitch` node at the drawbar).
@@ -362,7 +407,9 @@ export const VEHICLE_MODELS = [
     TrackedTractor,
     GrainTruck,
     GrainTrailer,
-    SeedDrill,
+    SmallSeedDrill,
+    MediumSeedDrill,
+    LargeSeedDrill,
     FourFurrowPlough,
     SixFurrowPlough,
     TwelveFurrowPlough,
@@ -392,7 +439,9 @@ export const SHOP = [
     TrackedTractor,
     GrainTruck,
     GrainTrailer,
-    SeedDrill,
+    SmallSeedDrill,
+    MediumSeedDrill,
+    LargeSeedDrill,
     FourFurrowPlough,
     SixFurrowPlough,
     TwelveFurrowPlough,

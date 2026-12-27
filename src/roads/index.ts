@@ -5,9 +5,12 @@ import { drapedLine, post, postSize } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
 import { Intake, planned } from "../planning/intake";
+import { landProblem } from "../countryside/land";
 import { confirmRemoval } from "../removal";
 import { Ground, type Heightmap, heightAt, shownMap, Terrain, TerrainPlugin } from "../terrain";
+import { Floors } from "../vehicles/floors";
 import { arcTo, bendVia, type Curve, directionTo, type RoadShape, straight } from "./curve";
+import { deckAt, syncBridges, warmBridges } from "./bridges";
 import { drawRoad, eraseRoad, ROAD_TYPES, type Road, RoadGraph, type RoadType, roadOutline } from "./graph";
 
 export * from "./curve";
@@ -155,7 +158,10 @@ export function planLeg(world: World, map: Heightmap, x: number, z: number, shap
     const leg: Leg = { at, snapped, curve: null, problem: "" };
     const last = state.draft[state.draft.length - 1];
     if (heightAt(map, at[0], at[1]) < 0) leg.problem = "Roads can't be built in water";
-    if (!last) return leg;
+    if (!last) {
+        leg.problem ||= landProblem(world, [at], false, state.graph);
+        return leg;
+    }
     if (shape === "curved" && state.bend) leg.curve = bendVia(last.at, state.bend, at);
     else if (shape === "smooth" && last.direction) leg.curve = arcTo(last.at, last.direction, at);
     else leg.curve = straight(last.at, at);
@@ -169,6 +175,7 @@ export function planLeg(world: World, map: Heightmap, x: number, z: number, shap
     if (radius < ROAD_TYPES[state.drafting ?? "dirt-road"].width) leg.problem = "That curve is too tight";
     else if (path.some(([px, pz]) => Math.abs(px) > half || Math.abs(pz) > half)) leg.problem = "Roads can't leave the map";
     else if (path.some((p, i) => i > 0 && crossesWater(map, path[i - 1]!, p))) leg.problem = "Roads can't cross water";
+    else leg.problem = landProblem(world, path, false, state.graph);
     return leg;
 }
 
@@ -295,8 +302,10 @@ export function selectRoad(world: World, id: number): void {
     changed(state);
 }
 
+/** Remove a road. Public ones, which came with the map, stay. */
 export function deleteRoad(world: World, id: number): void {
     const state = world.resource(Roads);
+    if (state.graph.roads.get(id)?.public) return;
     state.graph.deleteRoad(id);
     if (state.selected === id) state.selected = 0;
     changed(state);
@@ -337,6 +346,11 @@ const CENTERLINE = 0xd8d2c4;
 export const RoadsPlugin: Plugin = {
     name: "Roads",
     dependencies: [TerrainPlugin, LinesPlugin],
+    initialize(world) {
+        // Vehicles drive over the water on the bridges.
+        world.resource(Floors).push((x, z) => deckAt(world.resource(Roads).graph, x, z));
+        warmBridges(world);
+    },
     systems: [
         {
             name: "Roads/Input",
@@ -346,7 +360,7 @@ export const RoadsPlugin: Plugin = {
                 if (state.drafting) {
                     if (keys.pressed.has("Backspace")) undoRoadPoint(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishRoad(world);
-                } else if (state.selected && keys.pressed.has("Delete")) {
+                } else if (state.selected && keys.pressed.has("Delete") && !state.graph.roads.get(state.selected)?.public) {
                     if (confirmRemoval(world, `road ${state.selected}`)) deleteRoad(world, state.selected);
                 }
                 else if (state.selected && keys.pressed.has("Escape")) selectRoad(world, 0);
@@ -359,7 +373,10 @@ export const RoadsPlugin: Plugin = {
                 const map = shownMap(world);
                 if (!map) return;
                 const size = map.settings.size;
-                if (state.drawnFor.graph !== state.graph.version || state.drawnFor.size !== size) syncRoads(world, size);
+                if (state.drawnFor.graph !== state.graph.version || state.drawnFor.size !== size) {
+                    syncRoads(world, size);
+                    syncBridges(world, state.graph);
+                }
             },
         },
         {

@@ -1,5 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { Dock, type DockPanel, togglePanel, togglePlan } from "./dock";
+import { Land } from "./countryside/land";
 import { Intake, Planning } from "./planning";
 import { closeShop, openShop, Shop } from "./shop";
 import { element } from "./ui-fields";
@@ -23,6 +24,7 @@ export function dockBar(world: World): { node: HTMLElement; update(): void } {
         panel("build", "Build", "Fields, roads, buildings, fences, plants and earthworks", "L"),
         panel("fields", "Fields", "Your fields and what grows on them"),
         panel("machines", "Machines", "Your machines and what they are doing"),
+        panel("land", "Land", "Who owns what, and land to buy"),
     ];
     const buy = make("shop", "Shop", "Buy vehicles and implements", () => (shop.open ? closeShop(world) : openShop(world)), "V", "shop-toggle");
     const plan = make("plan", "Plan", "What you have planned, and its price", () => togglePlan(world), undefined, "plan-toggle");
@@ -31,14 +33,18 @@ export function dockBar(world: World): { node: HTMLElement; update(): void } {
     // In the sandbox everything is built at once and for free.
     plan.hidden = world.resource(Intake).sandbox;
     const node = element("div", { className: "dock" }, ...panels.map((p) => p.button), buy, plan);
+    const land = world.resource(Land);
     let shown = "";
     return {
         node,
         update() {
-            const key = [dock.panel, planning.active, planning.items.length, shop.open].join();
+            const key = [dock.panel, planning.active, planning.items.length, shop.open, land.enforced].join();
             if (key === shown) return;
             shown = key;
-            for (const { name, button } of panels) button.classList.toggle("active", dock.panel === name);
+            for (const { name, button } of panels) {
+                button.classList.toggle("active", dock.panel === name);
+                button.hidden = name === "land" && !land.enforced;
+            }
             buy.classList.toggle("active", shop.open);
             plan.classList.toggle("active", planning.active);
             count.textContent = String(planning.items.length);

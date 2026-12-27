@@ -16,6 +16,7 @@ import { Barriers, BarriersPlugin } from "../barriers";
 import { Fields, FieldsPlugin } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
+import { mayChange } from "../countryside/land";
 import { Roads, RoadsPlugin } from "../roads";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { Structures, StructuresPlugin } from "../structures";
@@ -135,7 +136,7 @@ export function clearPlants(world: World, at: readonly [number, number], radius:
     if (world.resource(Intake).take) {
         // Only what stands and isn't in the plan yet.
         const { cleared } = world.resource(Intake);
-        const plants = new Map(plantsWithin(world, map, at, radius).filter(([key]) => !cleared.has(key)));
+        const plants = new Map(plantsWithin(world, map, at, radius).filter(([key, at]) => !cleared.has(key) && mayChange(world, ...at)));
         if (plants.size > 0) planned(world, { kind: "clear", plants });
         return;
     }

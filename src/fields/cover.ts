@@ -41,6 +41,9 @@ export function cropGrows(map: Heightmap, x: number, z: number): boolean {
     return y >= SEA_LEVEL + beachHeight && y <= SEA_LEVEL + rockLine && Math.hypot(dx, dz) / cell <= MAX_RISE;
 }
 
+/** The bits a bare cell of a field has: a seedbed is told from other bare soil by CUT without CROP. */
+export const bareCell = ({ id, crop, soil }: Pick<Field, "id" | "crop" | "soil">): number => id | (!crop && soil === "fine" ? CUT : 0);
+
 /**
  * Write a field's cells into the cover grid, sown with its crop where that grows; anything cut there is
  * standing again. `where` says which cells it may take: any ("all", so a later field covers an earlier one),
@@ -53,6 +56,7 @@ export function coverField(cover: Cover, field: Field, map: Heightmap, where: "a
     const j1 = Math.min(last, cover.cell(maxZ));
     // What a drill has sown is only where it has driven.
     const sown = field.crop !== null && !field.growth?.drilled;
+    const bare = bareCell(field);
     for (let j = j0; j <= j1; j++) {
         const z = cover.center(j);
         for (const [x0, x1] of rowSpans(field.points, z)) {
@@ -69,7 +73,7 @@ export function coverField(cover: Cover, field: Field, map: Heightmap, where: "a
                         const at = row + (c & (PAGE - 1));
                         const id = page.data[at]! & FIELD_ID;
                         if (where === "own" ? id !== field.id : where === "free" && id !== 0) continue;
-                        page.data[at] = field.id | (sown && cropGrows(map, cover.center(c), z) ? CROP : 0);
+                        page.data[at] = bare | (sown && cropGrows(map, cover.center(c), z) ? CROP : 0);
                     }
                 }
                 i = end + 1;

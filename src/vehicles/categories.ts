@@ -229,7 +229,11 @@ export abstract class Harvester extends Carrier {
 
     /** Meters along the ground, about its middle, that it needs to cut up to its knife. */
     get reach(): number {
-        const { header } = this;
+        return this.reachWith(this.header);
+    }
+
+    /** What `reach` is with a header on, or none. */
+    reachWith(header: Header | null): number {
         return header ? 2 * (header.length / 2 - this.reachTo(header)) : this.length + 1.2;
     }
 }
@@ -262,7 +266,17 @@ export abstract class Tractor extends Carrier {
     canTow(implement: Implement): boolean {
         return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth;
     }
+
+    /** It works the soil no faster than its tool can. */
+    override cruise(i: number): number {
+        const speed = super.cruise(i);
+        return this.path[i]?.working && this.implement instanceof Tillage ? Math.min(speed, this.implement.workingSpeed) : speed;
+    }
 }
+
+/** How high a mounted implement is carried, meters, and how long the tractor's arms take to lift it, seconds. */
+const LINKAGE_LIFT = 0.3;
+const LINKAGE_TIME = 2;
 
 /** How far a trailer can swing from the tractor's line, radians, before its drawbar meets the wheels. */
 const MAX_HITCH_ANGLE = 1.25;
@@ -271,7 +285,8 @@ const REVERSE_ALIGN = 4;
 
 /**
  * Rides behind a tractor on its drawbar. It has no engine or path: its axle rolls toward the hitch, so it cuts
- * corners and straightens out as a real one does. Backing up, the driver is taken to keep it in line.
+ * corners and straightens out as a real one does. Backing up, the driver is taken to keep it in line. A `mounted`
+ * one has no wheels to run on: it hangs rigidly on the tractor's arms, which lift it off the ground.
  */
 export abstract class Implement extends Vehicle {
     override readonly topSpeed: number = 14;
@@ -285,9 +300,12 @@ export abstract class Implement extends Vehicle {
     abstract readonly axle: number;
     /** kg empty */
     abstract readonly mass: number;
+    readonly mounted: boolean = false;
 
     /** what takes it along */
     tractor: Carrier | null = null;
+    /** how far up it is raised to be moved, 0..1 */
+    protected lift = 0;
 
     /** Whether it is kept with its front to the back of its bay, so that a combine drives up to it. */
     get noseIn(): boolean {
@@ -302,6 +320,21 @@ export abstract class Implement extends Vehicle {
     /** meters across at work, which a tractor has to be big enough for */
     get span(): number {
         return this.width;
+    }
+
+    /** Whether it is to be raised off the ground now. */
+    protected get carried(): boolean {
+        return this.tractor !== null;
+    }
+
+    /** How far below the height its wheels have it at on the road it is let down, meters. */
+    protected get sunk(): number {
+        return 0;
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        this.lift = !this.tractor ? 0 : this.carried ? Math.min(1, this.lift + step / LINKAGE_TIME) : Math.max(0, this.lift - step / LINKAGE_TIME);
     }
 
     /** Stand straight behind the tractor. */
@@ -322,6 +355,7 @@ export abstract class Implement extends Vehicle {
     follow(): void {
         const tractor = this.tractor;
         if (!tractor) return;
+        if (this.mounted) return this.lineUp();
         const [hx, hz] = tractor.toWorld(tractor.hitch[0], tractor.hitch[2]);
         const [sin, cos] = [Math.sin(this.heading), Math.cos(this.heading)];
         const ax = this.position[0] + sin * this.axle;
@@ -341,14 +375,19 @@ export abstract class Implement extends Vehicle {
         this.hang();
     }
 
-    /** On its wheels at the back and on the tractor's pin at the front. */
+    /** On its wheels at the back and on the tractor's pin at the front, or on the tractor's arms. */
     override groundPose(world: World): Pose {
         if (!this.tractor) return super.groundPose(world);
+        if (this.mounted) {
+            const { hitch } = this.tractor;
+            const up = hitch[1] - this.drawbar[1] + LINKAGE_LIFT * this.lift;
+            return compose(this.tractor.groundPose(world), { translation: [0, up, hitch[2] - this.drawbar[2]], rotation: IDENTITY, scale: 1 });
+        }
         const pin = compose(this.tractor.groundPose(world), { translation: this.tractor.hitch, rotation: IDENTITY, scale: 1 });
         const half = this.width * 0.4;
         const left = standingHeight(world, ...this.toWorld(half, this.axle));
         const right = standingHeight(world, ...this.toWorld(-half, this.axle));
-        const wheels = (left + right) / 2;
+        const wheels = (left + right) / 2 - this.sunk;
         const slope = (pin.translation[1] - this.drawbar[1] - wheels) / (this.drawbar[2] - this.axle);
         const rotation = multiply(
             axisAngle([0, 1, 0], this.shownHeading),
@@ -390,46 +429,101 @@ export abstract class Trailer extends Implement {
     }
 }
 
-/** Sows a crop in rows as a tractor pulls it over a field. */
-export abstract class Drill extends Implement {
+/** Seconds a field tool takes to unfold its wings or fold them up. */
+const FOLD_TIME = 8;
+
+/**
+ * Works a field behind a tractor: let down in the lanes, and raised to turn and on the road. A model that folds has
+ * `Wing_L` and `Wing_R` nodes, drawn upright and hinged at the bottom, and may have `Wing_L_Outer` and
+ * `Wing_R_Outer` on them, folded back on their inside.
+ */
+export abstract class FieldTool extends Implement {
+    /** meters worked in one pass */
+    abstract readonly toolWidth: number;
+    /** whether it has wings to unfold */
+    abstract readonly folds: boolean;
+
+    /** set by the job: whether its wings are to be out */
+    unfold = false;
+    /** 0 folded for the road, 1 as wide as it works */
+    open = 0;
+
+    /** z of what works the ground, in the vehicle's frame */
+    get toolAt(): number {
+        return 0;
+    }
+
+    override get span(): number {
+        return Math.max(this.width, this.toolWidth);
+    }
+
+    /** Whether its wings are where they are to be, so that it can be driven. */
+    get ready(): boolean {
+        return !this.folds || this.open === (this.unfold ? 1 : 0);
+    }
+
+    /** It is down in the lanes alone, and raised to turn between them. */
+    protected override get carried(): boolean {
+        return this.tractor !== null && !this.tractor.working;
+    }
+
+    override place(at: Point2, heading = 0): this {
+        this.unfold = false;
+        this.open = 0;
+        return super.place(at, heading);
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        const target = this.unfold ? 1 : 0;
+        this.open += Math.max(-step / FOLD_TIME, Math.min(step / FOLD_TIME, target - this.open));
+    }
+
+    /** The inner wings swing down first, then the outer ones over the top of them. */
+    protected override nodeMotion(node: RigNode): Quat | null {
+        const wing = /^Wing_([LR])(_Outer)?$/.exec(node.name);
+        if (!wing) return super.nodeMotion(node);
+        const side = wing[1] === "L" ? -1 : 1;
+        const [from, to, turn] = wing[2] ? [0.4, 1, Math.PI] : [0, 0.6, Math.PI / 2];
+        const t = Math.min(1, Math.max(0, (this.open - from) / (to - from)));
+        return axisAngle([0, 0, 1], side * turn * t * t * (3 - 2 * t));
+    }
+}
+
+/** Sows a crop in rows as a tractor pulls it over a field. Its sizes are those it has folded for the road; `sowingWidth` is how wide it opens. */
+export abstract class Drill extends FieldTool {
     readonly category = "drill" as const;
-    override readonly width: number = 6;
+    override readonly width: number = 4;
     override readonly length: number = 2.4;
     override readonly height: number = 1.9;
     override readonly color: [number, number, number] = [0.72, 0.12, 0.08];
 
     readonly drawbar: Vec3 = [0, 0.49, 2.6];
-    readonly axle: number = -0.35;
+    readonly axle: number = 0;
     readonly mass: number = 2800;
     /** meters sown in one pass */
-    readonly sowingWidth: number = 6;
+    readonly sowingWidth: number = 4;
+    /** z of the coulters, where the seed goes in */
+    readonly coulters: number = 0;
+    readonly folds: boolean = false;
+    /** meters its coulters are clear of the ground on the road, which its wheels let it down by to sow */
+    readonly clearance: number = 0;
 
-    /** The seed box over a frame with its wheels, the row of coulters behind, and the drawbar. */
-    override parts(): VehiclePart[] {
-        const w = this.sowingWidth;
-        const steel: VehiclePart["color"] = [0.3, 0.32, 0.34];
-        const rubber: VehiclePart["color"] = [0.06, 0.06, 0.06];
-        const parts: VehiclePart[] = [
-            { offset: [0, 1.4, 0.1], size: [w - 0.3, 0.7, 0.8], color: this.color },
-            { offset: [0, 0.98, 0.1], size: [w - 0.5, 0.2, 0.45], color: this.color },
-            { offset: [0, 1.79, 0.1], size: [w - 0.2, 0.08, 0.95], color: [0.85, 0.83, 0.78] },
-            { offset: [0, 0.75, 0.25], size: [w - 0.1, 0.14, 0.14], color: steel },
-            { offset: [0, 0.62, -0.75], size: [w - 0.1, 0.12, 0.12], color: steel },
-            { offset: [0, 0.49, 1.5], size: [0.16, 0.14, 2.2], color: steel },
-            { offset: [0.75, 0.6, 0.85], size: [0.1, 0.1, 1.2], color: steel },
-            { offset: [-0.75, 0.6, 0.85], size: [0.1, 0.1, 1.2], color: steel },
-        ];
-        for (const side of [-1, 1]) {
-            parts.push({ offset: [side * (w / 2 - 0.1), 0.45, -0.35], size: [0.26, 0.9, 0.55], color: rubber });
-            parts.push({ offset: [side * (w / 2 - 0.1), 0.45, -0.35], size: [0.24, 0.55, 0.9], color: rubber });
-            parts.push({ offset: [side * (w / 2 - 0.55), 0.75, -0.25], size: [0.1, 0.12, 1.1], color: steel });
-        }
-        // A coulter every 40 cm, with the tube its seed runs down.
-        for (let x = -w / 2 + 0.5; x < w / 2 - 0.4; x += 0.4) {
-            parts.push({ offset: [x, 0.24, -0.75], size: [0.05, 0.42, 0.34], color: steel });
-            parts.push({ offset: [x, 0.75, -0.35], size: [0.05, 0.4, 0.05], color: rubber });
-        }
-        return parts;
+    override get toolWidth(): number {
+        return this.sowingWidth;
+    }
+
+    override get toolAt(): number {
+        return this.coulters;
+    }
+
+    protected override get sunk(): number {
+        return this.tractor ? this.clearance * (1 - this.lift) : 0;
+    }
+
+    /** The wheels come up into the frame as it is let down on them. */
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return this.sunk > 0 && /^wheel/i.test(node.name) ? [0, this.sunk, 0] : super.nodeShift(node);
     }
 }
 
@@ -490,16 +584,19 @@ export abstract class Header extends Implement {
     }
 }
 
-/** How high a mounted implement is carried, meters, and how long the tractor's arms take to lift it, seconds. */
-const LINKAGE_LIFT = 0.3;
-const LINKAGE_TIME = 2;
+/** The kinds of soil tool. */
+export type TillageCategory = "plough" | "cultivator" | "disc-harrow" | "seedbed";
+
+/** Share the next crop's yield gains from a field worked with each; a seedbed adds its share to that of what went before. */
+export const TILLAGE_GAIN: Record<TillageCategory, number> = { plough: 0.1, cultivator: 0.05, "disc-harrow": 0.03, seedbed: 0.05 };
 
 /**
- * Works the soil. Not used on fields yet: it is bought, kept and moved. Its sizes are those it has folded for the
- * road, as it is always drawn; `workingWidth` is how wide it opens. A small one is `mounted`: it has no wheels to
- * run on, so it hangs rigidly on the tractor's arms, which lift it off the ground.
+ * Works the soil (see `src/fields/tillage.ts`). Its sizes are those it has folded for the road; `workingWidth` is
+ * how wide it opens. The small ones are `mounted`.
  */
-export abstract class Tillage extends Implement {
+export abstract class Tillage extends FieldTool {
+    abstract override readonly category: TillageCategory;
+    override readonly workingSpeed: number = 6;
     override readonly width: number = 3.6;
     override readonly length: number = 4;
     override readonly height: number = 1.6;
@@ -510,35 +607,27 @@ export abstract class Tillage extends Implement {
     abstract readonly workingWidth: number;
     /** how many bodies, tines or discs do the work */
     abstract readonly tools: number;
-    readonly mounted: boolean = false;
-    /** how far up the tractor's arms have it, 0..1 */
-    private lift = 0;
 
-    override get span(): number {
-        return Math.max(this.width, this.workingWidth);
+    /** Whether it has wings that open for work. */
+    override get folds(): boolean {
+        return this.workingWidth > this.width;
     }
 
-    override follow(): void {
-        if (this.mounted) this.lineUp();
-        else super.follow();
-    }
-
-    protected override tick(step: number): void {
-        super.tick(step);
-        this.lift = this.tractor ? Math.min(1, this.lift + step / LINKAGE_TIME) : 0;
-    }
-
-    override groundPose(world: World): Pose {
-        if (!this.mounted || !this.tractor) return super.groundPose(world);
-        const { hitch } = this.tractor;
-        const up = hitch[1] - this.drawbar[1] + LINKAGE_LIFT * this.lift;
-        return compose(this.tractor.groundPose(world), { translation: [0, up, hitch[2] - this.drawbar[2]], rotation: IDENTITY, scale: 1 });
+    override get toolWidth(): number {
+        return this.workingWidth;
     }
 }
 
 /** Turns the soil over. The bodies come in pairs, one of each in the ground, so that it can plough back beside its last furrow. */
 export abstract class Plough extends Tillage {
     readonly category = "plough" as const;
+    override readonly workingSpeed: number = 4;
+
+    /** Its bodies are all in one frame. */
+    override get folds(): boolean {
+        return false;
+    }
+
     override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
 }
 

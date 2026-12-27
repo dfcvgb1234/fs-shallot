@@ -125,9 +125,11 @@ function canCollect(world: World, crop: Crop): boolean {
     const { list } = world.resource(Vehicles);
     const trailers = list.filter((v): v is Trailer => isTrailer(v) && isIdle(v) && fits(v.bed, crop));
     if (list.some((v) => v instanceof Tractor && trailers.some((t) => v.canTow(t)))) return true;
-    return world
-        .resource(Haul)
-        .jobs.some((job) => (job.bed.load > DREGS && openSilos(world, job.bed.crop).length > 0) || (job.stage !== "loading" && fits(job.bed, crop)));
+    return world.resource(Haul).jobs.some((job) => {
+        // One at another combine comes back once it can tip that load, though its bed may still be empty.
+        const load = job.stage === "loading" && job.combine ? job.combine.crop : job.bed.load > DREGS ? job.bed.crop : null;
+        return (load !== null && openSilos(world, load).length > 0) || (job.stage !== "loading" && fits(job.bed, crop));
+    });
 }
 
 /** What is holding up the collection of a grain, for the player, or null. */
@@ -344,8 +346,9 @@ function next(world: World, job: HaulJob): void {
 /** Combines standing still with grain, and no hauler on its way. */
 function waitingCombines(world: World): Harvester[] {
     const served = new Set(world.resource(Haul).jobs.map((job) => job.combine));
-    return [...world.resource(Harvest).harvesters.values()]
-        .filter((job) => !job.done && job.vehicle.holding && job.vehicle.speed === 0)
+    return world
+        .resource(Harvest)
+        .jobs.filter((job) => !job.done && job.vehicle.holding && job.vehicle.speed === 0)
         .filter((job) => job.vehicle.grain > DREGS && !served.has(job.vehicle))
         .map((job) => job.vehicle);
 }
@@ -353,7 +356,7 @@ function waitingCombines(world: World): Harvester[] {
 /** Stop each combine when its tank needs emptying or its field is done, and let it go on when it is empty enough. */
 function directCombines(world: World): void {
     const { jobs } = world.resource(Haul);
-    for (const { vehicle, crop, workFrom, workTo, done, stage } of world.resource(Harvest).harvesters.values()) {
+    for (const { vehicle, crop, workFrom, workTo, done, stage } of world.resource(Harvest).jobs) {
         if (done || stage !== "working") continue;
         const full = vehicle.grain / vehicle.grainTankCapacity;
         if (!vehicle.holding) {
@@ -403,7 +406,7 @@ function advanceJob(world: World, job: HaulJob, seconds: number): void {
                 job.stage = "loading";
                 vehicle.task = "Loading grain";
             }
-            const harvest = [...world.resource(Harvest).harvesters.values()].find((h) => h.vehicle === combine && !h.done);
+            const harvest = world.resource(Harvest).jobs.find((h) => h.vehicle === combine && !h.done);
             const ready = combine !== null && !!harvest && combine.holding;
             if (ready && combine.grain > 0 && fits(bed, combine.crop) && bed.room > 0) {
                 combine.unloading = true;

@@ -6,12 +6,15 @@ import type { Vehicle, Waypoint } from "../vehicles";
 import { center, type Point2 } from "./geometry";
 import type { Field } from ".";
 
-/** What harvesting and sowing share: lanes over a field, the trip there and back, and marking the ground worked. */
+/** What harvesting, sowing and working the soil share: lanes over a field, the trip there and back, and marking the ground worked. */
 
 /** Lanes overlap a little so no strip is left between passes. */
-const LANE_OVERLAP = 0.9;
+export const LANE_OVERLAP = 0.9;
 /** How far past its outline a field is worked, so the ground cells its edge runs through all are. */
 export const EDGE_MARGIN = 0.75;
+
+/** Meters before its first lane that a machine sent to a strip of a field lines up with it. */
+const LINE_UP = 4;
 
 /** What lane planning needs to know about a machine that works a field. */
 export interface Cutter {
@@ -21,18 +24,14 @@ export interface Cutter {
     reach: number;
 }
 
-/**
- * Back-and-forth lanes that cover a field, starting near `start`. Lanes run parallel to the field's longest
- * edge, spaced a little under one working width apart. Each lane spans the field's extent across its whole
- * strip, plus half the machine's reach at both ends so its footprint reaches the field's edges.
- * `margin` grows the covered area past the outline on every side, so nothing is left out along the edge.
- * Returns the waypoints after `start`.
- */
-export function harvestPath(points: readonly Point2[], start: Point2, cutter: Cutter, margin = 0): Point2[] {
-    const width = cutter.workWidth * LANE_OVERLAP;
-    // Lane direction a: the longest edge; b is across the lanes.
-    let ax = 1;
-    let az = 0;
+/** Directions over a field: `a` along its lanes, which are parallel to its longest edge, and `b` across them. */
+interface Axes {
+    a: Point2;
+    b: Point2;
+}
+
+function axesOf(points: readonly Point2[]): Axes {
+    let a: Point2 = [1, 0];
     let longest = 0;
     for (let i = 0; i < points.length; i++) {
         const p = points[i]!;
@@ -40,16 +39,42 @@ export function harvestPath(points: readonly Point2[], start: Point2, cutter: Cu
         const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
         if (length > longest) {
             longest = length;
-            ax = (q[0] - p[0]) / length;
-            az = (q[1] - p[1]) / length;
+            a = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
         }
     }
-    const bx = -az;
-    const bz = ax;
-    const local = points.map((p) => [p[0] * ax + p[1] * az, p[0] * bx + p[1] * bz] as const);
+    return { a, b: [-a[1], a[0]] };
+}
+
+const dot = (p: Point2, q: Point2) => p[0] * q[0] + p[1] * q[1];
+
+/** Part of a field for one machine: from `from` to `to`, in meters across its lanes, worked in that order. `to` may be less. */
+export interface Strip {
+    from: number;
+    to: number;
+}
+
+/** One pass over a field, from `start` to `end`. */
+export interface Lane {
+    start: Point2;
+    end: Point2;
+    /** where its middle is across the field, on the scale a Strip is measured in */
+    across: number;
+}
+
+/**
+ * Back-and-forth lanes that cover a field, starting near `start`. Lanes run parallel to the field's longest
+ * edge, spaced a little under one working width apart. Each lane spans the field's extent across its whole
+ * strip, plus half the machine's reach at both ends so its footprint reaches the field's edges.
+ * `margin` grows the covered area past the outline on every side, so nothing is left out along the edge.
+ * With a `strip` they cover that part of the field alone, in its order.
+ */
+export function planLanes(points: readonly Point2[], start: Point2, cutter: Cutter, margin = 0, strip?: Strip): Lane[] {
+    const width = cutter.workWidth * LANE_OVERLAP;
+    const { a, b } = axesOf(points);
+    const local = points.map((p) => [dot(p, a), dot(p, b)] as const);
     const vs = local.map((p) => p[1]);
-    const vMin = Math.min(...vs) - margin;
-    const vMax = Math.max(...vs) + margin;
+    const vMin = strip ? Math.min(strip.from, strip.to) : Math.min(...vs) - margin;
+    const vMax = strip ? Math.max(strip.from, strip.to) : Math.max(...vs) + margin;
     const span = vMax - vMin;
     const count = Math.max(1, Math.ceil(span / width));
     const step = count > 1 ? (span - width) / (count - 1) : 0;
@@ -74,26 +99,31 @@ export function harvestPath(points: readonly Point2[], start: Point2, cutter: Cu
         return uMin <= uMax ? [uMin, uMax] : null;
     };
 
-    const startU = start[0] * ax + start[1] * az;
-    const startV = start[0] * bx + start[1] * bz;
-    const lanes: number[] = [];
-    for (let i = 0; i < count; i++) lanes.push(count > 1 ? vMin + half + i * step : (vMin + vMax) / 2);
-    if (Math.abs(startV - vMax) < Math.abs(startV - vMin)) lanes.reverse();
+    const startU = dot(start, a);
+    const startV = dot(start, b);
+    const middles: number[] = [];
+    for (let i = 0; i < count; i++) middles.push(count > 1 ? vMin + half + i * step : (vMin + vMax) / 2);
+    if (strip ? strip.to < strip.from : Math.abs(startV - vMax) < Math.abs(startV - vMin)) middles.reverse();
 
-    const toWorld = (u: number, v: number): Point2 => [u * ax + v * bx, u * az + v * bz];
-    const out: Point2[] = [];
+    const toWorld = (u: number, v: number): Point2 => [u * a[0] + v * b[0], u * a[1] + v * b[1]];
+    const out: Lane[] = [];
     const reach = cutter.reach / 2;
     // The first lane runs away from the end nearer the start.
     let forward: boolean | null = null;
-    for (const v of lanes) {
+    for (const v of middles) {
         const range = extent(v - half - margin, v + half + margin);
         if (!range) continue;
         const [u0, u1] = [range[0] - margin - reach, range[1] + margin + reach];
         forward ??= Math.abs(startU - u0) <= Math.abs(startU - u1);
-        out.push(forward ? toWorld(u0, v) : toWorld(u1, v), forward ? toWorld(u1, v) : toWorld(u0, v));
+        out.push({ start: toWorld(forward ? u0 : u1, v), end: toWorld(forward ? u1 : u0, v), across: v });
         forward = !forward;
     }
     return out;
+}
+
+/** The waypoints of a field's lanes (see `planLanes`), after `start`. */
+export function harvestPath(points: readonly Point2[], start: Point2, cutter: Cutter, margin = 0): Point2[] {
+    return planLanes(points, start, cutter, margin).flatMap((lane) => [lane.start, lane.end]);
 }
 
 /** A random point on the outline, picked along its length. */
@@ -218,7 +248,7 @@ export function wayHome(world: World, vehicle: Vehicle, from: Point2, { parking,
 
 export interface FieldTrip {
     path: Waypoint[];
-    /** path index of the first waypoint on the field, and the one after the last lane */
+    /** path index of the first waypoint on the field, and the one after the last lane; each lane is two waypoints */
     workFrom: number;
     workTo: number;
     /** meters of field work */
@@ -241,38 +271,70 @@ export function leaving(vehicle: Vehicle, { parking, bay, front }: Berth, towed 
     return { from: parking.apron(bay, vehicle.length, towed), exit: parking.leaveBay(bay, vehicle.length, towed) };
 }
 
-/**
- * A trip to a field and into a bay: along the roads (when they are quicker) to where they come closest to the
- * field, lanes over the whole of it, and back into `berth`. `verb` says what is done in a lane. It sets off from
- * the berth unless told otherwise.
- */
-export function planFieldTrip(
-    world: World,
-    field: Field,
-    vehicle: Vehicle,
-    cutter: Cutter,
-    berth: Berth,
-    verb: string,
-    { from, exit } = leaving(vehicle, berth),
-): FieldTrip {
+/** The way from a point to where the roads (when they are quicker) come closest to a field, and that place on its edge. */
+function approachField(world: World, field: Field, vehicle: Vehicle, from: Point2): { approach: Waypoint[]; entry: Point2 } {
     const approach = route(world.resource(Roads).graph, from, center(field.points), vehicle.topSpeed, {
         preferRoads: true,
         area: field.points,
         arrive: `Enter ${field.name}`,
     });
     const last = approach[approach.length - 1];
-    const entry: Point2 = last ? [last.x, last.z] : nearestEdgePoint(field.points, from);
-    const corners = harvestPath(field.points, entry, cutter, EDGE_MARGIN);
-    const lanes = corners.map(([x, z], i): Waypoint => {
-        const lane = `lane ${Math.floor(i / 2) + 1} of ${corners.length / 2}`;
-        return { x, z, working: i % 2 === 1, why: i % 2 === 1 ? `${verb} ${lane}` : `Turn to the start of ${lane}` };
+    return { approach, entry: last ? [last.x, last.z] : nearestEdgePoint(field.points, from) };
+}
+
+/** The way from a point to the first lane of a strip: round to its end, rather than through what stands beside it. */
+function approachLane(world: World, field: Field, vehicle: Vehicle, from: Point2, { start, end }: Lane): { approach: Waypoint[]; entry: Point2 } {
+    const length = Math.hypot(end[0] - start[0], end[1] - start[1]) || 1;
+    const back = LINE_UP / length;
+    const entry: Point2 = [start[0] - (end[0] - start[0]) * back, start[1] - (end[1] - start[1]) * back];
+    const approach = route(world.resource(Roads).graph, from, entry, vehicle.topSpeed, { preferRoads: true, arrive: `Reach its part of ${field.name}` });
+    return { approach, entry };
+}
+
+/** The lanes for a machine that comes from `from`: over the whole field, or a strip of it. */
+export function lanesFor(world: World, field: Field, vehicle: Vehicle, cutter: Cutter, from: Point2, strip?: Strip): Lane[] {
+    const start = strip ? from : approachField(world, field, vehicle, from).entry;
+    return planLanes(field.points, start, cutter, EDGE_MARGIN, strip);
+}
+
+/** Meters driven over lanes, the turns between them included. */
+export function laneMeters(lanes: readonly Lane[]): number {
+    let total = 0;
+    for (const [i, { start, end }] of lanes.entries()) {
+        const before = lanes[i - 1]?.end ?? start;
+        total += Math.hypot(start[0] - before[0], start[1] - before[1]) + Math.hypot(end[0] - start[0], end[1] - start[1]);
+    }
+    return total;
+}
+
+/**
+ * A trip to a field and into a bay: along the roads (when they are quicker) to where they come closest to the
+ * field, or with `part` to the first of the lanes, over the lanes, and back into `berth`. `verb` says what is done
+ * in a lane.
+ */
+export function planFieldTrip(
+    world: World,
+    field: Field,
+    vehicle: Vehicle,
+    lanes: readonly Lane[],
+    berth: Berth,
+    verb: string,
+    { from, exit }: Departure,
+    part = false,
+): FieldTrip {
+    const { approach, entry } = part ? approachLane(world, field, vehicle, from, lanes[0]!) : approachField(world, field, vehicle, from);
+    const work = lanes.flatMap(({ start, end }, i): Waypoint[] => {
+        const lane = `lane ${i + 1} of ${lanes.length}`;
+        return [
+            { x: start[0], z: start[1], working: false, why: `Turn to the start of ${lane}` },
+            { x: end[0], z: end[1], working: true, why: `${verb} ${lane}` },
+        ];
     });
     const out = avoidBuildings(world.resource(Structures).list, vehicle.position, [...exit, ...approach]);
-    const end = lanes[lanes.length - 1] ?? { x: entry[0], z: entry[1] };
     return {
-        path: [...out, ...lanes, ...wayHome(world, vehicle, [end.x, end.z], berth)],
+        path: [...out, ...work, ...wayHome(world, vehicle, lanes[lanes.length - 1]?.end ?? entry, berth)],
         workFrom: out.length,
-        workTo: out.length + lanes.length,
-        total: pathLength(entry, lanes),
+        workTo: out.length + work.length,
+        total: pathLength(entry, work),
     };
 }

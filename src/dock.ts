@@ -1,9 +1,10 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Build, BuildPlugin, leavePlanning, setTool } from "./build";
+import { Land } from "./countryside/land";
 import { Planning, setPlanning } from "./planning";
 
 /** What the dock's buttons open above it, one at a time. */
-export type DockPanel = "build" | "fields" | "machines";
+export type DockPanel = "build" | "fields" | "machines" | "land";
 
 export const Dock = {
     create: () => ({
@@ -44,6 +45,12 @@ export const DockPlugin: Plugin = {
             update(world) {
                 const dock = world.resource(Dock);
                 const { active } = world.resource(Planning);
+                // The first thing a farm needs.
+                const land = world.resource(Land);
+                if (land.fresh) {
+                    land.fresh = false;
+                    dock.panel = "land";
+                }
                 // A plan opened by a key comes with the tools, and so does a tool taken up any other way.
                 if ((active && !dock.planned) || world.resource(Build).tool !== null) dock.panel = "build";
                 else if (!active && dock.planned && dock.panel === "build") dock.panel = null;

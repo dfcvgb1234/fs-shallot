@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { loadGltf } from "@dylanebert/shallot/gltf";
 import { HeaderSpace } from "../structures";
 import { angleDelta, type Vec3 } from "./rig";
-import { buildRig, CombineHarvester, DraperHeader, GrainHeader, GrainTrailer, Harvester, LargeCombine, MediumCombine, RowCropTractor, SeedDrill, TrackedTractor, UtilityTractor, type Vehicle } from ".";
+import { buildRig, CombineHarvester, DraperHeader, GrainHeader, GrainTrailer, Harvester, LargeCombine, MediumCombine, RowCropTractor, SmallSeedDrill, TrackedTractor, UtilityTractor, type Vehicle } from ".";
 
 const load = async (vehicle: Vehicle) => buildRig({ nodes: (await loadGltf(new URL(`../../public/${vehicle.asset}`, import.meta.url))).nodes, primitives: [] });
 const close = (a: Vec3, b: Vec3) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 2));
@@ -48,8 +48,8 @@ test("a combine takes headers up to its width, a tractor none, and a combine not
     expect([small, medium, large].map((c) => c.canTow(grain))).toEqual([false, true, true]);
     expect([small, medium, large].map((c) => c.canTow(draper))).toEqual([false, false, true]);
     for (const tractor of [new UtilityTractor(), new TrackedTractor()]) expect(tractor.canTow(grain)).toBe(false);
-    for (const other of [new GrainTrailer(), new SeedDrill()]) expect(large.canTow(other)).toBe(false);
-    for (const tractor of [new RowCropTractor(), new TrackedTractor()]) for (const other of [new GrainTrailer(), new SeedDrill()]) expect(tractor.canTow(other)).toBe(true);
+    for (const other of [new GrainTrailer(), new SmallSeedDrill()]) expect(large.canTow(other)).toBe(false);
+    for (const tractor of [new RowCropTractor(), new TrackedTractor()]) for (const other of [new GrainTrailer(), new SmallSeedDrill()]) expect(tractor.canTow(other)).toBe(true);
 });
 
 test("a combine cuts as wide as the header it has on, up to its knife", () => {

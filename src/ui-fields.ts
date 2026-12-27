@@ -11,6 +11,7 @@ import {
     sowable,
     stageText,
     deleteField,
+    ownFields,
     Fields,
     FARMABLE_SLOPE,
     type FieldStats,
@@ -21,14 +22,19 @@ import {
     statsFor,
 } from "./fields";
 import { select, setTool } from "./build";
+import { ownerName, plotAt } from "./countryside/land";
 import { Dock } from "./dock";
 import { confirmRemoval, removalAsked } from "./removal";
 import { Structures } from "./structures";
 import { haulProblem, waitingText } from "./haul";
 import { attention, plansText } from "./fields/automation";
+import { cancelTilling, soilFactor, startTilling, suits, TILLAGE, TILLAGE_CATEGORIES, tillProblem, type TillStatus, tillStatus, missingToTill, usableTools } from "./fields/tillage";
+import { TILLAGE_GAIN } from "./vehicles";
 import { assignRotation, rotationOf, Rotations } from "./fields/rotation";
 import { inUse, rotationPicker, rotationRows, rotationsPage, rotationStatus } from "./ui-rotations";
-import { Harvest, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
+import { FieldWorks } from "./fields/crew";
+import { harvestJobs, type HarvestStatus, harvestProblem, harvestStatus, startHarvest } from "./fields/harvest";
+import { Intake } from "./planning/intake";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -91,7 +97,7 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
     const tickAll = element("input", { type: "checkbox", className: "tick-all", title: "Tick every field" });
     tickAll.addEventListener("change", () => {
         ticked.clear();
-        if (tickAll.checked) for (const { id } of state.list) ticked.add(id);
+        if (tickAll.checked) for (const { id } of ownFields(world)) ticked.add(id);
         tickAll.blur();
     });
     const count = element("span", { className: "tick-count" });
@@ -158,10 +164,10 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
             plans.node.hidden = tab !== "rotations";
             if (tab === "rotations") return plans.update();
 
-            for (const id of ticked) if (!state.list.some((f) => f.id === id)) ticked.delete(id);
-            bar.hidden = state.list.length === 0;
-            tickAll.checked = ticked.size > 0 && ticked.size === state.list.length;
-            tickAll.indeterminate = ticked.size > 0 && ticked.size < state.list.length;
+            for (const id of ticked) if (!ownFields(world).some((f) => f.id === id)) ticked.delete(id);
+            bar.hidden = ownFields(world).length === 0;
+            tickAll.checked = ticked.size > 0 && ticked.size === ownFields(world).length;
+            tickAll.indeterminate = ticked.size > 0 && ticked.size < ownFields(world).length;
             count.textContent = ticked.size ? `${ticked.size} ticked` : "Tick fields to give them a rotation";
             choice.hidden = assign.hidden = ticked.size === 0;
             const choices = rotations.list.map((r) => `${r.id}${r.name}`).join();
@@ -171,13 +177,13 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
                 choice.replaceChildren(rotationPicker(world, "assign-pick", give, (id) => (give = id)));
             }
 
-            const tags = state.list.map((field) => fieldTags(world, field));
+            const tags = ownFields(world).map((field) => fieldTags(world, field));
             const key = `${state.version}:${rotations.version}:${[...ticked].join()}:${tags.flat().map((tag) => tag.text).join()}`;
             if (key === shown) return;
             shown = key;
-            hint.hidden = state.list.length > 0;
+            hint.hidden = ownFields(world).length > 0;
             const top = list.scrollTop;
-            list.replaceChildren(...state.list.map((field, i) => fieldLine(field, tags[i]!)));
+            list.replaceChildren(...ownFields(world).map((field, i) => fieldLine(field, tags[i]!)));
             list.scrollTop = top;
         },
     };
@@ -196,7 +202,11 @@ function fieldTags(world: World, field: Field): Stamp[] {
     const need = attention(world, field);
     if (need) return [{ text: need.short, tone: "due", title: need.full }];
     if (sowStatus(world, field.id).state === "waiting") return [{ text: "Waiting to be sown", tone: "busy" }];
+    const till = tillStatus(world, field.id);
+    if (till.state === "waiting") return [{ text: "Waiting to be worked", tone: "busy" }];
+    if (till.state !== "none" && till.state !== "returning") return [{ text: till.category === "seedbed" ? "Seedbed" : TILLAGE[till.category].doing, tone: "busy" }];
     if (field.rotation && fieldBusy(world, field.id) === null) return [{ text: plansText(world, field), tone: "idle" }];
+    if (field.soil === "stubble" && fieldBusy(world, field.id) === null) return [{ text: "Work the soil", tone: "due" }];
     if (fieldBusy(world, field.id) === null) return CROPS.some((crop) => sowable(crop, now)) ? [{ text: "Sow now", tone: "due" }] : [{ text: "Bare", tone: "idle" }];
     if (!field.crop || !field.growth) return [];
     const grain: Stamp = { text: CROP_TYPES[field.crop].grain, tone: "growing" };
@@ -212,6 +222,55 @@ const SOWING: Record<Exclude<SowStatus["state"], "none">, string> = {
     sowing: "Sowing…",
     returning: "Sown · tractor returning to its space",
 };
+
+function tillText({ state, progress, category }: Exclude<TillStatus, { state: "none" }>): string {
+    const { tool, doing } = TILLAGE[category];
+    switch (state) {
+        case "waiting":
+            return `Waiting for a free tractor and ${tool}…`;
+        case "fetching":
+            return `Tractor fetching the ${tool}…`;
+        case "travelling":
+            return "Tractor driving to the field…";
+        case "working":
+            return `${category === "seedbed" ? "Preparing the seedbed" : doing}… ${Math.floor(progress * 100)}%`;
+        case "returning":
+            return "Soil worked · tractor returning to its space";
+    }
+}
+
+const WORKED = { plough: "Ploughed", cultivator: "Cultivated", "disc-harrow": "Harrowed" };
+
+/** The state of a bare field's soil, and what it adds to the next crop. */
+function soilText(field: Field): string {
+    if (field.soil === "stubble") return "Stubble";
+    const gain = soilFactor(field) - 1;
+    const worked = field.workedBy ? WORKED[field.workedBy] : "Tilled";
+    return `${worked}${field.soil === "fine" ? ", seedbed" : ""}${gain > 0 ? ` · +${pct(gain)} yield` : ""}`;
+}
+
+/** Rows for a bare field's soil: how it is, and a button for each kind of tool there is that can work it now. */
+function soilWorkRows(world: World, field: Field): HTMLElement[] {
+    const rows = [row("Ground", soilText(field), "Stubble has to be worked before anything is sown. A plough adds the most to the next crop, and a seedbed adds to that")];
+    if (field.rotation) return rows;
+    const usable = usableTools(world);
+    const sandbox = world.resource(Intake).sandbox;
+    for (const category of TILLAGE_CATEGORIES) {
+        if (!suits(field, category) || !(usable[category] || sandbox)) continue;
+        const problem = tillProblem(world, field.id, category);
+        const { verb, tool } = TILLAGE[category];
+        const button = element(
+            "button",
+            { className: `button till${field.soil === "stubble" ? " primary" : ""}`, disabled: problem !== null, title: problem ?? `A tractor fetches the ${tool} and works the field with it` },
+            `${verb} · +${pct(TILLAGE_GAIN[category])}`,
+        );
+        button.addEventListener("click", () => startTilling(world, field.id, category));
+        rows.push(button);
+    }
+    const missing = field.soil === "stubble" && !sandbox ? missingToTill(world) : null;
+    if (missing) rows.push(element("div", { className: "field-hint harvest-hint" }, `${missing}.`));
+    return rows;
+}
 
 /** What was last picked to sow, by field. */
 const picked = new WeakMap<Field, Crop>();
@@ -355,26 +414,75 @@ function soilRows(stats: FieldStats): HTMLElement[] {
 /** What the machines on a field are doing. */
 function workText(world: World, id: number): string {
     const sowing = sowStatus(world, id);
-    if (sowing.state !== "none") return `${SOWING[sowing.state]}${sowing.state === "sowing" ? ` ${Math.floor(sowing.progress * 100)}%` : ""}`;
+    const till = tillStatus(world, id);
     const harvest = harvestStatus(world, id);
-    return harvest.state === "none" ? "" : harvestText(world, id, harvest);
+    let text = harvest.state === "none" ? "" : harvestText(world, id, harvest);
+    if (sowing.state !== "none") text = `${SOWING[sowing.state]}${sowing.state === "sowing" ? ` ${Math.floor(sowing.progress * 100)}%` : ""}`;
+    else if (till.state !== "none") text = tillText(till);
+    for (const { machine, crew } of world.resource(FieldWorks)) {
+        const count = crew(world, id).length;
+        // "2 combines · driving to the field…"
+        if (count > 1) return `${count} ${machine.split(" ")[0]}s · ${text.replace(/^(Combine|Tractor) /, "")}`;
+    }
+    return text;
 }
+
+/** What each combine that stands still on a field waits for. */
+const waitingTexts = (world: World, id: number) =>
+    harvestJobs(world, id)
+        .filter((job) => !job.done && job.stage === "working" && job.vehicle.holding)
+        .map((job) => waitingText(world, job.vehicle));
 
 function harvestText(world: World, id: number, status: Exclude<HarvestStatus, { state: "none" }>): string {
     switch (status.state) {
         case "waiting":
-            return waitingText(world, world.resource(Harvest).harvesters.get(id)!.vehicle);
+            return waitingTexts(world, id).join("\n");
         case "fetching":
             return "Combine fetching its header…";
         case "travelling":
             return "Combine driving to the field…";
         case "harvesting":
-            return `Harvesting… ${Math.floor(status.progress * 100)}%`;
+            return [`Harvesting… ${Math.floor(status.progress * 100)}%`, ...waitingTexts(world, id)].join("\n");
         case "returning":
             return "Harvested · combine returning to its space";
         case "done":
             return "Harvested";
     }
+}
+
+/** For each kind of work being done on a field, a button that sends another machine, and why it can't if so. */
+function helpRows(world: World, id: number): HTMLElement[] {
+    return world.resource(FieldWorks).flatMap((work) => {
+        if (!work.crew(world, id).length) return [];
+        const problem = work.helpProblem(world, id);
+        const button = element(
+            "button",
+            { className: "button send-help", disabled: problem !== null, title: problem ?? "It takes over part of what is left of the field" },
+            `Send another ${work.machine}`,
+        );
+        button.addEventListener("click", () => work.sendHelp(world, id));
+        return [button, ...(problem ? [element("div", { className: "field-hint muted" }, `${problem}.`)] : [])];
+    });
+}
+
+/** A neighbour's field: whose it is and what grows there, and the way to the land it is on. */
+function neighbourRows(world: World, field: Field, stats: FieldStats): HTMLElement[] {
+    const now = today(world);
+    const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
+    close.addEventListener("click", () => selectField(world, 0));
+    const { crop, growth, previous } = field;
+    const land = plotAt(world, ...field.points[0]!);
+    const show = element("button", { className: "button show-land", title: "The land this field is on, and what it is worth" }, "Show the land");
+    show.addEventListener("click", () => select(world, land && { kind: "plot", id: land.id }));
+    return [
+        element("div", { className: "card-head" }, element("span", { className: "card-title" }, `${ownerName(world, field.owner)}’s field`), close),
+        row("Growing", crop ? CROP_TYPES[crop].name : "Nothing now"),
+        ...(crop && growth ? [row("Stage", stageText(growth, now))] : previous ? [row("Before", CROP_TYPES[previous].name)] : []),
+        row("Area", formatArea(stats.area)),
+        row("Soil", stats.soil?.texture ?? "None"),
+        row("Fertility", `${stats.soil?.fertility ?? 0} / 100`),
+        ...(land ? [show] : []),
+    ];
 }
 
 /** The card for the selected field: name, crop, size, terrain, soil, fertility, warnings. */
@@ -394,8 +502,10 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             // Barns change whether a combine is free to harvest.
             const field = state.list.find((f) => f.id === state.selected);
             // So do the months and the money.
+            const tools = Object.keys(usableTools(world)).join();
             const waits = field && (field.rotation ? (attention(world, field)?.full ?? plansText(world, field)) : sowProblem(world, field.id, pick(world, field)));
-            const problem = `${Math.floor(today(world))}:${waits}:${world.resource(Rotations).version}`;
+            const help = field && !field.rotation ? world.resource(FieldWorks).map((work) => (work.crew(world, field.id).length ? work.helpProblem(world, field.id) : "")).join() : "";
+            const problem = `${Math.floor(today(world))}:${waits}:${help}:${tools}:${world.resource(Rotations).version}`;
             const key = `${state.selected}:${state.version}:${terrainVersion}:${world.resource(Structures).version}:${problem}`;
             // A list that is open, or a name being typed, stays as long as it is this field's.
             if (key === shown || (cardOf === state.selected && field && inUse(node))) return;
@@ -404,6 +514,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
             const stats = field ? statsFor(world, field.id) : null;
             node.hidden = !field || !stats;
             if (!field || !stats) return;
+            if (field.owner) return void node.replaceChildren(...neighbourRows(world, field, stats));
 
             const name = element("input", { className: "control-input field-title", type: "text", value: field.name, maxLength: 40 });
             name.style.borderColor = hex(field.color);
@@ -430,14 +541,24 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                 const bare = fieldBusy(world, id) === null;
                 const sowing = sowStatus(world, id).state;
                 const harvest = harvestStatus(world, id).state;
-                const rows = [...rotationRows(world, field), ...(bare && harvest !== "returning" ? [] : growthRows(world, field, stats))];
-                if (sowing !== "none" || harvest !== "none") {
+                const till = tillStatus(world, id).state;
+                if (till !== "none" && till !== "returning") {
                     const line = element("div", { className: "harvest-status" }, workText(world, id));
-                    if (sowing !== "none" || harvest !== "done") harvestLine = { node: line, id };
+                    harvestLine = { node: line, id };
+                    const cancel = element("button", { className: "button cancel-tilling", title: "Take the field out of the queue" }, "Cancel");
+                    cancel.addEventListener("click", () => cancelTilling(world, id));
+                    // One that a rotation ordered would only be ordered again.
+                    return [...rotationRows(world, field), line, ...(till === "waiting" && !field.rotation ? [cancel] : [])];
+                }
+                const rows = [...rotationRows(world, field), ...(bare && harvest !== "returning" ? [] : growthRows(world, field, stats))];
+                if (sowing !== "none" || till !== "none" || harvest !== "none") {
+                    const line = element("div", { className: "harvest-status" }, workText(world, id));
+                    if (sowing !== "none" || till !== "none" || harvest !== "done") harvestLine = { node: line, id };
                     rows.push(line);
                     const hold = crop && harvest !== "none" && harvest !== "done" ? haulProblem(world, crop) : null;
                     if (hold) rows.push(element("div", { className: "field-hint muted" }, `${hold}.`));
                 }
+                if (bare) rows.push(...soilWorkRows(world, field));
                 if (field.rotation) {
                     rows.push(...rotationStatus(world, field, bare));
                     if (bare || sowing === "waiting") return rows;
@@ -446,6 +567,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                     cancel.addEventListener("click", () => cancelSowing(world, id));
                     return [...rows, cancel];
                 }
+                if (!field.rotation) rows.push(...helpRows(world, id));
                 if (bare) return [...rows, ...sowRows(world, field, stats, () => state.version++)];
                 if (!field.rotation && harvest === "none" && !beingSown(world, id) && growth && growth.ripe <= today(world)) {
                     const problem = harvestProblem(world, id);

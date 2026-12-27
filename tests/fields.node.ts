@@ -245,7 +245,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     const bay = barn.bayPose(0);
     expect(startHarvest(world, id)).toBe(true);
     expect(startHarvest(world, id)).toBe(false); // one harvester per field
-    const job = harvest.harvesters.get(id)!;
+    const job = harvest.jobs.find((j) => j.field === id)!;
     const harvester = job.vehicle;
     expect(harvester === bought).toBe(true);
     expect(harvestStatus(world, id).state).toBe("travelling");
@@ -357,7 +357,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     // Turning the crop off forgets the harvest and the cut; the combine stays parked in its barn.
     setCrop(world, id, null);
     step(3);
-    expect(harvest.harvesters.size).toBe(0);
+    expect(harvest.jobs.length).toBe(0);
     expect(countCells(cover, field, CUT).set).toBe(0);
     for (const entity of entities) expect(world.exists(entity)).toBe(true);
     expect(world.resource(Vehicles).list).toContain(harvester);

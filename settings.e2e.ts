@@ -16,9 +16,14 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
     const shows = (selector: string, expected: string[]) => until(frames, () => texts(page, selector)).toEqual(expected);
     const active = () => texts(page, ".settings-tab.active");
 
+    // A new farm needs land, so that panel is open.
+    await until(frames, () => texts(page, ".land-panel")).toHaveLength(1);
+    await press("Escape");
+    await until(frames, () => texts(page, ".land-panel")).toEqual([]);
+
     // Only the top bar, the dock and the menu's button are on the map.
     expect(await texts(page, ".sheet, .field-card, .build-bar, .plan-panel, .slider")).toEqual([]);
-    expect(await texts(page, ".dock-button")).toEqual(["Build L", "Fields", "Machines", "Shop V", "Plan"]);
+    expect(await texts(page, ".dock-button")).toEqual(["Build L", "Fields", "Machines", "Land", "Shop V", "Plan"]);
     await shot("play");
 
     // An open panel takes the first Esc, the menu the next.
@@ -59,9 +64,14 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
     await click(page, ".create", "Create map");
     await shows(".create", ["Sure? Create it"]);
     expect(await stats()).toBe(before);
-    await click(page, ".create", "Create it");
-    await shows(".settings-window", []);
-    await until(frames, stats).not.toBe(before);
+    // It is a new game: the page starts over, on the new land and past the main menu.
+    await Promise.all([page.waitForNavigation({ waitUntil: "commit" }), click(page, ".create", "Create it")]);
+    await page.waitForSelector(".top-bar", { state: "attached", timeout: TIMEOUT.browser });
+    await until(frames, () => texts(page, ".dock")).toHaveLength(1);
+    await until(frames, stats).toContain("%");
+    expect(await stats()).not.toBe(before);
+    expect(await page.evaluate(() => document.querySelector<HTMLInputElement>(".seed")!.value)).toBe("00000abc");
+    expect(await texts(page, ".main-menu")).toEqual([]);
     await shows(".speed.active", ["1×"]);
 
     // Esc closes the menu too, and the graphics choices are there after a reload.

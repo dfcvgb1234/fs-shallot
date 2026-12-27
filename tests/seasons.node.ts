@@ -9,12 +9,13 @@ import { countCells } from "../src/fields/cover";
 import { harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { beingSown, expectedYield, seedCost, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
 import { haulProblem, saleProblem } from "../src/haul";
+import { startTilling, tillStatus } from "../src/fields/tillage";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { buyVehicle, type Market, type Silo, type VehicleBarn } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, GrainTrailer, SeedDrill, removeVehicle, UtilityTractor, Vehicles } from "../src/vehicles";
-import { placeBarnNear, placeNear } from "./structures-helpers";
+import { CombineHarvester, GrainTrailer, SmallSeedDrill, removeVehicle, SmallCultivator, UtilityTractor, Vehicles } from "../src/vehicles";
+import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
 
 // A year on the farm, in the full game: sowing with a drill, growing, harvesting in time, and storing by grain.
 // Run by path: `bun test ./tests/seasons.node.ts`.
@@ -22,7 +23,7 @@ setDefaultTimeout(TIMEOUT.node * 3);
 let app: Awaited<ReturnType<typeof openGpuApp>>;
 let barn: VehicleBarn;
 let tractor: UtilityTractor;
-let drill: SeedDrill;
+let drill: SmallSeedDrill;
 let field: Field;
 let silos: Silo[];
 let market: Market;
@@ -67,7 +68,7 @@ test("a tractor fetches the drill, leaves the trailer where it is, and sows the 
     goTo(3);
     expect(sowProblem(world, field.id, "wheat")).toBe("Sow in September or October");
     expect(sowProblem(world, field.id, "barley")).toContain("seed drill");
-    drill = buyVehicle(world, barn, SeedDrill) as SeedDrill;
+    drill = buyVehicle(world, barn, SmallSeedDrill) as SmallSeedDrill;
     expect(sowProblem(world, field.id, "barley")).toContain("tractor");
     tractor = buyVehicle(world, barn, UtilityTractor) as UtilityTractor;
     const trailer = buyVehicle(world, barn, GrainTrailer)!;
@@ -94,11 +95,11 @@ test("a tractor fetches the drill, leaves the trailer where it is, and sows the 
     expect(harvestProblem(world, field.id)).toBe("Still being sown");
     const half = cells(CROP).set;
     const seconds = pass(2000, () => !beingSown(world, field.id));
-    // One machine is good for 4 to 6 ha in the two months there are.
+    // The smallest drill is good for about 3 ha in the two months there are.
     const hectares = ((cells(CROP).set - half) / 10_000 / seconds) * MONTH * 2;
     console.info(`sowing ${hectares.toFixed(1)} ha in two months`);
-    expect(hectares).toBeGreaterThan(4);
-    expect(hectares).toBeLessThan(8);
+    expect(hectares).toBeGreaterThan(2.5);
+    expect(hectares).toBeLessThan(4);
     expect(cells(CROP).set).toBeGreaterThan(total * 0.995);
     pass(400, () => !tractor.task);
     expect(tractor.task).toBeNull();
@@ -155,6 +156,12 @@ test("a second grain goes to the other silo, and a late harvest gives less", () 
     const { world } = app;
     const [barley, empty] = [silos.find((s) => s.grain > 0)!, silos.find((s) => s.grain === 0)!];
     const before = barley.grain;
+    // The stubble comes first.
+    expect(sowProblem(world, field.id, "rye")).toBe("Work the stubble into the soil first");
+    expect(startSowing(world, field.id, "rye")).toBe(false);
+    buyVehicle(world, placeSpaceNear(world, [0, 0]), SmallCultivator);
+    expect(startTilling(world, field.id, "cultivator")).toBe(true);
+    pass(2500, () => tillStatus(world, field.id).state === "none" && idle());
     goTo(8);
     expect(sowProblem(world, field.id, "rye")).toBeNull();
     expect(startSowing(world, field.id, "rye")).toBe(true);
@@ -180,6 +187,9 @@ test("a second grain goes to the other silo, and a late harvest gives less", () 
 
 test("a crop left standing too long is lost, and the field can be sown again", () => {
     const { world } = app;
+    goTo(10);
+    expect(startTilling(world, field.id, "cultivator")).toBe(true);
+    pass(2500, () => tillStatus(world, field.id).state === "none" && idle());
     goTo(2);
     expect(startSowing(world, field.id, "oats")).toBe(true);
     pass(2500, () => !beingSown(world, field.id) && idle());

@@ -7,7 +7,7 @@ import type { Species } from "../vegetation/placement";
 
 /** Every price and building time in the game. Money is in euros, times in months. */
 
-export const STARTING_MONEY = 400_000;
+export const STARTING_MONEY = 500_000;
 
 export interface Price {
     cost: number;
@@ -38,7 +38,7 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     tractor: { cost: 45_000, months: 2 },
     truck: { cost: 60_000, months: 2 },
     trailer: { cost: 15_000, months: 1 },
-    drill: { cost: 25_000, months: 1 },
+    drill: { cost: 20_000, months: 1 },
     support: { cost: 25_000, months: 1 },
     header: { cost: 35_000, months: 1 },
     plough: { cost: 18_000, months: 1 },
@@ -54,6 +54,8 @@ const MODEL_PRICES: Record<string, Price> = {
     "Medium combine": { cost: 240_000, months: 3 },
     "Large combine": { cost: 420_000, months: 4 },
     "Draper header": { cost: 65_000, months: 1 },
+    "Seed drill 8 m": { cost: 105_000, months: 2 },
+    "Seed drill 15 m": { cost: 180_000, months: 2 },
     "Six-furrow plough": { cost: 32_000, months: 1 },
     "Twelve-furrow plough": { cost: 85_000, months: 2 },
     "Stubble cultivator 6 m": { cost: 75_000, months: 2 },
@@ -70,6 +72,13 @@ export const vehiclePrice = ({ model, category }: { model: string; category: Veh
 const ROAD_COST: Record<RoadType, number> = { "dirt-path": 8, "dirt-road": 20, "asphalt-path": 35, "asphalt-road": 80 };
 /** A road of `length` m. */
 export const roadPrice = (type: RoadType, length: number): Price => ({ cost: Math.round(ROAD_COST[type] * length), months: 0.5 + length / 200 });
+
+/** Euros for a square meter of land that can be farmed, with average soil, and of land that can't. */
+const LAND_COST = 1;
+const ROUGH_COST = 0.1;
+/** What `usable` of `area` m² of land with soil this fertile (0 to 100) is worth. */
+export const landPrice = (usable: number, area: number, fertility: number): number =>
+    Math.round((usable * LAND_COST * (0.5 + fertility / 120) + (area - usable) * ROUGH_COST) / 500) * 500;
 
 const EARTH_COST = 4;
 /** Moving `volume` m³ of earth: what is dug off plus what is filled in. */

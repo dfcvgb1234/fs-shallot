@@ -16,6 +16,7 @@ const square = (x: number, z: number, r: number): Point2[] => [
 const field = (id: number, points: Point2[], crop: Field["crop"] = "wheat"): Field => ({
     id,
     name: "",
+    owner: 0,
     points,
     color: 0,
     crop,
@@ -24,6 +25,8 @@ const field = (id: number, points: Point2[], crop: Field["crop"] = "wheat"): Fie
     note: "",
     previous: null,
     bareSince: null,
+    soil: "worked",
+    workedBy: null,
     rotation: 0,
     step: 0,
     sowBy: null,

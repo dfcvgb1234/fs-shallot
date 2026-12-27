@@ -3,12 +3,14 @@ import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
 import type { Vec3 } from "../picking";
 import { planned } from "../planning/intake";
+import { landProblem, ontoLand } from "../countryside/land";
 import { confirmRemoval } from "../removal";
 import { RtsCamera } from "../rts-camera";
 import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
+import type { TillageCategory } from "../vehicles/categories";
 import { type Calendar, ClockPlugin, today } from "../economy/clock";
 import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, shareLeft, standingRipe } from "./crop-types";
 import { coverField, regrowField, uncoverField } from "./cover";
@@ -35,6 +37,8 @@ export * from "./stats";
 export interface Field {
     id: number;
     name: string;
+    /** the neighbour whose it is (see ../countryside/land), or 0 for the player */
+    owner: number;
     /** corners on the ground plane, in order */
     points: Point2[];
     /** hex sRGB outline color */
@@ -50,6 +54,10 @@ export interface Field {
     /** the last crop that was harvested or lost, and when the field was left bare; null while a crop stands */
     previous: Crop | null;
     bareSince: Calendar | null;
+    /** a bare field's ground: left by a harvest, ready to be sown, or leveled for it too (see ./tillage) */
+    soil: "stubble" | "worked" | "fine";
+    /** what the stubble was worked with, until the next crop is sown */
+    workedBy: Exclude<TillageCategory, "seedbed"> | null;
     /** id of the rotation it follows (see ./rotation), or 0 when it is worked by hand, and the step that comes next */
     rotation: number;
     step: number;
@@ -124,11 +132,13 @@ export function cancelDrawing(world: World): void {
     changed(state);
 }
 
-/** Add a corner while drawing. Refuses one that would make the outline cross itself. */
+/** Add a corner while drawing. Refuses one that would make the outline cross itself, or off the player's land. */
 export function addCorner(world: World, x: number, z: number): boolean {
     const state = world.resource(Fields);
     if (state.mode !== "drawing") return false;
-    const added = addOutlineCorner(state, x, z);
+    const problem = landProblem(world, [...state.draft.slice(-1), [x, z]]);
+    const added = !problem && addOutlineCorner(state, x, z);
+    if (problem) state.message = problem;
     changed(state);
     return added;
 }
@@ -141,13 +151,14 @@ export function undoCorner(world: World): void {
     changed(state);
 }
 
-/** Make a field of an outline. */
-export function createField(world: World, points: readonly Point2[]): Field {
+/** Make a field of an outline: the player's, or that of a neighbour with an id of its own. */
+export function createField(world: World, points: readonly Point2[], { id, owner } = { id: 0, owner: 0 }): Field {
     const state = world.resource(Fields);
-    const id = state.nextId++;
+    id ||= state.nextId++;
     const field: Field = {
         id,
         name: `Field ${id}`,
+        owner,
         points: points.map((p) => [p[0], p[1]] as Point2),
         color: COLORS[(id - 1) % COLORS.length]!,
         crop: null,
@@ -156,6 +167,8 @@ export function createField(world: World, points: readonly Point2[]): Field {
         note: "",
         previous: null,
         bareSince: today(world),
+        soil: "worked",
+        workedBy: null,
         rotation: 0,
         step: 0,
         sowBy: null,
@@ -174,7 +187,7 @@ export function finishField(world: World): Field | null {
     const state = world.resource(Fields);
     if (state.mode !== "drawing") return null;
     const points = state.draft;
-    state.message = outlineProblem(points, "A field", MIN_FIELD_AREA);
+    state.message = outlineProblem(points, "A field", MIN_FIELD_AREA) || landProblem(world, points, true);
     if (!state.message) {
         state.mode = "idle";
         state.draft = [];
@@ -186,6 +199,9 @@ export function finishField(world: World): Field | null {
     changed(state);
     return null;
 }
+
+/** The fields the player farms. */
+export const ownFields = (world: World): Field[] => world.resource(Fields).list.filter((f) => f.owner === 0);
 
 export function selectField(world: World, id: number): void {
     const state = world.resource(Fields);
@@ -206,7 +222,7 @@ export function plant(world: World, id: number, crop: Crop | null, growth: Growt
     const state = world.resource(Fields);
     const field = state.list.find((f) => f.id === id);
     if (!field) return;
-    Object.assign(field, { crop, growth, note: "" });
+    Object.assign(field, { crop, growth, note: "", soil: "worked", workedBy: null });
     if (crop) {
         // Its rotation goes on to what comes after this.
         if (nextStep(world, field) === crop) goToStep(world, field, field.step + 1);
@@ -234,11 +250,19 @@ export function ripenCrop(world: World, id: number): void {
     changed(state);
 }
 
-/** Note that a field's crop has been cut: the ground is bare from now on. */
+/** Note that a field's crop has been cut: only its stubble is left from now on. */
 export function harvested(world: World, field: Field): void {
     field.previous = field.crop;
     field.bareSince = today(world);
+    field.soil = "stubble";
     changed(world.resource(Fields));
+}
+
+/** Leave a bare field as a soil tool that has been all over it does. */
+export function workSoil(world: World, field: Field, category: TillageCategory): void {
+    const { note, workedBy } = field;
+    plant(world, field.id, null, null);
+    Object.assign(field, category === "seedbed" ? { note, soil: "fine", workedBy } : { note, workedBy: category });
 }
 
 /** Bring what the crops look like up to the date, and clear those left standing too long. */
@@ -260,7 +284,7 @@ export function growCrops(world: World): void {
         const stage = `${id}:${Math.floor(now * 6)}`;
         if (stage === state.stages.get(id)) continue;
         state.stages.set(id, stage);
-        state.version++;
+        if (field.owner === 0 || id === state.selected) state.version++;
     }
 }
 
@@ -313,7 +337,7 @@ export function click(world: World, x: number, y: number): void {
     if (state.mode === "drawing") {
         const act = outlineClick(world, state, x, y);
         if (act === "close") finishField(world);
-        else if (act) addCorner(world, act[0], act[1]);
+        else if (act) addCorner(world, ...ontoLand(world, ...act));
         return;
     }
     const hit = pickAt(world, x, y);
@@ -362,10 +386,10 @@ export const FieldsPlugin: Plugin = {
                     if (keys.pressed.has("Backspace")) undoCorner(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishField(world);
                 } else if (state.selected && (keys.pressed.has("Delete") || keys.pressed.has("Escape"))) {
-                    if (keys.pressed.has("Delete")) {
+                    if (keys.pressed.has("Delete") && !state.list.find((f) => f.id === state.selected)?.owner) {
                         if (confirmRemoval(world, `field ${state.selected}`)) deleteField(world, state.selected);
                     }
-                    else selectField(world, 0);
+                    if (keys.pressed.has("Escape")) selectField(world, 0);
                 }
 
                 // What is under the cursor, for the preview line and hover outline.
@@ -392,7 +416,7 @@ export const FieldsPlugin: Plugin = {
                     for (const field of state.list) {
                         if (field.growth?.drilled) setCrop(world, field.id, null);
                         // The rest stands again, cut or not.
-                        else if (field.crop) field.bareSince = null;
+                        else if (field.crop) Object.assign(field, { bareSince: null, soil: "worked", workedBy: null });
                     }
                     state.rasterDirty = true;
                     state.stats.clear();
@@ -404,7 +428,7 @@ export const FieldsPlugin: Plugin = {
                     if (terrain.reshaped) {
                         const { cover } = world.resource(Ground);
                         for (const field of state.list)
-                            if (field.crop && state.covered.has(field.id)) regrowField(cover, field, map, terrain.reshaped);
+                            if (field.crop && field.bareSince === null && state.covered.has(field.id)) regrowField(cover, field, map, terrain.reshaped);
                         terrain.reshaped = null;
                     }
                     state.stats.clear();
@@ -430,6 +454,8 @@ export const FieldsPlugin: Plugin = {
                 const idleWidth = world.resource(RtsCamera).shownDistance > 1200 ? 1 : 2;
                 for (const field of state.list) {
                     const active = field.id === state.selected || field.id === state.hovered;
+                    // A neighbour's shows by its crop alone.
+                    if (field.owner && !active) continue;
                     const width = field.id === state.selected ? 4 : active ? 3 : idleWidth;
                     const color = active ? field.color : 0xf0e6d6;
                     for (let i = 0; i < field.points.length; i++)

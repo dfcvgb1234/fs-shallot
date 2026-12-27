@@ -5,6 +5,7 @@ import { type Departure, leaving, wayHome } from "./fields/field-work";
 import { HaulPlugin } from "./haul";
 import { accepts, assignBay, type BayRef, openBays, parkings, parkVehicle, StructuresPlugin } from "./structures";
 import { SowingPlugin } from "./fields/sowing";
+import { TillagePlugin } from "./fields/tillage";
 import { Terrain } from "./terrain";
 import { type Carrier, Implement, type Vehicle, VehicleJobs, VehiclesPlugin } from "./vehicles";
 
@@ -98,7 +99,7 @@ export function relocateStep(world: World): void {
 export const RelocatePlugin: Plugin = {
     name: "Relocate",
     // After those with work for the machines, so that work comes first.
-    dependencies: [SowingPlugin, HaulPlugin, StructuresPlugin, VehiclesPlugin],
+    dependencies: [SowingPlugin, TillagePlugin, HaulPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(relocateStep);
     },

@@ -3,6 +3,7 @@ import type { Gltf } from "@dylanebert/shallot/gltf";
 import { boxMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { heightAt, shownMap } from "../terrain";
+import { Floors } from "./floors";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
@@ -202,6 +203,15 @@ export abstract class Vehicle {
                 Math.atan2(first.x - this.position[0], first.z - this.position[1]) + (first.reverse ? Math.PI : 0);
     }
 
+    /**
+     * Go on along the path as far as waypoint `keep`, and from there along `rest` instead. Unlike `drive` it does so
+     * on the move: speed and holding stay as they are. A stop further on than that is forgotten.
+     */
+    reroute(keep: number, rest: readonly Waypoint[]): void {
+        this.path = [...this.path.slice(0, keep + 1), ...rest.map((p) => ({ ...p }))];
+        if (this.stopAt !== null && this.stopAt > keep + 1) this.stopAt = null;
+    }
+
     /** Cruise speed on the segment ending at waypoint i. */
     cruise(i: number): number {
         const point = this.path[i];
@@ -337,6 +347,11 @@ export abstract class Vehicle {
         return multiply(axisAngle([0, 1, 0], angle), spin);
     }
 
+    /** How far one node of the model is moved from its place in its parent's frame, or null to leave it there. */
+    protected nodeShift(_node: RigNode): Vec3 | null {
+        return null;
+    }
+
     /** Create the vehicle's entities: the glTF model's parts if its asset is loaded, else one box per part. */
     spawn(world: World): this {
         const gltf = this.asset ? world.resource(VehicleAssets).models.get(this.asset) : undefined;
@@ -401,8 +416,9 @@ export abstract class Vehicle {
             const globals: Pose[] = [];
             for (const node of this.rig.nodes) {
                 const motion = this.nodeMotion(node);
+                const shift = this.nodeShift(node);
                 const local: Pose = {
-                    translation: node.translation,
+                    translation: shift ? [node.translation[0] + shift[0], node.translation[1] + shift[1], node.translation[2] + shift[2]] : node.translation,
                     rotation: motion ? multiply(node.rotation, motion) : node.rotation,
                     scale: node.scale,
                 };
@@ -442,14 +458,6 @@ export abstract class Vehicle {
         this.rig = null;
     }
 }
-
-/**
- * Built floors vehicles stand on where they are higher than the ground (a barn's floor). Each returns the
- * floor height at a point, or null where it has none.
- */
-export const Floors = {
-    create: () => [] as ((x: number, z: number) => number | null)[],
-};
 
 /** Height vehicles stand at: the ground, the water surface or a built floor, whichever is highest. */
 export function standingHeight(world: World, x: number, z: number): number {

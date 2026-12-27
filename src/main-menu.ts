@@ -1,5 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { setInputEnabled } from "@dylanebert/shallot/input";
+import { settled } from "./countryside";
 import { Clock } from "./economy/clock";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { Scenery } from "./seasons";
@@ -72,7 +73,7 @@ export const MainMenuPlugin: Plugin = {
                 const menu = world.resource(MainMenu);
                 if (!menu.open) return;
                 const { pendingAt, inFlight, ready } = world.resource(Terrain);
-                if (menu.starting && pendingAt < 0 && !inFlight && !ready) return play(world);
+                if (menu.starting && pendingAt < 0 && !inFlight && !ready && settled(world)) return play(world);
                 const camera = world.resource(RtsCamera);
                 camera.distance = DISTANCE;
                 camera.yaw += Math.min(world.time.realDeltaTime, 0.1) * TURN;
