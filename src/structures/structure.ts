@@ -23,6 +23,9 @@ export type StructureKind =
     | "silo"
     | "hay-shelter"
     | "slurry-tank"
+    | "water-tank"
+    | "water-pump"
+    | "sprinkler"
     | "seed-silo"
     | "fertilizer-silo"
     | "liquid-tank"
@@ -99,6 +102,11 @@ export abstract class Structure {
     loan?: number;
 
     abstract parts(): StructurePart[];
+
+    /** What is wrong with where it stands that goes for its kind alone, or null (see `placementProblem`). */
+    siteProblem(_world: World): string | null {
+        return null;
+    }
 
     /** A point in the structure's frame, in the world. */
     toWorld(x: number, z: number): Point2 {

@@ -93,16 +93,16 @@ const AREA = 9600;
 test("a drill fills up at the silo, runs out, waits for more to be bought and finishes", () => {
     const drill = new SmallSeedDrill();
     return onFarm([new TrackedTractor(), drill], ({ world, field, put, until }) => {
-        expect(sowProblem(world, field.id, "oats")).toBe("Build a seed silo first, to keep oats seed in");
+        expect(sowProblem(world, field.id, "oats")).toBe("Build a seed silo first, to keep oat seed in");
         const silo = put(new SeedSilo(), [-40, 60], Math.PI / 2);
-        expect(sowProblem(world, field.id, "oats")).toBe("There is no oats seed on the farm: buy some at a seed silo");
+        expect(sowProblem(world, field.id, "oats")).toBe("There is no oat seed on the farm: buy some at a seed silo");
         stocked(silo, "oats-seed", 100);
-        expect(partProblem(world, field, "oats-seed", seedNeed(world, field.id))).toBe("There is only 100 L of oats seed, enough for 49% of the field: the machine waits when it runs out");
+        expect(partProblem(world, field, "oats-seed", seedNeed(world, field.id))).toBe("There is only 100 L of oat seed, enough for 49% of the field: the machine waits when it runs out");
         const { balance } = world.resource(Money);
         expect(startSowing(world, field.id, "oats")).toBe(true);
         until(() => refillProblem(world, field.id) !== null);
-        expect(refillProblem(world, field.id)).toBe("There is no oats seed on the farm: buy some at a seed silo");
-        expect(runDry(world, field)?.short).toBe("No oats seed");
+        expect(refillProblem(world, field.id)).toBe("There is no oat seed on the farm: buy some at a seed silo");
+        expect(runDry(world, field)?.short).toBe("No oat seed");
         const { progress } = sowStatus(world, field.id) as { progress: number };
         expect(progress).toBeGreaterThan(0.3);
         expect(progress).toBeLessThan(0.65);
@@ -199,7 +199,7 @@ test("two fields with seed for one: the second waits for more, and says so", () 
         startSowing(world, other.id, "oats");
         until(() => refillProblem(world, field.id) !== null);
         expect(sowStatus(world, other.id).state).toBe("waiting");
-        expect(runDry(world, other)?.short).toBe("No oats seed");
+        expect(runDry(world, other)?.short).toBe("No oat seed");
         stocked(silo, "oats-seed", 1000);
         expect(runDry(world, other)).toBeNull();
         until(() => sowStatus(world, field.id).state === "none" && sowStatus(world, other.id).state === "none");
@@ -211,9 +211,9 @@ test("a rotation says what seed is missing, sows once it is there, and only ment
         const rotation = createRotation(world, ["oats"]);
         assignRotation(world, [field.id], rotation.id);
         runRotations(world);
-        expect(attention(world, field)).toEqual({ short: "No seed silo", full: "Build a seed silo first, to keep oats seed in" });
+        expect(attention(world, field)).toEqual({ short: "No seed silo", full: "Build a seed silo first, to keep oat seed in" });
         const silo = put(new SeedSilo(), [-40, 60], Math.PI / 2);
-        expect(attention(world, field)).toEqual({ short: "No oats seed", full: "There is no oats seed on the farm: buy some at a seed silo" });
+        expect(attention(world, field)).toEqual({ short: "No oat seed", full: "There is no oat seed on the farm: buy some at a seed silo" });
         stocked(silo, "oats-seed", 1000);
         expect(attention(world, field)).toBeNull();
         runRotations(world);

@@ -84,7 +84,7 @@ test("a grain mill says what it makes and what it lacks, is switched off and on,
     await open(page, frames, "/?sandbox");
     const place = (spots: readonly (readonly [number, number])[], card: string) => clickSpots(page, frames, spots, async () => (await texts(page, card)).length > 0);
     await click(page, ".build-tab", "Productions");
-    expect(await texts(page, ".build-tool")).toEqual(["Seed plant", "Grain mill", "Dairy", "Spinnery", "Butcher"]);
+    await until(frames, () => texts(page, ".build-tool")).toEqual(["Seed plant", "Grain mill", "Dairy", "Spinnery", "Butcher"]);
     await click(page, ".build-tool", "Grain mill");
     await frames.run();
     await place([[600, 180], [620, 300], [420, 120], [560, 120], [600, 380], [340, 120]], ".production-status");
@@ -100,7 +100,7 @@ test("a grain mill says what it makes and what it lacks, is switched off and on,
 
     await click(page, ".build-tool", "Seed plant");
     await frames.run();
-    await place([[420, 380], [350, 400], [560, 380], [590, 330], [400, 200], [560, 200]], ".takes-row");
+    await place([[520, 300], [420, 380], [560, 380], [590, 330], [400, 200], [560, 200]], ".takes-row");
     await click(page, ".takes-row .button", "maize");
     await until(frames, () => texts(page, ".takes-row .active")).toEqual(["maize"]);
     expect(await texts(page, ".stock-row")).toEqual(["Maize 0 of 6,000 L", "Maize seed 0 of 6,000 L"]);

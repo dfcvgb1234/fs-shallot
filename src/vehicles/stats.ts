@@ -1,4 +1,4 @@
-import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Mower, Plough, SelfPropelledSprayer, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
+import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Mower, Plough, SelfPropelledSprayer, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 import { LivestockTrailer, Tanker } from "./cargo";
 import { amountText, goodName } from "../goods";
 import type { Vehicle, VehicleCategory } from "./vehicle";
@@ -23,6 +23,7 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     "bale-trailer": "Bale trailer",
     tanker: "Tanker",
     "livestock-trailer": "Livestock trailer",
+    "water-tanker": "Water tanker",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -109,6 +110,13 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
     if (vehicle instanceof LivestockTrailer)
         return [
             ["Animals it holds", `${vehicle.spaces.cattle} cattle, ${vehicle.spaces.pigs} pigs or ${vehicle.spaces.sheep} sheep`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof WaterTanker)
+        return [
+            ["Working width", `${vehicle.toolWidth} m`],
+            ["Tank", `${whole(vehicle.tank)} L`],
+            ["Use", "Watering crops"],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer)

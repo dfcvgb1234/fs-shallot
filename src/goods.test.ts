@@ -4,7 +4,7 @@ import { goodsValue } from "./economy/net-worth";
 import { CROP_TYPES, CROPS, GRAINS } from "./fields/crop-types";
 import { TREATMENTS } from "./fields/treatment";
 import { ALL_GOODS, amountText, goodName, GOODS, MARKET_GOODS, SEED_RATE, seedOf, SPREAD_RATE, worthOf } from "./goods";
-import { HayShelter, isStore, Market, Shed, Silo, stockOf, Storehouse, stores, storesFor, storesWith, type StructurePart, Structures } from "./structures";
+import { contentsText, HayShelter, isStore, Market, Shed, Silo, stockOf, Storehouse, stores, storesFor, storesWith, type StructurePart, Structures } from "./structures";
 
 /** A dairy's cold store, say. */
 class ColdStore extends Storehouse {
@@ -23,6 +23,7 @@ test("markets buy grain, straw and what a farm makes, and no supplies", () => {
     for (const good of ALL_GOODS) expect(GOODS[good].sold).toBe(good in new Market().trade);
     expect(GOODS[seedOf("wheat")].sold).toBe(false);
     expect([goodName("wheat-seed"), amountText("flour", 1200), amountText("pigs", 3)]).toEqual(["wheat seed", "1,200 kg", "3 head"]);
+    expect(goodName("oats-seed")).toBe("oat seed");
 });
 
 test("supplies cost the same for a hectare whatever they come in", () => {
@@ -37,7 +38,9 @@ test("a store takes no more than fits and gives no more than it has", () => {
     expect(isStore(new Shed())).toBe(false);
     expect([store.putIn("milk", 8000), store.putIn("milk", 8000), store.putIn("wool", 10)]).toEqual([8000, 2000, 0]);
     expect([store.takeOut("milk", 9500), store.takeOut("milk", 9500), store.takeOut("cheese", 1)]).toEqual([9500, 500, 0]);
+    expect(contentsText(store)).toBeNull();
     store.putIn("cheese", 100);
+    expect(contentsText(store)).toBe("100 kg of cheese");
     expect(goodsValue(store)).toBeCloseTo(2800 * 0.8, 6);
 
     // A silo keeps to one grain, and bales go whole.

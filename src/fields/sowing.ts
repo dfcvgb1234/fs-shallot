@@ -13,6 +13,7 @@ import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, TOO_LITTL
 import { Harvest, harvestStatus } from "./harvest";
 import { balesOn } from "../bales";
 import { Baling, balingOn } from "./baling";
+import { irrigating } from "./irrigation";
 import { Mowing, mowingOn } from "./mowing";
 import { yieldFactor } from "./rotation";
 import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
@@ -105,6 +106,8 @@ export function workedOn(world: World, id: number): string | null {
     if (work !== "none" && work !== "returning") return "Its soil is being worked";
     const care = treating(world, id);
     if (care) return care;
+    const watering = irrigating(world, id);
+    if (watering) return watering;
     const hay = mowingOn(world, id) ?? balingOn(world, id);
     if (hay) return hay;
     return balesOn(world, id).length ? "Bales lie on it: collect them first" : null;

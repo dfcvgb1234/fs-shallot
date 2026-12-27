@@ -13,6 +13,7 @@ import { Baling, balingOn } from "./baling";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type ShareState, shareState, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { type Lane, resized, STRAW_WIDTH } from "./field-work";
 import { Harvest } from "./harvest";
+import { irrigating } from "./irrigation";
 import { waitOutRain } from "./rain";
 import { beingSown, Sowing } from "./sowing";
 import { hasSward, mown } from "./sward";
@@ -85,7 +86,7 @@ export function mowingProblem(world: World, id: number): string | null {
     if (field.owner) return "It isn't your field";
     if (!hasSward(field)) return "No grass grows on it";
     if (beingSown(world, id)) return "Still being sown";
-    const busy = mowingOn(world, id) ?? treating(world, id) ?? balingOn(world, id);
+    const busy = mowingOn(world, id) ?? treating(world, id) ?? irrigating(world, id) ?? balingOn(world, id);
     if (busy) return busy;
     if (field.straw) return "Bale its hay first";
     if (balesOn(world, id).length) return "Bales lie on it: collect them first";
@@ -129,6 +130,7 @@ function dispatch(world: World): void {
             continue;
         }
         if (tooWetToCut(world)) return;
+        if (irrigating(world, order.field)) continue;
         const machine = pickMower(world, field);
         if (!machine) return;
         state.waiting = state.waiting.filter((o) => o !== order);

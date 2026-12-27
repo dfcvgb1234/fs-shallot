@@ -274,7 +274,7 @@ export abstract class Tractor extends Carrier {
     override cruise(i: number): number {
         const speed = super.cruise(i);
         const tool = this.implement;
-        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare || tool instanceof Baler || tool instanceof Mower) ? Math.min(speed, tool.workingSpeed) : speed;
+        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare || tool instanceof WaterTanker || tool instanceof Baler || tool instanceof Mower) ? Math.min(speed, tool.workingSpeed) : speed;
     }
 }
 
@@ -782,6 +782,57 @@ export abstract class Sprayer extends CropCare {
 
     override get toolAt(): number {
         return this.boom;
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        return boomTurn(node.name, this.open) ?? super.nodeMotion(node);
+    }
+
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return boomDrop(node.name, this.open, this.cropHeight) ?? super.nodeShift(node);
+    }
+}
+
+/** Waters a crop from a boom that folds up for the road, behind a tractor (see `src/fields/irrigation.ts`). */
+export abstract class WaterTanker extends FieldTool {
+    readonly category = "water-tanker" as const;
+    override readonly workingSpeed: number = 6;
+    override readonly color: [number, number, number] = [0.16, 0.38, 0.6];
+    readonly folds = true;
+    readonly axle: number = 0;
+    /** liters it holds, and how many are in it */
+    abstract readonly tank: number;
+    water = 0;
+    /** meters its boom opens to, and z of it */
+    abstract readonly boomWidth: number;
+    abstract readonly boom: number;
+    /** meters the crop under it stands, which the boom is carried over */
+    cropHeight = 0;
+
+    /** whether it is watering now */
+    get applying(): boolean {
+        return !!this.tractor?.working && !this.tractor.holding;
+    }
+
+    /** kg fully loaded */
+    override get grossMass(): number {
+        return this.mass + this.tank;
+    }
+
+    override get span(): number {
+        return this.width;
+    }
+
+    override get toolWidth(): number {
+        return this.boomWidth;
+    }
+
+    override get toolAt(): number {
+        return this.boom;
+    }
+
+    protected override get carried(): boolean {
+        return this.tractor !== null;
     }
 
     protected override nodeMotion(node: RigNode): Quat | null {

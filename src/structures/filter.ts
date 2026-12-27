@@ -35,6 +35,7 @@ export const PLURALS: Record<VehicleCategory, string> = {
     "bale-trailer": "Bale trailers",
     tanker: "Tankers",
     "livestock-trailer": "Livestock trailers",
+    "water-tanker": "Water tankers",
 };
 
 const FOR_SALE = SHOP.map((Type) => new Type());
@@ -55,6 +56,7 @@ const GROUPS: Record<VehicleCategory, "Vehicles" | "Implements"> = {
     sprayer: "Implements",
     mower: "Implements",
     baler: "Implements",
+    "water-tanker": "Implements",
     "bale-trailer": "Implements",
     tanker: "Implements",
     "livestock-trailer": "Implements",

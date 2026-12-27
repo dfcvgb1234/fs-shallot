@@ -11,6 +11,7 @@ import { CROP_TYPES, dormant, type Field, Fields, FieldsPlugin, lookAt, polygonA
 import { Baling } from "./baling";
 import { crewStatus, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
+import { irrigating } from "./irrigation";
 import { Mowing } from "./mowing";
 import { beingSown, fieldBusy, Sowing, workedOn } from "./sowing";
 import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
@@ -146,7 +147,8 @@ function occupied(world: World, field: Field): string | null {
     if (!standing(field)) return fieldBusy(world, field.id);
     if (beingSown(world, field.id)) return "Still being sown";
     if (field.growth!.sward) return (field.straw && "Bale its hay first") || workedOn(world, field.id);
-    return harvestStatus(world, field.id).state === "none" ? null : "It is being harvested";
+    if (harvestStatus(world, field.id).state !== "none") return "It is being harvested";
+    return irrigating(world, field.id);
 }
 
 /** Why a field can't be given a treatment now, or null. */

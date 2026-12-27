@@ -8,12 +8,13 @@ import { Structures, VehicleBarn } from "../structures";
 import { HayShelter } from "../structures/farm";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, type Heightmap, RESOLUTION, STRAW, Terrain } from "../terrain";
 import { DiscMower, MediumBaler, SelfLoadingBaleTrailer, TrackedTractor, type Vehicle, Vehicles } from "../vehicles";
-import { setWeather, Weather } from "../weather";
+import { Moisture, setWeather, water, Weather } from "../weather";
 import { createField, type Field, growCrops, plant, setCrop, sowing, standingRipe, syncCover } from ".";
 import { attention, plansText, runRotations } from "./automation";
 import { baleProblem, baleStep, baleStatus, startBaling } from "./baling";
 import { countCells } from "./cover";
 import type { Lane } from "./field-work";
+import { irrigateProblem, Irrigating } from "./irrigation";
 import { harvestProblem } from "./harvest";
 import { cancelMowing, hayYield, Mowing, mowingOn, mowingProblem, mowingStatus, mowStep, MowWork, rowOf, startMowing } from "./mowing";
 import { addStep, assignRotation, createRotation } from "./rotation";
@@ -210,6 +211,25 @@ test("fertilizer goes to one cut, and the next can have its own", () =>
         expect(field.growth!.yield).toBeLessThan(plain * 1.2);
         expect(field.growth!.weeds).toBeCloseTo(0.2, 6);
         expect(treatProblem(world, field.id, "liquid")).toBe("Bale its hay first");
+    }));
+
+test("mowing and watering keep off each other, and hay isn't watered", () =>
+    onFarm([new TrackedTractor(), new DiscMower()], ({ world, field }) => {
+        world.resource(Weather).on = true;
+        setWeather(world, "clear");
+        water(world, field, 0);
+        world.resource(Moisture).get(field.id)!.level = 0.1;
+        const { jobs } = world.resource(Irrigating);
+        jobs.push({ field: field.id, sown: field.sown, cleared: false, stage: "fetching", total: 1, worked: 0, whole: 1, lanes: [], cutter: { workWidth: 1, reach: 0 } } as never);
+        expect([mowingProblem(world, field.id), ploughUpProblem(world, field.id)]).toEqual(["It is being watered", "It is being watered"]);
+        jobs.length = 0;
+        world.resource(Intake).sandbox = true;
+        expect(irrigateProblem(world, field.id)).toBeNull();
+        startMowing(world, field.id);
+        expect(irrigateProblem(world, field.id)).toBe("Its grass is being mown");
+        world.resource(Mowing).jobs.length = 0;
+        field.straw = { kg: 100, cells: 10, rows: [] };
+        expect(irrigateProblem(world, field.id)).toBe("Bale its hay first");
     }));
 
 test("grass that is given up is stubble, and can be worked", () =>

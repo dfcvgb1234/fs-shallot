@@ -104,10 +104,15 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - What it makes waits in the building until you have a market buy it, which takes a **bale trailer** for everything but seed. Seed is taken to a store for seed.
   - All prices and times are in `src/economy/prices.ts`, but for what productions make and cost to run, which is in `src/production/recipes.ts`. Open the game with `?sandbox` in the address to build, buy and sow at once, for free.
 - **Weather**: clear, cloudy, rain, storm, snow or hard frost, in spells of two to five days that suit the time of year. It follows from the map's seed and the date. Snow and frost come from December to March, storms mostly in autumn, and some summers are dry.
-  - **The report** (**Weather** in the dock, or today's weather in the top bar) shows today and seven days ahead. The first three days are sure; after that it tells how likely rain is. It warns of what matters to your fields: rain before a harvest, frost on winter crops without snow, storms over tall crops, and drought.
+  - **The report** (**Weather** in the dock, or today's weather in the top bar) shows today and seven days ahead. The first three days are sure; after that it tells how likely rain is. It warns of what matters to your fields: rain before a harvest, frost on winter crops without snow, storms over tall crops, and drought, with what to do about it.
   - **Water in the soil**: rain fills it, and warmth and growing crops empty it. Sandy soil dries out soonest, clay stays wet longest. A field's card shows whether it is dry, good or wet. Neighbours' fields do without.
   - **What crops lose**: soil that is too dry or too wet, hard frost on winter crops that no snow covers, and storms on tall crops each take some of the yield for as long as they last. The card tells what has been lost to which. In a usual year that is 5 to 15%, in a dry one up to about 30%, and never more than half. It never kills a crop.
   - **Harvest** stops in rain, storm and snow: combines stand still in their lanes and go on by themselves when it is dry, and no others set out. Those on the road drive on, and a full tank is still emptied.
+  - **Watering** makes up for rain that doesn't come. In a dry year it saves most of what drought takes from wheat, oats and maize, for more than it costs. In a usual year, and on barley and rye, it seldom pays.
+    - **Water tanker** (16,000 L, 24 m boom, €48,000): **Water the crop** on a field's card sends it. A pass gives 30 mm, 1 L for each m², so a tank does 1.6 ha. It needs the row-crop tractor or a larger one. It fills up at a water tank or a pump, by itself, as often as the field takes. A field is watered while its soil is less than 45% full and the crop still grows. Driving over the crop does it no harm.
+    - **Water tank** (€12,000): holds 60,000 L and fills by itself, 10,000 L a day at €20 for each 1,000 L. **Water pump** (€22,000): free and without limit, but it has to stand within 20 m of a lake or river.
+    - **Sprinkler** (€9,000): put it beside a field; the blue ring shows its reach of 60 m. It waters the part of your fields inside it with 10 mm a day for €40 a day, and only while it is switched on, a crop there is dry and there is neither rain nor frost. It needs no tanker, water tank or worker.
+    - The sandbox needs no place to fill up and pays nothing for water. The numbers are in `src/fields/irrigation.ts` and `src/fields/sprinkling.ts`.
 - **Countryside**: every map comes with roads, bridges, markets, and land divided into plots, all worked out from its seed, so a seed always gives the same map.
   - **Roads** join up the farmable land, main ones of asphalt and side ones of dirt. They are public: join your own roads to them, but they can't be changed or removed. Where one meets a river it crosses on a **bridge**.
   - **Land** (in the dock) outlines every plot in its owner's color. Click one for its size, soil and price. What nobody owns can be bought at that price at any time, about €1 for each m² of good, level ground. You can only build, draw fields, move earth, plant and lay roads on your own land; plots that touch count as one. Vehicles may drive anywhere. All dry ground can be bought but the roads, their verges and the markets. Mountains, steep land and lakesides come in larger plots that cost far less for their size, and some plots lie away from any road.
@@ -160,6 +165,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - **Bale straw after each harvest** is a choice for each rotation, off to begin with. The straw is then baled and brought in before the soil is worked. When there is no baler, self-loading trailer or shelter, or too little time left to sow, it is left out, and the field's card says so.
     - After a harvest the stubble is worked at once, with the tool that adds most to the next crop and still leaves time to sow it, and then made a seedbed if you have the tool and there is time. A field in stubble with nothing to work it stops there, with the stamp "No soil tool".
     - **Grass** in a rotation is mown whenever it is ready, and its hay is always baled. It stays for one season, and is then ploughed up for the crop that comes next. Where grass follows grass, or is all there is in the rotation, the same grass stays for good. Fields say "No mower" or "No baler" when one is missing.
+    - **Water dry crops**, off to begin with, sends a water tanker out whenever the soil is dry and it doesn't rain, unless sprinklers do half of the field already. The field gets a red stamp when there is no tanker or no water.
     - **Fertilize crops** and **Spray weeds**, on for each rotation, have its crops looked after with the machines you have: liquid fertilizer if you own a sprayer and have some, granules if not, and herbicide once weeds cover an eighth of the ground. This only takes machines and workers that sowing, soil work and the harvest don't need, and a field gets no red stamp for it unless the machine runs dry on the way. When there is nothing in store for it, the field's card says so.
   - **Working the soil**: a harvest leaves stubble, and nothing can be sown in it until a plough, a stubble cultivator or a disc harrow has been over it. The field's card has a button for each kind you have. New ground takes a plough. Fields a crop was cleared off or lost on are ready to be sown.
 
@@ -376,6 +382,9 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/fields/tillage.ts` | `TillagePlugin`: orders to break new ground and work a field's soil, which tool a rotation takes, and what it adds to the yield |
 | `src/fields/treatment.ts` | `TreatmentPlugin`: fertilizing and spraying: when each can be done, what it takes and adds, and the orders for it |
 | `src/fields/treatment-view.ts` | draws granules behind spreaders and mist under booms |
+| `src/fields/irrigation.ts` | `IrrigationPlugin`: the water tanker's work: when a field can be watered, what is missing, and the orders for it |
+| `src/fields/sprinkling.ts` | sprinklers, and water tanks filling up by themselves |
+| `src/fields/irrigation-view.ts` | draws the water under the boom and from a sprinkler, and a sprinkler's reach |
 | `src/fields/weeds.ts` | how many weeds a crop gets, how they spread by date, and the yield they take |
 | `src/fields/baling.ts` | `BalingPlugin`: orders to bale a field's straw or hay, and dropping the bales |
 | `src/fields/mowing.ts` | `MowingPlugin`: orders to mow a field's grass, the rows it leaves, and what a cut gives |
@@ -424,6 +433,8 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/structures/supplies.ts` | the seed silo, fertilizer silo and liquid tank |
 | `src/economy/supplies.ts` | `SuppliesPlugin`: buying for them, by hand or when little is left |
 | `src/ui-supplies.ts` | their card |
+| `src/structures/water.ts` | the water tank, water pump and sprinkler |
+| `src/ui-water.ts` | their cards, and watering on a field's card |
 | `src/structures/dock.ts` | `Dock`: what vehicles back up to; `GrainDock`: the grate in front of a silo or market, and tipping at it |
 | `src/structures/market.ts` | `Market`: its building, and its price and sell order for each grain, straw and hay |
 | `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, ordering, delivering and parking vehicles |
@@ -516,6 +527,7 @@ bun test ./tests/weather.node.ts   # rain stops a combine until it is dry; rain,
 bun test ./tests/supplies.node.ts  # a drill fills at the seed silo, runs out, fills again and finishes, and a sprayer changes liquids
 bun test ./tests/tillage.node.ts   # ploughs, harrows and prepares a seedbed, with wings opening on the field, and sows in it
 bun test ./tests/treatment.node.ts # spreads and sprays a field with each of the six machines, clears weeds, and leaves it to a rotation
+bun test ./tests/irrigation.node.ts # a tanker fills at a water tank and waters a dry field, and a sprinkler waters what it reaches
 bun test ./tests/baling.node.ts    # bales a field with each baler, brings the bales in, and sells them to a market
 bun test ./tests/grass.node.ts     # mows grass, bales the hay and brings it in, and mows it again; short and tall grass in the frame
 bun test ./tests/baling-rotation.node.ts  # a rotation has its straw baled, or goes on without; a full shelter, and orders taken back

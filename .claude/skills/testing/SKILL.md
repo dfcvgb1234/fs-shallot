@@ -37,6 +37,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | grass, mower, hay | `grass`, `baling`, `fields` | `overlays`, `hauling`, `paths` for the cards |
 | several machines, rotations | `crew`, `rotation` | `crew`, `rotations` |
 | weather, sky, light | `weather`, `seasons` | `weather` |
+| watering, water tanks, sprinklers | `irrigation` | `rotations` for the rotation's choice |
 | hauling, silos, markets | `hauling` | `hauling` |
 | seed, fertilizer and herbicide stores, filling up | `supplies`, `seasons` | `hauling` for the store's card |
 | prices, planning, orders | `economy` | `economy` |
