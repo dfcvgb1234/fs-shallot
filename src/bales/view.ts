@@ -1,10 +1,11 @@
 import { MeshInstance, MeshMaterial, Meshes, type MeshHandle, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color } from "../boxes";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
+import { HayShelter, Structures, StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
 import { BaleTrailer, standingHeight, Vehicles, VehiclesPlugin } from "../vehicles";
 import { axisAngle, compose, type Pose } from "../vehicles/rig";
-import { BALE_KINDS, BALE_SIZES, type BaleKind, Bales } from ".";
+import { BALE_KINDS, BALE_SIZES, type BaleKind, Bales, deckSlot, visibleSlots } from ".";
 
 /** Draws the bales there are: on fields near the camera, on trailers and in shelters. */
 
@@ -14,9 +15,6 @@ const RANGE: Record<BaleKind, number> = { small: 2.5, medium: 5, large: 5 };
 const NEAREST = 160;
 /** Most bales drawn of one kind. */
 const MOST = 6000;
-
-/** What else has bales to show, in world space. */
-export const BaleSources = { create: () => [] as ((world: World) => { kind: BaleKind; poses: Pose[] }[])[] };
 
 /** Entities that draw the bales, reused from frame to frame. */
 const BaleView = { create: () => ({ pools: new Map<BaleKind, number[]>(), shown: new Map<BaleKind, number>(), meshes: new Map<BaleKind, MeshHandle>(), lying: { key: "", poses: new Map<BaleKind, Pose[]>() } }) };
@@ -119,13 +117,23 @@ export function syncBales(world: World): void {
         const root = vehicle.groundPose(world);
         for (const pose of vehicle.balePoses()) all.get(vehicle.kind)!.push(compose(root, pose));
     }
-    for (const source of world.resource(BaleSources)) for (const { kind, poses } of source(world)) all.get(kind)!.push(...poses);
+    const { focusX, focusZ, shownDistance } = world.resource(RtsCamera);
+    for (const shelter of world.resource(Structures).list) {
+        if (!(shelter instanceof HayShelter) || Math.hypot(shelter.position[0] - focusX, shelter.position[1] - focusZ) > Math.max(NEAREST, shownDistance * 5)) continue;
+        const rotation = axisAngle([0, 1, 0], shelter.heading);
+        for (const { deck, x, kind, count } of shelter.bays)
+            for (const i of visibleSlots(deck, kind, count)) {
+                const [dx, y, z] = deckSlot(deck, kind, i);
+                const [wx, wz] = shelter.toWorld(x + dx, z);
+                all.get(kind)!.push({ translation: [wx, shelter.floor + y, wz], rotation, scale: 1 });
+            }
+    }
     for (const [kind, poses] of all) draw(world, kind, poses);
 }
 
 export const BalesPlugin: Plugin = {
     name: "Bales",
-    dependencies: [VehiclesPlugin, RtsCameraPlugin],
+    dependencies: [VehiclesPlugin, StructuresPlugin, RtsCameraPlugin],
     initialize: syncBales,
     systems: [{ name: "Bales/Draw", update: syncBales }],
 };

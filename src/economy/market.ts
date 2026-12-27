@@ -14,7 +14,7 @@ const GLUT_LITERS = 100_000;
 /** Share of the glut that is left after a month without sales. */
 const GLUT_LEFT = 0.75;
 
-/** Euros a market pays for 1,000 L of a grain, `month` (0 to 1) through the month. */
+/** Euros a market pays for 1,000 L of a grain, or 1,000 kg of straw, `month` (0 to 1) through the month. */
 export function marketPrice(trade: GrainTrade, month: number): number {
     const drift = trade.drift + (trade.nextDrift - trade.drift) * month;
     return trade.base * (1 + drift) * (1 - trade.glut);
@@ -51,27 +51,36 @@ export const markets = (world: World) => world.resource(Structures).list.filter(
 
 export const Trade = { create: () => ({ month: 0 }) };
 
-/** Move prices along by `seconds` of game time, and pay for the grain that came in. */
+/** Move prices along by `seconds` of game time, and pay for what came in. */
 export function advanceMarkets(world: World, seconds: number): void {
     const trade = world.resource(Trade);
     const now = world.resource(Clock).elapsed / MONTH;
-    const list = markets(world).flatMap((market) => Object.values(market.trade));
+    const list = markets(world).flatMap((market) => [...Object.values(market.trade), market.straw]);
     for (; trade.month < Math.floor(now); trade.month++)
-        for (const grain of list) {
-            grain.drift = grain.nextDrift;
-            grain.nextDrift = nextDrift(grain.drift);
+        for (const good of list) {
+            good.drift = good.nextDrift;
+            good.nextDrift = nextDrift(good.drift);
         }
-    for (const grain of list) {
-        grain.glut *= GLUT_LEFT ** (seconds / MONTH);
-        if (grain.unpaid <= 0) continue;
-        earn(world, sellTo(grain, grain.unpaid, now % 1));
-        grain.unpaid = 0;
+    for (const good of list) {
+        good.glut *= GLUT_LEFT ** (seconds / MONTH);
+        if (good.unpaid <= 0) continue;
+        earn(world, sellTo(good, good.unpaid, now % 1));
+        good.unpaid = 0;
     }
 }
 
 /** Ask a market to buy `liters` more of a grain; Infinity to keep selling, 0 to stop. Loads on the road are still sold. */
 export function setSellOrder(world: World, market: Market, crop: Crop, liters: number): void {
-    market.trade[crop].order = liters > 0 ? { left: liters } : null;
+    order(world, market.trade[crop], liters);
+}
+
+/** Ask a market to buy `kg` more of straw, like `setSellOrder`. */
+export function setStrawOrder(world: World, market: Market, kg: number): void {
+    order(world, market.straw, kg);
+}
+
+function order(world: World, trade: GrainTrade, amount: number): void {
+    trade.order = amount > 0 ? { left: amount } : null;
     world.resource(Structures).version++;
 }
 

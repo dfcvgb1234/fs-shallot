@@ -3,7 +3,8 @@ import { resizeViewport } from "@dylanebert/shallot";
 import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { BALE_SIZES, balesOn, clearBales } from "../src/bales";
+import { BALE_SIZES, balesOn } from "../src/bales";
+import { setStrawOrder } from "../src/economy/market";
 import { Clock } from "../src/economy/clock";
 import { createField, type Field, pointInPolygon, setCrop } from "../src/fields";
 import { baleProblem, baleStatus, Baling, startBaling } from "../src/fields/baling";
@@ -13,13 +14,14 @@ import { harvestStatus, startHarvest } from "../src/fields/harvest";
 import { sowProblem } from "../src/fields/sowing";
 import { tillProblem } from "../src/fields/tillage";
 import { GamePlugin } from "../src/game";
+import { collectProblem, collectStatus, strawProblem } from "../src/haul/bales";
 import { Intake } from "../src/planning/intake";
 import { RtsCamera } from "../src/rts-camera";
-import { buyVehicle } from "../src/structures";
+import { buyVehicle, type HayShelter, type Market, type VehicleBarn } from "../src/structures";
 import { CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate, STRAW } from "../src/terrain";
-import { type Baler, CombineHarvester, GrainTruck, LargeBaler, MediumBaler, removeVehicle, SmallBaler, TrackedTractor, Vehicles } from "../src/vehicles";
+import { type Baler, CombineHarvester, FlatBaleTrailer, GrainTruck, LargeBaler, MediumBaler, removeVehicle, SelfLoadingBaleTrailer, SmallBaler, TrackedTractor, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
-import { placeBarnNear, placeSpaceNear } from "./structures-helpers";
+import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
 
 // Straw from the combine to the market, in the full game: rows, bales, the shelter and the sale.
 // Run by path: `bun test ./tests/baling.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -29,6 +31,8 @@ const HEIGHT = 540;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
 let field: Field;
 let tractor: TrackedTractor;
+let barn: VehicleBarn;
+let shelter: HayShelter;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
@@ -85,7 +89,7 @@ const harvest = (crop: "wheat" | "maize") => {
 
 test("a combine leaves its straw in rows, for every crop but maize", async () => {
     const { world } = app;
-    const barn = placeBarnNear(world, [0, 0], 90);
+    barn = placeBarnNear(world, [0, 0], 90);
     for (const Model of [CombineHarvester, GrainTruck]) buyVehicle(world, barn, Model);
     harvest("maize");
     expect(field.straw).toBeNull();
@@ -107,6 +111,8 @@ test("a combine leaves its straw in rows, for every crop but maize", async () =>
 test("each baler takes up all the straw and leaves its own bales, all on the field and clear of each other", async () => {
     const { world } = app;
     tractor = buyVehicle(world, placeSpaceNear(world, [0, 0]), TrackedTractor) as TrackedTractor;
+    shelter = placeNear(world, "hay-shelter", [0, 0], barn) as HayShelter;
+    const loader = buyVehicle(world, placeSpaceNear(world, [0, 0]), SelfLoadingBaleTrailer) as SelfLoadingBaleTrailer;
     for (const [i, Model] of [SmallBaler, MediumBaler, LargeBaler].entries()) {
         if (i > 0) harvest("wheat");
         until(idle);
@@ -136,10 +142,49 @@ test("each baler takes up all the straw and leaves its own bales, all on the fie
         }
         expect(tillProblem(world, field.id, "plough")).toBe("Bales lie on it: collect them first");
         await frame(`bales-${baler.bales}`, [0, 0], 70, 0.7);
+
+        // The self-loading trailer comes for them by itself, once the baler is out of the way.
+        const { length } = bales;
+        const stored = shelter.holds(baler.bales);
+        expect(collectProblem(world, baler.bales)).toBeNull();
+        until(() => collectStatus(world, field.id).state === "collecting" && balesOn(world, field.id).length < length * 0.6);
+        await frame(`collecting-${baler.bales}`, loader.position, 24, loader.heading + 0.9);
+        until(() => balesOn(world, field.id).length === 0);
+        expect(sowProblem(world, field.id, "rye")).toBeNull();
+        until(() => loader.tip > 0.3);
+        await frame(`unloading-${baler.bales}`, loader.position, 30, shelter.heading + 0.8);
         until(idle);
+        expect(shelter.holds(baler.bales) - stored).toBe(length);
+        expect(loader.count).toBe(0);
         expect(world.resource(Baling).jobs).toEqual([]);
         expect(baler.home !== null && !baler.engaged).toBe(true);
         removeVehicle(world, baler);
-        clearBales(world, field.id);
     }
+});
+
+test("a flat trailer takes bales from the shelter to a market that buys straw, for as much as was asked", async () => {
+    const { world } = app;
+    const market = placeNear(world, "market", [0, 0], barn, 90) as Market;
+    const before = shelter.straw;
+    setStrawOrder(world, market, 4_100);
+    expect(strawProblem(world, market)).toBe("Buy a bale trailer in the shop");
+    const flat = buyVehicle(world, placeSpaceNear(world, [0, 0]), FlatBaleTrailer) as FlatBaleTrailer;
+    until(() => flat.count > 6);
+    await frame("loading-flat", flat.position, 34, shelter.heading + 0.8);
+    until(() => market.straw.bought > 0);
+    await frame("selling", flat.position, 34, market.heading + 0.8);
+    until(() => market.straw.order === null && idle());
+    // Whole bales, so a little over; and what was sold is gone from the shelter.
+    expect(market.straw.bought).toBeGreaterThanOrEqual(4_100);
+    expect(market.straw.bought).toBeLessThan(4_500);
+    expect(before - shelter.straw).toBeCloseTo(market.straw.bought, 6);
+    expect(market.straw.paid / market.straw.bought).toBeGreaterThan(0.3);
+    expect(flat.count === 0 && flat.home !== null).toBe(true);
+
+    // Asked for all there is, it goes on until the shelter is empty.
+    setStrawOrder(world, market, Infinity);
+    until(() => shelter.straw === 0 && idle(), 6000);
+    expect(strawProblem(world, market)).toBe("There are no bales in the hay shelter");
+    expect(market.straw.bought).toBeCloseTo(before, 6);
+    setStrawOrder(world, market, 0);
 });

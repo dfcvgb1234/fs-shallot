@@ -484,8 +484,9 @@ export class SelfLoadingBaleTrailer extends BaleTrailer {
     collecting = false;
     /** set to tip the bed */
     raised = false;
-    /** radians it is tipped now */
+    /** radians it is tipped now, and when it is all the way up */
     tip = 0;
+    readonly tipped = BED_TIP;
     /** 0 stowed under the bed, 1 out beside it */
     armOut = 0;
     /** how far the bale on the arm is on its way up, or null with none on it */

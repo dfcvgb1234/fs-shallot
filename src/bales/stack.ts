@@ -52,5 +52,15 @@ export function deckSlot(deck: Deck, kind: BaleKind, i: number): [x: number, y: 
     return [(column - (across - 1) / 2) * width, deck.floor + (layer + 0.5) * height, deck.middle + ((along - 1) / 2 - row) * length];
 }
 
+/** Which of the first `count` bales on a deck can be seen from outside: those at its edges, and those with nothing on them. */
+export function visibleSlots(deck: Deck, kind: BaleKind, count: number): number[] {
+    const [across, along] = grid(deck, kind);
+    const layer = across * along;
+    return Array.from({ length: count }, (_, i) => i).filter((i) => {
+        const [column, row] = [i % across, Math.floor((i % layer) / across)];
+        return i + layer >= count || column === 0 || column === across - 1 || row === 0 || row === along - 1;
+    });
+}
+
 /** How many bales a baler has pressed from `kg` of straw. */
 export const balesFrom = (kind: BaleKind, kg: number): number => Math.floor(kg / BALE_SIZES[kind].mass + 1e-6);

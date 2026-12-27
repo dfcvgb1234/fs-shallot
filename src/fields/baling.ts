@@ -6,7 +6,7 @@ import { Baler, Tractor, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicl
 import { type Field, Fields, FieldsPlugin } from ".";
 import { pagesOf } from "./cover";
 import { crewStatus, wholeField } from "./crew";
-import { approachField, followRows, STRAW_WIDTH } from "./field-work";
+import { approachField, followRows, type Lane, STRAW_WIDTH } from "./field-work";
 import { type Point2, pointInPolygon } from "./geometry";
 import { fieldBusy } from "./sowing";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
@@ -108,14 +108,19 @@ function press(world: World, field: Field, baler: Baler): void {
     dropBale(world, field.id, { kind: baler.bales, at, heading: baler.shownHeading });
 }
 
-/** Drop what there is still straw for beside the last bale, once the field is done. */
-function empty(world: World, field: Field, baler: Baler, at: Point2): void {
-    const { mass, width } = BALE_SIZES[baler.bales];
-    const { at: from, heading } = balesOn(world, field.id).at(-1) ?? { at, heading: baler.shownHeading };
-    for (let i = 1; baler.chamber >= mass - 1e-6; i++) {
-        baler.chamber -= mass;
-        const side = i * (width + GAP);
-        dropBale(world, field.id, { kind: baler.bales, at: [from[0] + Math.cos(heading) * side, from[1] - Math.sin(heading) * side], heading });
+/** Drop what there is still straw for once the field is done: back along its last lanes, wherever there is room. */
+function empty(world: World, field: Field, baler: Baler, lanes: readonly Lane[]): void {
+    const { mass, length } = BALE_SIZES[baler.bales];
+    const clear = (at: Point2) => pointInPolygon(...at, field.points) && balesOn(world, field.id).every((b) => Math.hypot(b.at[0] - at[0], b.at[1] - at[1]) >= length + GAP);
+    for (const { start, end } of [...lanes].reverse()) {
+        const heading = Math.atan2(end[0] - start[0], end[1] - start[1]);
+        const [sin, cos, aside] = [Math.sin(heading), Math.cos(heading), baler.chute[0]];
+        for (let back = 0; back < Math.hypot(end[0] - start[0], end[1] - start[1]) && baler.chamber >= mass - 1e-6; back += 0.5) {
+            const at: Point2 = [end[0] - sin * back + cos * aside, end[1] - cos * back - sin * aside];
+            if (!clear(at)) continue;
+            baler.chamber -= mass;
+            dropBale(world, field.id, { kind: baler.bales, at, heading });
+        }
     }
 }
 
@@ -148,7 +153,7 @@ const WORK: TractorWork<Baler> = {
         }
         job.tool.chamber += field.straw?.kg ?? 0;
         field.straw = null;
-        empty(world, field, job.tool, job.lanes.at(-1)?.end ?? job.tool.position);
+        empty(world, field, job.tool, job.lanes);
     },
 };
 
