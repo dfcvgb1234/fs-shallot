@@ -9,11 +9,12 @@ import { countCells } from "../src/fields/cover";
 import { Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { addStep, assignRotation, createRotation, deleteRotation, FALLOW_GAIN, FALLOW_MONTHS, nextStep, removeStep, REPEAT_LOSS } from "../src/fields/rotation";
 import { expectedYield, Sowing, sowStatus } from "../src/fields/sowing";
+import { missingToTill, tillStatus } from "../src/fields/tillage";
 import { GamePlugin } from "../src/game";
 import { buyVehicle, type Silo, type VehicleBarn } from "../src/structures";
 import { CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, GrainTruck, SeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
-import { placeBarnNear, placeNear } from "./structures-helpers";
+import { CombineHarvester, GrainTruck, SeedDrill, SmallCultivator, TILLAGE_GAIN, UtilityTractor, Vehicles } from "../src/vehicles";
+import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
 
 // Fields that follow rotations, in the full game: nothing here sows, and what is harvested by hand says so.
 // Run by path: `bun test ./tests/rotation.node.ts`.
@@ -93,11 +94,24 @@ test("fields that share a rotation are sown, harvested and sown again with nobod
     for (const field of fields) expect(cut(field)).toBeGreaterThan(0.995);
     expect(silos.map((s) => s.grain > 1000 && s.crop).filter(Boolean)).toEqual(["barley"]);
 
+    // Stubble is worked as soon as there is something to do it with.
+    pass(20);
+    expect(fields.map((f) => f.soil)).toEqual(["stubble", "stubble", "stubble"]);
+    expect(missingToTill(world)).toContain("Buy a plough");
+    expect(attention(world, fields[0]!)?.short).toBe("No soil tool");
+    buyVehicle(world, placeSpaceNear(world, [0, 0], 120), SmallCultivator);
+    expect(pass(MONTH * 2, () => fields.every((f) => f.soil === "worked") && idle())).toBe(true);
+    expect(attention(world, fields[0]!)).toBeNull();
+    expect(fields.map((f) => f.workedBy)).toEqual(["cultivator", "cultivator", "cultivator"]);
+    for (const { id } of fields) expect(tillStatus(world, id).state).toBe("none");
     goTo(8);
     expect(pass(MONTH * 2, () => all(fields, "rye") && idle())).toBe(true);
     expect(fields.map((f) => f.previous)).toEqual(["barley", "barley", "barley"]);
+    // The soil is the next crop's from here on.
+    expect(fields.map((f) => f.workedBy)).toEqual([null, null, null]);
     goTo(6);
-    expect(pass(MONTH * 2, () => fields.every((f) => harvestStatus(world, f.id).state === "done") && idle())).toBe(true);
+    // The stubble is turned under as soon as the combine is off it.
+    expect(pass(MONTH * 2, () => fields.every((f) => f.previous === "rye" && f.workedBy === "cultivator") && idle())).toBe(true);
     expect(silos.map((s) => s.grain > 1000 && s.crop).filter(Boolean).sort()).toEqual(["barley", "rye"]);
     expect(fields.map((f) => nextStep(world, f))).toEqual(["barley", "barley", "barley"]);
 });
@@ -150,7 +164,7 @@ test("one crop left out waits for the season after, and a rest is waited for", (
 
     // After itself it gives less; after a year of rest, more.
     const past = { previous: field.previous, bareSince: field.bareSince };
-    Object.assign(field, { previous: null, bareSince: today(world) });
+    Object.assign(field, { previous: null, bareSince: today(world), soil: "worked", workedBy: null });
     const plain = expectedYield(world, field.id, "wheat");
     Object.assign(field, past);
     expect(expectedYield(world, field.id, "wheat") / plain).toBeCloseTo(1 - REPEAT_LOSS, 6);
@@ -158,12 +172,12 @@ test("one crop left out waits for the season after, and a rest is waited for", (
     addStep(world, id, "wheat");
     expect(nextStep(world, field)).toBe("fallow");
     goTo(7);
-    expect(pass(MONTH * 2, () => harvestStatus(world, field.id).state === "done" && idle())).toBe(true);
+    expect(pass(MONTH * 2, () => field.bareSince !== null && field.workedBy === "cultivator" && idle())).toBe(true);
     const bare = field.bareSince!;
     expect(pass(MONTH * 3, () => nextStep(world, field) !== "fallow")).toBe(false);
     expect(pass(MONTH * 11, () => field.bareSince === null)).toBe(true);
     expect(field.growth!.sown - bare).toBeGreaterThanOrEqual(FALLOW_MONTHS);
-    expect(field.growth!.yield / plain).toBeCloseTo(1 + FALLOW_GAIN, 6);
+    expect(field.growth!.yield / plain).toBeCloseTo((1 + FALLOW_GAIN) * (1 + TILLAGE_GAIN.cultivator), 6);
     pass(MONTH, idle);
     assignRotation(world, [field.id], 0);
 });

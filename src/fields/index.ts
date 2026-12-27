@@ -9,6 +9,7 @@ import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../ter
 import { TerrainMaterial } from "../terrain/material";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
+import type { TillageCategory } from "../vehicles/categories";
 import { type Calendar, ClockPlugin, today } from "../economy/clock";
 import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, shareLeft, standingRipe } from "./crop-types";
 import { coverField, regrowField, uncoverField } from "./cover";
@@ -50,6 +51,10 @@ export interface Field {
     /** the last crop that was harvested or lost, and when the field was left bare; null while a crop stands */
     previous: Crop | null;
     bareSince: Calendar | null;
+    /** a bare field's ground: left by a harvest, ready to be sown, or leveled for it too (see ./tillage) */
+    soil: "stubble" | "worked" | "fine";
+    /** what the stubble was worked with, until the next crop is sown */
+    workedBy: Exclude<TillageCategory, "seedbed"> | null;
     /** id of the rotation it follows (see ./rotation), or 0 when it is worked by hand, and the step that comes next */
     rotation: number;
     step: number;
@@ -156,6 +161,8 @@ export function createField(world: World, points: readonly Point2[]): Field {
         note: "",
         previous: null,
         bareSince: today(world),
+        soil: "worked",
+        workedBy: null,
         rotation: 0,
         step: 0,
         sowBy: null,
@@ -206,7 +213,7 @@ export function plant(world: World, id: number, crop: Crop | null, growth: Growt
     const state = world.resource(Fields);
     const field = state.list.find((f) => f.id === id);
     if (!field) return;
-    Object.assign(field, { crop, growth, note: "" });
+    Object.assign(field, { crop, growth, note: "", soil: "worked", workedBy: null });
     if (crop) {
         // Its rotation goes on to what comes after this.
         if (nextStep(world, field) === crop) goToStep(world, field, field.step + 1);
@@ -234,11 +241,19 @@ export function ripenCrop(world: World, id: number): void {
     changed(state);
 }
 
-/** Note that a field's crop has been cut: the ground is bare from now on. */
+/** Note that a field's crop has been cut: only its stubble is left from now on. */
 export function harvested(world: World, field: Field): void {
     field.previous = field.crop;
     field.bareSince = today(world);
+    field.soil = "stubble";
     changed(world.resource(Fields));
+}
+
+/** Leave a bare field as a soil tool that has been all over it does. */
+export function workSoil(world: World, field: Field, category: TillageCategory): void {
+    const { note, workedBy } = field;
+    plant(world, field.id, null, null);
+    Object.assign(field, category === "seedbed" ? { note, soil: "fine", workedBy } : { note, workedBy: category });
 }
 
 /** Bring what the crops look like up to the date, and clear those left standing too long. */
@@ -392,7 +407,7 @@ export const FieldsPlugin: Plugin = {
                     for (const field of state.list) {
                         if (field.growth?.drilled) setCrop(world, field.id, null);
                         // The rest stands again, cut or not.
-                        else if (field.crop) field.bareSince = null;
+                        else if (field.crop) Object.assign(field, { bareSince: null, soil: "worked", workedBy: null });
                     }
                     state.rasterDirty = true;
                     state.stats.clear();
@@ -404,7 +419,7 @@ export const FieldsPlugin: Plugin = {
                     if (terrain.reshaped) {
                         const { cover } = world.resource(Ground);
                         for (const field of state.list)
-                            if (field.crop && state.covered.has(field.id)) regrowField(cover, field, map, terrain.reshaped);
+                            if (field.crop && field.bareSince === null && state.covered.has(field.id)) regrowField(cover, field, map, terrain.reshaped);
                         terrain.reshaped = null;
                     }
                     state.stats.clear();

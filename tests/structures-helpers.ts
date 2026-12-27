@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import type { Point2 } from "../src/fields/geometry";
-import { moveGhost, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, VehicleBarn } from "../src/structures";
+import { addStructure, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, VehicleBarn } from "../src/structures";
 
 export { buyVehicle, deleteStructure } from "../src/structures";
 
@@ -47,4 +47,18 @@ export function placeNear(world: World, kind: "silo" | "market", near: Point2, b
             if (placed) return placed;
         }
     throw new Error(`no place for a ${kind}`);
+}
+
+/** Put a large parking space at the first free spot on rings around `near`, facing it: for what a barn has no room for. */
+export function placeSpaceNear(world: World, near: Point2, from = 100): Parking {
+    const state = world.resource(Structures);
+    for (let radius = from; radius < from + 160; radius += 10)
+        for (let a = 0; a < 24; a++) {
+            const angle = (a / 24) * Math.PI * 2;
+            const space = addStructure(world, "parking-large", [near[0] + Math.sin(angle) * radius, near[1] + Math.cos(angle) * radius], angle + Math.PI) as Parking;
+            if (!placementProblem(world, space)) return space;
+            space.despawn(world);
+            state.list = state.list.filter((s) => s !== space);
+        }
+    throw new Error("no place for a parking space");
 }

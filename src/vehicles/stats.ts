@@ -1,4 +1,4 @@
-import { DiscHarrow, Drill, Harvester, Header, Implement, Plough, Support, Tillage, Tractor, Trailer, Truck } from "./categories";
+import { DiscHarrow, Drill, Harvester, Header, Implement, Plough, Support, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -64,6 +64,7 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
     if (vehicle instanceof Tillage)
         return [
             ["Working width", `${vehicle.workingWidth} m`],
+            ["Next crop's yield", `+${whole(TILLAGE_GAIN[vehicle.category] * 100)}%`],
             [vehicle instanceof Plough ? "Furrows" : vehicle instanceof DiscHarrow ? "Discs" : "Tines", `${vehicle.tools}`],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];

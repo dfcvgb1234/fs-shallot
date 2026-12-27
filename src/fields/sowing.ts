@@ -1,40 +1,34 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { today } from "../economy/clock";
 import { canAfford, earn, formatMoney, spend } from "../economy/money";
-import { berthOf, canTurnBack, fetchImplement, findRig, nearest, returnImplement, shelve, unhitch } from "../hitching";
+import { findRig, nearest } from "../hitching";
 import { Intake } from "../planning/intake";
-import { parkVehicle, StructuresPlugin } from "../structures";
+import { StructuresPlugin } from "../structures";
 import { CROP, FIELD_ID, Terrain } from "../terrain";
 import { Drill, Tractor, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { type Crop, CROP_TYPES, type Field, Fields, FieldsPlugin, plant, polygonArea, soilYield, sowable, sowing, sowMonths, standingRipe, statsFor } from ".";
 import { cropGrows } from "./cover";
-import { type Cutter, type Departure, type FieldTrip, leaving, markSwath, planFieldTrip } from "./field-work";
-import { center, type Point2 } from "./geometry";
+import { center } from "./geometry";
 import { harvestStatus } from "./harvest";
 import { yieldFactor } from "./rotation";
+import { soilFactor, tillStatus } from "./tillage";
+import { canGoOn, type FieldJob, type FieldWork, goOn, jobStatus, shelveJobs, startJob, stepJobs } from "./tractor-work";
 
-/** Meters along the ground a drill's coulters sow at once. */
-const COULTERS = 1;
+/** A tractor sowing one field with the seed drill it fetched. */
+type SowJob = FieldJob<Drill>;
 
-/**
- * A tractor sowing one field. It fetches the seed drill from its bay, sows the field in lanes, and brings the
- * drill back before it parks, unless another field is waiting for one.
- */
-interface SowJob {
-    tractor: Tractor;
-    drill: Drill;
-    field: number;
-    /** Field.sown when it was sent out */
-    sown: number;
-    /** "working" is the trip to the field, over it and back with the drill; then the tractor parks */
-    stage: "fetching" | "working" | "parking";
-    trip: FieldTrip | null;
-    /** meters of field work done */
-    worked: number;
-    /** the lane it is in, and how far along it is sown */
-    lane: number;
-    along: number;
-}
+const WORK: FieldWork<SowJob> = {
+    verb: () => "Sow",
+    task: (_, field) => `Sowing ${field.name}`,
+    width: ({ implement }) => implement.sowingWidth,
+    mark(world) {
+        const map = world.resource(Terrain).map!;
+        return (value, x, z) => {
+            const bare = value & FIELD_ID;
+            return cropGrows(map, x, z) ? bare | CROP : bare;
+        };
+    },
+};
 
 /** A field to be sown once a tractor and a drill are free. The seed is paid. */
 interface SowOrder {
@@ -56,10 +50,8 @@ export function sowStatus(world: World, id: number): SowStatus {
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const job = jobs.find((j) => j.field === id && j.sown === field?.sown);
     if (!job) return { state: "none" };
-    if (job.stage === "fetching") return { state: "fetching", progress: 0 };
-    if (job.stage === "parking" || !job.trip || job.tractor.target >= job.trip.workTo) return { state: "returning", progress: 1 };
-    const progress = Math.min(1, job.worked / Math.max(1, job.trip.total));
-    return { state: job.tractor.target < job.trip.workFrom ? "travelling" : "sowing", progress };
+    const { state, progress } = jobStatus(job);
+    return { state: state === "working" ? "sowing" : state, progress };
 }
 
 /** Whether some of a field has still to be sown. */
@@ -75,11 +67,11 @@ export function seedCost(world: World, id: number, crop: Crop): number {
     return Math.round(polygonArea(field.points) * CROP_TYPES[crop].seed);
 }
 
-/** Liters a square meter of a field gives of a crop sown after what stands or stood on it. */
+/** Liters a square meter of a field gives of a crop sown after what stands or stood on it, on the soil as it is. */
 export function expectedYield(world: World, id: number, crop: Crop): number {
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const past = field ? yieldFactor(field.bareSince === null ? field.crop : field.previous, field.bareSince, crop, today(world)) : 1;
-    return past * groundYield(world, id, crop);
+    return past * (field ? soilFactor(field) : 1) * groundYield(world, id, crop);
 }
 
 /** Liters a square meter of a field's soil gives of a crop, whatever grew on it before. */
@@ -95,6 +87,9 @@ export function fieldBusy(world: World, id: number): string | null {
     if (!field) return "No such field";
     if (world.resource(Sowing).waiting.some((order) => order.field === id)) return "Waiting to be sown";
     if (beingSown(world, id)) return "Already being sown";
+    const work = tillStatus(world, id).state;
+    if (work === "waiting") return "Its soil waits to be worked";
+    if (work !== "none" && work !== "returning") return "Its soil is being worked";
     if (!field.crop) return null;
     const { state } = harvestStatus(world, id);
     return state === "done" || state === "returning" ? null : `Already growing ${CROP_TYPES[field.crop].grain}`;
@@ -105,8 +100,9 @@ export function sowProblem(world: World, id: number, crop: Crop): string | null 
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const busy = fieldBusy(world, id);
     if (!field || busy) return busy;
-    // The sandbox can do without machines (see startSowing), money and the calendar.
+    // The sandbox can do without machines (see startSowing), worked soil, money and the calendar.
     if (world.resource(Intake).sandbox) return null;
+    if (field.soil === "stubble") return "Work the stubble into the soil first";
     if (!sowable(crop, today(world))) return `Sow in ${sowMonths(crop)}`;
     const machines = machineProblem(world);
     if (machines) return machines;
@@ -171,7 +167,7 @@ function dispatch(world: World): void {
         }
         const middle = center(field.points);
         // One that is bringing a drill back anyway goes straight on.
-        const passing = state.jobs.filter((job) => job.stage === "working" && (!job.trip || job.tractor.target >= job.trip.workTo) && canTurnBack(job.tractor));
+        const passing = state.jobs.filter(canGoOn);
         const tractor = nearest(passing.map((job) => job.tractor), middle);
         const last = passing.find((job) => job.tractor === tractor);
         const rig = last ? null : findRig(world, middle, isDrill);
@@ -181,92 +177,24 @@ function dispatch(world: World): void {
         const liters = expectedYield(world, field.id, order.crop);
         const { sandbox } = world.resource(Intake);
         plant(world, field.id, order.crop, sandbox ? { ...standingRipe(order.crop, now), yield: liters, drilled: true } : sowing(order.crop, now, liters));
-        const fresh = { field: field.id, sown: field.sown, trip: null, worked: 0, lane: -1, along: 0 };
-        if (last) {
-            Object.assign(last, fresh);
-            last.drill.task = `Sowing ${field.name}`;
-            setOut(world, last, field, { from: last.tractor.position, exit: [] });
-        } else {
-            const { tractor, implement } = rig!;
-            state.jobs.push({ ...fresh, tractor, drill: implement, stage: "fetching" });
-            fetchImplement(world, rig!, `Sowing ${field.name}`);
-        }
+        if (last) goOn(world, WORK, last, field);
+        else state.jobs.push(startJob(world, rig!, field, `Sowing ${field.name}`));
     }
-}
-
-/** Drive to the field with the drill on, sow it, and back to where the drill is kept. */
-function setOut(world: World, job: SowJob, field: Field, departure: Departure): void {
-    const { tractor, drill } = job;
-    const cutter: Cutter = { workWidth: drill.sowingWidth, reach: 2 * tractor.reachTo(drill) + COULTERS };
-    job.trip = planFieldTrip(world, field, tractor, cutter, berthOf(world, drill, tractor)!, "Sow", departure);
-    tractor.task = `Sowing ${field.name}`;
-    tractor.onMove = (from, to) => sowBehind(world, job, from, to);
-    tractor.drive(job.trip.path);
-}
-
-/** Drive the lanes: the ground is sown along the middle of the lane, as far as the drill has come. */
-function sowBehind(world: World, job: SowJob, from: Point2, to: Point2): void {
-    const { tractor, drill, trip } = job;
-    const i = tractor.target;
-    if (!trip || i < trip.workFrom || i >= trip.workTo) return;
-    job.worked += Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (!tractor.path[i]!.working) return;
-    const [a, b] = [tractor.path[i - 1]!, tractor.path[i]!];
-    const heading = Math.atan2(b.x - a.x, b.z - a.z);
-    const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-    const reached = (drill.position[0] - a.x) * sin + (drill.position[1] - a.z) * cos;
-    if (job.lane !== i) {
-        job.lane = i;
-        job.along = Math.min(0, reached);
-    }
-    if (reached <= job.along) return;
-    const at = (along: number): Point2 => [a.x + sin * along, a.z + cos * along];
-    const map = world.resource(Terrain).map!;
-    const cutter: Cutter = { workWidth: drill.sowingWidth, reach: COULTERS };
-    markSwath(world, job.field, at(job.along), at(reached), heading, cutter, (value, x, z) => {
-        const bare = value & FIELD_ID;
-        return cropGrows(map, x, z) ? bare | CROP : bare;
-    });
-    job.along = reached;
 }
 
 /** Move the sowing along: called after each stretch of driving. */
 export function sowStep(world: World): void {
     const state = world.resource(Sowing);
     const terrain = world.resource(Terrain);
-    const fields = world.resource(Fields);
-    const rigOf = ({ tractor, drill }: SowJob) => ({ tractor, implement: drill });
     if (state.terrainVersion !== terrain.version) {
         // A new map: everyone starts again from where they are kept.
         state.terrainVersion = terrain.version;
-        for (const job of state.jobs) shelve(world, rigOf(job));
+        shelveJobs(world, state.jobs);
         for (const { field } of [...state.waiting]) cancelSowing(world, field);
         state.jobs = [];
     }
     if (state.waiting.length) dispatch(world);
-    for (const job of state.jobs) {
-        const { tractor, drill } = job;
-        const field = fields.list.find((f) => f.id === job.field);
-        const wanted = field?.sown === job.sown;
-        if (!wanted && job.stage === "working" && job.trip) {
-            // The field was cleared or deleted: bring the drill back.
-            job.trip = null;
-            returnImplement(world, rigOf(job), { from: tractor.position, exit: [] });
-        }
-        if (tractor.moving) continue;
-        if (job.stage === "fetching") {
-            tractor.couple(drill);
-            job.stage = "working";
-            const departure = leaving(tractor, berthOf(world, drill, tractor)!);
-            if (wanted) setOut(world, job, field!, departure);
-        } else if (job.stage === "working") {
-            job.stage = "parking";
-            job.trip = null;
-            unhitch(world, rigOf(job));
-        } else parkVehicle(world, tractor);
-        fields.version++;
-    }
-    state.jobs = state.jobs.filter((job) => job.tractor.task !== null);
+    state.jobs = stepJobs(world, WORK, state.jobs);
 }
 
 export const SowingPlugin: Plugin = {

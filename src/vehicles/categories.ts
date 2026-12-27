@@ -262,6 +262,12 @@ export abstract class Tractor extends Carrier {
     canTow(implement: Implement): boolean {
         return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth;
     }
+
+    /** It works the soil no faster than its tool can. */
+    override cruise(i: number): number {
+        const speed = super.cruise(i);
+        return this.path[i]?.working && this.implement instanceof Tillage ? Math.min(speed, this.implement.workingSpeed) : speed;
+    }
 }
 
 /** How far a trailer can swing from the tractor's line, radians, before its drawbar meets the wheels. */
@@ -493,13 +499,23 @@ export abstract class Header extends Implement {
 /** How high a mounted implement is carried, meters, and how long the tractor's arms take to lift it, seconds. */
 const LINKAGE_LIFT = 0.3;
 const LINKAGE_TIME = 2;
+/** Seconds wings take to open or fold. */
+const FOLD_TIME = 5;
+
+/** The kinds of soil tool. */
+export type TillageCategory = "plough" | "cultivator" | "disc-harrow" | "seedbed";
+
+/** Share the next crop's yield gains from a field worked with each; a seedbed adds its share to that of what went before. */
+export const TILLAGE_GAIN: Record<TillageCategory, number> = { plough: 0.1, cultivator: 0.05, "disc-harrow": 0.03, seedbed: 0.05 };
 
 /**
- * Works the soil. Not used on fields yet: it is bought, kept and moved. Its sizes are those it has folded for the
- * road, as it is always drawn; `workingWidth` is how wide it opens. A small one is `mounted`: it has no wheels to
- * run on, so it hangs rigidly on the tractor's arms, which lift it off the ground.
+ * Works the soil (see `src/fields/tillage.ts`). Its sizes are those it has folded for the road; `workingWidth` is
+ * how wide it is with its wings `open`. A small one is `mounted`: it has no wheels to run on, so it hangs rigidly on
+ * the tractor's arms, which lift it off the ground except where it works.
  */
 export abstract class Tillage extends Implement {
+    abstract override readonly category: TillageCategory;
+    override readonly workingSpeed: number = 6;
     override readonly width: number = 3.6;
     override readonly length: number = 4;
     override readonly height: number = 1.6;
@@ -513,6 +529,19 @@ export abstract class Tillage extends Implement {
     readonly mounted: boolean = false;
     /** how far up the tractor's arms have it, 0..1 */
     private lift = 0;
+    /** whether its wings are to be open, and how far they are, 0..1 */
+    open = false;
+    private opened = 0;
+
+    /** Whether it has wings that open for work. */
+    get folds(): boolean {
+        return this.workingWidth > this.width;
+    }
+
+    /** Whether its wings are where they are to be. */
+    get ready(): boolean {
+        return !this.folds || this.opened === (this.open ? 1 : 0);
+    }
 
     override get span(): number {
         return Math.max(this.width, this.workingWidth);
@@ -525,7 +554,17 @@ export abstract class Tillage extends Implement {
 
     protected override tick(step: number): void {
         super.tick(step);
-        this.lift = this.tractor ? Math.min(1, this.lift + step / LINKAGE_TIME) : 0;
+        const raise = this.tractor?.working ? -step : step;
+        this.lift = this.tractor ? Math.max(0, Math.min(1, this.lift + raise / LINKAGE_TIME)) : 0;
+        this.opened = Math.max(0, Math.min(1, this.opened + (this.open ? step : -step) / FOLD_TIME));
+    }
+
+    /** Wings stand up beside the body and open outward; outer ones hang down inside them, and open to carry on in line. */
+    protected override nodeMotion(node: RigNode): Quat | null {
+        const wing = /^Wing_([LR])(_Outer)?$/.exec(node.name);
+        if (!wing) return super.nodeMotion(node);
+        const share = this.opened * this.opened * (3 - 2 * this.opened);
+        return axisAngle([0, 0, 1], (wing[1] === "L" ? -1 : 1) * (wing[2] ? Math.PI : Math.PI / 2) * share);
     }
 
     override groundPose(world: World): Pose {
@@ -539,6 +578,13 @@ export abstract class Tillage extends Implement {
 /** Turns the soil over. The bodies come in pairs, one of each in the ground, so that it can plough back beside its last furrow. */
 export abstract class Plough extends Tillage {
     readonly category = "plough" as const;
+    override readonly workingSpeed: number = 4;
+
+    /** Its bodies are all in one frame. */
+    override get folds(): boolean {
+        return false;
+    }
+
     override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
 }
 
