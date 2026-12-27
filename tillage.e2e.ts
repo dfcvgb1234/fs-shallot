@@ -51,6 +51,21 @@ test("a harvested field's soil is worked from its card", async ({ page }) => {
     await until(frames, () => texts(page, ".sow")).toEqual(["Sow oats"]);
     await click(page, ".sow", "Sow oats");
     await until(frames, () => texts(page, ".harvest")).toHaveLength(1);
+    // Sown in the sandbox it is ripe, and can still be given what a crop gets while it grows.
+    const about = async (what: string) => (await texts(page, ".stat-row")).filter((row) => row.startsWith(what));
+    await page.keyboard.press("F2");
+    await page.keyboard.type("weeds 40");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("F2");
+    await until(frames, () => about("Weeds")).toEqual([expect.stringContaining("On 40% of the ground")]);
+    expect(await texts(page, ".treat")).toEqual(["Solid fertilizer · +15%", "Liquid fertilizer · +20%", "Herbicide"]);
+    await shot("care-card");
+    await click(page, ".treat", "Liquid fertilizer");
+    await until(frames, () => about("Fertilizer")).toEqual(["Fertilizer Liquid · +20% yield"]);
+    await click(page, ".treat", "Herbicide");
+    await until(frames, () => texts(page, ".treat")).toEqual([]);
+    await skip(0.2);
+    await until(frames, () => about("Weeds")).toEqual([expect.stringMatching(/^Weeds Sprayed/)]);
     await click(page, ".harvest", "Harvest with combine");
     await skip(1);
     await until(frames, ground).toEqual(["Ground Stubble"]);

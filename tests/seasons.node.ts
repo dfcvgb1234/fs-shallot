@@ -6,6 +6,7 @@ import { setSellOrder } from "../src/economy/market";
 import { Money } from "../src/economy/money";
 import { CROP_TYPES, createField, type Field, shareLeft } from "../src/fields";
 import { countCells } from "../src/fields/cover";
+import { weedLoss } from "../src/fields/weeds";
 import { harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { beingSown, expectedYield, seedCost, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
 import { haulProblem, saleProblem } from "../src/haul";
@@ -121,9 +122,12 @@ test("barley is refused while green, harvested in July, and goes to a silo and a
     market = placeNear(world, "market", [0, 0], barn) as Market;
     goTo(6);
     expect(harvestProblem(world, field.id)).toBeNull();
-    const liters = field.growth!.yield;
-    expect(liters).toBeGreaterThan(0.36);
-    expect(liters).toBeLessThanOrEqual(0.9);
+    expect(field.growth!.yield).toBeGreaterThan(0.36);
+    expect(field.growth!.yield).toBeLessThanOrEqual(0.9);
+    // Nobody sprayed it, and new ground is full of weeds.
+    const weeds = weedLoss(field.growth!, today(world));
+    expect(weeds).toBeGreaterThan(0.05);
+    const liters = field.growth!.yield * (1 - weeds);
     const { total } = cells(CROP);
     expect(startHarvest(world, field.id)).toBe(true);
     const start = world.resource(Clock).elapsed;
@@ -173,7 +177,7 @@ test("a second grain goes to the other silo, and a late harvest gives less", () 
     const left = shareLeft(field.growth!, today(world));
     expect(left).toBeCloseTo(0.5, 1);
     const { total } = cells(CROP);
-    const liters = field.growth!.yield;
+    const liters = field.growth!.yield * (1 - weedLoss(field.growth!, today(world)));
     expect(startHarvest(world, field.id)).toBe(true);
     pass(2500, () => harvestStatus(world, field.id).state === "done" && empty.grain > 0 && idle());
     expect(empty.crop).toBe("rye");

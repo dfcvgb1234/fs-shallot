@@ -25,8 +25,8 @@ const LOOKS: Record<Treatment, { color: Color; opacity: number; shape: "box" | "
 export const TreatmentView = { create: () => ({ pools: new Map<Treatment, number[]>(), /** whether any were shown last frame */ shown: false }) };
 
 const HIDDEN: Bit = { at: [0, -1000, 0], size: [0.01, 0.01, 0.01], rotation: IDENTITY };
-/** Granules in the air behind a spreader at a time, and seconds each of them flies. */
-const GRANULES = 220;
+/** Granules in the air behind a spreader at a time for a meter it spreads, and seconds each of them flies. */
+const GRANULES = 15;
 const FLIGHT = 0.9;
 /** Meters of boom to a puff of mist. */
 const PUFF = 1;
@@ -41,7 +41,7 @@ const chance = (i: number, salt: number) => {
 function granules(tool: Spreader, root: Pose, time: number): Bit[] {
     const [, high, back] = tool.discs;
     const half = tool.toolWidth / 2;
-    return Array.from({ length: GRANULES }, (_, i) => {
+    return Array.from({ length: GRANULES * tool.toolWidth }, (_, i) => {
         const flown = (time / FLIGHT + chance(i, 1)) % 1;
         // To the sides and backward, not onto the tractor.
         const aim = (chance(i, 2) - 0.5) * 2.7;
