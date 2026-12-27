@@ -1,6 +1,8 @@
 import type { World } from "@dylanebert/shallot";
 import type { Point2 } from "../src/fields/geometry";
-import { addStructure, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, VehicleBarn } from "../src/structures";
+import { Terrain } from "../src/terrain";
+import { hire, Workers } from "../src/workers";
+import { addStructure, type Housing, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, VehicleBarn } from "../src/structures";
 
 export { buyVehicle, deleteStructure } from "../src/structures";
 
@@ -61,4 +63,17 @@ export function placeSpaceNear(world: World, near: Point2, from = 100): Parking 
             state.list = state.list.filter((s) => s !== space);
         }
     throw new Error("no place for a parking space");
+}
+
+/** Have workers live in farmhouses in a corner of the map, for checks that run several machines at once. They are paid already. */
+export function staff(world: World, count: number): Housing[] {
+    const corner = world.resource(Terrain).map!.settings.size / 2 - 20;
+    const built: Housing[] = [];
+    for (let left = count; left > 0; left -= 4) {
+        const house = addStructure(world, "farmhouse", [corner - built.length * 20, corner], 0) as Housing;
+        for (let i = 0; i < Math.min(left, house.beds); i++) hire(world, house, "permanent")!.reckoned = Infinity;
+        built.push(house);
+    }
+    world.resource(Workers).version++;
+    return built;
 }

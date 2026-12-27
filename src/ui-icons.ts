@@ -28,6 +28,7 @@ const PATHS = {
     // Buildings
     barn: "M3 21V11l9-6 9 6v10M3 21h18M7 21v-8h10v8M12 13v8",
     house: "M3 12l9-8 9 8M5 10v11h14V10M10 21v-6h4v6M16 7V4h2v5",
+    cabin: "M2 12l10-6 10 6M4 11v10h16V11M7 21v-6h3v6M14 21v-6h3v6",
     greenhouse: "M4 21V11a8 7 0 0 1 16 0v10zM12 4v17M4 13h16M8 5.5V21M16 5.5V21",
     silo: "M7 21V8a5 4 0 0 1 10 0v13zM7 11h10M7 16h10M4 21h16",
     shelter: "M2 9l10-5 10 5M4 9v12M20 9v12M8 21v-5h8v5zM10 16v-4h4v4",
@@ -72,6 +73,7 @@ export const TOOL_ICONS: Partial<Record<Exclude<Tool, null>, IconName>> = {
     "carport-small": "covered",
     "carport-large": "covered",
     farmhouse: "house",
+    "workers-cabin": "cabin",
     "livestock-barn": "buildings",
     shed: "barn",
     greenhouse: "greenhouse",

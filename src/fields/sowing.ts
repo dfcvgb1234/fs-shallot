@@ -6,6 +6,7 @@ import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
 import { CROP, FIELD_ID, Terrain } from "../terrain";
 import { Drill, Tractor, Trailer, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { freeDrivers } from "../workers";
 import { type Crop, CROP_TYPES, type Field, Fields, FieldsPlugin, plant, polygonArea, soilYield, sowable, sowing, sowMonths, standingRipe, statsFor } from ".";
 import { cropGrows } from "./cover";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, TOO_LITTLE, unfinished, wholeField } from "./crew";
@@ -178,7 +179,7 @@ function dispatch(world: World): void {
         const late = !world.resource(Intake).sandbox && !sowable(order.crop, today(world));
         if (!field || field.sown !== order.sown || late) {
             cancelSowing(world, order.field);
-            if (field && late) field.note = `No tractor was free to sow ${CROP_TYPES[order.crop].name.toLowerCase()} in time. The seed was paid back`;
+            if (field && late) field.note = `No tractor, seed drill or worker was free to sow ${CROP_TYPES[order.crop].name.toLowerCase()} in time. The seed was paid back`;
             continue;
         }
         const sower = pickSower(world, field);
@@ -204,7 +205,7 @@ const SowWork: FieldWork = {
         const crew = seeding(world, id);
         if (!field || !crew.length) return "Nothing is being sown";
         const sower = pickSower(world, field);
-        if (!sower) return "No other tractor and seed drill are free";
+        if (!sower) return freeDrivers(world) <= 0 ? "No worker is free" : "No other tractor and seed drill are free";
         return findSplit(crew, sower) ? null : TOO_LITTLE;
     },
     sendHelp(world, id, saving) {
@@ -220,15 +221,16 @@ const SowWork: FieldWork = {
     spare(world) {
         const { jobs, waiting } = world.resource(Sowing);
         if (waiting.length || world.resource(Tilling).waiting.length) return false;
-        if (jobs.some(canGoOn)) return true;
+        if (jobs.some((job) => canGoOn(world, job))) return true;
         const idle = world.resource(Vehicles).list.filter(isIdle);
         const tractors = idle.filter((v): v is Tractor => v instanceof Tractor);
         const drills = idle.filter(isDrill);
         const able = tractors.filter((tractor) => drills.some((drill) => tractor.canTow(drill)));
-        // While there is grain to fetch from the fields, one stays for a trailer.
+        // While there is grain to fetch from the fields, one stays for a trailer, and somebody to fetch it.
         const trailers = idle.filter((v): v is Trailer => v instanceof Trailer);
-        const hauling = world.resource(Harvest).jobs.some((job) => !job.done) && trailers.some((trailer) => tractors.some((tractor) => tractor.canTow(trailer)));
-        return able.length > 0 && (!hauling || tractors.length > 1);
+        const harvesting = world.resource(Harvest).jobs.some((job) => !job.done);
+        const hauling = harvesting && trailers.some((trailer) => tractors.some((tractor) => tractor.canTow(trailer)));
+        return able.length > 0 && freeDrivers(world) > (harvesting ? 1 : 0) && (!hauling || tractors.length > 1);
     },
 };
 

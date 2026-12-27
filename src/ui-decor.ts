@@ -4,11 +4,13 @@ import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, de
 import { select } from "./build";
 import { grainName } from "./fields/crop-types";
 import { perimeter, polygonArea } from "./fields/geometry";
-import { deleteStructure, Market, Parking, renameStructure, Silo, type Structure, Structures } from "./structures";
+import { deleteProblem, deleteStructure, Housing, Market, Parking, renameStructure, Silo, type Structure, Structures } from "./structures";
 import { SURFACES } from "./terrain";
 import { Planning, planSurface, plannedSurface } from "./planning";
 import { deleteButton, element, formatArea, row } from "./ui-fields";
 import { marketRows } from "./ui-market";
+import { housingRows } from "./ui-workers";
+import { Workers } from "./workers";
 
 /** A card's top line: a name (editable with `rename`), Delete for what can be removed, and close. */
 function head(world: World, subject: string, name: string, remove: (() => void) | null, rename?: (name: string) => void): HTMLElement {
@@ -60,8 +62,12 @@ function siloLevel(silo: Silo): string {
 
 function structureRows(world: World, structure: Structure): HTMLElement[] {
     const own = !structure.public;
+    const top = head(world, `structure ${structure.id}`, structure.name, own ? () => deleteStructure(world, structure.id) : null, own ? (name) => renameStructure(world, structure.id, name) : undefined);
+    const problem = deleteProblem(world, structure.id);
+    const remove = top.querySelector<HTMLButtonElement>(".delete");
+    if (remove && problem) Object.assign(remove, { disabled: true, title: problem });
     return [
-        head(world, `structure ${structure.id}`, structure.name, own ? () => deleteStructure(world, structure.id) : null, own ? (name) => renameStructure(world, structure.id, name) : undefined),
+        top,
         row("Type", structure.label),
         ...(structure.construction === null ? [] : [row("Status", "Under construction")]),
         row("Footprint", `${structure.width} × ${structure.depth} m`),
@@ -77,6 +83,7 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
     const node = element("div", { className: "field-card decor-card" });
     node.hidden = true;
     const planning = world.resource(Planning);
+    const staff = world.resource(Workers);
     let shown = "";
     let live: (() => void) | null = null;
     return {
@@ -86,7 +93,7 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
             const level = selected instanceof Silo ? node.querySelector(".silo-level") : null;
             // Written in place, so the card's buttons stay put while grain flows in.
             if (level) level.textContent = siloLevel(selected as Silo);
-            const key = `${areas.version}:${barriers.version}:${structures.version}:${planning.version}`;
+            const key = `${areas.version}:${barriers.version}:${structures.version}:${planning.version}:${staff.version}`;
             if (key === shown) return live?.();
             shown = key;
             const area = areas.list.find((a) => a.id === areas.selected);
@@ -99,6 +106,10 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
             else if (barrier) node.replaceChildren(...barrierRows(world, barrier, barriers.selectedGate));
             else if (structure instanceof Market && structure.construction === null) {
                 const { rows, update } = marketRows(world, structure);
+                live = update;
+                node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+            } else if (structure instanceof Housing && structure.construction === null) {
+                const { rows, update } = housingRows(world, structure);
                 live = update;
                 node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
             } else if (structure) node.replaceChildren(...structureRows(world, structure));

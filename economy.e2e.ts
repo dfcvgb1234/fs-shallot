@@ -67,4 +67,9 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
     const money = Number((await text(page, ".top-money")).replace(/\D/g, ""));
     expect(money).toBeGreaterThan(left - 20_000);
     expect(money).toBeLessThan(left);
+
+    // With no workers there is one driver.
+    await click(page, ".machines-toggle", "Machines");
+    await shows(".worker-line", ["You Free"]);
+    expect((await text(page, ".workers-title")).toLowerCase()).toBe("drivers · 1 of 1 free");
 });

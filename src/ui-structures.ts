@@ -23,6 +23,8 @@ import {
 import { Clock, durationText, MONTH } from "./economy/clock";
 import { deleteButton, element, row } from "./ui-fields";
 import { Harvester, Implement, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from "./vehicles";
+import { Intake } from "./planning/intake";
+import { driverOf } from "./workers";
 
 /** What a vehicle is doing, and the grain on board. */
 export function machineStatus(vehicle: Vehicle): string {
@@ -41,6 +43,14 @@ export function swatch(vehicle: Vehicle): HTMLElement {
     return node;
 }
 
+/** A vehicle's stats, with who drives it. */
+function cardSections(world: World, vehicle: Vehicle): ReturnType<typeof vehicleStats> {
+    const [now, ...rest] = vehicleStats(vehicle);
+    if (vehicle instanceof Implement || world.resource(Intake).sandbox) return [now!, ...rest];
+    const driver = driverOf(world, vehicle) ?? (vehicle.task === null ? "–" : "Waiting for one");
+    return [{ ...now!, rows: [...now!.rows, ["Driver", driver]] }, ...rest];
+}
+
 /** The card for the selected vehicle, picked on the map or in the card of where it is kept: what it is doing, and its stats. */
 export function vehicleCard(world: World): { node: HTMLElement; update(): void } {
     const vehicles = world.resource(Vehicles);
@@ -54,7 +64,7 @@ export function vehicleCard(world: World): { node: HTMLElement; update(): void }
         node,
         update() {
             const vehicle = vehicles.list.find((v) => v.id === vehicles.selected);
-            const sections = vehicle ? vehicleStats(vehicle) : [];
+            const sections = vehicle ? cardSections(world, vehicle) : [];
             // The name of where it is kept can change.
             const key = `${vehicle?.id ?? 0}:${structures.version}`;
             if (key === shown) {

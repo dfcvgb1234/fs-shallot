@@ -1,5 +1,6 @@
 import type { BarrierType } from "../barriers/pieces";
 import type { RoadType } from "../roads/graph";
+import type { WorkerKind } from "../structures/housing";
 import type { StructureKind } from "../structures/structure";
 import type { Surface } from "../terrain/ground";
 import type { VehicleCategory } from "../vehicles/vehicle";
@@ -22,6 +23,7 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     "carport-small": { cost: 6_000, months: 1 },
     "carport-large": { cost: 11_000, months: 1 },
     farmhouse: { cost: 80_000, months: 5 },
+    "workers-cabin": { cost: 18_000, months: 1.5 },
     "livestock-barn": { cost: 60_000, months: 4 },
     shed: { cost: 12_000, months: 1 },
     greenhouse: { cost: 18_000, months: 1.5 },
@@ -68,6 +70,15 @@ const MODEL_PRICES: Record<string, Price> = {
 
 /** What a vehicle or implement costs, and how long until it is delivered. */
 export const vehiclePrice = ({ model, category }: { model: string; category: VehicleCategory }): Price => MODEL_PRICES[model] ?? VEHICLE_PRICES[category];
+
+/** Euros a worker earns in a month. */
+export const WAGES: Record<WorkerKind, number> = { permanent: 2_400, seasonal: 3_200 };
+/** Months a seasonal worker is hired for. */
+export const SEASONAL_TERM = 3;
+/** Months of wages that a permanent worker is paid on being dismissed. */
+export const NOTICE = 1;
+/** Months without pay after which a worker leaves. */
+export const UNPAID_LIMIT = 1;
 
 const ROAD_COST: Record<RoadType, number> = { "dirt-path": 8, "dirt-road": 20, "asphalt-path": 35, "asphalt-road": 80 };
 /** A road of `length` m. */
