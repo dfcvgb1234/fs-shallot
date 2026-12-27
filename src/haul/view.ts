@@ -33,6 +33,7 @@ const HIDDEN: Piece = { good: "wheat", shape: "box", at: [0, -1000, 0], size: [0
 function draw(world: World, pieces: readonly Piece[]): void {
     const { pools } = world.resource(GrainView);
     const transform = world.storage(Transform);
+    // One of each for the grains to begin with, and for other goods once there are any to draw.
     const kinds = pools.size ? pieces : GRAINS.flatMap((good) => (["box", "dome", "cylinder"] as const).map((shape) => ({ good, shape })));
     for (const { good, shape } of kinds) if (!pools.has(`${good} ${shape}`)) pools.set(`${good} ${shape}`, { good, shape, pool: [] });
     for (const { good, shape, pool } of pools.values()) {
