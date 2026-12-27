@@ -167,7 +167,7 @@ export function carrierProblem(world: World, good: Good, use: BarnUse | null = n
     if (use) {
         const [name, does] = WAGONS[use];
         const wagons = list.filter((v): v is BarnWagon => v instanceof BarnWagon && v.use === use);
-        if (!wagons.length) return `Buy a ${name} to ${does} ${goodName(good)}`;
+        if (!wagons.length) return `Buy a ${name} to ${does} ${isGrain(good) ? "grain" : goodName(good)}`;
         return list.some((v) => v instanceof Tractor && wagons.some((w) => v.canTow(w))) ? null : `Buy a tractor to pull the ${name}`;
     }
     const { carried } = GOODS[good];
