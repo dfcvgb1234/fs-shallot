@@ -191,8 +191,8 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--green); cursor
 .grain-row { grid-template-columns: 62px 1fr auto auto; }
 .grain-price { font-weight: 600; }
 .grain-store { min-width: 70px; color: var(--ink-soft); text-align: right; }
-.sow, .harvest, .cancel-sowing { margin-top: 6px; }
-.harvest-status { margin-top: 2px; color: var(--ochre); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sow, .harvest, .cancel-sowing, .send-help { margin-top: 6px; }
+.harvest-status { white-space: pre-line; margin-top: 2px; color: var(--ochre); font-weight: 600; font-variant-numeric: tabular-nums; }
 .surface-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .market-order { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .market-order .button { padding: 4px 7px; }

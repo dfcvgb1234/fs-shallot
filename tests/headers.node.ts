@@ -157,7 +157,7 @@ test("a combine picks its header up, harvests the whole field with it, and bring
     stands(medium, bays.medium);
     stands(grain, bays.grain, Math.PI);
     // Nothing of the crop is left standing.
-    expect(world.resource(Harvest).harvesters.get(field.id)!.worked).toBeGreaterThan(300);
+    expect(world.resource(Harvest).jobs.find((j) => j.field === field.id)!.worked).toBeGreaterThan(300);
     expect(medium.grain).toBeGreaterThan(1500);
     await frame("harvested", [origin[0] - 20, origin[1] + 50], 120, 0.3);
 });
@@ -203,7 +203,7 @@ test("called off on the field, the combine still brings the header back; before 
     const field = fields[0]!;
     replant(field);
     expect(startHarvest(world, field.id)).toBe(true);
-    const job = world.resource(Harvest).harvesters.get(field.id)!;
+    const job = world.resource(Harvest).jobs.find((j) => j.field === field.id)!;
     const { vehicle, header } = job;
     until(() => status(field) === "harvesting");
     deleteField(world, field.id);
@@ -216,7 +216,7 @@ test("called off on the field, the combine still brings the header back; before 
     const other = fields[1]!;
     replant(other);
     expect(startHarvest(world, other.id)).toBe(true);
-    const next = world.resource(Harvest).harvesters.get(other.id)!;
+    const next = world.resource(Harvest).jobs.find((j) => j.field === other.id)!;
     for (let i = 0; i < 3; i++) {
         world.resource(Clock).skip = 1;
         world.step(1 / 60);

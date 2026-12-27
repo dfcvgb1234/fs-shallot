@@ -3,6 +3,7 @@ import { type Calendar, Clock, monthText, today } from "../economy/clock";
 import { haulProblem } from "../haul";
 import { distance } from "../hitching";
 import { type Crop, CROP_TYPES, type Field, Fields, sowable } from ".";
+import { crewTimeLeft, FieldWorks } from "./crew";
 import { center } from "./geometry";
 import { freeCombines, HarvestPlugin, harvestProblem, harvestStatus, missingToHarvest, startHarvest } from "./harvest";
 import { FALLOW_MONTHS, goToStep, nextStep, rotationOf, sowEnd, sowFrom } from "./rotation";
@@ -12,6 +13,8 @@ import { cancelSowing, fieldBusy, missingToSow, Sowing, SowingPlugin, sowProblem
 
 /** Seconds of game time between looks at the fields. */
 const EVERY = 5;
+/** Seconds sooner that help must have a machine done with its part of a field to be sent. */
+const WORTH_HELPING = 60;
 
 export const Automation = { create: () => ({ next: 0 }) };
 
@@ -65,10 +68,25 @@ function harvestRipe(world: World): void {
     }
 }
 
+/** Send machines that no field waits for to help on fields that are being worked, where most is left to do first. */
+function helpOut(world: World): void {
+    const fields = world.resource(Fields).list.filter((f) => f.rotation);
+    for (const work of world.resource(FieldWorks)) {
+        while (work.spare(world)) {
+            const busy = fields
+                .map(({ id }) => ({ id, left: crewTimeLeft(work.crew(world, id)) }))
+                .filter(({ left }) => left > WORTH_HELPING)
+                .sort((a, b) => b.left - a.left);
+            if (!busy.some(({ id }) => work.sendHelp(world, id, WORTH_HELPING))) break;
+        }
+    }
+}
+
 /** Look after every field that follows a rotation. */
 export function runRotations(world: World): void {
     for (const field of world.resource(Fields).list) if (field.rotation) advance(world, field);
     harvestRipe(world);
+    helpOut(world);
 }
 
 /** Have a field go on with another step, taking back an order for what was next. */

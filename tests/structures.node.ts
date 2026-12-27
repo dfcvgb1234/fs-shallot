@@ -372,7 +372,7 @@ test("the combine drives from its bay along the road, harvests the field and par
     setCrop(world, field.id, "wheat");
     step(2);
     expect(startHarvest(world, field.id)).toBe(true);
-    const job = world.resource(Harvest).harvesters.get(field.id)!;
+    const job = world.resource(Harvest).jobs.find((j) => j.field === field.id)!;
     const combine = job.vehicle;
     expect(barn.bays).toContain(combine);
     const graph = world.resource(Roads).graph;
@@ -473,7 +473,7 @@ test("with a road that goes round, the combine still keeps to it, there and back
     expect(road.type).toBe("dirt-road");
 
     expect(startHarvest(world, field.id)).toBe(true);
-    const job = world.resource(Harvest).harvesters.get(field.id)!;
+    const job = world.resource(Harvest).jobs.find((j) => j.field === field.id)!;
     expect(job.vehicle === combine).toBe(true);
     // It goes in where the road first comes close to the field: right beside the road.
     const entry = combine.path[job.workFrom - 1]!;

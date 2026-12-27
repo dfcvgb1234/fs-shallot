@@ -202,6 +202,15 @@ export abstract class Vehicle {
                 Math.atan2(first.x - this.position[0], first.z - this.position[1]) + (first.reverse ? Math.PI : 0);
     }
 
+    /**
+     * Go on along the path as far as waypoint `keep`, and from there along `rest` instead. Unlike `drive` it does so
+     * on the move: speed and holding stay as they are. A stop further on than that is forgotten.
+     */
+    reroute(keep: number, rest: readonly Waypoint[]): void {
+        this.path = [...this.path.slice(0, keep + 1), ...rest.map((p) => ({ ...p }))];
+        if (this.stopAt !== null && this.stopAt > keep + 1) this.stopAt = null;
+    }
+
     /** Cruise speed on the segment ending at waypoint i. */
     cruise(i: number): number {
         const point = this.path[i];
