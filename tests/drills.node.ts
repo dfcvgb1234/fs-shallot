@@ -7,7 +7,8 @@ import { Clock } from "../src/economy/clock";
 import { createField, type Field, setCrop } from "../src/fields";
 import { countCells } from "../src/fields/cover";
 import type { Point2 } from "../src/fields/geometry";
-import { sowStatus, startSowing } from "../src/fields/sowing";
+import { FieldWorks } from "../src/fields/crew";
+import { Sowing, sowStatus, startSowing } from "../src/fields/sowing";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { RtsCamera } from "../src/rts-camera";
@@ -180,4 +181,30 @@ test("a drill with its wings out folds them before it leaves a cleared field, an
     expect(set / total).toBeGreaterThan(0.995);
     until(() => !tractor.task);
     expect(drill.tractor).toBeNull();
+});
+
+test("drills of all three widths share a field, each unfolding for its own strip and folding again after it", () => {
+    const { world } = app;
+    for (const tractor of tractors) Object.assign(tractor, { engaged: false, task: null });
+    setCrop(world, field.id, null);
+    world.step(1 / 60);
+    const sowing = world.resource(FieldWorks).find((work) => work.machine === "tractor and drill")!;
+    expect(startSowing(world, field.id, "wheat")).toBe(true);
+    const [first] = world.resource(Sowing).jobs;
+    until(() => first!.worked > 60);
+    // The first to come gives up lanes on the way, and with them the place it folds at.
+    const { workTo } = first!;
+    while (sowing.helpProblem(world, field.id) === null) expect(sowing.sendHelp(world, field.id)).toBe(true);
+    const jobs = [...world.resource(Sowing).jobs];
+    expect(jobs.length).toBe(3);
+    expect(first!.workTo).toBeLessThan(workTo);
+    until(() => tractors.every((tractor) => !tractor.task), () => {
+        for (const { vehicle, drill, workFrom, workTo } of jobs) {
+            const inside = vehicle.target >= workFrom && vehicle.target < workTo;
+            if (vehicle.speed > 0 && workTo > 0 && vehicle.implement === drill) expect(drill.open).toBe(drill.folds && inside ? 1 : 0);
+        }
+    });
+    const { set, total } = countCells(world.resource(Ground).cover, field, CROP);
+    expect(set / total).toBeGreaterThan(0.995);
+    for (const drill of drills) expect([drill.tractor, drill.task, drill.open]).toEqual([null, null, 0]);
 });

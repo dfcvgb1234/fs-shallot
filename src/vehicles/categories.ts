@@ -229,7 +229,11 @@ export abstract class Harvester extends Carrier {
 
     /** Meters along the ground, about its middle, that it needs to cut up to its knife. */
     get reach(): number {
-        const { header } = this;
+        return this.reachWith(this.header);
+    }
+
+    /** What `reach` is with a header on, or none. */
+    reachWith(header: Header | null): number {
         return header ? 2 * (header.length / 2 - this.reachTo(header)) : this.length + 1.2;
     }
 }
