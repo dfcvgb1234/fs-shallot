@@ -1,0 +1,20 @@
+partdown 3
+part "Pigsty: dark openings" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#59504b"
+  made by mold
+
+  // Doorways
+  sketch doorways_plan on xz(1180 mm) {
+    s0 = rect(1100 mm, 1250 mm, center: [-7760 mm, 625 mm])
+    s1 = rect(1100 mm, 1250 mm, center: [-3880 mm, 625 mm])
+    s2 = rect(1100 mm, 1250 mm, center: [0, 625 mm])
+    s3 = rect(1100 mm, 1250 mm, center: [3880 mm, 625 mm])
+    s4 = rect(1100 mm, 1250 mm, center: [7760 mm, 625 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  doorways = extrude(doorways_plan, 80 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

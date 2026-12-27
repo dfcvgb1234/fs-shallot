@@ -1,0 +1,18 @@
+partdown 3
+assembly "Manure store" {
+  use body_concrete = part("manure_store_body_concrete.part")
+  use body_floor = part("manure_store_body_floor.part")
+  use body_dsteel = part("manure_store_body_dsteel.part")
+  use body_timber2 = part("manure_store_body_timber2.part")
+  use heap_manure = part("manure_store_heap_manure.part")
+  use heap_straw = part("manure_store_heap_straw.part")
+
+  frame node_heap = place(origin: [0, 0, 30 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_floor_on = fixed(node_body, body_floor.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_timber2_on = fixed(node_body, body_timber2.base, same_way: true)
+  joint heap_manure_on = fixed(node_heap, heap_manure.base, same_way: true)
+  joint heap_straw_on = fixed(node_heap, heap_straw.base, same_way: true)
+}

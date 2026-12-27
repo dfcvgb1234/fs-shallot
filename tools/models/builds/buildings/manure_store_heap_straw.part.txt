@@ -1,0 +1,50 @@
+partdown 3
+part "Manure store: heap, straw" {
+  material "Loose material" (density: 700 kg/m3)
+  color "#ceb67c"
+  made by "heaping"
+
+  // Straw in the manure
+  frame straw_in_the_manure_at = place(origin: [-3522.37 mm, -763.7 mm, 481.46 mm], z: [0.90819, -0.38397, 0.16662], x: [0.38942, 0.92106, 0])
+  sketch straw_in_the_manure_plan on straw_in_the_manure_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure = extrude(straw_in_the_manure_plan, 709.92 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_2_at = place(origin: [-1594.02 mm, -1417.03 mm, 715.01 mm], z: [-0.56068, -0.77027, -0.30385], x: [0.8085, -0.5885, 0])
+  sketch straw_in_the_manure_2_plan on straw_in_the_manure_2_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_2 = extrude(straw_in_the_manure_2_plan, 734.74 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_3_at = place(origin: [241.24 mm, -1288.08 mm, 820.85 mm], z: [0.41908, -0.82339, -0.38264], x: [0.89121, 0.4536, 0])
+  sketch straw_in_the_manure_3_plan on straw_in_the_manure_3_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_3 = extrude(straw_in_the_manure_3_plan, 757.66 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_4_at = place(origin: [1656.98 mm, -930.47 mm, 825.47 mm], z: [0.97505, -0.19765, -0.10101], x: [0.19867, 0.98007, 0])
+  sketch straw_in_the_manure_4_plan on straw_in_the_manure_4_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_4 = extrude(straw_in_the_manure_4_plan, 703.6 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_5_at = place(origin: [3399.91 mm, -19.57 mm, 521.38 mm], z: [-0.82131, -0.49409, 0.28518], x: [0.5155, -0.85689, 0])
+  sketch straw_in_the_manure_5_plan on straw_in_the_manure_5_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_5 = extrude(straw_in_the_manure_5_plan, 730.33 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_6_at = place(origin: [2540.51 mm, 1944.91 mm, 725.91 mm], z: [0.16845, -0.97664, 0.1334], x: [0.98545, 0.16997, 0])
+  sketch straw_in_the_manure_6_plan on straw_in_the_manure_6_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_6 = extrude(straw_in_the_manure_6_plan, 706.31 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_7_at = place(origin: [-3117.56 mm, 1774.16 mm, 562.47 mm], z: [0.58496, -0.73715, 0.33828], x: [0.78333, 0.62161, 0])
+  sketch straw_in_the_manure_7_plan on straw_in_the_manure_7_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_7 = extrude(straw_in_the_manure_7_plan, 743.85 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_8_at = place(origin: [-1248.25 mm, -165.06 mm, 906.13 mm], z: [0.99161, -0.099493, 0.082569], x: [0.099833, 0.995, 0])
+  sketch straw_in_the_manure_8_plan on straw_in_the_manure_8_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_8 = extrude(straw_in_the_manure_8_plan, 702.4 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_9_at = place(origin: [1013.15 mm, 731.21 mm, 1000 mm], z: [-0.32329, -0.9463, 0], x: [0.9463, -0.32329, 0])
+  sketch straw_in_the_manure_9_plan on straw_in_the_manure_9_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_9 = extrude(straw_in_the_manure_9_plan, 700 mm)
+  // Straw in the manure
+  frame straw_in_the_manure_10_at = place(origin: [-1270.22 mm, 1017.25 mm, 944.73 mm], z: [-0.93262, -0.33157, -0.14239], x: [0.33499, -0.94222, 0])
+  sketch straw_in_the_manure_10_plan on straw_in_the_manure_10_at { outline = rect(120 mm, 70 mm) }
+  straw_in_the_manure_10 = extrude(straw_in_the_manure_10_plan, 707.21 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

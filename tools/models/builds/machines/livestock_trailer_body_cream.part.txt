@@ -1,0 +1,22 @@
+partdown 3
+part "Livestock trailer: white parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e6e6df"
+  made by laser then bend then weld then coat
+
+  // Roof
+  sketch roof_plan on xz(-3520 mm) {
+    s0 = polygon([[-1260 mm, 2720 mm], [-1000 mm, 2840 mm], [-500 mm, 2900 mm], [500 mm, 2900 mm], [1000 mm, 2840 mm], [1260 mm, 2720 mm], [1260 mm, 2680 mm], [1000 mm, 2800 mm], [500 mm, 2860 mm], [-500 mm, 2860 mm], [-1000 mm, 2800 mm], [-1260 mm, 2680 mm]])
+  }
+  roof = extrude(roof_plan, 7070 mm)
+  // Warning boards
+  sketch warning_boards_plan on xz(-3560 mm) {
+    s0 = rect(280 mm, 280 mm, center: [950 mm, 600 mm])
+    s1 = rect(280 mm, 280 mm, center: [-950 mm, 600 mm])
+    outline = s0 + s1
+  }
+  warning_boards = extrude(warning_boards_plan, 25 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

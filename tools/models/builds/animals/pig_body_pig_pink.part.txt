@@ -1,0 +1,19 @@
+partdown 3
+part "Pig: pink skin" {
+  material "Modelled animal" (density: 1000 kg/m3)
+  color "#dc9c8b"
+  made by print
+
+  // Body, head, ears, legs and curly tail
+  body = sculpt([
+    limb([[0, 480 mm, 580 mm], [0, 150 mm, 575 mm], [0, -180 mm, 550 mm], [0, -460 mm, 590 mm]], d: [[460 mm, 400 mm, 500 mm], [520 mm, 460 mm, 620 mm], [520 mm, 460 mm, 600 mm], [440 mm, 360 mm, 500 mm]]),
+    limb([[0, -550 mm, 620 mm], [0, -740 mm, 600 mm], [0, -880 mm, 530 mm]], d: [[380 mm, 300 mm, 420 mm], [290 mm, 260 mm, 310 mm], [180 mm, 160 mm, 180 mm]]),
+    limb([[110 mm, -680 mm, 760 mm], [150 mm, -780 mm, 790 mm], [150 mm, -870 mm, 690 mm]], d: [[110 mm, 60 mm, 60 mm], [150 mm, 70 mm, 45 mm], [50 mm, 30 mm, 30 mm]], blend: 30 mm, pair: true),
+    limb([[150 mm, -420 mm, 500 mm], [150 mm, -400 mm, 280 mm], [150 mm, -410 mm, 50 mm]], d: [[180 mm, 260 mm, 320 mm], [120 mm, 140 mm, 140 mm], [85 mm, 90 mm, 90 mm]], blend: 60 mm, pair: true),
+    limb([[150 mm, 480 mm, 540 mm], [150 mm, 450 mm, 320 mm], [150 mm, 530 mm, 200 mm], [150 mm, 500 mm, 50 mm]], d: [[220 mm, 380 mm, 420 mm], [140 mm, 200 mm, 180 mm], [95 mm, 110 mm, 100 mm], [85 mm, 90 mm, 90 mm]], blend: 60 mm, pair: true),
+    limb([[0, 660 mm, 690 mm], [0, 740 mm, 720 mm], [35 mm, 780 mm, 755 mm], [45 mm, 810 mm, 710 mm], [0, 815 mm, 680 mm], [-20 mm, 840 mm, 720 mm]], d: [50 mm, 45 mm, 38 mm, 36 mm, 34 mm, 26 mm], blend: 12 mm)
+  ], blend: 70 mm, detail: 15 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

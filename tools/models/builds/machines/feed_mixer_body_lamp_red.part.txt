@@ -1,0 +1,33 @@
+partdown 3
+part "Feed mixer wagon: rear lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#a3161a"
+  made by injection_mold
+
+  // Scales display
+  sketch scales_display_plan on xy(2020 mm) {
+    s0 = rect(260 mm, 20 mm, center: [620 mm, -1455 mm])
+  }
+  scales_display = extrude(scales_display_plan, 100 mm)
+  // Stripes on the boards
+  sketch stripes_on_the_boards_plan on xz(-2190 mm) {
+    s0 = polygon([[635 mm, 580 mm], [680 mm, 580 mm], [785 mm, 820 mm], [740 mm, 820 mm]])
+    s1 = polygon([[725 mm, 580 mm], [770 mm, 580 mm], [875 mm, 820 mm], [830 mm, 820 mm]])
+    s2 = polygon([[815 mm, 580 mm], [860 mm, 580 mm], [965 mm, 820 mm], [920 mm, 820 mm]])
+    s3 = polygon([[-965 mm, 580 mm], [-920 mm, 580 mm], [-815 mm, 820 mm], [-860 mm, 820 mm]])
+    s4 = polygon([[-875 mm, 580 mm], [-830 mm, 580 mm], [-725 mm, 820 mm], [-770 mm, 820 mm]])
+    s5 = polygon([[-785 mm, 580 mm], [-740 mm, 580 mm], [-635 mm, 820 mm], [-680 mm, 820 mm]])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  stripes_on_the_boards = extrude(stripes_on_the_boards_plan, 20 mm)
+  // Tail lights
+  sketch tail_lights_plan on xz(-2210 mm) {
+    s0 = rect(180 mm, 90 mm, center: [550 mm, 700 mm])
+    s1 = rect(180 mm, 90 mm, center: [-550 mm, 700 mm])
+    outline = s0 + s1
+  }
+  tail_lights = extrude(tail_lights_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

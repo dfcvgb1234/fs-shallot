@@ -1,0 +1,30 @@
+partdown 3
+part "Disc mower: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Front curtain
+  sketch front_curtain_plan on yz(-1600 mm) {
+    s0 = polygon([[-700 mm, 140 mm], [-740 mm, 140 mm], [-740 mm, 550 mm], [-700 mm, 550 mm]])
+  }
+  front_curtain = extrude(front_curtain_plan, 3200 mm)
+  // Side curtains
+  sketch side_curtains_plan on xz(-500 mm) {
+    s0 = rect(24 mm, 460 mm, center: [1675 mm, 390 mm])
+    s1 = rect(24 mm, 460 mm, center: [-1675 mm, 390 mm])
+    outline = s0 + s1
+  }
+  side_curtains = extrude(side_curtains_plan, 1200 mm)
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -350 mm, 1120 mm], [0, -2200 mm, 950 mm]], d: 110 mm)
+  // Front drive shaft guard
+  front_drive_shaft_guard = tube(along: [[0, -2200 mm, 930 mm], [0, -3350 mm, 800 mm]], d: 100 mm)
+  // Hydraulic hose
+  hydraulic_hose = tube(along: [[-50 mm, 100 mm, 1360 mm], [-50 mm, -700 mm, 1520 mm], [-50 mm, -1750 mm, 1320 mm], [-75 mm, -3100 mm, 900 mm]], d: 28 mm, bend: 150 mm)
+  // Hydraulic hose
+  hydraulic_hose_2 = tube(along: [[50 mm, 100 mm, 1360 mm], [50 mm, -700 mm, 1520 mm], [50 mm, -1750 mm, 1320 mm], [75 mm, -3100 mm, 900 mm]], d: 28 mm, bend: 150 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

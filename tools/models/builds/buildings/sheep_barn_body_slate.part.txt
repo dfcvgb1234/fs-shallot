@@ -1,0 +1,27 @@
+partdown 3
+part "Sheep barn: grey roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#6c6f79"
+  made by form then coat
+
+  // Roof
+  sketch roof_plan on yz(-9000 mm) {
+    s0 = polygon([[5000 mm, 2520 mm], [-1200 mm, 5000 mm], [-5000 mm, 3260 mm], [-5000 mm, 3400 mm], [-1200 mm, 5140 mm], [5000 mm, 2660 mm]])
+  }
+  roof = extrude(roof_plan, 18000 mm)
+  // Roof seam
+  sketch roof_seam_plan on yz(-9000 mm) {
+    s0 = polygon([[5000 mm, 2620 mm], [-1200 mm, 5100 mm], [-5000 mm, 3360 mm], [-5000 mm, 3460 mm], [-1200 mm, 5200 mm], [5000 mm, 2720 mm]])
+  }
+  roof_seam = extrude(roof_seam_plan, 70 mm)
+  // The other seams
+  roof_seam_row = repeat(roof_seam, count: 16, by: [1195.33 mm, 0, 0])
+  // Ridge cap
+  sketch ridge_cap_plan on yz(-9020 mm) {
+    s0 = polygon([[-850 mm, 4930 mm], [-1200 mm, 5130 mm], [-1550 mm, 4970 mm], [-1550 mm, 5060 mm], [-1200 mm, 5250 mm], [-850 mm, 5030 mm]])
+  }
+  ridge_cap = extrude(ridge_cap_plan, 18040 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

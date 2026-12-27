@@ -1,0 +1,55 @@
+partdown 3
+part "Pigsty: galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Gates of the pens
+  sketch gates_of_the_pens_plan on xz(5070 mm) {
+    s0 = rect(1396.8 mm, 50 mm, center: [-7760 mm, 145 mm])
+    s1 = rect(1396.8 mm, 50 mm, center: [-7760 mm, 365 mm])
+    s2 = rect(1396.8 mm, 50 mm, center: [-7760 mm, 585 mm])
+    s3 = rect(1396.8 mm, 50 mm, center: [-7760 mm, 805 mm])
+    s4 = rect(1396.8 mm, 50 mm, center: [-7760 mm, 1025 mm])
+    s5 = rect(1396.8 mm, 50 mm, center: [-3880 mm, 145 mm])
+    s6 = rect(1396.8 mm, 50 mm, center: [-3880 mm, 365 mm])
+    s7 = rect(1396.8 mm, 50 mm, center: [-3880 mm, 585 mm])
+    s8 = rect(1396.8 mm, 50 mm, center: [-3880 mm, 805 mm])
+    s9 = rect(1396.8 mm, 50 mm, center: [-3880 mm, 1025 mm])
+    s10 = rect(1396.8 mm, 50 mm, center: [0, 145 mm])
+    s11 = rect(1396.8 mm, 50 mm, center: [0, 365 mm])
+    s12 = rect(1396.8 mm, 50 mm, center: [0, 585 mm])
+    s13 = rect(1396.8 mm, 50 mm, center: [0, 805 mm])
+    s14 = rect(1396.8 mm, 50 mm, center: [0, 1025 mm])
+    s15 = rect(1396.8 mm, 50 mm, center: [3880 mm, 145 mm])
+    s16 = rect(1396.8 mm, 50 mm, center: [3880 mm, 365 mm])
+    s17 = rect(1396.8 mm, 50 mm, center: [3880 mm, 585 mm])
+    s18 = rect(1396.8 mm, 50 mm, center: [3880 mm, 805 mm])
+    s19 = rect(1396.8 mm, 50 mm, center: [3880 mm, 1025 mm])
+    s20 = rect(1396.8 mm, 50 mm, center: [7760 mm, 145 mm])
+    s21 = rect(1396.8 mm, 50 mm, center: [7760 mm, 365 mm])
+    s22 = rect(1396.8 mm, 50 mm, center: [7760 mm, 585 mm])
+    s23 = rect(1396.8 mm, 50 mm, center: [7760 mm, 805 mm])
+    s24 = rect(1396.8 mm, 50 mm, center: [7760 mm, 1025 mm])
+    s25 = rect(60 mm, 950 mm, center: [-8380.8 mm, 575 mm])
+    s26 = rect(60 mm, 950 mm, center: [-7760 mm, 575 mm])
+    s27 = rect(60 mm, 950 mm, center: [-7139.2 mm, 575 mm])
+    s28 = rect(60 mm, 950 mm, center: [-4500.8 mm, 575 mm])
+    s29 = rect(60 mm, 950 mm, center: [-3880 mm, 575 mm])
+    s30 = rect(60 mm, 950 mm, center: [-3259.2 mm, 575 mm])
+    s31 = rect(60 mm, 950 mm, center: [-620.8 mm, 575 mm])
+    s32 = rect(60 mm, 950 mm, center: [0, 575 mm])
+    s33 = rect(60 mm, 950 mm, center: [620.8 mm, 575 mm])
+    s34 = rect(60 mm, 950 mm, center: [3259.2 mm, 575 mm])
+    s35 = rect(60 mm, 950 mm, center: [3880 mm, 575 mm])
+    s36 = rect(60 mm, 950 mm, center: [4500.8 mm, 575 mm])
+    s37 = rect(60 mm, 950 mm, center: [7139.2 mm, 575 mm])
+    s38 = rect(60 mm, 950 mm, center: [7760 mm, 575 mm])
+    s39 = rect(60 mm, 950 mm, center: [8380.8 mm, 575 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11 + s12 + s13 + s14 + s15 + s16 + s17 + s18 + s19 + s20 + s21 + s22 + s23 + s24 + s25 + s26 + s27 + s28 + s29 + s30 + s31 + s32 + s33 + s34 + s35 + s36 + s37 + s38 + s39
+  }
+  gates_of_the_pens = extrude(gates_of_the_pens_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

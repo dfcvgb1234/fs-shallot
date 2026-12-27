@@ -1,0 +1,114 @@
+partdown 3
+part "Manure spreader: dark red frame" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#6f1a16"
+  made by laser then bend then weld then coat
+
+  // Top rails
+  sketch top_rails_plan on xz(-3050 mm) {
+    s0 = rect(130 mm, 90 mm, center: [1015 mm, 2215 mm])
+    s1 = rect(130 mm, 90 mm, center: [-1015 mm, 2215 mm])
+    outline = s0 + s1
+  }
+  top_rails = extrude(top_rails_plan, 6100 mm)
+  // Side ribs
+  sketch side_ribs_plan on xz(-2940 mm) {
+    s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
+    s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
+    outline = s0 + s1
+  }
+  side_ribs = extrude(side_ribs_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_2_plan on xz(-1540 mm) {
+    s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
+    s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_2 = extrude(side_ribs_2_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_3_plan on xz(560 mm) {
+    s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
+    s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_3 = extrude(side_ribs_3_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_4_plan on xz(1310 mm) {
+    s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
+    s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_4 = extrude(side_ribs_4_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_5_plan on xz(2060 mm) {
+    s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
+    s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_5 = extrude(side_ribs_5_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_6_plan on xz(2810 mm) {
+    s0 = polygon([[700 mm, 950 mm], [790 mm, 950 mm], [790 mm, 1700 mm], [1080 mm, 1930 mm], [1080 mm, 2200 mm], [1000 mm, 2200 mm], [1000 mm, 1960 mm], [700 mm, 1740 mm]])
+    s1 = polygon([[-700 mm, 950 mm], [-790 mm, 950 mm], [-790 mm, 1700 mm], [-1080 mm, 1930 mm], [-1080 mm, 2200 mm], [-1000 mm, 2200 mm], [-1000 mm, 1960 mm], [-700 mm, 1740 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_6 = extrude(side_ribs_6_plan, 80 mm)
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-3200 mm) {
+    s0 = rect(100 mm, 240 mm, center: [450 mm, 820 mm])
+    s1 = rect(100 mm, 240 mm, center: [-450 mm, 820 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 6350 mm)
+  // Cross members
+  sketch cross_members_plan on xy(740 mm) {
+    s0 = rect(1000 mm, 100 mm, center: [0, 3000 mm])
+    s1 = rect(1000 mm, 100 mm, center: [0, 2000 mm])
+    s2 = rect(1000 mm, 100 mm, center: [0, -600 mm])
+    s3 = rect(1000 mm, 100 mm, center: [0, -1800 mm])
+    s4 = rect(1000 mm, 100 mm, center: [0, -3000 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  cross_members = extrude(cross_members_plan, 180 mm)
+  // Gate posts
+  sketch gate_posts_plan on xz(-3110 mm) {
+    s0 = rect(100 mm, 1680 mm, center: [740 mm, 1760 mm])
+    s1 = rect(100 mm, 1680 mm, center: [-740 mm, 1760 mm])
+    outline = s0 + s1
+  }
+  gate_posts = extrude(gate_posts_plan, 140 mm)
+  // Gate top beam
+  sketch gate_top_beam_plan on xz(-3110 mm) {
+    s0 = rect(1580 mm, 100 mm, center: [0, 2550 mm])
+  }
+  gate_top_beam = extrude(gate_top_beam_plan, 140 mm)
+  // Spreading table
+  sketch spreading_table_plan on xy(700 mm) {
+    s0 = polygon([[-980 mm, 3820 mm], [-980 mm, 3070 mm], [980 mm, 3070 mm], [980 mm, 3820 mm], [600 mm, 4020 mm], [-600 mm, 4020 mm]])
+  }
+  spreading_table = extrude(spreading_table_plan, 60 mm)
+  // Gearbox
+  sketch gearbox_plan on xy(540 mm) {
+    s0 = rect(1200 mm, 220 mm, center: [0, 3470 mm])
+  }
+  gearbox = extrude(gearbox_plan, 160 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [450 mm, -3050 mm, 820 mm], z: [-0.31405, -0.92604, -0.20936], x: [0.94702, -0.32116, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 180 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 1241.85 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-450 mm, -3050 mm, 820 mm], z: [0.31405, -0.92604, -0.20936], x: [0.94702, 0.32116, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 180 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 1241.85 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -4000 mm, 580 mm], z: [0, -0.99251, -0.12216], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 654.9 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-390 mm, -3815 mm, 680 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 250 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

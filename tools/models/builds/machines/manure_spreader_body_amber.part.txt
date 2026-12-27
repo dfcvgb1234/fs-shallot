@@ -1,0 +1,17 @@
+partdown 3
+part "Manure spreader: amber lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#e08a1c"
+  made by injection_mold
+
+  // Turn signals
+  sketch turn_signals_plan on xz(-3980 mm) {
+    s0 = rect(70 mm, 90 mm, center: [325 mm, 550 mm])
+    s1 = rect(70 mm, 90 mm, center: [-325 mm, 550 mm])
+    outline = s0 + s1
+  }
+  turn_signals = extrude(turn_signals_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

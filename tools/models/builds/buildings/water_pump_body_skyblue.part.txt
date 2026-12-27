@@ -1,0 +1,22 @@
+partdown 3
+part "Water pump: blue roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#7ca2bc"
+  made by form then coat
+
+  // Standpipe
+  standpipe = tube(along: [[750 mm, -300 mm, 350 mm], [750 mm, -950 mm, 350 mm], [750 mm, -950 mm, 3400 mm], [750 mm, -1600 mm, 3400 mm]], d: 170 mm, bend: 220 mm)
+  // Foot of the standpipe
+  sketch foot_of_the_standpipe_plan on xy {
+    s0 = rect(440 mm, 440 mm, center: [750 mm, -950 mm])
+  }
+  foot_of_the_standpipe = extrude(foot_of_the_standpipe_plan, 100 mm)
+  // Support of the standpipe
+  sketch support_of_the_standpipe_plan on xy {
+    s0 = circle(d: 120 mm, center: [750 mm, -880 mm])
+  }
+  support_of_the_standpipe = extrude(support_of_the_standpipe_plan, 450 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,15 @@
+partdown 3
+part "Grain mill: grey roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#6c6f79"
+  made by form then coat
+
+  // Store roof
+  sketch store_roof_plan on xz(-5650 mm) {
+    s0 = polygon([[3650 mm, 5550 mm], [7100 mm, 4300 mm], [7100 mm, 4460 mm], [3650 mm, 5710 mm]])
+  }
+  store_roof = extrude(store_roof_plan, 9300 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

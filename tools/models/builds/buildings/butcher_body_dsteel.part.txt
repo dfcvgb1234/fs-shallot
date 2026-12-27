@@ -1,0 +1,68 @@
+partdown 3
+part "Butcher: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Rail over the door
+  sketch rail_over_the_door_plan on xz(5050 mm) {
+    s0 = rect(6400 mm, 120 mm, center: [0, 3560 mm])
+  }
+  rail_over_the_door = extrude(rail_over_the_door_plan, 150 mm)
+  // Canopy stay
+  frame canopy_stay_at = place(origin: [2500 mm, -5000 mm, 3250 mm], z: [0, -0.88583, 0.46401], x: [1, 0, 0])
+  sketch canopy_stay_plan on canopy_stay_at { outline = rect(80 mm, 80 mm) }
+  canopy_stay = extrude(canopy_stay_plan, 1185.33 mm)
+  // Canopy stay
+  frame canopy_stay_2_at = place(origin: [-2500 mm, -5000 mm, 3250 mm], z: [0, -0.88583, 0.46401], x: [1, 0, 0])
+  sketch canopy_stay_2_plan on canopy_stay_2_at { outline = rect(80 mm, 80 mm) }
+  canopy_stay_2 = extrude(canopy_stay_2_plan, 1185.33 mm)
+  // Door handle
+  sketch door_handle_plan on xz(5080 mm) {
+    s0 = rect(100 mm, 400 mm, center: [-4700 mm, 1300 mm])
+  }
+  door_handle = extrude(door_handle_plan, 80 mm)
+  // Fans
+  sketch fans_plan on xy(4300 mm) {
+    s0 = circle(d: 720 mm, center: [-5750 mm, -2300 mm])
+    s1 = circle(d: 720 mm, center: [-4750 mm, -2300 mm])
+    outline = s0 + s1
+  }
+  fans = extrude(fans_plan, 60 mm)
+  // Fans
+  sketch fans_2_plan on xy(4300 mm) {
+    s0 = circle(d: 720 mm, center: [-5750 mm, -3900 mm])
+    s1 = circle(d: 720 mm, center: [-4750 mm, -3900 mm])
+    outline = s0 + s1
+  }
+  fans_2 = extrude(fans_2_plan, 60 mm)
+  // Pen rails
+  sketch pen_rails_plan on xz(5500 mm) {
+    s0 = rect(2700 mm, 60 mm, center: [5350 mm, 630 mm])
+    s1 = rect(2700 mm, 60 mm, center: [5350 mm, 980 mm])
+    s2 = rect(2700 mm, 60 mm, center: [5350 mm, 1330 mm])
+    outline = s0 + s1 + s2
+  }
+  pen_rails = extrude(pen_rails_plan, 60 mm)
+  // Pen rails
+  sketch pen_rails_2_plan on yz(6670 mm) {
+    s0 = rect(4150 mm, 60 mm, center: [-3475 mm, 630 mm])
+    s1 = rect(4150 mm, 60 mm, center: [-3475 mm, 980 mm])
+    s2 = rect(4150 mm, 60 mm, center: [-3475 mm, 1330 mm])
+    outline = s0 + s1 + s2
+  }
+  pen_rails_2 = extrude(pen_rails_2_plan, 60 mm)
+  // Pen posts
+  sketch pen_posts_plan on xy {
+    s0 = rect(100 mm, 100 mm, center: [4000 mm, -5530 mm])
+    s1 = rect(100 mm, 100 mm, center: [5350 mm, -5530 mm])
+    s2 = rect(100 mm, 100 mm, center: [6700 mm, -5530 mm])
+    s3 = rect(100 mm, 100 mm, center: [6700 mm, -3500 mm])
+    s4 = rect(100 mm, 100 mm, center: [6700 mm, -1600 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  pen_posts = extrude(pen_posts_plan, 1400 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,13 @@
+partdown 3
+assembly "Farm animals" {
+  use cow = assembly("cow.asm")
+  use pig = assembly("pig.asm")
+  use sheep = assembly("sheep.asm")
+
+  frame cow_place = place(origin: [1500 mm, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint cow_on = fixed(cow_place, cow.body_cow_white.base, same_way: true)
+  frame pig_place = place(origin: [4200 mm, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint pig_on = fixed(pig_place, pig.body_pig_pink.base, same_way: true)
+  frame sheep_place = place(origin: [6400 mm, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint sheep_on = fixed(sheep_place, sheep.body_wool.base, same_way: true)
+}

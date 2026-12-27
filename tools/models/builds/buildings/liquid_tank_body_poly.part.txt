@@ -1,0 +1,23 @@
+partdown 3
+part "Liquid tank: plastic tank" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#e7eae2"
+  made by mold
+
+  // Upright tank
+  frame upright_tank_at = place(origin: [0, 450 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch upright_tank_plan on upright_tank_at { half = polygon([[0, 250 mm], [1700 mm, 250 mm], [1700 mm, 4250 mm], [1620 mm, 4450 mm], [1420 mm, 4650 mm], [1000 mm, 4820 mm], [500 mm, 4940 mm], [0, 4970 mm]]) }
+  upright_tank = revolve(upright_tank_plan, axis: y)
+  // Moulded ribs
+  sketch moulded_ribs_plan on xy(800 mm) {
+    s0 = circle(d: 3470 mm, center: [0, 450 mm])
+    c0 = circle(d: 3300 mm, center: [0, 450 mm])
+    outline = s0 - c0
+  }
+  moulded_ribs = extrude(moulded_ribs_plan, 120 mm)
+  // Hoops higher up
+  moulded_ribs_row = repeat(moulded_ribs, count: 6, by: [0, 0, 620 mm])
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

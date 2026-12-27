@@ -1,0 +1,17 @@
+partdown 3
+part "Pig: hoofs and eyes" {
+  material "Modelled animal" (density: 1000 kg/m3)
+  color "#4a4038"
+  made by print
+
+  // Hoofs, eyes and nostrils
+  body = sculpt([
+    limb([[150 mm, -420 mm, 45 mm], [150 mm, -430 mm, 30 mm]], d: [[100 mm, 100 mm, 80 mm], [100 mm, 120 mm, 60 mm]], pair: true),
+    limb([[150 mm, 490 mm, 45 mm], [150 mm, 480 mm, 30 mm]], d: [[100 mm, 100 mm, 80 mm], [100 mm, 120 mm, 60 mm]], pair: true),
+    ball([115 mm, -790 mm, 655 mm], d: [35 mm, 40 mm, 40 mm], pair: true),
+    ball([33 mm, -990 mm, 505 mm], d: [28 mm, 20 mm, 45 mm], pair: true)
+  ], blend: 10 mm, detail: 8 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

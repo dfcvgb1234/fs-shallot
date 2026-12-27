@@ -1,0 +1,19 @@
+{
+ "v": 1,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-27T17:00:00Z"
+ },
+ "title": "Farm machines",
+ "units": "metric",
+ "couldInjure": true,
+ "risks": [
+  "injury"
+ ],
+ "suggest": [
+  {
+   "title": "Try it",
+   "about": "See the parts move"
+  }
+ ]
+}

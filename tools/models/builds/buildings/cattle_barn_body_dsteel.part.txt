@@ -1,0 +1,84 @@
+partdown 3
+part "Cattle barn: dark steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#9ba2a8"
+  made by laser then bend then weld
+
+  // Feed rails
+  sketch feed_rails_plan on xz(2560 mm) {
+    s0 = rect(26800 mm, 80 mm, center: [0, 1390 mm])
+    s1 = rect(26800 mm, 50 mm, center: [0, 775 mm])
+    outline = s0 + s1
+  }
+  feed_rails = extrude(feed_rails_plan, 80 mm)
+  // Feed barrier
+  sketch feed_barrier_plan on xz(2570 mm) {
+    s0 = stroke([[-13100 mm, 500 mm], [-13260 mm, 1400 mm]], width: 50 mm)
+    s1 = stroke([[-12430 mm, 500 mm], [-12270 mm, 1400 mm]], width: 50 mm)
+    s2 = stroke([[-11760 mm, 500 mm], [-11920 mm, 1400 mm]], width: 50 mm)
+    s3 = stroke([[-11090 mm, 500 mm], [-10930 mm, 1400 mm]], width: 50 mm)
+    s4 = stroke([[-10420 mm, 500 mm], [-10580 mm, 1400 mm]], width: 50 mm)
+    s5 = stroke([[-9750 mm, 500 mm], [-9590 mm, 1400 mm]], width: 50 mm)
+    s6 = stroke([[-9080 mm, 500 mm], [-9240 mm, 1400 mm]], width: 50 mm)
+    s7 = stroke([[-8410 mm, 500 mm], [-8250 mm, 1400 mm]], width: 50 mm)
+    s8 = stroke([[-7740 mm, 500 mm], [-7900 mm, 1400 mm]], width: 50 mm)
+    s9 = stroke([[-7070 mm, 500 mm], [-6910 mm, 1400 mm]], width: 50 mm)
+    s10 = stroke([[-6400 mm, 500 mm], [-6560 mm, 1400 mm]], width: 50 mm)
+    s11 = stroke([[-5730 mm, 500 mm], [-5570 mm, 1400 mm]], width: 50 mm)
+    s12 = stroke([[-5060 mm, 500 mm], [-5220 mm, 1400 mm]], width: 50 mm)
+    s13 = stroke([[-4390 mm, 500 mm], [-4230 mm, 1400 mm]], width: 50 mm)
+    s14 = stroke([[-3720 mm, 500 mm], [-3880 mm, 1400 mm]], width: 50 mm)
+    s15 = stroke([[-3050 mm, 500 mm], [-2890 mm, 1400 mm]], width: 50 mm)
+    s16 = stroke([[-2380 mm, 500 mm], [-2540 mm, 1400 mm]], width: 50 mm)
+    s17 = stroke([[-1710 mm, 500 mm], [-1550 mm, 1400 mm]], width: 50 mm)
+    s18 = stroke([[-1040 mm, 500 mm], [-1200 mm, 1400 mm]], width: 50 mm)
+    s19 = stroke([[-370 mm, 500 mm], [-210 mm, 1400 mm]], width: 50 mm)
+    s20 = stroke([[300 mm, 500 mm], [140 mm, 1400 mm]], width: 50 mm)
+    s21 = stroke([[970 mm, 500 mm], [1130 mm, 1400 mm]], width: 50 mm)
+    s22 = stroke([[1640 mm, 500 mm], [1480 mm, 1400 mm]], width: 50 mm)
+    s23 = stroke([[2310 mm, 500 mm], [2470 mm, 1400 mm]], width: 50 mm)
+    s24 = stroke([[2980 mm, 500 mm], [2820 mm, 1400 mm]], width: 50 mm)
+    s25 = stroke([[3650 mm, 500 mm], [3810 mm, 1400 mm]], width: 50 mm)
+    s26 = stroke([[4320 mm, 500 mm], [4160 mm, 1400 mm]], width: 50 mm)
+    s27 = stroke([[4990 mm, 500 mm], [5150 mm, 1400 mm]], width: 50 mm)
+    s28 = stroke([[5660 mm, 500 mm], [5500 mm, 1400 mm]], width: 50 mm)
+    s29 = stroke([[6330 mm, 500 mm], [6490 mm, 1400 mm]], width: 50 mm)
+    s30 = stroke([[7000 mm, 500 mm], [6840 mm, 1400 mm]], width: 50 mm)
+    s31 = stroke([[7670 mm, 500 mm], [7830 mm, 1400 mm]], width: 50 mm)
+    s32 = stroke([[8340 mm, 500 mm], [8180 mm, 1400 mm]], width: 50 mm)
+    s33 = stroke([[9010 mm, 500 mm], [9170 mm, 1400 mm]], width: 50 mm)
+    s34 = stroke([[9680 mm, 500 mm], [9520 mm, 1400 mm]], width: 50 mm)
+    s35 = stroke([[10350 mm, 500 mm], [10510 mm, 1400 mm]], width: 50 mm)
+    s36 = stroke([[11020 mm, 500 mm], [10860 mm, 1400 mm]], width: 50 mm)
+    s37 = stroke([[11690 mm, 500 mm], [11850 mm, 1400 mm]], width: 50 mm)
+    s38 = stroke([[12360 mm, 500 mm], [12200 mm, 1400 mm]], width: 50 mm)
+    s39 = stroke([[13030 mm, 500 mm], [13190 mm, 1400 mm]], width: 50 mm)
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11 + s12 + s13 + s14 + s15 + s16 + s17 + s18 + s19 + s20 + s21 + s22 + s23 + s24 + s25 + s26 + s27 + s28 + s29 + s30 + s31 + s32 + s33 + s34 + s35 + s36 + s37 + s38 + s39
+  }
+  feed_barrier = extrude(feed_barrier_plan, 60 mm)
+  // Neck rail
+  sketch neck_rail_plan on xz(-4450 mm) {
+    s0 = rect(26600 mm, 70 mm, center: [0, 1215 mm])
+  }
+  neck_rail = extrude(neck_rail_plan, 60 mm)
+  // Cubicle loop
+  sketch cubicle_loop_plan on yz(-12700 mm) {
+    s0 = stroke([[6100 mm, 1050 mm], [3950 mm, 1050 mm], [3700 mm, 800 mm], [3950 mm, 550 mm], [6100 mm, 550 mm]], width: 60 mm)
+  }
+  cubicle_loop = extrude(cubicle_loop_plan, 60 mm)
+  // The other cubicles
+  cubicle_loop_row = repeat(cubicle_loop, count: 22, by: [1206.67 mm, 0, 0])
+  // Trough foot
+  sketch trough_foot_plan on xy(-10 mm) {
+    s0 = rect(900 mm, 200 mm, center: [-6700 mm, 1200 mm])
+  }
+  trough_foot = extrude(trough_foot_plan, 620 mm)
+  // Trough foot
+  sketch trough_foot_2_plan on xy(-10 mm) {
+    s0 = rect(900 mm, 200 mm, center: [6700 mm, 1200 mm])
+  }
+  trough_foot_2 = extrude(trough_foot_2_plan, 620 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

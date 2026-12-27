@@ -1,0 +1,15 @@
+partdown 3
+part "Seed plant: pale sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#daddd7"
+  made by form then coat
+
+  // Walls and gables
+  sketch walls_and_gables_plan on yz(-7800 mm) {
+    s0 = polygon([[5800 mm, 0], [-5000 mm, 0], [-5000 mm, 5000 mm], [400 mm, 6700 mm], [5800 mm, 5000 mm]])
+  }
+  walls_and_gables = extrude(walls_and_gables_plan, 15600 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

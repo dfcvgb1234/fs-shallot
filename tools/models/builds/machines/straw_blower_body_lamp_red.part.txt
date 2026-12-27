@@ -1,0 +1,28 @@
+partdown 3
+part "Straw blower: rear lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#a3161a"
+  made by injection_mold
+
+  // Stripes on the boards
+  sketch stripes_on_the_boards_plan on xz(-2080 mm) {
+    s0 = polygon([[585 mm, 300 mm], [630 mm, 300 mm], [735 mm, 540 mm], [690 mm, 540 mm]])
+    s1 = polygon([[675 mm, 300 mm], [720 mm, 300 mm], [825 mm, 540 mm], [780 mm, 540 mm]])
+    s2 = polygon([[765 mm, 300 mm], [810 mm, 300 mm], [915 mm, 540 mm], [870 mm, 540 mm]])
+    s3 = polygon([[-915 mm, 300 mm], [-870 mm, 300 mm], [-765 mm, 540 mm], [-810 mm, 540 mm]])
+    s4 = polygon([[-825 mm, 300 mm], [-780 mm, 300 mm], [-675 mm, 540 mm], [-720 mm, 540 mm]])
+    s5 = polygon([[-735 mm, 300 mm], [-690 mm, 300 mm], [-585 mm, 540 mm], [-630 mm, 540 mm]])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  stripes_on_the_boards = extrude(stripes_on_the_boards_plan, 20 mm)
+  // Tail lights
+  sketch tail_lights_plan on xz(-2100 mm) {
+    s0 = rect(180 mm, 90 mm, center: [500 mm, 420 mm])
+    s1 = rect(180 mm, 90 mm, center: [-500 mm, 420 mm])
+    outline = s0 + s1
+  }
+  tail_lights = extrude(tail_lights_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

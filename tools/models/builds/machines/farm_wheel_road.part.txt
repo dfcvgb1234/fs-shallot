@@ -1,0 +1,23 @@
+partdown 3
+part "Road tyre" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#2e2e31"
+  made by mold
+
+  param radius = 500 mm in 100..1200 mm "Radius"
+  param width = 350 mm in 60..900 mm "Width"
+  param rim = 300 mm in 50..800 mm "Radius of the rim"
+  let half = width / 2
+  let bead = rim + (radius - rim) / 2
+
+  // The tyre, turned about the axle, which is X, with grooves around its tread
+  sketch section on xy {
+    wall = polygon([[-half * 0.86, rim], [-half, bead], [-half * 0.94, radius - 30 mm], [-half * 0.78, radius], [half * 0.78, radius], [half * 0.94, radius - 30 mm], [half, bead], [half * 0.86, rim]])
+    grooves = repeat(rect(half * 0.14, 24 mm), at: [[-half * 0.36, radius], [half * 0.36, radius]])
+    outline = wall - grooves
+  }
+  tyre = revolve(section, axis: x)
+
+  // The middle of the axle
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

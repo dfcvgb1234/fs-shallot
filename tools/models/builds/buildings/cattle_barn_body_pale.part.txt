@@ -1,0 +1,15 @@
+partdown 3
+part "Cattle barn: pale sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#daddd7"
+  made by form then coat
+
+  // Cover over the open ridge
+  sketch cover_over_the_open_ridge_plan on yz(-13900 mm) {
+    s0 = polygon([[750 mm, 6220 mm], [0, 6520 mm], [-750 mm, 6220 mm], [-750 mm, 6300 mm], [0, 6600 mm], [750 mm, 6300 mm]])
+  }
+  cover_over_the_open_ridge = extrude(cover_over_the_open_ridge_plan, 27800 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

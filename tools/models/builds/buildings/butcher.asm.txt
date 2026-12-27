@@ -1,0 +1,27 @@
+partdown 3
+assembly "Butcher" {
+  use body_concrete = part("butcher_body_concrete.part")
+  use body_plaster = part("butcher_body_plaster.part")
+  use body_tile = part("butcher_body_tile.part")
+  use body_trim = part("butcher_body_trim.part")
+  use body_dsteel = part("butcher_body_dsteel.part")
+  use body_brick = part("butcher_body_brick.part")
+  use body_siding = part("butcher_body_siding.part")
+  use body_door = part("butcher_body_door.part")
+  use body_pale = part("butcher_body_pale.part")
+  use body_pane = part("butcher_body_pane.part")
+  use body_shade = part("butcher_body_shade.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_plaster_on = fixed(node_body, body_plaster.base, same_way: true)
+  joint body_tile_on = fixed(node_body, body_tile.base, same_way: true)
+  joint body_trim_on = fixed(node_body, body_trim.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_brick_on = fixed(node_body, body_brick.base, same_way: true)
+  joint body_siding_on = fixed(node_body, body_siding.base, same_way: true)
+  joint body_door_on = fixed(node_body, body_door.base, same_way: true)
+  joint body_pale_on = fixed(node_body, body_pale.base, same_way: true)
+  joint body_pane_on = fixed(node_body, body_pane.base, same_way: true)
+  joint body_shade_on = fixed(node_body, body_shade.base, same_way: true)
+}
