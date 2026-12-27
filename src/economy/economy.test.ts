@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { DEFAULT_SETTINGS, RESOLUTION } from "../terrain";
 import { earthVolume, jobsOf, joinsRoad, type PlanItem, sparse, standsOn, type Work } from "../planning/jobs";
+import { ROAD_TYPE_LIST } from "../roads";
 import { Market, MAX_GLUT, Shed } from "../structures";
 import { dateText, durationText, MONTH } from "./clock";
 import { marketPrice, MAX_DRIFT, nextDrift, priceTrend, sellTo } from "./market";
 import { formatMoney } from "./money";
-import { earthworksPrice, fieldPrice, roadPrice, STRUCTURE_PRICES } from "./prices";
+import { bridgePrice, earthworksPrice, fieldPrice, roadPrice, STRUCTURE_PRICES } from "./prices";
 
 const LABELS = { structure: (kind: string) => kind, surface: (kind: string) => kind };
 const item = (spec: PlanItem["spec"]): PlanItem => ({ id: 1, spec, structure: null, problem: "" });
@@ -26,6 +27,12 @@ test("the calendar starts in February and turns the year", () => {
 test("roads and earthworks cost by how much there is of them", () => {
     expect(roadPrice("dirt-road", 100)).toEqual({ cost: 2000, months: 1 });
     expect(roadPrice("asphalt-road", 100).cost).toBeGreaterThan(roadPrice("dirt-road", 100).cost);
+    // A bridge is dear and slow next to as much road.
+    expect(bridgePrice("asphalt-road", 50)).toEqual({ cost: 80_000, months: 4 });
+    for (const type of ROAD_TYPE_LIST) {
+        expect(bridgePrice(type, 50).cost).toBeGreaterThan(roadPrice(type, 50).cost * 15);
+        expect(bridgePrice(type, 50).months).toBeGreaterThan(roadPrice(type, 50).months * 4);
+    }
     expect(earthworksPrice(1000).cost).toBe(4000);
     expect(earthworksPrice(1e6).months).toBe(6);
     expect(fieldPrice(10_000).cost).toBe(2000);
@@ -77,6 +84,11 @@ test("a road waits for the one it ends on, not for one it passes", () => {
     const main = line([0, 0], [100, 0]);
     expect(joinsRoad(line([50, 40], [50, 1]), main)).toBe(true);
     expect(joinsRoad(line([50, 40], [50, -40]), main)).toBe(false);
+    // A bridge's roads meet it end to end, and are laid while it is built; one that starts partway along a road waits.
+    const bridge = { ...line([100, 0], [150, 0]), bridge: true };
+    expect(joinsRoad(line([150, 0], [154, 0], [200, 0]), bridge)).toBe(false);
+    expect(joinsRoad(bridge, main)).toBe(false);
+    expect(joinsRoad({ ...line([50, 0], [50, 60]), bridge: true }, main)).toBe(true);
 });
 
 test("a market's price drifts within bounds, falls as it is sold to, and recovers", () => {

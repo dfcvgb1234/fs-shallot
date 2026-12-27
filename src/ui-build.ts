@@ -22,6 +22,7 @@ import { draftArea, Fields } from "./fields";
 import {
     choosingBend,
     draftLength,
+    draftPieces,
     ROAD_SHAPE_LIST,
     ROAD_TYPE_LIST,
     ROAD_TYPES,
@@ -31,8 +32,8 @@ import {
 } from "./roads";
 import { durationText } from "./economy/clock";
 import { formatMoney } from "./economy/money";
-import { areaPrice, barrierPrice, CLEAR_COST, earthworksPrice, fieldPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
-import { Intake, plannedVolume, Planning, removeItems } from "./planning";
+import { areaPrice, barrierPrice, bridgePrice, CLEAR_COST, earthworksPrice, fieldPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
+import { Intake, lineLength, plannedVolume, Planning, removeItems } from "./planning";
 import { PARKING_KINDS, STRUCTURE_LIST, Structures } from "./structures";
 import { SURFACES, Terrain } from "./terrain";
 import { element, formatArea } from "./ui-fields";
@@ -134,14 +135,29 @@ const TERRAIN_HINTS = {
     smooth: "Hold left mouse to smooth bumps and steps",
 };
 
+/** What the road being drawn costs with its bridges, how long the slowest part of it takes, and how much of it is bridge. */
+function roadDraft(world: World): Price & { bridges: number } {
+    const type = world.resource(Roads).drafting;
+    const sum = { cost: 0, months: 0, bridges: 0 };
+    if (!type) return sum;
+    for (const { points, bridge } of draftPieces(world)) {
+        const length = lineLength(points);
+        const { cost, months } = (bridge ? bridgePrice : roadPrice)(type, length);
+        sum.cost += cost;
+        sum.months = Math.max(sum.months, months);
+        if (bridge) sum.bridges += length;
+    }
+    return sum;
+}
+
 /** What is being drawn costs, for the hint line: per piece for what is placed one by one. */
-function draftPrice(tool: Tool, { length, area, volume }: { length: number; area: number; volume: number }): string {
+function draftPrice(tool: Tool, { length, road, area, volume }: { length: number; road: Price; area: number; volume: number }): string {
     const say = ({ cost, months }: Price) => (cost > 0 ? `${formatMoney(cost)}, ${durationText(months)}` : "Free");
     if (isStructureTool(tool)) return say(STRUCTURE_PRICES[tool]);
     if (tool === "gate") return say(GATE_PRICE);
     if (isPlantTool(tool)) return `${formatMoney(plantCost(tool))} each`;
     if (tool === "clear-plants") return `${formatMoney(CLEAR_COST)} per plant`;
-    if (isRoadTool(tool) && length > 0) return say(roadPrice(tool, length));
+    if (isRoadTool(tool) && road.cost > 0) return say(road);
     if (isBarrierTool(tool) && length > 0) return say(barrierPrice(tool, length));
     if (isAreaTool(tool) && area > 0) return say(areaPrice(tool, area));
     if (tool === "field" && area > 0) return say(fieldPrice(area));
@@ -256,6 +272,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 : isBarrierTool(tool)
                   ? Math.round(barrierDraftLength(world))
                   : 0;
+            const road = roadDraft(world);
             const area = isAreaTool(tool) ? formatArea(draftSurface(world)) : "";
             const field = tool === "field" ? Math.round(draftArea(world)) : 0;
             const terrain = world.resource(Terrain);
@@ -266,7 +283,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const volume = isTerrainTool(tool) ? measured.volume : 0;
             const { brushAt } = build;
             const outside = brushAt && !mayChange(world, ...brushAt) ? landProblem(world, [brushAt]) : "";
-            const key = `${outside}:${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}:${buildsMarkets(world)}`;
+            const key = `${outside}:${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${road.cost}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}:${buildsMarkets(world)}`;
             if (key === shown) return;
             shown = key;
             // A tool picked up any other way (a key, the Fields panel) opens its tab.
@@ -320,10 +337,11 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 text =
                     `${spec.label}, ${spec.width} m wide · ${roadStep(world)} · ` +
                     `double-click or Enter ends it · Backspace undo · Esc stop` +
-                    (length > 0 ? ` · ${length} m` : "");
+                    (length > 0 ? ` · ${length} m` : "") +
+                    (road.bridges > 0 ? `, bridge ${Math.round(road.bridges)} m` : "");
                 problem = roads.message;
             }
-            const price = intake.sandbox ? "" : draftPrice(tool, { length, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
+            const price = intake.sandbox ? "" : draftPrice(tool, { length, road, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
             if (price) text = `${price} · ${text}`;
             message.textContent = problem;
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));

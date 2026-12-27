@@ -3,6 +3,7 @@ import { BARRIER_TYPES } from "../barriers/pieces";
 import {
     areaPrice,
     barrierPrice,
+    bridgePrice,
     CLEAR_COST,
     earthworksPrice,
     fieldPrice,
@@ -109,7 +110,9 @@ export function jobsOf(items: readonly PlanItem[], earth: Float32Array | null, s
                 break;
             case "road": {
                 const length = lineLength(spec.points);
-                add(ROAD_TYPES[spec.type].label, meters(length), roadPrice(spec.type, length));
+                const { label } = ROAD_TYPES[spec.type];
+                if (spec.bridge) add(`Bridge (${label.toLowerCase()})`, meters(length), bridgePrice(spec.type, length));
+                else add(label, meters(length), roadPrice(spec.type, length));
                 break;
             }
             case "barrier": {
@@ -197,10 +200,13 @@ export function standsOn(work: Work, structure: Structure | null, earth: Earthwo
     return false;
 }
 
-type RoadLine = { type: RoadType; points: readonly Point2[]; curve: ReadonlySet<number> };
+type RoadLine = { type: RoadType; points: readonly Point2[]; curve: ReadonlySet<number>; bridge?: boolean };
 
 /** Whether a road ends or turns on another, so that one has to be there first for them to join. */
 export function joinsRoad(road: RoadLine, other: RoadLine): boolean {
+    // A bridge and a road that meet end to end do so in either order: the road beyond needn't wait for the bridge.
+    const ends = ({ points }: RoadLine) => [points[0]!, points.at(-1)!];
+    if ((road.bridge || other.bridge) && ends(road).some((p) => ends(other).some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.01))) return false;
     const reach = Math.max(ROAD_TYPES[road.type].width, ROAD_TYPES[other.type].width);
     return road.points.some(([x, z], i) => !road.curve.has(i) && nearLine(other.points, x, z, reach));
 }
@@ -213,7 +219,8 @@ export function linesOf(work: Work, barrierOf: (id: number) => Barrier | null): 
         case "resurface":
             return [{ points: work.points, closed: true }];
         case "road":
-            return [{ points: roadOutline(work.points, ROAD_TYPES[work.type].width), closed: true }];
+            // A bridge is shown in the air (see drawDeck).
+            return work.bridge ? [] : [{ points: roadOutline(work.points, ROAD_TYPES[work.type].width), closed: true }];
         case "barrier":
             return [{ points: work.barrier.points, closed: false }];
         case "gate": {

@@ -37,7 +37,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | hauling, silos, markets | `hauling` | `hauling` |
 | prices, planning, orders | `economy` | `economy` |
 | land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
-| roads | `curved-roads` | `paths` |
+| roads, bridges | `curved-roads`, `bridges` | `paths` |
 | buildings, vehicles, parking | `structures` (3.5 min), `parking` | `parking` |
 | areas, hedges, fences | `decorations` (2 min) | `decorations` |
 | trees, bushes, grass | `vegetation` | |

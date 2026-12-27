@@ -171,9 +171,10 @@ export class RoadGraph {
      * Add a road through `points`. Each point joins an existing node or edge within the road's width;
      * where the new road crosses an existing one, or itself, there is a junction. Points whose index is in
      * `curve` only shape the road between the others: they are used as they are, without joining anything.
+     * With `bridge` it is one, from its first point to its last.
      * Returns the road's id, or 0 when fewer than two distinct points remain.
      */
-    addRoad(points: readonly Point2[], type: RoadType, curve: ReadonlySet<number> = new Set()): number {
+    addRoad(points: readonly Point2[], type: RoadType, curve: ReadonlySet<number> = new Set(), bridge?: Bridge): number {
         const radius = ROAD_TYPES[type].width;
         const road = this.nextId++;
         // Nodes for the drawn points, joined to the network where close.
@@ -208,7 +209,7 @@ export class RoadGraph {
             }
             if (from !== b.id) this.addEdge(from, b.id, type, road);
         }
-        this.roads.set(road, { id: road, type, points: path.map((n) => [this.node(n).x, this.node(n).z]) });
+        this.roads.set(road, { id: road, type, points: path.map((n) => [this.node(n).x, this.node(n).z]), ...(bridge && { bridge }) });
         this.version++;
         return road;
     }
@@ -219,6 +220,13 @@ export class RoadGraph {
         for (const node of [...this.nodes.keys()]) if (this.edgesAt(node).length === 0) this.nodes.delete(node);
         this.roads.delete(road);
         this.version++;
+    }
+
+    /** Whether a new stretch a→b, itself a bridge or not, would meet a road partway over a bridge. */
+    crossesBridge(a: Point2, b: Point2, bridge: boolean): boolean {
+        const [from, to] = [{ x: a[0], z: a[1] }, { x: b[0], z: b[1] }];
+        for (const edge of this.edges.values()) if ((bridge || this.bridgeOf(edge)) && segmentIntersection(from, to, this.node(edge.a), this.node(edge.b))) return true;
+        return false;
     }
 
     /** The edge whose road surface covers a point, nearest first; null off-road. */
