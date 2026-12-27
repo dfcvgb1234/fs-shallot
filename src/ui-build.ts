@@ -19,6 +19,7 @@ import { buildsMarkets } from "./countryside";
 import { landProblem, mayChange } from "./countryside/land";
 import { Dock } from "./dock";
 import { draftArea, Fields } from "./fields";
+import { ploughProblem } from "./fields/tillage";
 import {
     choosingBend,
     draftLength,
@@ -32,7 +33,7 @@ import {
 } from "./roads";
 import { durationText } from "./economy/clock";
 import { formatMoney } from "./economy/money";
-import { areaPrice, barrierPrice, bridgePrice, CLEAR_COST, earthworksPrice, fieldPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
+import { areaPrice, barrierPrice, bridgePrice, CLEAR_COST, earthworksPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
 import { Intake, lineLength, plannedVolume, Planning, removeItems } from "./planning";
 import { PARKING_KINDS, STRUCTURE_LIST, Structures } from "./structures";
 import { SURFACES, Terrain } from "./terrain";
@@ -160,7 +161,7 @@ function draftPrice(tool: Tool, { length, road, area, volume }: { length: number
     if (isRoadTool(tool) && road.cost > 0) return say(road);
     if (isBarrierTool(tool) && length > 0) return say(barrierPrice(tool, length));
     if (isAreaTool(tool) && area > 0) return say(areaPrice(tool, area));
-    if (tool === "field" && area > 0) return say(fieldPrice(area));
+    if (tool === "field" && area > 0) return "Free, ploughed by your tractor";
     if (isTerrainTool(tool) && volume > 0) return `Earthworks so far: ${volume.toLocaleString("en")} m³, ${say(earthworksPrice(volume))}`;
     return "";
 }
@@ -283,7 +284,8 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const volume = isTerrainTool(tool) ? measured.volume : 0;
             const { brushAt } = build;
             const outside = brushAt && !mayChange(world, ...brushAt) ? landProblem(world, [brushAt]) : "";
-            const key = `${outside}:${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${road.cost}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}:${buildsMarkets(world)}`;
+            const missing = tool === "field" && !intake.sandbox ? (ploughProblem(world) ?? "") : "";
+            const key = `${outside}:${missing}:${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${road.cost}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}:${buildsMarkets(world)}`;
             if (key === shown) return;
             shown = key;
             // A tool picked up any other way (a key, the Fields panel) opens its tab.
@@ -303,7 +305,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 text =
                     "Click to place corners · click the first corner, double-click or Enter to close · Backspace undo · Esc cancel" +
                     (field > 0 ? ` · ${formatArea(field)}` : "");
-                problem = fields.message;
+                problem = fields.message || missing;
             } else if (isAreaTool(tool)) {
                 text =
                     `${SURFACE_LABELS[tool]} · click to place corners · click the first corner, double-click or Enter to close · ` +

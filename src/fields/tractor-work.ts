@@ -110,7 +110,8 @@ function workBehind<T extends FieldTool>(world: World, work: TractorWork<T>, job
     if (reached <= job.along) return;
     const at = (along: number): Point2 => [a.x + sin * along, a.z + cos * along];
     const cutter: Cutter = { workWidth: tool.toolWidth, reach: BITE };
-    markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool));
+    const field = world.resource(Fields).list.find((f) => f.id === job.field);
+    markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool), field?.soil === "unbroken" ? field.points : undefined);
     job.along = reached;
 }
 

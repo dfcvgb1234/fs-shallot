@@ -97,9 +97,6 @@ const EARTH_COST = 4;
 /** Moving `volume` m³ of earth: what is dug off plus what is filled in. */
 export const earthworksPrice = (volume: number): Price => ({ cost: Math.round(EARTH_COST * volume), months: Math.min(6, 0.5 + volume / 3000) });
 
-/** Breaking `area` m² of ground into a field. */
-export const fieldPrice = (area: number): Price => ({ cost: Math.round(area * 0.2), months: 0.5 });
-
 const SURFACE_COST: Record<Surface, number> = { asphalt: 20, gravel: 8, dirt: 3, grass: 2 };
 export const areaPrice = (surface: Surface, area: number): Price => ({ cost: Math.round(SURFACE_COST[surface] * area), months: 0.5 });
 

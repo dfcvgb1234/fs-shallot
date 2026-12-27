@@ -94,6 +94,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **Height-based surfaces**: a custom Shallot material blends sand, grass, stone and snow by height. Noise breaks up the band edges, steep slopes show bare rock, and snow stays off cliffs.
 - **Fields**: outline a field on the terrain and see what it is worth farming.
   - Press **F**, **Field** in the build menu or **Draw field** in the Fields panel, then left-click the ground to place corners. Click the first corner, double-click or press **Enter** to close it. **Backspace** removes the last corner; **Esc** cancels. Outlines that cross themselves and fields under 50 m² are refused.
+  - **New ground** is broken with a tractor and a plough. A field costs nothing, but a plan with one in it can't be confirmed until you own a plough and a tractor that can pull it. Once confirmed (and once earthworks under it are done), the nearest free tractor fetches the plough, and the meadow becomes field where it has driven; while they are busy the field waits. With the 1.8 m plough a hectare takes two to three months, with the wider ones less. If you cancel it, **Plough** on the field's card orders it again. The sandbox makes fields at once.
   - Left-click a field (or pick it in the **Fields** list) to select it. The card on the left shows its size (area, surface area following the slope, perimeter), terrain (elevation, slope, farmable share, water, rock), simulated soil, once it is sampled (texture class, sand/silt/clay, pH, organic matter, moisture, drainage), a fertility score and warnings. Rename it in the card; **Delete** removes it.
   - Soil is simulated from the terrain plus its own seeded noise: sandier near beaches, clay in low basins, silt on floodplains, wetter near water. The same seed always gives the same soil.
   - Fields show as tilled brown soil with lighter furrow ridges, drawn by the terrain shader, and they follow the terrain when it is regenerated. A map holds hundreds of large fields: what they cost depends on the ground they cover and what is near the camera, not on their number.
@@ -114,11 +115,11 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - Without money or machines a field keeps trying while the sowing months last. A crop that can't be sown in time is left out, and the rotation goes on. The list has a red stamp on fields that need you: "No seed drill", "Can't afford seed", "Can't store maize".
     - Ripe fields that spoil first are cut first, then those nearest a free combine. Machines that no field waits for help on fields being worked, where the most is left first, if that saves at least a minute; one tractor stays free for a grain trailer while there is a harvest.
     - After a harvest the stubble is worked at once, with the tool that adds most to the next crop and still leaves time to sow it, and then made a seedbed if you have the tool and there is time. A field in stubble with nothing to work it stops there, with the stamp "No soil tool".
-  - **Working the soil**: a harvest leaves stubble, and nothing can be sown in it until a plough, a stubble cultivator or a disc harrow has been over it. The field's card has a button for each kind you have. New fields, and those a crop was cleared off or lost on, are ready to be sown.
+  - **Working the soil**: a harvest leaves stubble, and nothing can be sown in it until a plough, a stubble cultivator or a disc harrow has been over it. The field's card has a button for each kind you have. New ground takes a plough. Fields a crop was cleared off or lost on are ready to be sown.
 
     | | works | next crop's yield | speed at work |
     | --- | --- | --- | --- |
-    | Plough | stubble | +10% | 14 km/h, in narrow lanes |
+    | Plough | stubble and new ground | +10% | 14 km/h, in narrow lanes |
     | Stubble cultivator | stubble | +5% | 22 km/h |
     | Disc harrow | stubble | +3% | 22 km/h |
     | Seedbed cultivator | soil that is worked | +5% more | 22 km/h |
@@ -265,7 +266,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/economy/market.ts` | `MarketPlugin`: how a market's price drifts, falls and recovers, sell orders and payment |
 | `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
 | `src/planning/jobs.ts` | turns a plan into priced jobs, and which of them stand on moved ground |
-| `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, cancelling and refunds, planned outlines |
+| `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, sending a new field to be ploughed, cancelling and refunds, planned outlines |
 | `src/removal.ts` | the second press that deleting takes |
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and where they are kept |
 | `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map, and what is left of each path |
@@ -280,7 +281,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/fields/crew.ts` | several machines on one field: dividing it between them, their progress together, and `FieldWorks`, the list of kinds of field work that can be shared |
 | `src/fields/harvest.ts` | `HarvestPlugin`: the harvest job for a `Harvester` vehicle, and cutting the crop in the ground cover |
 | `src/fields/sowing.ts` | `SowingPlugin`: seed cost, expected yield, and what the seed drill leaves behind it |
-| `src/fields/tillage.ts` | `TillagePlugin`: orders to work a field's soil, which tool a rotation takes, and what it adds to the yield |
+| `src/fields/tillage.ts` | `TillagePlugin`: orders to break new ground and work a field's soil, which tool a rotation takes, and what it adds to the yield |
 | `src/fields/tractor-work.ts` | a tractor's job with a seed drill or a soil tool: fetching it, the lanes, going on to the next field, and bringing it back |
 | `src/fields/grain-material.ts` | crop shader (TypeGPU): procedural stalks, ears and maize leaves on cut-out cards, with wind sway; stands them on the ground where a crop grows, as high and ripe as it is |
 | `src/seasons.ts` | how the land looks at a date: snow, autumn leaves, bare trees, dull and fresh grass |

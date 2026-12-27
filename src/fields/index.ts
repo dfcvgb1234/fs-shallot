@@ -54,8 +54,8 @@ export interface Field {
     /** the last crop that was harvested or lost, and when the field was left bare; null while a crop stands */
     previous: Crop | null;
     bareSince: Calendar | null;
-    /** a bare field's ground: left by a harvest, ready to be sown, or leveled for it too (see ./tillage) */
-    soil: "stubble" | "worked" | "fine";
+    /** a bare field's ground: still meadow, left by a harvest, ready to be sown, or leveled for it too (see ./tillage) */
+    soil: "unbroken" | "stubble" | "worked" | "fine";
     /** what the stubble was worked with, until the next crop is sown */
     workedBy: Exclude<TillageCategory, "seedbed"> | null;
     /** id of the rotation it follows (see ./rotation), or 0 when it is worked by hand, and the step that comes next */
@@ -95,7 +95,7 @@ export const Fields = {
         terrainSettled: -1,
         rasterDirty: true,
         /** fields as last written to the ground's cover grid, by id */
-        covered: new Map<number, { points: Point2[]; sown: number }>(),
+        covered: new Map<number, { points: Point2[]; sown: number; broken: boolean }>(),
         /** what the cards last showed of each crop's growth, by field id */
         stages: new Map<number, string>(),
         noise: null as Perlin | null,
@@ -151,8 +151,8 @@ export function undoCorner(world: World): void {
     changed(state);
 }
 
-/** Make a field of an outline: the player's, or that of a neighbour with an id of its own. */
-export function createField(world: World, points: readonly Point2[], { id, owner } = { id: 0, owner: 0 }): Field {
+/** Make a field of an outline: the player's, or that of a neighbour with an id of its own. It can be sown, unless its `soil` is still unbroken. */
+export function createField(world: World, points: readonly Point2[], { id = 0, owner = 0, soil = "worked" }: Partial<Pick<Field, "id" | "owner" | "soil">> = {}): Field {
     const state = world.resource(Fields);
     id ||= state.nextId++;
     const field: Field = {
@@ -167,7 +167,7 @@ export function createField(world: World, points: readonly Point2[], { id, owner
         note: "",
         previous: null,
         bareSince: today(world),
-        soil: "worked",
+        soil,
         workedBy: null,
         rotation: 0,
         step: 0,
@@ -359,7 +359,7 @@ export function syncCover(world: World, map: Heightmap): void {
         // Fields it lay over get their ground back, the latest first, as they were drawn.
         const [x0, z0, x1, z1] = bounds(was.points);
         for (const field of [...state.list].reverse()) {
-            if (!state.covered.has(field.id)) continue;
+            if (!state.covered.get(field.id)?.broken) continue;
             const [a0, b0, a1, b1] = bounds(field.points);
             if (a0 < x1 && a1 > x0 && b0 < z1 && b1 > z0) coverField(cover, field, map, "free");
         }
@@ -367,9 +367,11 @@ export function syncCover(world: World, map: Heightmap): void {
     for (const field of state.list) {
         const was = state.covered.get(field.id);
         if (was?.sown === field.sown) continue;
+        // New ground stays meadow but for what the plough has turned so far.
+        const broken = field.soil !== "unbroken";
         // A drill sows its field itself, row by row.
-        if (!was || !field.growth?.drilled) coverField(cover, field, map, was ? "own" : "all");
-        state.covered.set(field.id, { points: field.points, sown: field.sown });
+        if (broken && (!was?.broken || !field.growth?.drilled)) coverField(cover, field, map, was?.broken ? "own" : "all");
+        state.covered.set(field.id, { points: field.points, sown: field.sown, broken });
     }
     state.rasterDirty = false;
 }

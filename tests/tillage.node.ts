@@ -4,7 +4,7 @@ import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/r
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock } from "../src/economy/clock";
-import { createField, deleteField, type Field, harvested, setCrop } from "../src/fields";
+import { createField, deleteField, type Field, harvested, polygonArea, setCrop } from "../src/fields";
 import { countCells } from "../src/fields/cover";
 import type { Point2 } from "../src/fields/geometry";
 import { Harvest, startHarvest, harvestStatus } from "../src/fields/harvest";
@@ -217,6 +217,54 @@ test("an order can be taken back, and a field deleted under the tractor sends it
     expect(disc.open === 0 && disc.home !== null).toBe(true);
     expect(world.resource(Tilling).jobs).toEqual([]);
     expect(b.soil).toBe("stubble");
+});
+
+test("new ground is meadow until the plough has been over it, and meadow again when the field is deleted halfway", async () => {
+    const { world } = app;
+    const [x, z] = [0, 75];
+    const outline: Point2[] = [[x - 28, z - 24], [x + 20, z - 24], [x + 28, z + 24], [x - 28, z + 20]];
+    const inside = polygonArea(outline);
+    /** Cells of the ground that are the field's. */
+    const turned = (field: Field) => countCells(world.resource(Ground).cover, field, 0).total;
+    const field = createField(world, outline, { soil: "unbroken" });
+    world.step(1 / 60);
+    expect(turned(field)).toBe(0);
+    world.resource(Intake).sandbox = false;
+    expect(sowProblem(world, field.id, "rye")).toBe("Plough the new ground first");
+    world.resource(Intake).sandbox = true;
+    expect(tillProblem(world, field.id, "disc-harrow")).toBe("Plough the new ground first");
+    expect(startTilling(world, field.id, "plough")).toBe(true);
+    until(() => tillStatus(world, field.id).state === "working");
+    expect(turned(field)).toBeLessThan(inside * 0.1);
+    until(() => turned(field) > inside * 0.5);
+    expect(field.soil).toBe("unbroken");
+    // Another field drawn meanwhile leaves what is done as it is.
+    const other = createField(world, [[x - 28, z + 40], [x, z + 40], [x, z + 60]], { soil: "unbroken" });
+    world.step(1 / 60);
+    expect(turned(field)).toBeLessThan(inside * 0.75);
+    await frame("new-ground", find(TwelveFurrowPlough).position, 60, tractor.heading + 2.4);
+    let before = 0;
+    until(() => {
+        if (field.soil === "unbroken") before = turned(field);
+        return field.soil === "worked";
+    });
+    world.step(1 / 60);
+    // It was all ploughed, not filled in at the end.
+    expect(before / turned(field)).toBeGreaterThan(0.995);
+    expect(turned(field) / inside).toBeCloseTo(1, 1);
+    expect(field).toMatchObject({ workedBy: "plough", crop: null });
+    expect(tillProblem(world, field.id, "seedbed")).toBeNull();
+    expect(startSowing(world, field.id, "rye")).toBe(true);
+    deleteField(world, field.id);
+
+    expect(startTilling(world, other.id, "plough")).toBe(true);
+    until(() => turned(other) > 50);
+    deleteField(world, other.id);
+    world.step(1 / 60);
+    expect(turned(other)).toBe(0);
+    until(idle);
+    expect(turned(other)).toBe(0);
+    expect(turned(field)).toBe(0);
 });
 
 test("a new map puts tractor and tool back, and the sandbox works the soil without either", () => {

@@ -13,6 +13,7 @@ import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type T
 /**
  * Working the soil between a harvest and the next sowing. Stubble has to be ploughed, cultivated or harrowed before
  * anything can be sown in it; worked soil can then be made a seedbed. Both add to what the next crop gives.
+ * A new field starts as unbroken meadow, which only a plough makes a field of.
  */
 
 /** What each kind of tool is called at work. */
@@ -52,13 +53,13 @@ export function tillStatus(world: World, id: number): TillStatus {
 
 /** What the soil of a bare field multiplies the next crop's yield by. */
 export function soilFactor({ soil, workedBy }: Pick<Field, "soil" | "workedBy">): number {
-    if (soil === "stubble") return 1;
+    if (soil === "stubble" || soil === "unbroken") return 1;
     return 1 + (workedBy ? TILLAGE_GAIN[workedBy] : 0) + (soil === "fine" ? TILLAGE_GAIN.seedbed : 0);
 }
 
 /** Whether a kind of tool is for a field's soil as it is now. */
 export const suits = ({ soil }: Pick<Field, "soil">, category: TillageCategory): boolean =>
-    category === "seedbed" ? soil === "worked" : soil === "stubble";
+    category === "seedbed" ? soil === "worked" : soil === "stubble" || (soil === "unbroken" && category === "plough");
 
 /** What a kind of tool does at best: the widest there is with a tractor that can pull it. */
 export type UsableTools = Partial<Record<TillageCategory, Pick<Tillage, "workingWidth" | "workingSpeed">>>;
@@ -75,8 +76,16 @@ export function usableTools(world: World): UsableTools {
     return usable;
 }
 
-/** What to buy to work stubble at all, or null when there is something for it. */
-export function missingToTill(world: World): string | null {
+/** What to buy to break new ground, or null when there is a plough with a tractor to pull it, busy or not. */
+export function ploughProblem(world: World): string | null {
+    const { list } = world.resource(Vehicles);
+    const neither = !list.some((v) => v instanceof Tractor || v.category === "plough");
+    return neither ? "Buy a tractor and a plough in the shop" : machineProblem(world, "plough");
+}
+
+/** What to buy to work a field's stubble or new ground at all, or null when there is something for it. */
+export function missingToTill(world: World, { soil }: Pick<Field, "soil">): string | null {
+    if (soil === "unbroken") return ploughProblem(world);
     const usable = usableTools(world);
     if (usable.plough || usable.cultivator || usable["disc-harrow"]) return null;
     return world.resource(Vehicles).list.some((v) => v instanceof Tillage && v.category !== "seedbed")
@@ -88,7 +97,7 @@ export function missingToTill(world: World): string | null {
 const monthsFor = (area: number, { workingWidth, workingSpeed }: Pick<Tillage, "workingWidth" | "workingSpeed">) =>
     0.2 + (1.4 * area) / (workingWidth * LANE_OVERLAP * workingSpeed) / MONTH;
 /**
- * The kind of tool to work a field with next when it has to be sown within `months`: for stubble the one that adds
+ * The kind of tool to work a field with next when it has to be sown within `months`: for new ground a plough; for stubble the one that adds
  * most of those that leave time to sow, else the fastest; for worked soil the seedbed cultivator if there is time. `sowingWidth` is that
  * of the drill to come, by default the narrowest.
  */
@@ -98,7 +107,7 @@ export function chooseTool(usable: UsableTools, field: Pick<Field, "soil" | "poi
     const sowing = monthsFor(area, { workingWidth: sowingWidth, workingSpeed: 6 });
     const inTime = fitting.filter(({ takes }) => takes + sowing <= months);
     if (inTime.length) return inTime.reduce((a, b) => (TILLAGE_GAIN[b.category] > TILLAGE_GAIN[a.category] ? b : a)).category;
-    if (field.soil !== "stubble" || !fitting.length) return null;
+    if (field.soil === "worked" || !fitting.length) return null;
     return fitting.reduce((a, b) => (b.takes < a.takes ? b : a)).category;
 }
 
@@ -115,6 +124,7 @@ export function tillProblem(world: World, id: number, category: TillageCategory)
     const busy = fieldBusy(world, id);
     if (!field || busy) return busy;
     if (field.owner) return "It isn't your field";
+    if (!suits(field, category) && field.soil === "unbroken") return "Plough the new ground first";
     if (!suits(field, category)) return category !== "seedbed" ? "Its soil is worked already" : field.soil === "fine" ? "It is a seedbed already" : "Work the stubble into the soil first";
     // The sandbox can do without machines (see startTilling).
     return world.resource(Intake).sandbox ? null : machineProblem(world, category);
@@ -171,7 +181,7 @@ function dispatch(world: World): void {
 const WORK: TractorWork<Tillage> = {
     verb: ({ category }) => TILLAGE[category].verb,
     task: ({ category }, field) => `${TILLAGE[category].doing} ${field.name}`,
-    // The stubble goes; a seedbed shows as CUT without CROP.
+    // The stubble or meadow goes; a seedbed shows as CUT without CROP.
     mark: (_, { category }) => (category === "seedbed" ? (value) => (value & FIELD_ID) | CUT : (value) => value & FIELD_ID),
     finish(world, job, field) {
         workSoil(world, field, job.tool.category);

@@ -6,7 +6,7 @@ import { Market, MAX_GLUT, Shed } from "../structures";
 import { dateText, durationText, MONTH } from "./clock";
 import { marketPrice, MAX_DRIFT, nextDrift, priceTrend, sellTo } from "./market";
 import { formatMoney } from "./money";
-import { bridgePrice, earthworksPrice, fieldPrice, roadPrice, STRUCTURE_PRICES } from "./prices";
+import { bridgePrice, earthworksPrice, roadPrice, STRUCTURE_PRICES } from "./prices";
 
 const LABELS = { structure: (kind: string) => kind, surface: (kind: string) => kind };
 const item = (spec: PlanItem["spec"]): PlanItem => ({ id: 1, spec, structure: null, problem: "" });
@@ -35,7 +35,6 @@ test("roads and earthworks cost by how much there is of them", () => {
     }
     expect(earthworksPrice(1000).cost).toBe(4000);
     expect(earthworksPrice(1e6).months).toBe(6);
-    expect(fieldPrice(10_000).cost).toBe(2000);
 });
 
 test("a plan is priced per item, with all earthworks on what they come to and plants counted once", () => {
