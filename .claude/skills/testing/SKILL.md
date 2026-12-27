@@ -34,6 +34,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | fields, crops, soil, harvest | `fields`, `seasons` | `overlays` for soil samples |
 | tillage, drills, headers, implements | the one of that name | `tillage` |
 | straw, balers, bales, hay shelter | `baling`, `baling-rotation` | `tillage`, `rotations`, `hauling` for the cards |
+| grass, mower, hay | `grass`, `baling`, `fields` | `overlays`, `hauling`, `paths` for the cards |
 | several machines, rotations | `crew`, `rotation` | `crew`, `rotations` |
 | weather, sky, light | `weather`, `seasons` | `weather` |
 | hauling, silos, markets | `hauling` | `hauling` |

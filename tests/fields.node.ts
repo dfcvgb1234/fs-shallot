@@ -5,7 +5,7 @@ import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { today } from "../src/economy/clock";
-import { type Crop, CROPS, Fields, plant, polygonArea, setCrop, standingRipe, statsFor } from "../src/fields";
+import { type Crop, Fields, GRAINS, plant, polygonArea, setCrop, standingRipe, statsFor } from "../src/fields";
 import { countCells } from "../src/fields/cover";
 import { Crops } from "../src/fields/crops";
 import { advanceHarvest, Harvest, harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
@@ -214,7 +214,7 @@ test("every crop is green while it grows, and ripens to a color of its own", asy
         return meanColor((await frame(`crop-${crop}-${ripe > now ? "green" : "ripe"}`)).rgba, cx, cy, 8);
     };
     const ripe: number[][] = [];
-    for (const crop of CROPS) {
+    for (const crop of GRAINS) {
         const [red, green] = await shown(crop, now + 1.5);
         expect(green!).toBeGreaterThan(red! * 1.1);
         const color = await shown(crop, now);
@@ -222,7 +222,10 @@ test("every crop is green while it grows, and ripens to a color of its own", asy
         for (const other of ripe) expect(Math.hypot(...color.map((v, i) => v - other[i]!))).toBeGreaterThan(8);
         ripe.push(color);
     }
-    console.info("ripe", CROPS.map((crop, i) => `${crop} ${ripe[i]!.map(Math.round)}`).join(", "));
+    // Grass alone is cut green.
+    const [red, green] = await shown("grass", now);
+    expect(green!).toBeGreaterThan(red! * 1.1);
+    console.info("ripe", GRAINS.map((crop, i) => `${crop} ${ripe[i]!.map(Math.round)}`).join(", "));
     setCrop(world, id, null);
     step();
 }, TIMEOUT.node * 4);
