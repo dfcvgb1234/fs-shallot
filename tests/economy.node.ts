@@ -42,7 +42,7 @@ import {
     VehicleBarn,
 } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, shownMap, Terrain } from "../src/terrain";
-import { CombineHarvester, GrainTrailer, GrainTruck, SeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
+import { CombineHarvester, GrainTrailer, GrainTruck, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { clearPlants, Planted, plantAt, Vegetation } from "../src/vegetation";
 
 // Planning, paying, waiting and selling, in the full game with its own clock.
@@ -422,7 +422,7 @@ test("a vehicle ordered while its barn is being built arrives once that stands",
     expect(confirmPlan(world)).toBe(true);
     leavePlanning(world);
     const barn = structures(VehicleBarn).find((b) => !before.has(b))!;
-    expect(orderVehicle(world, SeedDrill, { parking: barn, bay: 0 })).not.toBeNull();
+    expect(orderVehicle(world, SmallSeedDrill, { parking: barn, bay: 0 })).not.toBeNull();
     expect(VEHICLE_PRICES.drill.months).toBeLessThan(STRUCTURE_PRICES["vehicle-barn"].months);
     // The ground is leveled first, then the barn goes up.
     pass(VEHICLE_PRICES.drill.months + 0.3);

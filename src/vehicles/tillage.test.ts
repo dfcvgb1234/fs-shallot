@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { loadGltf } from "@dylanebert/shallot/gltf";
 import { vehiclePrice } from "../economy/prices";
 import { fitsIn, LargeCarport, LargeSpace, SmallSpace } from "../structures";
-import { buildRig, LargeCombine, RowCropTractor, SeedDrill, SHOP, Tillage, TrackedTractor, TwelveFurrowPlough, UtilityTractor, vehicleStats } from ".";
+import { buildRig, LargeCombine, RowCropTractor, SmallSeedDrill, SHOP, Tillage, TrackedTractor, TwelveFurrowPlough, UtilityTractor, vehicleStats } from ".";
 
 const tools = SHOP.map((Model) => new Model()).filter((v): v is InstanceType<typeof SHOP[number]> & Tillage => v instanceof Tillage);
 
@@ -42,7 +42,7 @@ test("they get wider, heavier and dearer from small to large, and need larger tr
         expect(tractors.map((t) => t.canTow(tool))).toEqual([false, false, true]);
     }
     for (const tool of tools) expect(new LargeCombine().canTow(tool)).toBe(false);
-    expect(new UtilityTractor().canTow(new SeedDrill())).toBe(true);
+    expect(new UtilityTractor().canTow(new SmallSeedDrill())).toBe(true);
 });
 
 test("all of them fit a large space, open or covered, and the small ones a small space", () => {

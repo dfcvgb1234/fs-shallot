@@ -337,6 +337,11 @@ export abstract class Vehicle {
         return multiply(axisAngle([0, 1, 0], angle), spin);
     }
 
+    /** How far one node of the model is moved from its place in its parent's frame, or null to leave it there. */
+    protected nodeShift(_node: RigNode): Vec3 | null {
+        return null;
+    }
+
     /** Create the vehicle's entities: the glTF model's parts if its asset is loaded, else one box per part. */
     spawn(world: World): this {
         const gltf = this.asset ? world.resource(VehicleAssets).models.get(this.asset) : undefined;
@@ -401,8 +406,9 @@ export abstract class Vehicle {
             const globals: Pose[] = [];
             for (const node of this.rig.nodes) {
                 const motion = this.nodeMotion(node);
+                const shift = this.nodeShift(node);
                 const local: Pose = {
-                    translation: node.translation,
+                    translation: shift ? [node.translation[0] + shift[0], node.translation[1] + shift[1], node.translation[2] + shift[2]] : node.translation,
                     rotation: motion ? multiply(node.rotation, motion) : node.rotation,
                     scale: node.scale,
                 };

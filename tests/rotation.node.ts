@@ -12,7 +12,7 @@ import { expectedYield, Sowing, sowStatus } from "../src/fields/sowing";
 import { GamePlugin } from "../src/game";
 import { buyVehicle, type Silo, type VehicleBarn } from "../src/structures";
 import { CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, GrainTruck, SeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
+import { CombineHarvester, GrainTruck, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { placeBarnNear, placeNear } from "./structures-helpers";
 
 // Fields that follow rotations, in the full game: nothing here sows, and what is harvested by hand says so.
@@ -69,7 +69,7 @@ test("fields that share a rotation are sown, harvested and sown again with nobod
     expect(attention(world, fields[0]!)).toBeNull();
     goTo(2);
     expect(attention(world, fields[0]!)?.short).toBe("No seed drill");
-    buyVehicle(world, barn, SeedDrill);
+    buyVehicle(world, barn, SmallSeedDrill);
     buyVehicle(world, barn, UtilityTractor);
     combine = buyVehicle(world, barn, CombineHarvester) as CombineHarvester;
     buyVehicle(world, barn, GrainTruck);
@@ -109,7 +109,7 @@ test("a changed rotation reaches its fields, and takes back orders for what was 
     const [field] = fields;
     const id = field!.rotation;
     // Without a drill at hand the order waits.
-    const drill = world.resource(Vehicles).list.find((v) => v instanceof SeedDrill)!;
+    const drill = world.resource(Vehicles).list.find((v) => v instanceof SmallSeedDrill)!;
     const { home } = drill;
     drill.home = null;
     const had = world.resource(Money).balance;

@@ -29,7 +29,7 @@ import {
     withNode,
 } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, GrainTrailer, Implement, SeedDrill, type Vehicle, Vehicles, UtilityTractor } from "../src/vehicles";
+import { CombineHarvester, GrainTrailer, Implement, SmallSeedDrill, type Vehicle, Vehicles, UtilityTractor } from "../src/vehicles";
 import { setMonth, startInSummer } from "./dates";
 
 // Parking spaces, their filters, and tractors that pick up implements, in the full game.
@@ -143,21 +143,21 @@ test("a machine is bought into a chosen bay, or into the one meant most for it",
     expect(orderProblem(world, CombineHarvester, at(2))).toBe("It is too big for that space");
     setFilter(world, at(2), only("Tractors"));
     setFilter(world, at(3), only("Implements"));
-    expect(orderProblem(world, SeedDrill, at(2))).toBe("That space is set to other machines");
+    expect(orderProblem(world, SmallSeedDrill, at(2))).toBe("That space is set to other machines");
     // The narrowest that lets it in, whatever the draw.
     for (const draw of [0, 0.5, 0.99]) expect(pickBay(world, new UtilityTractor(), () => draw)!.parking).toBe(spaces[2]!);
-    expect(pickBay(world, new SeedDrill(), () => 0.5)!.parking).toBe(spaces[3]!);
+    expect(pickBay(world, new SmallSeedDrill(), () => 0.5)!.parking).toBe(spaces[3]!);
     // Among equals it is drawn: the two large ones for a combine.
     expect(new Set([0, 0.99].map((draw) => pickBay(world, new CombineHarvester(), () => draw)!.parking)).size).toBe(2);
 
     expect(orderVehicle(world, UtilityTractor)!.parking).toBe(spaces[2]!);
-    expect(orderVehicle(world, SeedDrill)!.parking).toBe(spaces[3]!);
+    expect(orderVehicle(world, SmallSeedDrill)!.parking).toBe(spaces[3]!);
     expect(orderVehicle(world, GrainTrailer, at(4))).toEqual(at(4));
     expect(orderVehicle(world, CombineHarvester, at(0))).toEqual(at(0));
     expect(orderProblem(world, GrainTrailer, at(4))).toBe("That space is taken");
     until(idle, 10);
     until(() => parked().filter(Boolean).length === 4, MONTH * 4);
-    expect(parked()).toEqual([new CombineHarvester().model, null, new UtilityTractor().model, new SeedDrill().model, new GrainTrailer().model, null]);
+    expect(parked()).toEqual([new CombineHarvester().model, null, new UtilityTractor().model, new SmallSeedDrill().model, new GrainTrailer().model, null]);
 });
 
 test("an order goes elsewhere when its space is given to something else", () => {
@@ -179,8 +179,8 @@ test("one tractor sows two fields with one trip to the drill, and puts it back",
     fields = [0, 45].map((x) => createField(world, [[x - 20, -20], [x + 20, -20], [x + 20, 20], [x - 20, 20]]));
     world.step(1 / 60);
     expect(sowProblem(world, fields[0]!.id, "barley")).toBeNull();
-    const [tractor, drill] = [spaces[2]!.bays[0] as UtilityTractor, spaces[3]!.bays[0] as SeedDrill];
-    expect(findRig(world, [0, 0], (v): v is Implement => v instanceof SeedDrill)).toEqual({ tractor, implement: drill });
+    const [tractor, drill] = [spaces[2]!.bays[0] as UtilityTractor, spaces[3]!.bays[0] as SmallSeedDrill];
+    expect(findRig(world, [0, 0], (v): v is Implement => v instanceof SmallSeedDrill)).toEqual({ tractor, implement: drill });
     let balance = world.resource(Money).balance;
     expect(startSowing(world, fields[0]!.id, "barley")).toBe(true);
     expect(sowStatus(world, fields[0]!.id).state).toBe("fetching");

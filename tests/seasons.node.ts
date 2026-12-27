@@ -13,7 +13,7 @@ import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { buyVehicle, type Market, type Silo, type VehicleBarn } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, GrainTrailer, SeedDrill, removeVehicle, UtilityTractor, Vehicles } from "../src/vehicles";
+import { CombineHarvester, GrainTrailer, SmallSeedDrill, removeVehicle, UtilityTractor, Vehicles } from "../src/vehicles";
 import { placeBarnNear, placeNear } from "./structures-helpers";
 
 // A year on the farm, in the full game: sowing with a drill, growing, harvesting in time, and storing by grain.
@@ -22,7 +22,7 @@ setDefaultTimeout(TIMEOUT.node * 3);
 let app: Awaited<ReturnType<typeof openGpuApp>>;
 let barn: VehicleBarn;
 let tractor: UtilityTractor;
-let drill: SeedDrill;
+let drill: SmallSeedDrill;
 let field: Field;
 let silos: Silo[];
 let market: Market;
@@ -67,7 +67,7 @@ test("a tractor fetches the drill, leaves the trailer where it is, and sows the 
     goTo(3);
     expect(sowProblem(world, field.id, "wheat")).toBe("Sow in September or October");
     expect(sowProblem(world, field.id, "barley")).toContain("seed drill");
-    drill = buyVehicle(world, barn, SeedDrill) as SeedDrill;
+    drill = buyVehicle(world, barn, SmallSeedDrill) as SmallSeedDrill;
     expect(sowProblem(world, field.id, "barley")).toContain("tractor");
     tractor = buyVehicle(world, barn, UtilityTractor) as UtilityTractor;
     const trailer = buyVehicle(world, barn, GrainTrailer)!;
@@ -94,11 +94,11 @@ test("a tractor fetches the drill, leaves the trailer where it is, and sows the 
     expect(harvestProblem(world, field.id)).toBe("Still being sown");
     const half = cells(CROP).set;
     const seconds = pass(2000, () => !beingSown(world, field.id));
-    // One machine is good for 4 to 6 ha in the two months there are.
+    // The smallest drill is good for about 3 ha in the two months there are.
     const hectares = ((cells(CROP).set - half) / 10_000 / seconds) * MONTH * 2;
     console.info(`sowing ${hectares.toFixed(1)} ha in two months`);
-    expect(hectares).toBeGreaterThan(4);
-    expect(hectares).toBeLessThan(8);
+    expect(hectares).toBeGreaterThan(2.5);
+    expect(hectares).toBeLessThan(4);
     expect(cells(CROP).set).toBeGreaterThan(total * 0.995);
     pass(400, () => !tractor.task);
     expect(tractor.task).toBeNull();

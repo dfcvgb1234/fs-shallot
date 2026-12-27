@@ -17,8 +17,9 @@ import { yieldFactor } from "./rotation";
 const COULTERS = 1;
 
 /**
- * A tractor sowing one field. It fetches the seed drill from its bay, sows the field in lanes, and brings the
- * drill back before it parks, unless another field is waiting for one.
+ * A tractor sowing one field. It fetches the widest seed drill it can pull from its bay, sows the field in lanes, and
+ * brings the drill back before it parks, unless another field is waiting for one. One that folds is unfolded where it
+ * enters the field, and folded again before it leaves.
  */
 interface SowJob {
     tractor: Tractor;
@@ -174,7 +175,7 @@ function dispatch(world: World): void {
         const passing = state.jobs.filter((job) => job.stage === "working" && (!job.trip || job.tractor.target >= job.trip.workTo) && canTurnBack(job.tractor));
         const tractor = nearest(passing.map((job) => job.tractor), middle);
         const last = passing.find((job) => job.tractor === tractor);
-        const rig = last ? null : findRig(world, middle, isDrill);
+        const rig = last ? null : findRig(world, middle, isDrill, (drill) => drill.sowingWidth);
         if (!last && !rig) return;
         state.waiting = state.waiting.filter((o) => o !== order);
         const now = today(world);
@@ -197,11 +198,12 @@ function dispatch(world: World): void {
 /** Drive to the field with the drill on, sow it, and back to where the drill is kept. */
 function setOut(world: World, job: SowJob, field: Field, departure: Departure): void {
     const { tractor, drill } = job;
-    const cutter: Cutter = { workWidth: drill.sowingWidth, reach: 2 * tractor.reachTo(drill) + COULTERS };
+    const cutter: Cutter = { workWidth: drill.sowingWidth, reach: 2 * (tractor.reachTo(drill) - drill.coulters) + COULTERS };
     job.trip = planFieldTrip(world, field, tractor, cutter, berthOf(world, drill, tractor)!, "Sow", departure);
     tractor.task = `Sowing ${field.name}`;
     tractor.onMove = (from, to) => sowBehind(world, job, from, to);
     tractor.drive(job.trip.path);
+    if (drill.folds) tractor.stopAt = job.trip.workFrom;
 }
 
 /** Drive the lanes: the ground is sown along the middle of the lane, as far as the drill has come. */
@@ -214,7 +216,8 @@ function sowBehind(world: World, job: SowJob, from: Point2, to: Point2): void {
     const [a, b] = [tractor.path[i - 1]!, tractor.path[i]!];
     const heading = Math.atan2(b.x - a.x, b.z - a.z);
     const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
-    const reached = (drill.position[0] - a.x) * sin + (drill.position[1] - a.z) * cos;
+    const [x, z] = drill.toWorld(0, drill.coulters);
+    const reached = (x - a.x) * sin + (z - a.z) * cos;
     if (job.lane !== i) {
         job.lane = i;
         job.along = Math.min(0, reached);
@@ -228,6 +231,14 @@ function sowBehind(world: World, job: SowJob, from: Point2, to: Point2): void {
         return cropGrows(map, x, z) ? bare | CROP : bare;
     });
     job.along = reached;
+}
+
+/** Have the drill's wings out on the field and folded elsewhere, with the tractor standing while they move. */
+function foldWings({ tractor, drill, trip, stage }: SowJob): void {
+    if (stage !== "working" || !drill.folds) return;
+    drill.unfold = trip !== null && tractor.target >= trip.workFrom && tractor.target < trip.workTo;
+    tractor.holding = !drill.ready;
+    if (drill.unfold) tractor.stopAt = trip!.workTo;
 }
 
 /** Move the sowing along: called after each stretch of driving. */
@@ -253,6 +264,7 @@ export function sowStep(world: World): void {
             job.trip = null;
             returnImplement(world, rigOf(job), { from: tractor.position, exit: [] });
         }
+        foldWings(job);
         if (tractor.moving) continue;
         if (job.stage === "fetching") {
             tractor.couple(drill);
