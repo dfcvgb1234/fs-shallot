@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { notAllowed } from "../contracts/state";
 import { today } from "../economy/clock";
 import { isIdle, nearest } from "../hitching";
 import { Intake } from "../planning/intake";
@@ -101,7 +102,8 @@ const makingHay = (world: World, { id, growth, straw }: Field): string | null =>
 export function irrigateProblem(world: World, id: number): string | null {
     const field = fieldOf(world, id);
     if (!field) return "No such field";
-    if (field.owner) return "It isn't your field";
+    const barred = notAllowed(world, field, "water");
+    if (barred) return barred;
     const level = moistureOf(world, field);
     if (level === null) return "Without weather nothing dries out";
     if (irrigationStatus(world, id).state === "waiting") return "It waits for a water tanker already";

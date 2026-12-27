@@ -58,6 +58,9 @@ export class Market extends GrainDock {
     /** its business in each good it buys (`MARKET_GOODS`), apart from the others */
     readonly trade = Object.fromEntries(MARKET_GOODS.map((good) => [good, new GoodTrade(good)])) as Record<MarketGood, GoodTrade>;
 
+    /** liters on the grate that it doesn't pay for as a sale: they came for a contract */
+    settled = 0;
+
     get room(): number {
         return Infinity;
     }
@@ -67,7 +70,9 @@ export class Market extends GrainDock {
     }
 
     protected take(liters: number, crop: Grain): void {
-        this.trade[crop].unpaid += liters;
+        const settled = Math.min(this.settled, liters);
+        this.settled -= settled;
+        this.trade[crop].unpaid += liters - settled;
     }
 
     parts(): StructurePart[] {

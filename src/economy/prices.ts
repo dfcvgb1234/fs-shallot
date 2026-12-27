@@ -1,4 +1,5 @@
 import type { BarrierType } from "../barriers/pieces";
+import type { ContractWork } from "../contracts/state";
 import type { RoadType } from "../roads/graph";
 import type { WorkerKind } from "../structures/housing";
 import type { StructureKind } from "../structures/structure";
@@ -155,3 +156,17 @@ export const GATE_PRICE: Price = { cost: 300, months: 0.5 };
 export const plantCost = (species: Species) => (species === "bush" || species === "flowering-bush" ? 30 : 80);
 export const CLEAR_COST = 20;
 export const PLANT_MONTHS = 0.25;
+
+/** Euros a neighbour pays for a hectare of work on their field, done with small machines. Seed, fertilizer and herbicide are theirs. */
+export const CONTRACT_RATES: Record<ContractWork, number> = { harvest: 1_800, sow: 2_000, plough: 3_200, cultivate: 2_000, fertilize: 700, spray: 700 };
+/** What that is multiplied by for work that takes small, medium or large machines. */
+export const CONTRACT_SIZES = [1, 1.15, 1.3] as const;
+/** Euros for each meter from the farm to the field, one way. */
+const CONTRACT_WAY = 0.4;
+/** Share of the pay that is kept back when a contract isn't finished in time. */
+export const CONTRACT_PENALTY = 0.1;
+/** Least and most that a market pays over its price of the day for a crop contract, as a share of that. */
+export const CROP_CONTRACT_EXTRA = [0.1, 0.25] as const;
+/** Euros for work on `area` m² of a field `distance` meters away that takes machines of a size (0 to 2). */
+export const contractPay = (work: ContractWork, area: number, size: number, distance: number): number =>
+    Math.round(((area / 10_000) * CONTRACT_RATES[work] * CONTRACT_SIZES[size]! + distance * CONTRACT_WAY) / 10) * 10;

@@ -1,8 +1,13 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { type ContractWork, contractOn, Contracts } from "../contracts/state";
 import { type Calendar, ClockPlugin, nextMonth, today } from "../economy/clock";
-import { createField, deleteField, type Crop, CROP_TYPES, GRAINS, type Field, Fields, FieldsPlugin, type Growth, plant, sowing, statsFor } from "../fields";
+import { createField, deleteField, type Crop, CROP_TYPES, GRAINS, type Field, Fields, FieldsPlugin, type Growth, harvested, plant, sowable, sowing, statsFor } from "../fields";
+import { changeCells } from "../fields/cover";
 import { center, type Point2, polygonArea } from "../fields/geometry";
+import { harvestStatus } from "../fields/harvest";
 import { groundYield } from "../fields/sowing";
+import { TREATMENTS } from "../fields/treatment";
+import { CROP, CUT, Ground } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { firstPlot, Land, type Neighbour, type Plot } from "./land";
 import { farmable } from "./parcels";
@@ -89,24 +94,72 @@ const sow = (world: World, field: Field, crop: Crop, at: Calendar) =>
 /** What each field is sown with next, once it was worked out. */
 const Neighbours = { create: () => ({ plans: new Map<number, { crop: Crop; at: Calendar }>(), turn: 0 }) };
 
-/** See whether a neighbour's field is to be sown or cut by now. Returns whether anything was done. */
-export function tend(world: World, field: Field): boolean {
-    const now = today(world);
+/** What a neighbour's bare field is sown with next, and when. */
+export function planOf(world: World, field: Field): { crop: Crop; at: Calendar } {
     const { plans } = world.resource(Neighbours);
+    const now = today(world);
+    const plan = plans.get(field.id);
+    // It may have lain waiting for somebody else until the months for that were over.
+    if (plan && (now < plan.at || sowable(plan.crop, now))) return plan;
+    const next = nextCrop(field, now);
+    plans.set(field.id, next);
+    return next;
+}
+
+/** Whether machines of the player, who had a contract for a field, are still in its lanes or being emptied there. */
+const atWork = (world: World, field: Field): boolean => !["none", "returning", "done"].includes(harvestStatus(world, field.id).state);
+
+/** See whether a neighbour's field is to be sown, cut or worked by now. Returns whether anything was done. One that is in a contract waits. */
+export function tend(world: World, field: Field): boolean {
+    if (contractOn(world, field.id) || atWork(world, field)) return false;
+    const now = today(world);
+    const { leaveStubble } = world.resource(Contracts);
+    const stubble = field.crop !== null && field.bareSince !== null;
     if (field.crop && field.growth) {
-        if (now < cutAt(field, field.growth)) return false;
-        const { crop } = field;
-        // Its soil is worked at once, by the same unseen hands.
-        plant(world, field.id, null, null);
-        Object.assign(field, { previous: crop, bareSince: now });
+        if (!stubble && now < cutAt(field, field.growth)) return false;
+        if (leaveStubble) {
+            if (!stubble) {
+                harvested(world, field);
+                field.growth.kept = 1;
+                changeCells(world.resource(Ground).cover, field, (value) => (value & CROP ? value | CUT : value));
+            }
+            world.resource(Neighbours).plans.delete(field.id);
+            // They may leave working it to the player.
+            if (leaveStubble(world, field)) return true;
+        }
+        finishWork(world, field, stubble ? "cultivate" : "harvest");
         return true;
     }
-    let next = plans.get(field.id);
-    if (!next) plans.set(field.id, (next = nextCrop(field, now)));
+    const next = planOf(world, field);
     if (now < next.at) return false;
-    plans.delete(field.id);
+    world.resource(Neighbours).plans.delete(field.id);
     sow(world, field, next.crop, now);
     return true;
+}
+
+/** Do some work on a neighbour's field at once, by unseen hands. Machines that are at it have nothing more to do there. */
+export function finishWork(world: World, field: Field, work: ContractWork, crop: Crop = field.crop ?? "wheat"): void {
+    const now = today(world);
+    const { growth } = field;
+    if (work === "harvest" || work === "plough" || work === "cultivate") {
+        // The soil is worked as soon as the crop is off it.
+        const [previous, bareSince] = field.bareSince === null ? [field.crop, now] : [field.previous, field.bareSince];
+        plant(world, field.id, null, null);
+        Object.assign(field, { previous, bareSince });
+        world.resource(Neighbours).plans.delete(field.id);
+    } else if (!growth || field.bareSince !== null) {
+        if (work === "sow" && sowable(crop, now)) sow(world, field, crop, now);
+    } else {
+        const { fertilized } = field;
+        plant(world, field.id, field.crop, { ...growth, drilled: false });
+        field.fertilized = fertilized;
+        if (work === "spray") field.growth!.sprayed ??= now;
+        if (work === "fertilize" && !fertilized) {
+            field.fertilized = "solid";
+            field.growth!.yield *= 1 + TREATMENTS.solid.gain;
+        }
+    }
+    field.note = "";
 }
 
 /** Take the neighbours' fields off the map. */

@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { notAllowed } from "../contracts/state";
 import { MONTH } from "../economy/clock";
 import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
@@ -130,7 +131,8 @@ export function tillProblem(world: World, id: number, category: TillageCategory)
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const busy = fieldBusy(world, id);
     if (!field || busy) return busy;
-    if (field.owner) return "It isn't your field";
+    const barred = notAllowed(world, field, category === "seedbed" ? "seedbed" : category === "plough" ? "plough" : "cultivate");
+    if (barred) return barred;
     if (!suits(field, category) && field.soil === "unbroken") return "Plough the new ground first";
     if (!suits(field, category)) return category !== "seedbed" ? "Its soil is worked already" : field.soil === "fine" ? "It is a seedbed already" : "Work the stubble into the soil first";
     // The sandbox can do without machines (see startTilling).

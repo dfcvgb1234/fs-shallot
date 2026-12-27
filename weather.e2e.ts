@@ -23,7 +23,7 @@ test("the top bar shows today's weather, and the report the days ahead", async (
         await page.keyboard.press("Backquote");
     };
 
-    expect(await texts(page, ".dock-button")).toEqual(["Build L", "Fields", "Machines", "Land", "Overlays", "Bank", "Weather", "Shop V", "Plan"]);
+    expect(await texts(page, ".dock-button")).toEqual(["Build L", "Fields", "Machines", "Land", "Overlays", "Contracts", "Bank", "Weather", "Shop V", "Plan"]);
     expect((await texts(page, ".top-weather"))[0]).toMatch(/^−?\d+°$/);
     await run("weather rain");
     await until(frames, () => page.evaluate(() => document.querySelector<HTMLElement>(".top-weather")!.title)).toMatch(/^Rain, −?\d+°, \d+ mm/);

@@ -44,6 +44,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | productions: mill, dairy, seed plant and so on | `production` | `hauling` for the card |
 | animals, their barns and machines, manure | `animals`, `treatment` | `hauling` for the build menu, `rotations` |
 | land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
+| contracts, whose field or grain it is | `contracts`, `hauling` | `contracts` |
 | roads, bridges | `curved-roads`, `bridges` | `paths` |
 | buildings, vehicles, parking | `structures` (3.5 min), `parking` | `parking` |
 | areas, hedges, fences | `decorations` (2 min) | `decorations` |

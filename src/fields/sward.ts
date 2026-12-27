@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { notAllowed } from "../contracts/state";
 import { today } from "../economy/clock";
 import { Intake } from "../planning/intake";
 import { CROP, CUT, Ground, STRAW } from "../terrain";
@@ -37,7 +38,8 @@ const breaker = (world: World, field: Field) => chooseTool(usableTools(world), {
 export function ploughUpProblem(world: World, id: number): string | null {
     const field = world.resource(Fields).list.find((f) => f.id === id);
     if (!field) return "No such field";
-    if (field.owner) return "It isn't your field";
+    const barred = notAllowed(world, field, "plough up");
+    if (barred) return barred;
     if (!hasSward(field)) return "No grass grows on it";
     return workedOn(world, id) ?? (breaker(world, field) ? null : missingToTill(world, { soil: "stubble" }));
 }

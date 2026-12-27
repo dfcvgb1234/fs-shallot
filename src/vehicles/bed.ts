@@ -30,6 +30,8 @@ export class TippingBed implements Cargo {
     /** liters in it, and of what: a grain or another loose good */
     load = 0;
     good: Good = "wheat";
+    /** the contract the load is for (see ../contracts/state), or 0 for the farm's own */
+    contract = 0;
     /** set to raise the bed, clear to lower it */
     raised = false;
     /** radians it is tipped now */
@@ -77,6 +79,7 @@ export class TippingBed implements Cargo {
     put(good: Good, amount: number): number {
         const fits = Math.min(amount, this.roomFor(good));
         if (fits <= 0) return 0;
+        if (this.load <= 0) this.contract = 0;
         this.good = good;
         this.load += fits;
         return fits;
