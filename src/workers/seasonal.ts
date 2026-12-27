@@ -6,6 +6,7 @@ import { unfinished } from "../fields/crew";
 import { Harvest, harvestStatus, missingToHarvest } from "../fields/harvest";
 import { Sowing } from "../fields/sowing";
 import { Tilling } from "../fields/tillage";
+import { Treating } from "../fields/treatment";
 import { RelocatePlugin } from "../relocate";
 import type { Housing, SeasonalStep } from "../structures";
 import { VehicleJobs, VehiclesPlugin } from "../vehicles";
@@ -13,7 +14,7 @@ import { hire, houses, Workers, workersStep } from ".";
 
 /** Seasonal workers come and go by themselves: a cabin has as many as it is told to for the work there is. */
 
-export const SEASONAL_STEPS: readonly SeasonalStep[] = ["cultivating", "sowing", "harvesting"];
+export const SEASONAL_STEPS: readonly SeasonalStep[] = ["cultivating", "sowing", "treating", "harvesting"];
 
 /** Whether a crop stands ripe that something here can cut, or is being cut. */
 function harvestDue(world: World): boolean {
@@ -29,6 +30,7 @@ export function activeSteps(world: World): SeasonalStep[] {
     const due: Record<SeasonalStep, () => boolean> = {
         cultivating: () => under(world.resource(Tilling)),
         sowing: () => under(world.resource(Sowing)),
+        treating: () => under(world.resource(Treating)),
         harvesting: () => harvestDue(world),
     };
     return SEASONAL_STEPS.filter((step) => due[step]());

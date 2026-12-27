@@ -38,6 +38,18 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- |
 | ![tillage](docs/tillage.png) |
 
+| Fertilizer spreaders and field sprayers |
+| --- |
+| ![crop care machines](docs/crop-care.png) |
+
+| Spreading granules, and spraying with the widest boom open |
+| --- |
+| ![spreading and spraying](docs/spraying.png) |
+
+| A crop full of weeds | The same field days after it was sprayed |
+| --- | --- |
+| ![weeds](docs/weeds.png) | ![sprayed](docs/sprayed.png) |
+
 | Spring | Summer | Autumn | Winter |
 | --- | --- | --- | --- |
 | ![spring](docs/spring.png) | ![summer](docs/summer.png) | ![autumn](docs/autumn.png) | ![winter](docs/winter.png) |
@@ -71,7 +83,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Workers**: every tractor, combine and truck that is out needs somebody to drive it. You drive one yourself, for nothing; each worker is one more, and takes whatever machine has work until it is parked again. Implements, headers and trailers need nobody. While all are busy, fields and markets wait. The **Machines** panel lists the drivers, how many are free, and what they cost.
     - **Permanent** workers cost €2,400 a month and stay until you dismiss them, with a month's wage as notice. **Seasonal** ones cost €3,200 a month and stay for 3 months.
     - Workers live in a house, and are hired on its card. The **farmhouse** has 4 beds for either kind, the **workers' cabin** (€18,000, 1.5 months to build) 2 for seasonal workers. A house can't be deleted while somebody lives in it.
-    - A **cabin hires by itself**: set how many workers it is to have for **Cultivating**, **Sowing** and **Harvesting**. They come when there is such work, and stay another 3 months at the end of a term if there still is. Kinds of work that go on together add up, as far as there are beds. While they are there they help with everything.
+    - A **cabin hires by itself**: set how many workers it is to have for **Cultivating**, **Sowing**, **Crop care** and **Harvesting**. They come when there is such work, and stay another 3 months at the end of a term if there still is. Kinds of work that go on together add up, as far as there are beds. While they are there they help with everything.
     - Wages are paid on the 1st, for the time worked, and to those who leave. Hiring takes a month's wage at hand. Workers you can't pay bring their machine home and do nothing more until you can, and leave after a month.
     - A combine that stands still with a full tank **lends its driver** to the truck or tractor that empties it, and drives on when somebody is free again. That is how a farmer alone gets the harvest in, one machine at a time.
     - The sandbox needs no workers.
@@ -127,6 +139,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
     - Without money, machines or a free worker a field keeps trying while the sowing months last. A crop that can't be sown in time is left out, and the rotation goes on. The list has a red stamp on fields that need you: "No seed drill", "Can't afford seed", "Can't store maize".
     - Ripe fields that spoil first are cut first, then those nearest a free combine. Machines that no field waits for help on fields being worked, where the most is left first, if that saves at least a minute; one tractor stays free for a grain trailer while there is a harvest.
     - After a harvest the stubble is worked at once, with the tool that adds most to the next crop and still leaves time to sow it, and then made a seedbed if you have the tool and there is time. A field in stubble with nothing to work it stops there, with the stamp "No soil tool".
+    - **Fertilize crops** and **Spray weeds**, on for each rotation, have its crops looked after with the machines you have: liquid fertilizer if you own a sprayer and granules if not, and herbicide once weeds cover an eighth of the ground. This only takes machines, workers and money that sowing, soil work and the harvest don't need, and a field never gets a red stamp for it.
   - **Working the soil**: a harvest leaves stubble, and nothing can be sown in it until a plough, a stubble cultivator or a disc harrow has been over it. The field's card has a button for each kind you have. New ground takes a plough. Fields a crop was cleared off or lost on are ready to be sown.
 
     | | works | next crop's yield | speed at work |
@@ -140,6 +153,16 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **What grew before** counts on every field: a crop that follows itself gives 15% less, and one sown after the field has lain bare for 11 months gives 25% more. The numbers are in `src/fields/rotation.ts`.
   - **Sowing**: **Sow** pays for the seed and has the nearest idle tractor fetch the widest free seed drill it can pull (buy both in the shop). The 8 m and 15 m drills fold for the road: the tractor stops at the edge of the field while the wings swing out, and again before it leaves. All of them are lowered in the lanes and raised to turn. While all are busy the field waits its turn: **Cancel sowing** takes it out of the queue and pays the seed back, and so does a season that ends first. A tractor on its way back with the drill goes straight on to a field that waits. The crop comes up where the drill has driven, on dry, gentle ground: not in water, on beaches, rock and steep banks. Work started in time may finish late. A tractor with the 4 m drill sows about 3 ha in the two months a crop allows; the wider drills sow more.
   - **Growing**: crops sprout, grow, turn and ripen with the calendar; winter crops stay short until spring. After its harvest months a crop loses its yield over two months, and is then lost. What a combine has started on loses nothing more. **Plough under**, pressed twice, clears a crop.
+  - **Fertilizing and spraying**: a growing crop can be given more on its field's card, for which you need a machine from the shop. It is paid by the job, as seed is, and works once the machine has been over all of the field.
+
+    | | machine | when | effect | price for a hectare |
+    | --- | --- | --- | --- | --- |
+    | Solid fertilizer | spreader | on worked soil before sowing, or on a crop until it is half as tall as it gets | +15% yield | €400 |
+    | Liquid fertilizer | sprayer | from sprouting until the crop turns | +20% yield | €550 |
+    | Herbicide | sprayer | the same, once weeds are up | no more weeds | €250 |
+
+    A crop is fertilized once, with one or the other, and the next one starts without. The nearest free machine goes, one to a field, and unfolds its boom at the edge. While all are busy the field waits; **Cancel treatment** pays the price back, and so does a season that ends first. Driving over a crop does it no harm. The sandbox asks for no money and no season, and does it at once where there is no machine. The numbers are in `src/fields/treatment.ts`.
+  - **Weeds** come up with every crop on your fields, in patches, and flower yellow over it. What they take adds up the longer they stand, to at most a fifth of the yield, so spraying early saves the most; sprayed ones wither within days and stay away until the harvest. Ploughing keeps most of them down, other tools and a seedbed some, and the same crop twice in a row brings more. The field's card says how much of the ground they cover and what they have cost so far. The numbers are in `src/fields/weeds.ts`.
   - **Harvesting**: when a crop is ripe, **Harvest with combine** sends an idle combine from the nearest barn or parking space (buy one first). A combine on its way home goes straight on to the next field, with its header if it has one on. It leaves its bay, follows the roads to the point on the field's edge nearest to it, drives back and forth in lanes parallel to the field's longest edge, then drives home and reverses into its bay. The crop it drives over is cut, leaving pale stubble. The two larger combines come without a header: they drive up to the bay one is kept in, hook it on, back out, and bring it back the same way when the field is done. The card shows "fetching its header", "driving to the field", the share harvested, and "returning". Ploughing the crop under, deleting the field or regenerating the terrain sends the combine home.
   - **More machines on a field**: while a field is being sown or harvested, **Send another tractor and drill** or **Send another combine** on its card has the nearest free one join in, as many times as you have machines. The busiest machine gives up the last of its lanes, so that both are done at about the same time; a wider or faster one gets more. The one that is there drives on as it was. The card shows how many are at work, and why no more can join. One that is done goes home, and can be sent again. On a rotation this happens by itself.
 - **Build menu** (**Build** in the dock): tabs for **Ground**, **Roads**, **Parking**, **Buildings**, **Fences**, **Plants** and **Terrain** (and **Markets** in the sandbox), each with its tools. Shortcuts open the right tab: **F** field, **X** clear plants, and **B** the vehicle barn and parking spaces, **P** ground areas, **G** roads, **H** hedges and fences, **N** plants and **T** terrain tools, where pressing again takes the next of the kind. Choosing the active tool again, or **Esc**, puts it away. With no tool, left-click selects a building, a gate, hedge or fence, a road, a field or a ground area, in that order; **Delete**, pressed twice, removes the selection. The hint line shows what the thing you are drawing will cost. Shortcuts rest while you type in a text box.
@@ -173,6 +196,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `skip <months>` | goes ahead in time, about a second and a half a month; everything still happens on the way |
   | `step [frames]` | pauses, and lets one frame pass, or some |
   | `ripen [crop]` | makes the selected field's crop ripe, or puts a ripe one there |
+  | `weeds <0-100>` | puts so many weeds in the crop on the selected field, in percent of the ground |
   | `fill [crop]` | fills the selected grain silo |
   | `goto <x> <z>` | looks at a place, given as `where` tells it |
 
@@ -182,7 +206,8 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - Decorations last for the session, like fields and roads, and vehicles don't steer around them, except buildings: off the roads they go round those.
 - **Vehicle barn**: an open-front machine shed with four bays. A green ghost follows the cursor; **Ctrl+wheel** turns it smoothly and **R** / **Shift+R** by 15°, and left-click places it. The ghost turns red, with the reason in the hint, over water, on ground more than 1.5 m out of level, or over a field, a road or another building. Click a barn to open its card: rename it, see what is parked in each bay (click a vehicle for its stats), and choose what each bay is for. Deleting a barn removes what is kept in it, and is refused while any of it is out working.
 - **Soil tools**: ploughs with four, six and twelve furrows, stubble cultivators of 3.5, 6 and 9 m, disc harrows of 3.5, 6 and 12 m, and seedbed cultivators of 4, 8 and 12 m. They work the soil between a harvest and the next sowing (see **Working the soil**). The wide ones stand folded and open on the field. A tractor has to manage their full working width to pull them: the 12 m ones need the tracked tractor.
-- **Parking spaces** (**B** steps through them): room for one machine each, open or under a roof. The small one (7 × 8 m) takes tractors and the smaller implements; the large one (7.5 × 14 m) takes everything but headers, which have a space of their own (14 × 7 m, open). The tracked tractor is too tall for the small roof. Next to another space the ghost jumps into line with it, so they make rows, and the tool stays in hand until **Esc**.
+- **Spreaders and sprayers**: fertilizer spreaders that throw 12, 24 and 36 m wide, and field sprayers with booms of 12, 24 and 36 m (see **Fertilizing and spraying**). Both small ones and the 24 m spreader hang on the tractor; the 36 m spreader and the 24 m sprayer are towed. The 36 m sprayer drives itself, on tall wheels, and needs no tractor. The loaded 36 m spreader needs the row-crop tractor or the tracked one.
+- **Parking spaces** (**B** steps through them): room for one machine each, open or under a roof. The small one (7 × 8 m) takes tractors and the smaller implements; the large one (7.5 × 14 m) takes everything but headers, which have a space of their own (14 × 7 m, open). The tracked tractor and the self-propelled sprayer are too tall for the small roof. Next to another space the ghost jumps into line with it, so they make rows, and the tool stays in hand until **Esc**.
 - **What a space is for**: every space and barn bay has a filter on its card, from **Anything** over **Vehicles** or **Implements** to single kinds, in any mix. What is too big for it is greyed out. A machine that no longer fits the filter drives to the nearest free space that takes it, an implement behind a tractor, a header on a combine; with nowhere to go it stays, and the card says so.
 - **Shop** (**V**, the button at the top, or **Buy** on an empty space's card): three sizes of combine (the two larger with separate headers) and of tractor, three of each soil tool and of seed drill, and a grain truck and grain trailer, listed by kind, each with a turning picture and its stats. Pick the space it is kept in, which is outlined on the map, or leave it at **Any matching space**: then it is drawn from the free ones with the narrowest filter that lets it in, so spaces for tractors fill before spaces for anything.
 - **Vehicle stats**: click a vehicle, on the map or in the card of where it is kept, for its card: what it is doing, its speed and fuel as they change, its driving values and size, and the values of its kind (a combine's cutting width and grain tank, for example). **Esc** closes it.
@@ -293,12 +318,15 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui-console.ts` | the console's window and keys |
 | `src/ui-paths.ts` | the waypoint labels and the list of vehicle paths |
 | `src/haul/view.ts` | draws the grain in beds, on the grate and falling |
-| `src/fields/field-work.ts` | what harvesting, sowing and working the soil share: lanes over a field, the trip there and back, marking the ground worked |
+| `src/fields/field-work.ts` | what harvesting, sowing, working the soil and looking after crops share: lanes over a field, the trip there and back, marking the ground worked |
 | `src/fields/crew.ts` | several machines on one field: dividing it between them, their progress together, and `FieldWorks`, the list of kinds of field work that can be shared |
 | `src/fields/harvest.ts` | `HarvestPlugin`: the harvest job for a `Harvester` vehicle, and cutting the crop in the ground cover |
 | `src/fields/sowing.ts` | `SowingPlugin`: seed cost, expected yield, and what the seed drill leaves behind it |
 | `src/fields/tillage.ts` | `TillagePlugin`: orders to break new ground and work a field's soil, which tool a rotation takes, and what it adds to the yield |
-| `src/fields/tractor-work.ts` | a tractor's job with a seed drill or a soil tool: fetching it, the lanes, going on to the next field, and bringing it back |
+| `src/fields/treatment.ts` | `TreatmentPlugin`: fertilizing and spraying: when each can be done, what it costs and adds, and the orders for it |
+| `src/fields/treatment-view.ts` | draws granules behind spreaders and mist under booms |
+| `src/fields/weeds.ts` | how many weeds a crop gets, how they spread by date, and the yield they take |
+| `src/fields/tractor-work.ts` | a tractor's job with a seed drill, a soil tool, a spreader or a sprayer, or that of a sprayer that drives itself: fetching it, the lanes, going on to the next field, and bringing it back |
 | `src/fields/grain-material.ts` | crop shader (TypeGPU): procedural stalks, ears and maize leaves on cut-out cards, with wind sway; stands them on the ground where a crop grows, as high and ripe as it is |
 | `src/seasons.ts` | how the land looks at a date: snow, autumn leaves, bare trees, dull and fresh grass |
 | `src/areas/index.ts` | `AreasPlugin`: drawing, selecting, resurfacing and deleting ground areas |
@@ -375,6 +403,8 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `public/models/header-medium.glb`, `header-large.glb` | their headers: `Reel`, `Header_Auger`, `Hitch` |
 | `public/models/tractor-medium.glb`, `tractor-large.glb` | the larger tractors: body, wheels or tracks, `Hitch`; the large one with a steering `Frame_Front` |
 | `public/models/plough-*.glb`, `cultivator-*.glb`, `disc-*.glb`, `seedbed-*.glb` | the soil tools, `small`, `medium` and `large`: body, wheels on the trailed ones, folded `Wing_…` nodes hinged where they open, `Hitch` |
+| `public/models/spreader-*.glb`, `sprayer-*.glb` | the fertilizer spreaders, with turning `Disc_L` and `Disc_R`, and the sprayers, with `Boom_…` nodes folded along them and the `Boom_Frame` that lowers them; `Hitch` on the towed ones |
+| `tools/models/` | the script that writes the spreaders and sprayers: `bun tools/models/build.ts` |
 | `public/models/drill-*.glb` | the seed drills, `small`, `medium` and `large`: body, wheels on the trailed ones, `Wing_…` nodes drawn folded, `Hitch` |
 | `public/models/truck.glb` | the low-poly grain truck: body, wheels, tipping `Bed` and `Tailgate` |
 | `public/models/trailer.glb` | the low-poly tandem grain trailer: body, wheels, tipping `Bed` and `Tailgate`, `Hitch` |
@@ -411,6 +441,7 @@ bun test ./tests/overlays.node.ts  # soil types and crop yields over sampled lan
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
 bun test ./tests/seasons.node.ts   # a farm year: sows with the drill, harvests in time and too late, and keeps grains apart
 bun test ./tests/tillage.node.ts   # ploughs, harrows and prepares a seedbed, with wings opening on the field, and sows in it
+bun test ./tests/treatment.node.ts # spreads and sprays a field with each of the six machines, clears weeds, and leaves it to a rotation
 bun test ./tests/parking.node.ts   # builds a row of spaces, buys into them by filter, sows with a fetched drill, and moves machines when filters change
 bun test ./tests/structures.node.ts  # places a barn, buys vehicles, draws every road type, and harvests a field from the barn along a road
 bun test ./tests/depth-of-field.node.ts  # compares frames with depth of field on and off: focus, distance, foreground, overview

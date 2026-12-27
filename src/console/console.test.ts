@@ -151,6 +151,19 @@ test("ripen works on the selected field, growing or bare", () =>
         expect(field.growth!.ripe).toBeLessThanOrEqual(now);
     }));
 
+test("weeds puts them in the crop on the selected field, whatever has been sprayed", () =>
+    withConsole((world, run) => {
+        expect(run("weeds 40")).toContain("Select a field first");
+        const field = createField(world, [[0, 0], [100, 0], [100, 100], [0, 100]]);
+        world.resource(Fields).selected = field.id;
+        expect(run("weeds 40")).toContain("Nothing grows on Field 1");
+        run("ripen oats");
+        for (const wrong of ["weeds", "weeds 101", "weeds many"]) expect(run(wrong)).toStartWith("error: ");
+        field.growth!.sprayed = today(world);
+        expect(run("weeds 40")).toBe("output: Field 1: 40% weeds");
+        expect(field.growth).toMatchObject({ weeds: 0.4, sprayed: null });
+    }));
+
 test("fill works on the selected silo, and keeps grains apart on its grate", () =>
     withConsole((world, run) => {
         expect(run("fill")).toContain("Select a grain silo first");

@@ -10,7 +10,7 @@ import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { DEFAULT_SETTINGS, RESOLUTION, SEA_LEVEL, type TerrainSettings } from "./generate";
 import { CROP_TYPES, CROPS } from "../fields/crop-types";
-import { ATLAS_PAGES, CROP, CROP_DISTANCE, CUT, FIELD_ID, Ground, LOOKS, PAGE, ROAD_DEEP, ROAD_FAR, TABLE } from "./ground";
+import { ATLAS_PAGES, CROP, CROP_DISTANCE, CROP_SLOTS, CUT, FIELD_ID, Ground, LOOKS, PAGE, ROAD_DEEP, ROAD_FAR, TABLE, WEED_STEPS } from "./ground";
 
 /** GPU-side copy of the heightmap; written by the Terrain plugin. */
 export const TerrainTexture = {
@@ -182,7 +182,7 @@ const fieldCell = tgpu.fn(
     return d.i32(std.textureLoad(layout.$.cover, atlasTexel(entry, cell), 0).r & d.u32(FIELD_ID));
 });
 
-/** What grows on the field around a ground point: the crop's number, how grown, how ripe and how far gone. */
+/** What grows on the field around a ground point: the crop's number and how weedy it is, how grown, how ripe and how far gone. */
 const lookNear = tgpu.fn(
     [d.vec2f, d.f32],
     d.vec4f,
@@ -270,6 +270,15 @@ export const valueNoise = tgpu.fn(
     const c = hash2(i.add(d.vec2f(0, 1)));
     const e = hash2(i.add(d.vec2f(1, 1)));
     return std.mix(std.mix(a, b, u.x), std.mix(c, e, u.x), u.y);
+});
+
+/** Where weeds come up first, 0, and where last, 1: patches some ten meters across. */
+export const weedPatches = tgpu.fn(
+    [d.vec2f],
+    d.f32,
+)((xz) => {
+    "use gpu";
+    return std.saturate((valueNoise(xz.mul(0.09)) * 0.7 + valueNoise(xz.mul(0.31)) * 0.3) * 1.7 - 0.35);
 });
 
 /** Three octaves of value noise, in [0, 1). */
@@ -469,9 +478,15 @@ export const TerrainMaterial = materialType({
         // Tufts get sparser on the way there, so the ground between them starts to turn earlier.
         const sparse = 0.65 * std.smoothstep(p.cropDistance * 0.15, p.cropDistance * 0.45, away);
         const distant = std.max(sparse, std.smoothstep(p.cropDistance * 0.6, p.cropDistance * 0.9, away));
-        const golden = DISTANT.$[d.i32(look.x)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
+        const weediness = std.floor(look.x / CROP_SLOTS);
+        const golden = DISTANT.$[d.i32(look.x - weediness * CROP_SLOTS)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
         const green = std.mix(d.vec3f(0.052, 0.140, 0.018), d.vec3f(0.078, 0.185, 0.026), coarse * 0.6 + fine * 0.4);
-        const standing = std.mix(std.mix(green, golden, look.z), d.vec3f(0.100, 0.080, 0.055), look.w * 0.85);
+        // The same patches as its tufts have, yellow once the weeds flower.
+        const patch = weedPatches(xz);
+        const weedy = std.smoothstep(patch * 0.62, patch * 0.62 + 0.38, (weediness / WEED_STEPS) * 0.95) * std.step(0.5, weediness);
+        const wild = std.mix(d.vec3f(0.050, 0.110, 0.022), d.vec3f(0.120, 0.150, 0.025), std.smoothstep(0.55, 1, look.y));
+        const grain = std.mix(std.mix(green, golden, look.z), wild, weedy * 0.8);
+        const standing = std.mix(grain, d.vec3f(0.100, 0.080, 0.055), look.w * 0.85);
         soil = std.mix(soil, standing, closed * (1 - harvested) * distant);
         color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
 

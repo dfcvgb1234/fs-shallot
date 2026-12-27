@@ -19,6 +19,7 @@ import {
     type Rotation,
     rotationOf,
     Rotations,
+    setCare,
     type Step,
     stepEffect,
 } from "./fields/rotation";
@@ -136,7 +137,7 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
     const node = element(
         "div",
         { className: "rotations-page" },
-        element("div", { className: "hint" }, "What fields grow in turn. A field with a rotation is worked, sown and harvested by itself, and a change reaches every field that uses it."),
+        element("div", { className: "hint" }, "What fields grow in turn. A field with a rotation is worked, sown, looked after and harvested by itself, and a change reaches every field that uses it."),
         list,
         create,
     );
@@ -155,6 +156,14 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
             button.addEventListener("click", () => addStep(world, id, step));
             return button;
         });
+        const check = (care: "fertilize" | "herbicide", label: string, title: string) => {
+            const box = element("input", { type: "checkbox", className: `rotation-${care}`, checked: rotation[care] });
+            box.addEventListener("change", () => {
+                box.blur();
+                setCare(world, id, care, box.checked);
+            });
+            return element("label", { className: "tick-label rotation-care", title }, box, label);
+        };
         const name = element("input", { className: "control-input rotation-name", type: "text", value: rotation.name, maxLength: 40, title: "Name" });
         name.addEventListener("change", () => renameRotation(world, id, name.value));
         name.addEventListener("keydown", (event) => {
@@ -173,6 +182,8 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
                 ),
             ),
             element("div", { className: "add-steps" }, ...add),
+            check("fertilize", "Fertilize crops", "Once each crop has sprouted, with a sprayer if you have one and a spreader if not"),
+            check("herbicide", "Spray weeds", "Once weeds have come up, if you have a sprayer"),
             deleteButton(world, `rotation ${id}`, "Its fields are worked by hand again", () => deleteRotation(world, id), "Delete rotation"),
         ];
     };

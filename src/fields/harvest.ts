@@ -10,6 +10,8 @@ import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type Mach
 import { type Departure, leaving, markSwath, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
 import { beingSown } from "./sowing";
+import { treating } from "./treatment";
+import { weedLoss } from "./weeds";
 
 /**
  * A combine harvesting a field, or its share of one: out of its bay, over the field, and back. One whose headers come
@@ -103,6 +105,8 @@ export function harvestProblem(world: World, id: number): string | null {
     if (!field?.crop) return "Nothing is planted";
     if (harvestJobs(world, id).length) return "Already harvesting";
     if (beingSown(world, id)) return "Still being sown";
+    const care = treating(world, id);
+    if (care) return care;
     const now = today(world);
     if (field.growth!.ripe > now) return `Ripe in ${monthText(field.growth!.ripe, now)}`;
     return machineProblem(world);
@@ -195,7 +199,7 @@ function setOut(world: World, job: HarvestJob, field: Field, departure: Departur
     const { vehicle, crop, cutter } = job;
     const growth = field.growth!;
     setOutOn(world, field, job, "Cut", departure);
-    const liters = growth.yield * (growth.kept ?? 1);
+    const liters = growth.yield * (growth.kept ?? 1) * (1 - weedLoss(growth, today(world)));
     vehicle.task = `Harvesting ${field.name}`;
     vehicle.onMove = (from, to, heading) => {
         // Only field work cuts; the trips there and back don't.

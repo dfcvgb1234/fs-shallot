@@ -12,6 +12,9 @@ export interface Rotation {
     id: number;
     name: string;
     steps: Step[];
+    /** whether its crops are fertilized and sprayed against weeds, once there is a machine for it */
+    fertilize: boolean;
+    herbicide: boolean;
 }
 
 /** Share of its yield a crop loses when it follows itself. */
@@ -25,8 +28,8 @@ export const MAX_STEPS = 8;
 export const Rotations = {
     create: () => ({
         list: [
-            { id: 1, name: "Wheat, maize, barley", steps: ["wheat", "maize", "barley"] },
-            { id: 2, name: "Barley, rye", steps: ["barley", "rye"] },
+            { id: 1, name: "Wheat, maize, barley", steps: ["wheat", "maize", "barley"], fertilize: true, herbicide: true },
+            { id: 2, name: "Barley, rye", steps: ["barley", "rye"], fertilize: true, herbicide: true },
         ] as Rotation[],
         nextId: 3,
         /** bumped on any change the UI should show */
@@ -140,7 +143,7 @@ export function assignRotation(world: World, ids: Iterable<number>, rotation: nu
 export function createRotation(world: World, steps: Step[] = [], name = ""): Rotation {
     const state = world.resource(Rotations);
     const id = state.nextId++;
-    const rotation = { id, name: name || `Rotation ${id}`, steps: [...steps] };
+    const rotation = { id, name: name || `Rotation ${id}`, steps: [...steps], fertilize: true, herbicide: true };
     state.list.push(rotation);
     state.version++;
     return rotation;
@@ -151,6 +154,15 @@ export function renameRotation(world: World, id: number, name: string): void {
     const rotation = state.list.find((r) => r.id === id);
     if (!rotation) return;
     rotation.name = name.trim() || `Rotation ${id}`;
+    state.version++;
+}
+
+/** Have the crops of a rotation fertilized, or sprayed against weeds, or not. */
+export function setCare(world: World, id: number, care: "fertilize" | "herbicide", on: boolean): void {
+    const state = world.resource(Rotations);
+    const rotation = state.list.find((r) => r.id === id);
+    if (!rotation) return;
+    rotation[care] = on;
     state.version++;
 }
 

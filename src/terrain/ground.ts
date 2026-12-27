@@ -220,6 +220,10 @@ export function decodeRoad(value: number): number {
 export const SURFACES = ["asphalt", "gravel", "dirt", "grass"] as const;
 export type Surface = (typeof SURFACES)[number];
 
+/** Crops the field looks tell apart, and how finely they tell how weedy one is. */
+export const CROP_SLOTS = 8;
+export const WEED_STEPS = 31;
+
 /** Texels along a side of the field looks: one for every field id. */
 export const LOOKS = 128;
 
@@ -229,10 +233,11 @@ export class FieldLooks {
     readonly data = new Uint8Array(LOOKS * LOOKS * 4);
     private dirty = new Set<number>();
 
-    set(id: number, look: readonly [crop: number, height: number, ripeness: number, spoiled: number]): void {
+    /** `weeds` is the share of the ground they cover. It goes in the crop's byte, in steps of `WEED_STEPS`. */
+    set(id: number, look: readonly [crop: number, height: number, ripeness: number, spoiled: number], weeds = 0): void {
         const at = id * 4;
         const [crop, ...shares] = look;
-        const bytes = [crop, ...shares.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255))];
+        const bytes = [crop + CROP_SLOTS * Math.round(Math.max(0, Math.min(1, weeds)) * WEED_STEPS), ...shares.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255))];
         if (bytes.every((v, i) => this.data[at + i] === v)) return;
         this.data.set(bytes, at);
         this.dirty.add(id);

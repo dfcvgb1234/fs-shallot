@@ -1,4 +1,4 @@
-import { DiscHarrow, Drill, Harvester, Header, Implement, Plough, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
+import { CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Plough, SelfPropelledSprayer, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -13,6 +13,9 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     cultivator: "Stubble cultivator",
     "disc-harrow": "Disc harrow",
     seedbed: "Seedbed cultivator",
+    spreader: "Fertilizer spreader",
+    sprayer: "Field sprayer",
+    "self-propelled": "Self-propelled sprayer",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -65,6 +68,14 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Working width", `${vehicle.workingWidth} m`],
             ["Next crop's yield", `+${whole(TILLAGE_GAIN[vehicle.category] * 100)}%`],
             [vehicle instanceof Plough ? "Furrows" : vehicle instanceof DiscHarrow ? "Discs" : "Tines", `${vehicle.tools}`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer)
+        return [
+            ["Working width", `${vehicle.toolWidth} m`],
+            [vehicle.care === "spreader" ? "Hopper" : "Tank", `${whole(vehicle.tank)} L`],
+            ["Use", vehicle.care === "spreader" ? "Solid fertilizer" : "Liquid fertilizer, herbicide"],
+            ...(vehicle instanceof SelfPropelledSprayer ? [["Power", `${whole(vehicle.power)} hp`] as [string, string]] : []),
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     return [];

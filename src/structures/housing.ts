@@ -23,7 +23,7 @@ export interface FarmWorker {
 }
 
 /** Work that a cabin hires seasonal workers for. */
-export type SeasonalStep = "cultivating" | "sowing" | "harvesting";
+export type SeasonalStep = "cultivating" | "sowing" | "treating" | "harvesting";
 
 /** A building that workers live in. */
 export abstract class Housing extends Structure {
