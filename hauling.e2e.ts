@@ -2,11 +2,11 @@ import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testi
 import { expect, test } from "playwright/test";
 import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 
-// Reading a silo's store and ordering at a market on their cards, and hiring on a cabin's, in the browser. The shop is in parking.e2e.ts. The hauling itself is checked in
+// Reading a silo's store, buying seed at a seed silo and ordering at a market on their cards, and hiring on a cabin's, in the browser. The shop is in parking.e2e.ts. The hauling itself is checked in
 // tests/hauling.node.ts, and what workers do in src/workers/workers.test.ts.
 test.use(pipelineWarnings);
 
-test("a silo shows what it holds, and a market takes an order, and a cabin a worker", async ({ page }) => {
+test("a silo shows what it holds, a seed silo sells seed, a market takes an order, and a cabin a worker", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".build-bar");
@@ -59,4 +59,20 @@ test("a silo shows what it holds, and a market takes an order, and a cabin a wor
     await click(page, ".hire-worker", "Hire");
     await until(frames, () => texts(page, ".worker-status")).toEqual(["Free · 3 months left"]);
     expect(await page.locator(".decor-card .delete").isDisabled()).toBe(true);
+
+    // A seed silo sells every crop's seed, in stock at once. In the sandbox it is free.
+    await click(page, ".build-tool", "Seed silo");
+    await frames.run();
+    await place(".supply-row", [[540, 220], [400, 300], [640, 330], [300, 200], [460, 330], [680, 200], [380, 160], [520, 400]]);
+    const seeds = await texts(page, ".supply-row");
+    expect(seeds.slice(0, 5).map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize"]);
+    await click(page, ".supply-row", "Rye seed");
+    await until(frames, () => texts(page, ".supply-row.active .supply-stock")).toEqual(["0 L"]);
+    await click(page, ".supply-buy", "Buy · €0");
+    await until(frames, () => texts(page, ".supply-row.active .supply-stock")).toEqual(["1,000 L"]);
+    await click(page, ".supply-most", "Fill up");
+    await click(page, ".supply-buy", "Buy · €0");
+    await until(frames, () => texts(page, ".silo-level")).toEqual(["10,000 of 10,000 L"]);
+    await until(frames, () => texts(page, ".supply-status")).toEqual(["The seed silo is full."]);
+    if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/seed-silo-card.png` });
 });

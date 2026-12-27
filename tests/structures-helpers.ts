@@ -1,8 +1,9 @@
 import type { World } from "@dylanebert/shallot";
 import type { Point2 } from "../src/fields/geometry";
+import type { Good } from "../src/goods";
 import { Terrain } from "../src/terrain";
 import { hire, Workers } from "../src/workers";
-import { addStructure, type Housing, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, VehicleBarn } from "../src/structures";
+import { addStructure, type Housing, type Liquid, LiquidTank, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, Structures, type SupplyStore, VehicleBarn } from "../src/structures";
 
 export { buyVehicle, deleteStructure } from "../src/structures";
 
@@ -31,8 +32,8 @@ export function placeBarnNear(world: World, near: Point2, from = 45): VehicleBar
     throw new Error("no place for a barn");
 }
 
-/** Place a silo, market or hay shelter around a field, with room in front of it to line up and reverse in. */
-export function placeNear(world: World, kind: "silo" | "market" | "hay-shelter", near: Point2, barn: VehicleBarn, keepOff = 60): Structure {
+/** Place a silo, market or another building that vehicles back up to around a field, clear of a barn, with room in front of it to line up and reverse in. */
+export function placeNear(world: World, kind: "silo" | "market" | "hay-shelter" | SupplyStore["kind"], near: Point2, barn: Pick<Structure, "contains">, keepOff = 60): Structure {
     startPlacing(world, kind);
     const state = world.resource(Structures);
     for (let radius = keepOff; radius < keepOff + 140; radius += 8)
@@ -49,6 +50,16 @@ export function placeNear(world: World, kind: "silo" | "market" | "hay-shelter",
             if (placed) return placed;
         }
     throw new Error(`no place for a ${kind}`);
+}
+
+/** Place a store of supplies around a field with something in it, for checks that sow, fertilize or spray outside the sandbox. A liquid tank is set to what goes in it. */
+export function placeSupplies<S extends SupplyStore = SupplyStore>(world: World, kind: S["kind"], stock: Partial<Record<Good, number>>, near: Point2, barn: Pick<Structure, "contains">, keepOff = 60): S {
+    const store = placeNear(world, kind as SupplyStore["kind"], near, barn, keepOff) as S;
+    for (const [good, amount] of Object.entries(stock) as [Good, number][]) {
+        if (store instanceof LiquidTank) store.liquid = good as Liquid;
+        if (Math.abs(store.putIn(good, amount) - amount) > 1e-6) throw new Error(`no room for ${amount} L of ${good} in the ${store.label}`);
+    }
+    return store;
 }
 
 /** Put a large parking space at the first free spot on rings around `near`, facing it: for what a barn has no room for. */

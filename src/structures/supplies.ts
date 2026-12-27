@@ -17,6 +17,7 @@ const BLUE: Color = [0.16, 0.33, 0.55];
 
 /** A store the player buys supplies for, on its card. */
 export abstract class SupplyStore extends Storehouse {
+    abstract override readonly kind: "seed-silo" | "fertilizer-silo" | "liquid-tank";
     /** what is bought by itself when little is left */
     readonly auto = new Set<Good>();
 }
