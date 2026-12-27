@@ -18,8 +18,8 @@ const OVER = 1.05;
 /** L of something else left in a tool that is worth a trip to put it back; less is paid back when the tool is filled. */
 const REST = 20;
 
-/** Whether work on a field takes its seed and so on from the farm's own stores. The sandbox needs none. */
-export const suppliedByFarm = (world: World, _field: Field): boolean => !world.resource(Intake).sandbox;
+/** Whether work on a field takes its seed and so on from the farm's own stores. The sandbox needs none, and for work on a neighbour's field they supply it. */
+export const suppliedByFarm = (world: World, field: Field): boolean => !field.owner && !world.resource(Intake).sandbox;
 
 /** Liters of a supply the farm's stores need for a field, at so many on a m²: none where they aren't used. */
 export const supplyNeed = (world: World, field: Field, rate: number): number => (suppliedByFarm(world, field) ? polygonArea(field.points) * rate * OVER : 0);

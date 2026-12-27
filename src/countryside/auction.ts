@@ -1,5 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { setInputEnabled } from "@dylanebert/shallot/input";
+import { contractOn } from "../contracts/state";
 import { type Calendar, Clock, ClockPlugin, today } from "../economy/clock";
 import { borrowProblem } from "../economy/loans";
 import { canAfford, formatMoney, spend } from "../economy/money";
@@ -117,7 +118,8 @@ function pickPlot(world: World, random: () => number): Plot | null {
     for (const { owner } of plots) if (owner) count.set(owner, (count.get(owner) ?? 0) + 1);
     const own = ownPlots(world).map((p) => center(p.points));
     const open = plots
-        .filter((p) => p.owner && count.get(p.owner)! > 1)
+        // Land that the player has work on, or could have, stays with its owner until that is done.
+        .filter((p) => p.owner && count.get(p.owner)! > 1 && !fieldsOn(world, p).some((f) => contractOn(world, f.id)))
         .map((plot) => ({ plot, luck: random() * (own.length ? 1 / (300 + Math.min(...own.map((o) => apart(o, center(plot.points))))) : 1) }));
     return open.length ? open.reduce((a, b) => (b.luck > a.luck ? b : a)).plot : null;
 }

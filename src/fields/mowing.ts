@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { notAllowed } from "../contracts/state";
 import { monthText, today } from "../economy/clock";
 import { isIdle } from "../hitching";
 import { StructuresPlugin } from "../structures";
@@ -83,7 +84,8 @@ export function missingToMow(world: World): "mower" | "tractor" | null {
 export function mowingProblem(world: World, id: number): string | null {
     const field = fieldOf(world, id);
     if (!field) return "No such field";
-    if (field.owner) return "It isn't your field";
+    const barred = notAllowed(world, field, "mow");
+    if (barred) return barred;
     if (!hasSward(field)) return "No grass grows on it";
     if (beingSown(world, id)) return "Still being sown";
     const busy = mowingOn(world, id) ?? treating(world, id) ?? irrigating(world, id) ?? balingOn(world, id);

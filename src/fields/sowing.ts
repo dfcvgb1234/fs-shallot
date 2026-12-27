@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { notAllowed } from "../contracts/state";
 import { today } from "../economy/clock";
 import { SEED_RATE, seedOf } from "../goods";
 import { isIdle } from "../hitching";
@@ -128,7 +129,8 @@ export function sowProblem(world: World, id: number, crop: Crop): string | null 
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const busy = fieldBusy(world, id);
     if (!field || busy) return busy;
-    if (field.owner) return "It isn't your field";
+    const barred = notAllowed(world, field, "sow", crop);
+    if (barred) return barred;
     if (field.soil === "unbroken") return "Plough the new ground first";
     // The sandbox can do without machines (see startSowing), worked soil, seed and the calendar.
     if (world.resource(Intake).sandbox) return null;

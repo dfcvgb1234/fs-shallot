@@ -140,6 +140,8 @@ export abstract class Harvester extends Carrier {
     /** liters of grain in the tank, and of which crop */
     grain = 0;
     crop: Grain = "wheat";
+    /** the contract it was cut for (see ../contracts/state), or 0 when it is the farm's */
+    contract = 0;
     /** set while emptying the tank: the unloading auger swings out to the left */
     unloading = false;
     /** 0 folded along the body, 1 swung out */

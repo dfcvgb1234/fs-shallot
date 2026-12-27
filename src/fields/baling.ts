@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { notAllowed } from "../contracts/state";
 import { MONTH } from "../economy/clock";
 import { BALE_SIZES, type BaleGood, Bales, balesOn, clearBales, dropBale } from "../bales";
 import { StructuresPlugin } from "../structures";
@@ -57,7 +58,8 @@ export function baleProblem(world: World, id: number): string | null {
     // Grass grows on under its hay.
     const busy = field?.crop === "grass" ? workedOn(world, id) : fieldBusy(world, id);
     if (!field || busy) return busy;
-    if (field.owner) return "It isn't your field";
+    const barred = notAllowed(world, field, "bale");
+    if (barred) return barred;
     if (!field.straw) return `There is no ${lyingOn(field)} on it`;
     return missingToBale(world);
 }

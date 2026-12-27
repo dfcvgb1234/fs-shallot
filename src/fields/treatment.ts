@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { notAllowed } from "../contracts/state";
 import { type Calendar, today } from "../economy/clock";
 import { type Good, SPREAD_RATE } from "../goods";
 import { isIdle } from "../hitching";
@@ -155,7 +156,8 @@ function occupied(world: World, field: Field): string | null {
 export function treatProblem(world: World, id: number, treatment: Treatment): string | null {
     const field = fieldOf(world, id);
     if (!field) return "No such field";
-    if (field.owner) return "It isn't your field";
+    const barred = notAllowed(world, field, treatment === "herbicide" ? "spray" : "fertilize");
+    if (barred) return barred;
     if (treatStatus(world, id).state === "waiting") return "It waits for a machine already";
     const busy = treating(world, id) ?? occupied(world, field);
     if (busy) return busy;

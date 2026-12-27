@@ -11,6 +11,7 @@ import { mulberry32 } from "../terrain/noise";
 import { lookAtStart, RtsCamera } from "../rts-camera";
 import { Intake } from "../planning/intake";
 import { type Layout, layOut } from "./layout";
+import { dropContracts } from "../contracts/state";
 import { Auctions } from "./auction";
 import { firstPlot, Land, type Plot } from "./land";
 import { dropNeighbours, NeighboursPlugin, plantNeighbours, settle } from "./neighbours";
@@ -61,6 +62,7 @@ function clear(world: World): void {
     for (const structure of structures.list) if (structure.public) structure.despawn(world);
     structures.list = structures.list.filter((s) => !s.public);
     dropNeighbours(world);
+    dropContracts(world);
     const land = world.resource(Land);
     Object.assign(land, { plots: [], neighbours: [], selected: 0, hovered: 0 });
     land.version++;
