@@ -267,10 +267,11 @@ export abstract class Tractor extends Carrier {
         return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth;
     }
 
-    /** It works the soil no faster than its tool can. */
+    /** It works no faster than its tool can. */
     override cruise(i: number): number {
         const speed = super.cruise(i);
-        return this.path[i]?.working && this.implement instanceof Tillage ? Math.min(speed, this.implement.workingSpeed) : speed;
+        const tool = this.implement;
+        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare) ? Math.min(speed, tool.workingSpeed) : speed;
     }
 }
 
@@ -432,6 +433,9 @@ export abstract class Trailer extends Implement {
 /** Seconds a field tool takes to unfold its wings or fold them up. */
 const FOLD_TIME = 8;
 
+/** How far a tool is open a moment later. */
+const foldStep = (open: number, unfold: boolean, step: number) => open + Math.max(-step / FOLD_TIME, Math.min(step / FOLD_TIME, (unfold ? 1 : 0) - open));
+
 /**
  * Works a field behind a tractor: let down in the lanes, and raised to turn and on the road. A model that folds has
  * `Wing_L` and `Wing_R` nodes, drawn upright and hinged at the bottom, and may have `Wing_L_Outer` and
@@ -475,8 +479,7 @@ export abstract class FieldTool extends Implement {
 
     protected override tick(step: number): void {
         super.tick(step);
-        const target = this.unfold ? 1 : 0;
-        this.open += Math.max(-step / FOLD_TIME, Math.min(step / FOLD_TIME, target - this.open));
+        this.open = foldStep(this.open, this.unfold, step);
     }
 
     /** The inner wings swing down first, then the outer ones over the top of them. */
@@ -485,8 +488,7 @@ export abstract class FieldTool extends Implement {
         if (!wing) return super.nodeMotion(node);
         const side = wing[1] === "L" ? -1 : 1;
         const [from, to, turn] = wing[2] ? [0.4, 1, Math.PI] : [0, 0.6, Math.PI / 2];
-        const t = Math.min(1, Math.max(0, (this.open - from) / (to - from)));
-        return axisAngle([0, 0, 1], side * turn * t * t * (3 - 2 * t));
+        return axisAngle([0, 0, 1], side * turn * unfolded(this.open, from, to));
     }
 }
 
@@ -648,6 +650,205 @@ export abstract class SeedbedCultivator extends Tillage {
     readonly category = "seedbed" as const;
     override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
 }
+
+/** How far something that moves from `from` to `to` of a machine's unfolding is, 0 to 1, starting and stopping gently. */
+function unfolded(open: number, from: number, to: number): number {
+    const t = Math.min(1, Math.max(0, (open - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+}
+
+/** Meters a boom's frame comes down from where it rides on the road, and how far above what grows it stays. */
+const BOOM_DROP = 1.4;
+const BOOM_CLEARANCE = 0.35;
+
+/**
+ * How a boom that folds along the machine turns: `Boom_L` and `Boom_R` swing out from its sides, then the `_Mid` and
+ * `_Tip` sections on them unfold one after the other.
+ */
+function boomTurn(name: string, open: number): Quat | null {
+    const section = /^Boom_([LR])(_Mid|_Tip)?$/.exec(name);
+    if (!section) return null;
+    const side = section[1] === "L" ? 1 : -1;
+    const [from, to, turn] = section[2] === "_Tip" ? [0.55, 1, Math.PI] : section[2] ? [0.35, 0.85, Math.PI] : [0, 0.5, Math.PI / 2];
+    return axisAngle([0, 1, 0], side * turn * unfolded(open, from, to));
+}
+
+/** The `Boom_Frame` that carries it comes down once the boom is clear of the machine, to just above a crop of this height. */
+function boomDrop(name: string, open: number, crop: number): Vec3 | null {
+    if (name !== "Boom_Frame") return null;
+    return [0, -Math.max(0, Math.min(BOOM_DROP, BOOM_DROP + BOOM_CLEARANCE - crop)) * unfolded(open, 0.4, 0.95), 0];
+}
+
+/** Whether a machine spreads fertilizer or sprays. */
+export type CareCategory = "spreader" | "sprayer";
+
+/** What can be put on a field: granules or liquid fertilizer, or something against its weeds (see `src/fields/treatment.ts`). */
+export type Treatment = "solid" | "liquid" | "herbicide";
+
+/**
+ * Spreads fertilizer or sprays behind a tractor (see `src/fields/treatment.ts`). It never touches the ground, so it is
+ * as heavy to pull as it weighs, and a mounted one stays up on the tractor's arms.
+ */
+export abstract class CropCare extends FieldTool {
+    abstract override readonly category: CareCategory;
+    override readonly workingSpeed: number = 6;
+    readonly axle: number = 0;
+    /** liters it holds */
+    abstract readonly tank: number;
+    /** what is in it, set by the job */
+    load: Treatment | null = null;
+    /** meters the crop under it stands, which a boom is carried over */
+    cropHeight = 0;
+
+    /** what kind of work it does */
+    get care(): CareCategory {
+        return this.category;
+    }
+
+    /** whether it is spreading or spraying now */
+    get applying(): boolean {
+        return !!this.tractor?.working && !this.tractor.holding;
+    }
+
+    /** kg fully loaded: a liter weighs about a kilo */
+    override get grossMass(): number {
+        return this.mass + this.tank;
+    }
+
+    override get span(): number {
+        return this.width;
+    }
+
+    protected override get carried(): boolean {
+        return this.tractor !== null;
+    }
+}
+
+/** Throws fertilizer granules wide off two spinning discs. */
+export abstract class Spreader extends CropCare {
+    readonly category = "spreader" as const;
+    readonly folds = false;
+    override readonly color: [number, number, number] = [0.72, 0.14, 0.09];
+    /** meters it spreads in one pass */
+    abstract readonly spreadingWidth: number;
+    /** the middle between the discs, in the vehicle's frame */
+    abstract readonly discs: Vec3;
+    private discAngle = 0;
+
+    override get toolWidth(): number {
+        return this.spreadingWidth;
+    }
+
+    override get toolAt(): number {
+        return this.discs[2];
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        if (this.applying) this.discAngle += 40 * step;
+    }
+
+    /** They turn outward at the back, against each other. */
+    protected override nodeMotion(node: RigNode): Quat | null {
+        const disc = /^Disc_([LR])$/.exec(node.name);
+        return disc ? axisAngle([0, 1, 0], disc[1] === "L" ? this.discAngle : -this.discAngle) : super.nodeMotion(node);
+    }
+}
+
+/** Sprays liquid fertilizer or herbicide from a boom that folds up for the road. */
+export abstract class Sprayer extends CropCare {
+    readonly category = "sprayer" as const;
+    readonly folds = true;
+    override readonly color: [number, number, number] = [0.13, 0.42, 0.22];
+    /** meters its boom opens to */
+    abstract readonly boomWidth: number;
+    /** z of the boom */
+    abstract readonly boom: number;
+
+    override get toolWidth(): number {
+        return this.boomWidth;
+    }
+
+    override get toolAt(): number {
+        return this.boom;
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        return boomTurn(node.name, this.open) ?? super.nodeMotion(node);
+    }
+
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return boomDrop(node.name, this.open, this.cropHeight) ?? super.nodeShift(node);
+    }
+}
+
+/** A sprayer with a cab, an engine and high wheels of its own, which needs a driver but no tractor. */
+export abstract class SelfPropelledSprayer extends Vehicle {
+    readonly category = "self-propelled" as const;
+    readonly care = "sprayer" as const;
+    override readonly topSpeed: number = 14;
+    override readonly workingSpeed: number = 7;
+    override readonly acceleration: number = 1.8;
+    override readonly turnSpeed: number = 2.5;
+    override readonly color: [number, number, number] = [0.13, 0.42, 0.22];
+    override readonly fuelCapacity: number = 450;
+    override readonly fuelPerKm: number = 4;
+    override readonly engineSound: string | null = "sounds/tractor.mp3";
+
+    /** engine power, horsepower */
+    abstract readonly power: number;
+    abstract readonly mass: number;
+    abstract readonly tank: number;
+    /** meters its boom opens to */
+    abstract readonly boomWidth: number;
+    /** z of the boom */
+    abstract readonly boom: number;
+    readonly folds = true;
+    // The rest is as a sprayer behind a tractor has it.
+    unfold = false;
+    open = 0;
+    load: Treatment | null = null;
+    cropHeight = 0;
+
+    get toolWidth(): number {
+        return this.boomWidth;
+    }
+
+    get toolAt(): number {
+        return this.boom;
+    }
+
+    get ready(): boolean {
+        return this.open === (this.unfold ? 1 : 0);
+    }
+
+    get applying(): boolean {
+        return this.working && !this.holding;
+    }
+
+    override place(at: Point2, heading = 0): this {
+        this.unfold = false;
+        this.open = 0;
+        return super.place(at, heading);
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        this.open = foldStep(this.open, this.unfold, step);
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        return boomTurn(node.name, this.open) ?? super.nodeMotion(node);
+    }
+
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return boomDrop(node.name, this.open, this.cropHeight) ?? super.nodeShift(node);
+    }
+}
+
+/** What puts something on a field, whether a tractor takes it along or it drives itself. */
+export type CareTool = CropCare | SelfPropelledSprayer;
+export const isCareTool = (vehicle: Vehicle): vehicle is CareTool => vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer;
 
 /** Carries harvested goods from the field to storage on roads. */
 export abstract class Truck extends Vehicle {

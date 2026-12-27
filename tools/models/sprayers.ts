@@ -92,7 +92,7 @@ export function smallSprayer(): Part {
     body.pipe(HOSE, [[0.1, 0.4, 0.55], [0.3, 0.45, 0.1], [0.2, 0.7, -0.2], [0.1, 0.8, -0.36]], 0.022, 6);
     body.pipe(HOSE, [[-0.1, 0.4, 0.55], [-0.3, 0.5, 0.1], [-0.2, 0.85, -0.22], [-0.1, 0.92, -0.36]], 0.022, 6);
     // The middle of the boom; the wings are hinged at its ends.
-    const [half, y, z, length] = [1.2, 0.72, -0.42, 2.38];
+    const [half, y, z, length] = [1.2, 0.68, -0.42, 2.35];
     truss(body, { from: [-half + 0.06, y, z], along: [1, 0, 0], down: [0, -1, 0], length: 2 * half - 0.12, height: [0.3, 0.3], color: GREEN, first: 0.19 });
     for (const s of [1, -1]) body.bar(GREEN, [s * 0.43, y, z], [s * 0.43, y, -0.2], 0.08, 0.2);
     lights(body, 1.7, 1.2, z + 0.12);

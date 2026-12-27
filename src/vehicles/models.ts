@@ -1,6 +1,6 @@
 import { axisAngle, type Quat, type Vec3 } from "./rig";
 import type { RigNode } from "./vehicle";
-import { Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, Support, Tractor, Trailer, Truck } from "./categories";
+import { Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Support, Tractor, Trailer, Truck } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -390,6 +390,97 @@ export class LargeSeedbedCultivator extends SeedbedCultivator {
     readonly tools = 125;
 }
 
+// Fertilizer spreaders and sprayers in three sizes each (`public/models/`, in meters, written by `tools/models/build.ts`).
+
+/** A compact spreader on the tractor's arms. */
+export class SmallSpreader extends Spreader {
+    readonly model = "Fertilizer spreader 12 m";
+    override readonly asset = "models/spreader-small.glb";
+    override readonly width = 2.1;
+    override readonly length = 2.12;
+    override readonly height = 1.6;
+    override readonly drawbar: Vec3 = [0, 0.49, 1.2];
+    override readonly mounted = true;
+    override readonly mass = 350;
+    readonly tank = 1000;
+    readonly spreadingWidth = 12;
+    readonly discs: Vec3 = [0, 0.73, -0.33];
+}
+
+/** A tall covered hopper with two wide-throwing discs, on the tractor's arms. */
+export class MediumSpreader extends Spreader {
+    readonly model = "Fertilizer spreader 24 m";
+    override readonly asset = "models/spreader-medium.glb";
+    override readonly width = 3.24;
+    override readonly length = 2.64;
+    override readonly height = 2.4;
+    override readonly drawbar: Vec3 = [0, 0.49, 1.45];
+    override readonly mounted = true;
+    override readonly mass = 800;
+    readonly tank = 3000;
+    readonly spreadingWidth = 24;
+    readonly discs: Vec3 = [0, 0.77, -0.5];
+}
+
+/** A trailed bulk spreader, with a belt along the floor of its hopper. */
+export class LargeSpreader extends Spreader {
+    readonly model = "Fertilizer spreader 36 m";
+    override readonly asset = "models/spreader-large.glb";
+    override readonly width = 2.76;
+    override readonly length = 7.7;
+    override readonly height = 3.07;
+    override readonly drawbar: Vec3 = [0, 0.49, 4.1];
+    override readonly axle = -0.55;
+    override readonly mass = 6500;
+    readonly tank = 8000;
+    readonly spreadingWidth = 36;
+    readonly discs: Vec3 = [0, 0.8, -2.95];
+}
+
+/** A tank on the tractor's arms, with a boom that folds up beside it. */
+export class SmallSprayer extends Sprayer {
+    readonly model = "Field sprayer 12 m";
+    override readonly asset = "models/sprayer-small.glb";
+    override readonly width = 3.05;
+    override readonly length = 1.92;
+    override readonly height = 3.09;
+    override readonly drawbar: Vec3 = [0, 0.49, 1.35];
+    override readonly mounted = true;
+    override readonly mass = 700;
+    readonly tank = 1000;
+    readonly boomWidth = 12;
+    readonly boom = -0.42;
+}
+
+/** A trailed tank on one axle, with a boom that folds along its sides. */
+export class MediumSprayer extends Sprayer {
+    readonly model = "Field sprayer 24 m";
+    override readonly asset = "models/sprayer-medium.glb";
+    override readonly width = 3.1;
+    override readonly length = 7.4;
+    override readonly height = 2.97;
+    override readonly drawbar: Vec3 = [0, 0.49, 4.35];
+    override readonly axle = -0.95;
+    override readonly mass = 4500;
+    readonly tank = 4000;
+    readonly boomWidth = 24;
+    readonly boom = -2.72;
+}
+
+/** The cab sits ahead of the tank and the engine behind it, high above the crop. */
+export class LargeSprayer extends SelfPropelledSprayer {
+    readonly model = "Self-propelled sprayer 36 m";
+    override readonly asset = "models/sprayer-large.glb";
+    override readonly width = 3.24;
+    override readonly length = 7.56;
+    override readonly height = 3.66;
+    readonly power = 280;
+    readonly mass = 11500;
+    readonly tank = 5000;
+    readonly boomWidth = 36;
+    readonly boom = -3.72;
+}
+
 /** Brings diesel to machines working in the field. */
 export class FuelBowser extends Support {
     readonly model = "Fuel bowser";
@@ -422,6 +513,12 @@ export const VEHICLE_MODELS = [
     SmallSeedbedCultivator,
     MediumSeedbedCultivator,
     LargeSeedbedCultivator,
+    SmallSpreader,
+    MediumSpreader,
+    LargeSpreader,
+    SmallSprayer,
+    MediumSprayer,
+    LargeSprayer,
     GrainHeader,
     DraperHeader,
     FuelBowser,
@@ -454,5 +551,11 @@ export const SHOP = [
     SmallSeedbedCultivator,
     MediumSeedbedCultivator,
     LargeSeedbedCultivator,
+    SmallSpreader,
+    MediumSpreader,
+    LargeSpreader,
+    SmallSprayer,
+    MediumSprayer,
+    LargeSprayer,
     FuelBowser,
 ] as const;
