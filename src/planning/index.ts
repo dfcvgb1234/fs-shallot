@@ -5,6 +5,7 @@ import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
 import { canAfford, earn, formatMoney, Money, spend } from "../economy/money";
 import { createField, drapedLine, Fields, FieldsPlugin, post, postSize } from "../fields";
 import type { Point2 } from "../fields/geometry";
+import { ploughProblem, startTilling, TillagePlugin } from "../fields/tillage";
 import { addRoad, bridgeBetween, drawDeck, Roads, RoadsPlugin, spanProblem } from "../roads";
 import { addStructure, makeStructure, placementProblem, setConstruction, STRUCTURE_LIST, type Structure, Structures, StructuresPlugin } from "../structures";
 import {
@@ -20,6 +21,7 @@ import {
     TerrainPlugin,
 } from "../terrain";
 import { addPlant, clearPlanned, showPlannedPlants, VegetationPlugin } from "../vegetation";
+import { Vehicles } from "../vehicles";
 import { Intake, type Spec } from "./intake";
 import { earthVolume, type Job, jobsOf, joinsRoad, type Labels, linesOf, type PlanItem, sparse, standsOn, type Work } from "./jobs";
 
@@ -218,6 +220,7 @@ export const planCost = (world: World) => planJobs(world).reduce((sum, job) => s
 /** Why something in the plan can't be built as things stand, or "". */
 function itemProblem(world: World, { spec, structure }: PlanItem): string {
     if (structure) return placementProblem(world, structure) ?? "";
+    if (spec.kind === "field") return ploughProblem(world) ?? "";
     if (spec.kind === "gate" && !barrierOf(world, spec.barrier)) return "Its hedge or fence is gone";
     if (spec.kind === "resurface" && !world.resource(Areas).list.some((a) => a.id === spec.area)) return "The area is gone";
     const map = shownMap(world);
@@ -238,6 +241,8 @@ function checkItems(world: World, now = false): void {
         world.resource(Roads).graph.version,
         world.resource(Barriers).version,
         world.resource(Areas).version,
+        // What there is to plough a field with.
+        world.resource(Vehicles).list.map((v) => v.model).join("+"),
     ].join();
     if (!state.active || (!now && checkedFor === state.checkedFor)) return;
     state.checkedFor = checkedFor;
@@ -285,7 +290,9 @@ export function confirmProblem(world: World): string | null {
     checkItems(world);
     const jobs = planJobs(world);
     if (jobs.length === 0) return "Nothing is planned yet";
-    if (jobs.some((job) => job.items.some((item) => item.problem))) return "Something in the plan doesn't fit";
+    const wrong = jobs.flatMap((job) => job.items).filter((item) => item.problem);
+    if (wrong.some(({ spec }) => spec.kind !== "field")) return "Something in the plan doesn't fit";
+    if (wrong.length) return `A field has to be ploughed. ${wrong[0]!.problem}`;
     const cost = planCost(world);
     if (!canAfford(world, cost)) return `You are ${formatMoney(cost - world.resource(Money).balance)} short`;
     return null;
@@ -399,7 +406,8 @@ function finish(world: World, { work, structure }: Project): void {
         case "structure":
             return setConstruction(world, structure!, null);
         case "field":
-            createField(world, work.points);
+            // It is meadow until a tractor has ploughed it, as soon as one is free.
+            startTilling(world, createField(world, work.points, { soil: "unbroken" }).id, "plough");
             return;
         case "area":
             createArea(world, work.surface, work.points, work.id);
@@ -475,7 +483,7 @@ function loop(world: World, map: Heightmap, points: readonly Point2[], color: nu
 
 export const PlanningPlugin: Plugin = {
     name: "Planning",
-    dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin],
+    dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, TillagePlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin],
     systems: [
         {
             name: "Planning/Construct",

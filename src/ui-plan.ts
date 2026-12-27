@@ -89,7 +89,7 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
                                 element("span", { className: "plan-name" }, job.label, ...(job.detail ? [element("span", { className: "muted" }, ` ${job.detail}`)] : [])),
                                 element("span", { className: "plan-cost" }, priceText(job.price.cost)),
                                 remove,
-                                element("span", { className: "plan-note" }, wrong || (job.price.months > 0 ? durationText(job.price.months) : "Ready at once")),
+                                element("span", { className: "plan-note" }, wrong || (job.work.kind === "field" ? "Ploughed by your tractor" : job.price.months > 0 ? durationText(job.price.months) : "Ready at once")),
                             );
                         }),
                     );

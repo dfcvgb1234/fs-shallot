@@ -97,7 +97,7 @@ test("fields that share a rotation are sown, harvested and sown again with nobod
     // Stubble is worked as soon as there is something to do it with.
     pass(20);
     expect(fields.map((f) => f.soil)).toEqual(["stubble", "stubble", "stubble"]);
-    expect(missingToTill(world)).toContain("Buy a plough");
+    expect(missingToTill(world, fields[0]!)).toContain("Buy a plough");
     expect(attention(world, fields[0]!)?.short).toBe("No soil tool");
     buyVehicle(world, placeSpaceNear(world, [0, 0], 120), SmallCultivator);
     expect(pass(MONTH * 2, () => fields.every((f) => f.soil === "worked") && idle())).toBe(true);

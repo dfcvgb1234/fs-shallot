@@ -3,7 +3,7 @@ import { closestOnSegment, Roads, route } from "../roads";
 import { avoidBuildings, Structures, type Parking } from "../structures";
 import { FIELD_ID, Ground, PAGE } from "../terrain";
 import type { Vehicle, Waypoint } from "../vehicles";
-import { center, type Point2 } from "./geometry";
+import { center, type Point2, pointInPolygon } from "./geometry";
 import type { Field } from ".";
 
 /** What harvesting, sowing and working the soil share: lanes over a field, the trip there and back, and marking the ground worked. */
@@ -175,7 +175,8 @@ export function pathLength(from: Point2, path: readonly Waypoint[]): number {
 
 /**
  * Mark the cells of field `id` under a machine's footprint, moving from a to b, with a new value each.
- * `mark` gets a cell's value and place, and gives back the same value to leave it. Returns the m² marked.
+ * `mark` gets a cell's value and place, and gives back the same value to leave it. With `claim`, the outline of new
+ * ground, the cells inside it become the field's, whatever they were. Returns the m² marked.
  */
 export function markSwath(
     world: World,
@@ -185,6 +186,7 @@ export function markSwath(
     heading: number,
     cutter: Cutter,
     mark: (value: number, x: number, z: number) => number,
+    claim?: readonly Point2[],
 ): number {
     const cover = world.resource(Ground).cover;
     const hx = Math.sin(heading);
@@ -205,13 +207,15 @@ export function markSwath(
         for (let i = i0; i <= i1; i++) {
             const dx = cover.center(i) - cx;
             if (Math.abs(dx * hx + dz * hz) > halfLength || Math.abs(dx * hz - dz * hx) > halfWidth) continue;
-            const page = cover.pageAt(i >> 6, j >> 6);
+            const claimed = claim !== undefined && pointInPolygon(cover.center(i), cover.center(j), claim);
+            const page = claimed ? cover.ensure(i >> 6, j >> 6) : cover.pageAt(i >> 6, j >> 6);
             if (!page) continue;
             const x = i & (PAGE - 1);
             const z = j & (PAGE - 1);
             const value = page.data[z * PAGE + x]!;
-            if ((value & FIELD_ID) !== id) continue;
-            const next = mark(value, cover.center(i), cover.center(j));
+            const own = (value & FIELD_ID) === id;
+            if (!own && !claimed) continue;
+            const next = mark(own ? value : id, cover.center(i), cover.center(j));
             if (next === value) continue;
             page.data[z * PAGE + x] = next;
             cover.touch(page, x, z, x, z);
