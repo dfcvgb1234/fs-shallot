@@ -4,7 +4,7 @@ import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/r
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { BALE_SIZES, balesOn } from "../src/bales";
-import { setStrawOrder } from "../src/economy/market";
+import { setSellOrder } from "../src/economy/market";
 import { Clock } from "../src/economy/clock";
 import { createField, type Field, pointInPolygon, setCrop } from "../src/fields";
 import { baleProblem, baleStatus, Baling, startBaling } from "../src/fields/baling";
@@ -166,25 +166,25 @@ test("a flat trailer takes bales from the shelter to a market that buys straw, f
     const { world } = app;
     const market = placeNear(world, "market", [0, 0], barn, 90) as Market;
     const before = shelter.straw;
-    setStrawOrder(world, market, 4_100);
+    setSellOrder(world, market, "straw", 4_100);
     expect(strawProblem(world, market)).toBe("Buy a bale trailer in the shop");
     const flat = buyVehicle(world, placeSpaceNear(world, [0, 0]), FlatBaleTrailer) as FlatBaleTrailer;
     until(() => flat.count > 6);
     await frame("loading-flat", flat.position, 34, shelter.heading + 0.8);
-    until(() => market.straw.bought > 0);
+    until(() => market.trade.straw.bought > 0);
     await frame("selling", flat.position, 34, market.heading + 0.8);
-    until(() => market.straw.order === null && idle());
+    until(() => market.trade.straw.order === null && idle());
     // Whole bales, so a little over; and what was sold is gone from the shelter.
-    expect(market.straw.bought).toBeGreaterThanOrEqual(4_100);
-    expect(market.straw.bought).toBeLessThan(4_500);
-    expect(before - shelter.straw).toBeCloseTo(market.straw.bought, 6);
-    expect(market.straw.paid / market.straw.bought).toBeGreaterThan(0.3);
+    expect(market.trade.straw.bought).toBeGreaterThanOrEqual(4_100);
+    expect(market.trade.straw.bought).toBeLessThan(4_500);
+    expect(before - shelter.straw).toBeCloseTo(market.trade.straw.bought, 6);
+    expect(market.trade.straw.paid / market.trade.straw.bought).toBeGreaterThan(0.3);
     expect(flat.count === 0 && flat.home !== null).toBe(true);
 
     // Asked for all there is, it goes on until the shelter is empty.
-    setStrawOrder(world, market, Infinity);
+    setSellOrder(world, market, "straw", Infinity);
     until(() => shelter.straw === 0 && idle(), 6000);
     expect(strawProblem(world, market)).toBe("There are no bales in the hay shelter");
-    expect(market.straw.bought).toBeCloseTo(before, 6);
-    setStrawOrder(world, market, 0);
+    expect(market.trade.straw.bought).toBeCloseTo(before, 6);
+    setSellOrder(world, market, "straw", 0);
 });

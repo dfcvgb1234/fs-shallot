@@ -6,6 +6,7 @@ import {
     type Crop,
     CROP_TYPES,
     CROPS,
+    isGrain,
     type Field,
     shareLeft,
     sowable,
@@ -21,6 +22,7 @@ import {
     setCrop,
     statsFor,
 } from "./fields";
+import { refillProblem } from "./fields/refill";
 import { select, setTool } from "./build";
 import { ownerName, plotAt } from "./countryside/land";
 import { priceOfSample, soilKnown, unsampledUnder } from "./countryside/samples";
@@ -560,9 +562,10 @@ function workText(world: World, id: number): string {
     for (const { machine, crew } of world.resource(FieldWorks)) {
         const count = crew(world, id).length;
         // "2 combines · driving to the field…"
-        if (count > 1) return `${count} ${machine.split(" ")[0]}s · ${text.replace(/^(Combine|Tractor) /, "")}`;
+        if (count > 1) text = `${count} ${machine.split(" ")[0]}s · ${text.replace(/^(Combine|Tractor) /, "")}`;
     }
-    return text;
+    const empty = refillProblem(world, id);
+    return empty ? `${text}\n${empty}` : text;
 }
 
 /** What each combine that stands still on a field waits for. */
@@ -721,7 +724,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(terrainVers
                     const line = element("div", { className: "harvest-status" }, workText(world, id));
                     if (sowing !== "none" || till !== "none" || baling !== "none" || care !== "none" || harvest !== "done") harvestLine = { node: line, id };
                     rows.push(line);
-                    const hold = crop && harvest !== "none" && harvest !== "done" ? haulProblem(world, crop) : null;
+                    const hold = crop && isGrain(crop) && harvest !== "none" && harvest !== "done" ? haulProblem(world, crop) : null;
                     if (hold) rows.push(element("div", { className: "field-hint muted" }, `${hold}.`));
                 }
                 if (bare) rows.push(...soilWorkRows(world, field));

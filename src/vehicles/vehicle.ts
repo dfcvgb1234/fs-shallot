@@ -1,5 +1,6 @@
 import { MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import type { Gltf } from "@dylanebert/shallot/gltf";
+import { ModelAssets } from "../assets";
 import { boxMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { heightAt, shownMap } from "../terrain";
@@ -7,7 +8,7 @@ import { Floors } from "./floors";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
-export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "drill" | "header" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "baler" | "bale-trailer";
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "drill" | "header" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "baler" | "bale-trailer" | "tanker" | "livestock-trailer";
 
 /** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
 export interface Waypoint {
@@ -512,18 +513,6 @@ export function buildRig(gltf: Pick<Gltf, "nodes" | "primitives">): Rig {
     return { nodes, primitiveNodes: gltf.primitives.map((p) => p.nodeIndex) };
 }
 
-/**
- * Loaded vehicle models by asset path, and where asset paths are resolved from: the page's base URL in
- * the browser, `public/` when run outside one (tests).
- */
-export const VehicleAssets = {
-    create: () => ({
-        base:
-            typeof document !== "undefined"
-                ? document.baseURI
-                : new URL(PUBLIC_DIR, import.meta.url).href,
-        models: new Map<string, Gltf>(),
-    }),
-};
-const PUBLIC_DIR = "../../public/";
+/** The loaded models, shared with the buildings. */
+export const VehicleAssets = ModelAssets;
 

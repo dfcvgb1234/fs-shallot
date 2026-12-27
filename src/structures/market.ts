@@ -1,5 +1,6 @@
 import type { Color } from "../boxes";
-import { type Crop, CROP_TYPES, CROPS } from "../fields/crop-types";
+import type { Grain } from "../fields/crop-types";
+import { GOODS, MARKET_GOODS, type MarketGood } from "../goods";
 import { GrainDock } from "./dock";
 import { gableRoof, type StructurePart } from "./structure";
 
@@ -12,20 +13,18 @@ const STEEL: Color = [0.58, 0.61, 0.63];
 const GOLD: Color = [0.88, 0.66, 0.2];
 const STRIPE: Color = [0.7, 0.16, 0.12];
 
-/** Euros for 1,000 kg of straw at the usual price. */
-export const STRAW_PRICE = 600;
-
 /** How far, at most, a market's price falls for what it was just sold. */
 export const MAX_GLUT = 0.4;
 
-/** What a market was asked to buy: this many liters (of straw, kg) more, or Infinity to go on for good. */
+/** What a market was asked to buy: this much more (liters, kg or animals, see ../goods), or Infinity to go on for good. */
 export interface SellOrder {
     left: number;
 }
 
 /** What a market pays for one good, and what it was asked to buy of it. How the price moves is in ../economy/market. */
-export class GrainTrade {
-    /** euros per 1,000 L (of straw, per 1,000 kg) it pays in a normal month: within 20% of the usual price */
+export class GoodTrade {
+    readonly good: MarketGood;
+    /** euros per 1,000 L or kg, or for an animal, that it pays in a normal month: within 20% of the usual price */
     base: number;
     /** share this month's price is above or below that, at its start and at its end */
     drift = 0;
@@ -33,20 +32,22 @@ export class GrainTrade {
     /** share the price is down for what was sold here lately */
     glut = 0;
     order: SellOrder | null = null;
-    /** liters, or kg, taken in and not paid for yet */
+    /** how much was taken in and not paid for yet */
     unpaid = 0;
-    /** liters, or kg, bought, and euros paid for them, in all */
+    /** how much was bought, and euros paid for them, in all */
     bought = 0;
     paid = 0;
 
-    constructor(price: number) {
-        this.base = price * (0.8 + Math.random() * 0.4);
+    constructor(good: MarketGood) {
+        this.good = good;
+        this.base = GOODS[good].price * (0.8 + Math.random() * 0.4);
     }
 }
 
 /**
- * A grain merchant. It buys what is tipped onto its grate, at its own price for each grain: that differs from
- * market to market, drifts from month to month, and falls for a while after a sale. It takes baled straw as well.
+ * A grain merchant. It buys what is tipped onto its grate, at its own price for each: that differs from
+ * market to market, drifts from month to month, and falls for a while after a sale. It takes straw in bales and other
+ * goods off their vehicles as well.
  */
 export class Market extends GrainDock {
     readonly kind = "market" as const;
@@ -54,10 +55,8 @@ export class Market extends GrainDock {
     readonly width = 18;
     readonly depth = 11;
 
-    /** its business in each grain, apart from the others */
-    readonly trade = Object.fromEntries(CROPS.map((crop) => [crop, new GrainTrade(CROP_TYPES[crop].price)])) as Record<Crop, GrainTrade>;
-    /** and in straw, in bales of any size */
-    readonly straw = new GrainTrade(STRAW_PRICE);
+    /** its business in each good it buys (`MARKET_GOODS`), apart from the others */
+    readonly trade = Object.fromEntries(MARKET_GOODS.map((good) => [good, new GoodTrade(good)])) as Record<MarketGood, GoodTrade>;
 
     get room(): number {
         return Infinity;
@@ -67,7 +66,7 @@ export class Market extends GrainDock {
         return true;
     }
 
-    protected take(liters: number, crop: Crop): void {
+    protected take(liters: number, crop: Grain): void {
         this.trade[crop].unpaid += liters;
     }
 

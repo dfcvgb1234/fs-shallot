@@ -1,6 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { type Calendar, ClockPlugin, nextMonth, today } from "../economy/clock";
-import { createField, deleteField, type Crop, CROP_TYPES, CROPS, type Field, Fields, FieldsPlugin, type Growth, plant, sowing, statsFor } from "../fields";
+import { createField, deleteField, type Crop, CROP_TYPES, GRAINS, type Field, Fields, FieldsPlugin, type Growth, plant, sowing, statsFor } from "../fields";
 import { center, type Point2, polygonArea } from "../fields/geometry";
 import { groundYield } from "../fields/sowing";
 import { mulberry32 } from "../terrain/noise";
@@ -65,7 +65,7 @@ const chance = (field: Field, what: number) => mulberry32(field.id * 7919 + what
 /** What is sown after a crop: something else, of the few things this field gets the one that can be sown soonest. */
 export function nextCrop(field: Field, now: Calendar): { crop: Crop; at: Calendar } {
     const turn = Math.floor(now);
-    const choices = CROPS.filter((crop) => crop !== field.previous)
+    const choices = GRAINS.filter((crop) => crop !== field.previous)
         .map((crop, i) => ({ crop, luck: chance(field, turn * 10 + i) }))
         .sort((a, b) => a.luck - b.luck)
         .slice(0, 2)

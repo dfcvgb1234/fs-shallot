@@ -1,9 +1,10 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { CROP_TYPES, CROPS } from "../fields/crop-types";
+import { isGrain } from "../fields/crop-types";
+import { GOODS, MARKET_GOODS } from "../goods";
 import { center, type Point2 } from "../fields/geometry";
 import { STARTING_MONEY } from "../economy/prices";
 import { Roads, RoadsPlugin } from "../roads";
-import { addStructure, Market, STRAW_PRICE, Structures, StructuresPlugin } from "../structures";
+import { addStructure, Market, Structures, StructuresPlugin } from "../structures";
 import { type Heightmap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { lookAtStart, RtsCamera } from "../rts-camera";
@@ -73,6 +74,7 @@ function apply(world: World, key: string, layout: Layout): void {
     const structures = world.resource(Structures);
     buildRoads(graph, layout.roads);
     graph.version++;
+    const random = mulberry32(world.resource(Terrain).map!.settings.seed + 11);
     for (const { name, position, heading, pays } of layout.markets) {
         const market = addStructure(world, "market", position, heading) as Market;
         // Their numbers are out of the way: the player's first silo is still Silo 1.
@@ -80,9 +82,11 @@ function apply(world: World, key: string, layout: Layout): void {
         market.id = PUBLIC_IDS + layout.markets.findIndex((site) => site.name === name);
         market.public = true;
         market.name = name;
-        for (const crop of CROPS) market.trade[crop].base = CROP_TYPES[crop].price * pays[crop];
-        // Who pays well for the corn straw is cut from has a use for the straw.
-        market.straw.base = STRAW_PRICE * pays.wheat;
+        for (const good of MARKET_GOODS) {
+            // Who pays well for the corn straw is cut from has a use for the straw.
+            const share = isGrain(good) ? pays[good] : good === "straw" ? pays.wheat : 0.8 + random() * 0.4;
+            market.trade[good].base = GOODS[good].price * share;
+        }
     }
     Object.assign(state, { layout, key, pending: "", ready: null });
     state.version++;

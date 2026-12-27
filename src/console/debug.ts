@@ -6,7 +6,8 @@ import { Barriers } from "../barriers";
 import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
 import { Clock, dateText, MONTH, today } from "../economy/clock";
-import { type Crop, CROP_TYPES, CROPS, Fields, grainName, ownFields, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
+import { type Crop, CROP_TYPES, CROPS, Fields, GRAINS, isGrain, ownFields, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
+import { GOODS } from "../goods";
 import { harvestStatus } from "../fields/harvest";
 import { weedCover } from "../fields/weeds";
 import { beingSown, expectedYield } from "../fields/sowing";
@@ -47,7 +48,7 @@ function loadText(vehicle: Vehicle): string[] {
         vehicle instanceof Harvester
             ? { liters: vehicle.grain, crop: vehicle.crop }
             : vehicle instanceof Truck || vehicle instanceof Trailer
-              ? { liters: vehicle.bed.load, crop: vehicle.bed.crop }
+              ? { liters: vehicle.bed.load, crop: vehicle.bed.good }
               : { liters: null, crop: null };
     return liters === null ? [] : [liters >= 1 ? `${crop} ${whole(liters)} L` : "empty"];
 }
@@ -231,7 +232,7 @@ export const DEBUG_COMMANDS: Command[] = [
     },
     {
         name: "fill",
-        usage: `[${[...CROPS, ...BALE_KINDS].join("|")}]`,
+        usage: `[${[...GRAINS, ...BALE_KINDS].join("|")}]`,
         help: "Fills the selected grain silo, or hay shelter with bales of a size, in place of what is in it",
         run(world, args) {
             if (args.length > 1) throw new CommandError("Name one crop.");
@@ -250,11 +251,12 @@ export const DEBUG_COMMANDS: Command[] = [
             if (!(silo instanceof Silo)) return "Select a grain silo first";
             if (silo.construction !== null) return "The silo is still being built";
             const crop = named ?? silo.holds ?? "wheat";
+            if (!isGrain(crop)) throw new CommandError(`Grains are ${GRAINS.join(", ")}.`);
             if (!silo.clearFor(crop)) return `There is still ${CROP_TYPES[silo.heapCrop].grain} on its grate`;
             silo.crop = crop;
             silo.grain = silo.capacity - silo.heap;
             state.version++;
-            return `${silo.name || silo.label}: ${whole(silo.grain)} L. ${grainName(crop)}`;
+            return `${silo.name || silo.label}: ${whole(silo.grain)} L. ${GOODS[crop].name}`;
         },
     },
     {

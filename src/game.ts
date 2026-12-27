@@ -29,6 +29,7 @@ import { TillagePlugin } from "./fields/tillage";
 import { TreatmentPlugin } from "./fields/treatment";
 import { HaulPlugin } from "./haul";
 import { BaleHaulPlugin } from "./haul/bales";
+import { GoodsHaulPlugin } from "./haul/goods";
 import { Clock, ClockPlugin } from "./economy/clock";
 import { FrameStatsPlugin } from "./frame-stats";
 import { LoansPlugin } from "./economy/loans";
@@ -63,7 +64,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [ClockPlugin, WeatherPlugin, WeatherLookPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
+    dependencies: [ClockPlugin, WeatherPlugin, WeatherLookPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, GoodsHaulPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });

@@ -32,24 +32,46 @@ export const PLURALS: Record<VehicleCategory, string> = {
     "self-propelled": "Self-propelled sprayers",
     baler: "Balers",
     "bale-trailer": "Bale trailers",
+    tanker: "Tankers",
+    "livestock-trailer": "Livestock trailers",
 };
 
 const FOR_SALE = SHOP.map((Type) => new Type());
 
-function group(label: string, categories: readonly VehicleCategory[]): FilterNode {
-    const children = categories.map((category): FilterNode => {
+/** Where each category goes in the tree, in its order there. */
+const GROUPS: Record<VehicleCategory, "Vehicles" | "Implements"> = {
+    harvester: "Vehicles",
+    tractor: "Vehicles",
+    truck: "Vehicles",
+    "self-propelled": "Vehicles",
+    trailer: "Implements",
+    drill: "Implements",
+    plough: "Implements",
+    cultivator: "Implements",
+    "disc-harrow": "Implements",
+    seedbed: "Implements",
+    spreader: "Implements",
+    sprayer: "Implements",
+    baler: "Implements",
+    "bale-trailer": "Implements",
+    tanker: "Implements",
+    "livestock-trailer": "Implements",
+    header: "Implements",
+};
+
+function group(label: "Vehicles" | "Implements"): FilterNode {
+    const categories = (Object.keys(GROUPS) as VehicleCategory[]).filter((category) => GROUPS[category] === label);
+    const children = categories.flatMap((category): FilterNode[] => {
         const models = FOR_SALE.filter((v) => v.category === category).map((v) => v.model);
+        if (!models.length) return [];
         // A category's models are told apart only where there are several.
-        return { label: PLURALS[category], models, children: models.length > 1 ? models.map((model) => ({ label: model, models: [model], children: [] })) : [] };
+        return [{ label: PLURALS[category], models, children: models.length > 1 ? models.map((model) => ({ label: model, models: [model], children: [] })) : [] }];
     });
     return { label, models: children.flatMap((c) => c.models), children };
 }
 
-/** Everything a bay can be set to, from broad to narrow. */
-export const FILTER_TREE: readonly FilterNode[] = [
-    group("Vehicles", ["harvester", "tractor", "truck", "self-propelled"]),
-    group("Implements", ["trailer", "drill", "plough", "cultivator", "disc-harrow", "seedbed", "spreader", "sprayer", "baler", "bale-trailer", "header"]),
-];
+/** Everything a bay can be set to, from broad to narrow. A category shows once one of its models is for sale. */
+export const FILTER_TREE: readonly FilterNode[] = [group("Vehicles"), group("Implements")];
 
 /** Whether a filter lets a model in. */
 export const accepts = (filter: BayFilter, model: string): boolean => filter === null || filter.has(model);

@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
+import { GOODS, lotOf } from "../goods";
 import { DEFAULT_SETTINGS, RESOLUTION } from "../terrain";
 import { earthVolume, jobsOf, joinsRoad, type PlanItem, sparse, standsOn, type Work } from "../planning/jobs";
 import { ROAD_TYPE_LIST } from "../roads";
 import { Market, MAX_GLUT, Shed } from "../structures";
 import { dateText, durationText, MONTH } from "./clock";
-import { marketPrice, MAX_DRIFT, nextDrift, priceTrend, sellTo } from "./market";
+import { deliverTo, marketPrice, MAX_DRIFT, nextDrift, priceTrend, sellTo } from "./market";
 import { formatMoney } from "./money";
 import { bridgePrice, earthworksPrice, roadPrice, STRUCTURE_PRICES } from "./prices";
 
@@ -122,4 +123,26 @@ test("a market's price drifts within bounds, falls as it is sold to, and recover
     let sum = 0;
     for (let i = 0; i < 20; i++) sum += sellTo(many, 1000, 0);
     expect(sellTo(one, 20_000, 0)).toBeCloseTo(sum, 0);
+});
+
+test("a market's price for other goods falls as fast for what they are worth, and animals are paid by the head", () => {
+    for (const good of ["cheese", "pigs", "milk"] as const) {
+        const trade = new Market().trade[good];
+        trade.base = GOODS[good].price;
+        const amount = (13_000 / GOODS[good].price) * lotOf(good);
+        const euros = sellTo(trade, amount, 0);
+        expect(euros).toBeGreaterThan(12_000);
+        expect(euros).toBeLessThan(13_000);
+        expect(trade.glut).toBeCloseTo(0.4 * (1 - Math.exp(-0.1)), 6);
+    }
+});
+
+test("what is delivered comes off the order, which ends when it is filled", () => {
+    const market = new Market();
+    market.trade.milk.order = { left: 1500 };
+    deliverTo(market, "milk", 1000);
+    expect([market.trade.milk.order!.left, market.trade.milk.unpaid]).toEqual([500, 1000]);
+    deliverTo(market, "milk", 500);
+    expect(market.trade.milk.order).toBeNull();
+    expect(market.trade.milk.unpaid).toBe(1500);
 });

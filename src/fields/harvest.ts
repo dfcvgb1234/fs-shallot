@@ -7,7 +7,7 @@ import { advanceVehicles, Harvester, Header, VehicleJobs, Vehicles, VehiclesPlug
 import { weatherLoss } from "../weather/loss";
 import { tooWetToCut, wetProblem } from "../weather/state";
 import { driverStays, freeDrivers, lentDrivers } from "../workers";
-import { type Crop, type Field, Fields, FieldsPlugin, harvested, shareLeft, strawOf } from ".";
+import { CROP_TYPES, type Field, Fields, FieldsPlugin, type Grain, harvested, isGrain, shareLeft, strawOf } from ".";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type Machine, setOutOn, type Share, type ShareState, shareState, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { type Departure, leaving, markSwath, resized, STRAW_WIDTH, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
@@ -26,7 +26,7 @@ interface HarvestJob extends Share {
     done: boolean;
     /** whether the last lane is behind it */
     cleared: boolean;
-    crop: Crop;
+    crop: Grain;
     /** Field.sown when the harvest began */
     sown: number;
 }
@@ -105,6 +105,8 @@ export function harvestProblem(world: World, id: number): string | null {
     const field = world.resource(Fields).list.find((f) => f.id === id);
     if (field?.owner) return "It isn't your field";
     if (!field?.crop) return "Nothing is planted";
+    const { grain } = CROP_TYPES[field.crop];
+    if (!isGrain(field.crop)) return `A combine doesn't cut ${grain}`;
     if (harvestJobs(world, id).length) return "Already harvesting";
     if (beingSown(world, id)) return "Still being sown";
     const care = treating(world, id);
@@ -160,7 +162,7 @@ function send(world: World, field: Field, { vehicle, header, fetching }: NonNull
     const passing = !isIdle(vehicle);
     harvest.homebound = harvest.homebound.filter((v) => v !== vehicle);
     for (const job of harvest.jobs) if (job.vehicle === vehicle && !job.done) complete(world, job);
-    const job: HarvestJob = { ...share, vehicle, header, done: false, cleared: false, crop: field.crop!, sown: field.sown };
+    const job: HarvestJob = { ...share, vehicle, header, done: false, cleared: false, crop: field.crop as Grain, sown: field.sown };
     harvest.jobs.push(job);
     if (fetching) fetchImplement(world, { tractor: vehicle, implement: header! }, `Harvesting ${field.name}`);
     else {

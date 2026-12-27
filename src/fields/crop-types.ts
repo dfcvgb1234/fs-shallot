@@ -1,8 +1,10 @@
 import { type Calendar, monthNames, nextMonth } from "../economy/clock";
 import type { WeatherLosses } from "../weather/loss";
 
-/** The grain crops a field can grow. */
-export type Crop = "wheat" | "rye" | "barley" | "oats" | "maize";
+/** What a combine cuts, and silos, haulers and markets handle. */
+export type Grain = "wheat" | "rye" | "barley" | "oats" | "maize";
+/** Anything a field can grow. */
+export type Crop = Grain;
 
 type Rgb = readonly [number, number, number];
 
@@ -11,7 +13,7 @@ export interface CropType {
     name: string;
     /** what `suitability` in ../terrain/soil calls it */
     soil: string;
-    /** its grain, in the middle of a sentence */
+    /** its grain, or what else it gives, in the middle of a sentence */
     grain: string;
     /** first and last month it may be sown in and is harvested in, 0 = January */
     sow: readonly [number, number];
@@ -54,17 +56,13 @@ export const CROP_TYPES: Record<Crop, CropType> = {
     },
 };
 
-/** Every crop, in the order the shaders number them. */
+/** Every crop, in the order the shaders number them: a new one goes last, as ./grain-material knows the grains by number. */
 export const CROPS = Object.keys(CROP_TYPES) as Crop[];
-
-/** A grain's name on its own: "Wheat". */
-export function grainName(crop: Crop): string {
-    const { grain } = CROP_TYPES[crop];
-    return grain[0]!.toUpperCase() + grain.slice(1);
-}
+export const GRAINS: readonly Grain[] = ["wheat", "rye", "barley", "oats", "maize"];
+export const isGrain = (name: string): name is Grain => (GRAINS as readonly string[]).includes(name);
 
 /** Kilograms of straw a combine leaves for each liter of a crop's grain: about 4 t from a good hectare. Maize leaves none worth baling. */
-export const strawOf = (crop: Crop): number => (crop === "maize" ? 0 : 0.4);
+export const strawOf = (crop: Grain): number => (crop === "maize" ? 0 : 0.4);
 
 /** Months over which a crop left standing after its harvest months is lost. */
 export const SPOIL_MONTHS = 2;

@@ -69,7 +69,7 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
                     row("Land", formatMoney(own.land)),
                     row("Machines", formatMoney(own.machines), "They lose value with the years"),
                     row("Buildings", formatMoney(own.buildings)),
-                    row("Grain and straw in store", formatMoney(own.grain)),
+                    row("Goods in store", formatMoney(own.goods)),
                     row("Loans", formatMoney(-debt)),
                 ),
                 element(

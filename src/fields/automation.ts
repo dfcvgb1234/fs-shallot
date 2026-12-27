@@ -7,7 +7,7 @@ import { BaleHaulPlugin, collectProblem, collectStatus, missingToCollect } from 
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
 import type { Treatment } from "../vehicles";
-import { type Crop, CROP_TYPES, type Field, Fields, lookAt, sowable } from ".";
+import { type Crop, CROP_TYPES, type Field, Fields, isGrain, lookAt, sowable } from ".";
 import { baleStatus, BalingPlugin, balingMonths, cancelBaling, missingToBale, startBaling } from "./baling";
 import { crewTimeLeft, FieldWorks } from "./crew";
 import { center } from "./geometry";
@@ -210,7 +210,7 @@ export function attention(world: World, field: Field): { short: string; full: st
     if (step === null) return { short: "Empty rotation", full: "Its rotation has no crops in it" };
     const harvest = harvestStatus(world, field.id).state;
     const cutting = harvest !== "none" && harvest !== "done" && harvest !== "returning";
-    if (field.crop && (cutting || (harvest === "none" && field.growth!.ripe <= now))) {
+    if (field.crop && isGrain(field.crop) && (cutting || (harvest === "none" && field.growth!.ripe <= now))) {
         const problem = cutting ? null : harvestProblem(world, field.id);
         const missing = missingToHarvest(world);
         if (problem && missing) return { short: `No ${missing}`, full: problem };

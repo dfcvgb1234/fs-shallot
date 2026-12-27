@@ -197,7 +197,7 @@ const WORK: TractorWork<Tillage> = {
 };
 
 /** Move the work on the soil along: called after each stretch of driving. */
-export function tillStep(world: World): void {
+export function tillStep(world: World, seconds = 0): void {
     const state = world.resource(Tilling);
     const terrain = world.resource(Terrain);
     if (state.terrainVersion !== terrain.version) {
@@ -208,7 +208,7 @@ export function tillStep(world: World): void {
         state.jobs = [];
     }
     if (state.waiting.length) dispatch(world);
-    state.jobs = stepJobs(world, WORK, state.jobs);
+    state.jobs = stepJobs(world, WORK, state.jobs, seconds);
 }
 
 export const TillagePlugin: Plugin = {

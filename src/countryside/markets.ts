@@ -1,4 +1,4 @@
-import { type Crop, CROPS } from "../fields/crop-types";
+import { type Grain, GRAINS } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { type RoadGraph } from "../roads/graph";
 import { type Heightmap, heightAt, startPoint } from "../terrain/generate";
@@ -10,7 +10,7 @@ export interface MarketSite {
     position: Point2;
     heading: number;
     /** what it usually pays for each grain, as a share of the usual price */
-    pays: Record<Crop, number>;
+    pays: Record<Grain, number>;
     /** its way in from the road */
     drive: Point2[];
 }
@@ -79,7 +79,7 @@ export function layMarkets(map: Heightmap, graph: RoadGraph, roads: readonly Pub
         if (found.length && apart(spot.position) < 350) break;
         spots = spots.slice(at + 1);
         const [name] = names.splice(Math.floor(random() * names.length), 1);
-        const pays = Object.fromEntries(CROPS.map((crop) => [crop, 0.8 + random() * 0.4])) as Record<Crop, number>;
+        const pays = Object.fromEntries(GRAINS.map((grain) => [grain, 0.8 + random() * 0.4])) as Record<Grain, number>;
         found.push({ name: `${name} market`, position: spot.position, heading: spot.heading, drive: spot.drive, pays });
     }
     return found;

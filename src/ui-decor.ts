@@ -3,7 +3,7 @@ import { type Area, Areas, deleteArea, renameArea, SURFACE_LABELS } from "./area
 import { BALE_KINDS } from "./bales";
 import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, deleteGate } from "./barriers";
 import { select } from "./build";
-import { grainName } from "./fields/crop-types";
+import { GOODS } from "./goods";
 import { perimeter, polygonArea } from "./fields/geometry";
 import { deleteProblem, deleteStructure, HayShelter, Housing, Market, Parking, renameStructure, Silo, type Structure, Structures } from "./structures";
 import { SURFACES } from "./terrain";
@@ -58,7 +58,7 @@ function barrierRows(world: World, barrier: Barrier, gate: number): HTMLElement[
 
 function siloLevel(silo: Silo): string {
     const amount = `${Math.round(silo.grain + silo.heap).toLocaleString("en")} of ${silo.capacity.toLocaleString("en")} L`;
-    return silo.holds ? `${grainName(silo.holds)} · ${amount}` : amount;
+    return silo.holds ? `${GOODS[silo.holds].name} · ${amount}` : amount;
 }
 
 /** What is in a hay shelter: how many bales of each size, and how full it is. */

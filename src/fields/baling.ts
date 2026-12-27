@@ -167,7 +167,7 @@ const WORK: TractorWork<Baler> = {
 };
 
 /** Move the baling along: called after each stretch of driving. */
-export function baleStep(world: World): void {
+export function baleStep(world: World, seconds = 0): void {
     const state = world.resource(Baling);
     const terrain = world.resource(Terrain);
     if (state.terrainVersion !== terrain.version) {
@@ -182,7 +182,7 @@ export function baleStep(world: World): void {
     const { list } = world.resource(Fields);
     for (const id of [...world.resource(Bales).onFields.keys()]) if (!list.some((f) => f.id === id)) clearBales(world, id);
     if (state.waiting.length) dispatch(world);
-    state.jobs = stepJobs(world, WORK, state.jobs);
+    state.jobs = stepJobs(world, WORK, state.jobs, seconds);
 }
 
 export const BalingPlugin: Plugin = {

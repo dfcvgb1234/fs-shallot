@@ -1,7 +1,7 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { BALE_KINDS, BALE_SIZES, type Bale, type BaleKind, Bales, balesOn, takeBale } from "../bales";
 import { type BaleRow, baleRows } from "../bales/rows";
-import { MarketPlugin, markets } from "../economy/market";
+import { deliverTo, MarketPlugin, markets } from "../economy/market";
 import { Fields, FieldsPlugin } from "../fields";
 import { baleStatus, BalingPlugin } from "../fields/baling";
 import { center, type Point2 } from "../fields/geometry";
@@ -212,12 +212,12 @@ function spare(world: World, shelter: HayShelter, kind: BaleKind): number {
 
 /** A load worth hauling with an empty trailer from where it is, or null. */
 function findSale(world: World, trailer: BaleTrailer, from: Point2): Sale | null {
-    if (trailer.count > 0) return null;
+    if (trailer.count > 0 || trailer.freight.amount > 0) return null;
     const { jobs } = world.resource(BaleHaul);
     /** Whether more bales may be brought in before long. */
     const coming = (shelter: HayShelter) => openFields(world).length > 0 || jobs.some((job) => job.field !== null || (job.dock === shelter && !job.market));
     for (const market of markets(world)) {
-        const { order } = market.straw;
+        const { order } = market.trade.straw;
         const need = order ? order.left - strawOnTheWay(world, market) : 0;
         if (need <= DREGS) continue;
         const loads = shelters(world).flatMap((shelter) =>
@@ -250,7 +250,7 @@ function fetchSale(world: World, job: BaleJob, sale = findSale(world, job.traile
 
 /** What keeps a market's order for straw from being filled, for the player, or null. */
 export function strawProblem(world: World, market: Market): string | null {
-    if (!market.straw.order || strawOnTheWay(world, market) > 0) return null;
+    if (!market.trade.straw.order || strawOnTheWay(world, market) > 0) return null;
     const machines = machineProblem(world, isFlatbed, "bale trailer");
     if (machines) return machines;
     if (!shelters(world).length) return "Build a hay shelter to sell from";
@@ -288,7 +288,7 @@ function setOut(world: World, job: BaleJob): void {
     const shelter = job.dock as HayShelter | null;
     Object.assign(job, { field: null, dock: null, market: null });
     if (field !== null && balesOn(world, field).some((b) => b.kind === kind)) return collect(world, job, field, kind);
-    if (market?.straw.order && shelter && shelters(world).includes(shelter) && shelter.holds(kind) >= amount) return void fetchSale(world, job, { market, shelter, kind, amount });
+    if (market?.trade.straw.order && shelter && shelters(world).includes(shelter) && shelter.holds(kind) >= amount) return void fetchSale(world, job, { market, shelter, kind, amount });
     next(world, job);
 }
 
@@ -344,7 +344,7 @@ function advanceJob(world: World, job: BaleJob, seconds: number): void {
         case "loading": {
             // The order may have been stopped since it set out: what is loaded by then is sold.
             const shelter = shelters(world).find((s) => s === dock);
-            if (!shelter || !job.market?.straw.order || trailer.count >= job.amount || shelter.holds(job.kind) === 0) return next(world, job);
+            if (!shelter || !job.market?.trade.straw.order || trailer.count >= job.amount || shelter.holds(job.kind) === 0) return next(world, job);
             for (let left = handle(job.kind); left > 0 && trailer.count < job.amount && shelter.take(job.kind); left--) {
                 trailer.kind = job.kind;
                 trailer.count++;
@@ -366,14 +366,9 @@ function advanceJob(world: World, job: BaleJob, seconds: number): void {
                 if (loader.tip < loader.tipped) return;
             }
             for (let left = handle(kind); left > 0 && trailer.count > 0; left--) {
-                if (market) market.straw.unpaid += mass;
+                if (market) deliverTo(market, "straw", mass);
                 else if (!shelter!.put(kind)) break;
                 trailer.count--;
-                // An order that is filled is done with.
-                const order = market?.straw.order;
-                if (!order) continue;
-                order.left -= mass;
-                if (order.left <= DREGS) market.straw.order = null;
             }
             return;
         }
@@ -402,7 +397,7 @@ export function haulBales(world: World, seconds: number): void {
         // A new map: everyone starts again from where they are kept, with nothing on.
         state.terrainVersion = terrain.version;
         for (const { vehicle, trailer } of state.jobs) shelve(world, { tractor: vehicle, implement: trailer });
-        for (const vehicle of world.resource(Vehicles).list) if (vehicle instanceof BaleTrailer) vehicle.count = 0;
+        for (const vehicle of world.resource(Vehicles).list) if (vehicle instanceof BaleTrailer) vehicle.count = vehicle.freight.amount = 0;
         state.jobs = [];
     }
     /** Send a parked tractor for a trailer; the job keeps what it is for. */
@@ -438,7 +433,7 @@ export function haulBales(world: World, seconds: number): void {
         if (rig) Object.assign(start(rig, "Collecting bales"), { field: id, kind });
     }
     for (const market of markets(world)) {
-        if (!market.straw.order) continue;
+        if (!market.trade.straw.order) continue;
         const suits = (trailer: BaleTrailer) => !trailer.selfLoading && findSale(world, trailer, trailer.position)?.market === market;
         const back = freeDrivers(world) >= 0 ? passing(market.position, suits) : undefined;
         if (back) {

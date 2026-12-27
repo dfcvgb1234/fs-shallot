@@ -1,14 +1,16 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { ClockPlugin, gameDelta } from "../economy/clock";
 import { TerrainPlugin } from "../terrain";
-import { loadGltfScene } from "@dylanebert/shallot/gltf";
+import { loadModels } from "../assets";
 import { rayBox } from "../picking";
 import { VEHICLE_MODELS } from "./models";
 import { compose, IDENTITY, type Vec3 } from "./rig";
-import { type Vehicle, VehicleAssets } from "./vehicle";
+import type { Vehicle } from "./vehicle";
 
 export * from "./bed";
+export * from "./cargo";
 export * from "./categories";
+export * from "./hold";
 export * from "./models";
 export * from "./stats";
 export * from "./vehicle";
@@ -61,23 +63,8 @@ export function vehicleOnRay(world: World, origin: Vec3, direction: Vec3): { veh
     return best;
 }
 
-/**
- * Load every vehicle model's glTF asset. A model that fails to load is reported and drawn as boxes, so a
- * missing file never stops the game.
- */
-export async function loadVehicleAssets(world: World): Promise<void> {
-    const assets = world.resource(VehicleAssets);
-    const paths = new Set(VEHICLE_MODELS.map((Model) => new Model().asset).filter((a) => a !== null));
-    await Promise.all(
-        [...paths].map(async (path) => {
-            try {
-                assets.models.set(path, await loadGltfScene(world, new URL(path, assets.base)));
-            } catch (error) {
-                console.warn(`vehicle model ${path} failed to load; drawing boxes`, error);
-            }
-        }),
-    );
-}
+/** Load every vehicle model's glTF asset. */
+export const loadVehicleAssets = (world: World): Promise<void> => loadModels(world, VEHICLE_MODELS.map((Model) => new Model().asset), "vehicle");
 
 /** Jobs that direct vehicles, run after each stretch of driving with the seconds it took. */
 export const VehicleJobs = {

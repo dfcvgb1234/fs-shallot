@@ -113,9 +113,11 @@ function lying(world: World): Map<BaleKind, Pose[]> {
 export function syncBales(world: World): void {
     const all = new Map<BaleKind, Pose[]>([...lying(world)].map(([kind, poses]) => [kind, [...poses]]));
     for (const vehicle of world.resource(Vehicles).list) {
-        if (!(vehicle instanceof BaleTrailer) || !vehicle.count) continue;
+        if (!(vehicle instanceof BaleTrailer)) continue;
+        const { kind, count } = vehicle.bales;
+        if (!count) continue;
         const root = vehicle.groundPose(world);
-        for (const pose of vehicle.balePoses()) all.get(vehicle.kind)!.push(compose(root, pose));
+        for (const pose of vehicle.balePoses()) all.get(kind)!.push(compose(root, pose));
     }
     const { focusX, focusZ, shownDistance } = world.resource(RtsCamera);
     for (const shelter of world.resource(Structures).list) {

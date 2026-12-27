@@ -51,6 +51,8 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     "self-propelled": { cost: 290_000, months: 3 },
     baler: { cost: 22_000, months: 1 },
     "bale-trailer": { cost: 16_000, months: 1 },
+    tanker: { cost: 18_000, months: 1 },
+    "livestock-trailer": { cost: 14_000, months: 1 },
 };
 
 /** Models that are not priced as their kind is: the larger ones. */
