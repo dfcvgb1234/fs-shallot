@@ -83,29 +83,35 @@ test("a field on unsampled land doesn't tell which crop does best, and has the b
     }
     await click(page, ".shop-close", "×");
     await until(frames, () => texts(page, ".shop-window")).toEqual([]);
-    await press("f");
-    await until(frames, () => texts(page, ".build-message")).toEqual(["Buy a tractor and a plough in the shop"]);
-    for (const [x, y] of [[450, 225], [520, 225], [520, 275], [450, 275]] as const) {
-        await page.mouse.move(x, y);
-        await frames.run();
-        await page.mouse.down();
-        await frames.run();
-        await page.mouse.up();
-        await frames.run();
+    // Two of them, so that the second has to wait for the tractor.
+    for (const [n, left] of [450, 490].entries()) {
+        await press("f");
+        await until(frames, () => texts(page, ".build-message")).toEqual(["Buy a tractor and a plough in the shop"]);
+        for (const [x, y] of [[left, 225], [left + 30, 225], [left + 30, 275], [left, 275]] as const) {
+            await page.mouse.move(x, y);
+            await frames.run();
+            await page.mouse.down();
+            await frames.run();
+            await page.mouse.up();
+            await frames.run();
+        }
+        await press("Enter");
+        await until(frames, () => texts(page, ".plan-panel:not(.construction) .plan-row")).toHaveLength(n + 1);
     }
-    await press("Enter");
-    // Drawn, it waits in the plan until they are there.
+    // Drawn, they stay in the plan until the machines are there.
     await until(frames, () => texts(page, ".plan-problem")).toEqual(["A field has to be ploughed. Buy a tractor and a plough in the shop"]);
     await skip(page, frames, 2.1);
     await until(frames, () => texts(page, ".plan-problem")).toEqual([]);
     expect((await texts(page, ".plan-panel:not(.construction) .plan-row"))[0]).toContain("Ploughed by your tractor");
     await click(page, ".plan-confirm", "Confirm");
     await click(page, ".fields-toggle", "Fields");
-    await until(frames, () => texts(page, ".field-row")).toHaveLength(1);
-    await page.evaluate(() => document.querySelector<HTMLElement>(".field-row .field-name")!.click());
-    await until(frames, async () => (await texts(page, ".harvest-status"))[0]).toBe("Tractor fetching the plough…");
-    expect(await rows(page, "Ground")).toEqual([]);
-    await skip(page, frames, 2);
+    await until(frames, () => texts(page, ".field-row")).toHaveLength(2);
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>(".field-row .field-name")[1]!.click());
+    await until(frames, async () => (await texts(page, ".harvest-status"))[0]).toBe("Waiting for a free tractor and plough…");
+    await click(page, ".cancel-tilling", "Cancel");
+    // It can be ploughed another time, and not be sown before.
+    await until(frames, () => rows(page, "Ground")).toEqual(["Ground Unploughed"]);
+    expect(await texts(page, ".till")).toEqual(["Plough · +10%"]);
     await until(frames, () => texts(page, ".crop-row")).toHaveLength(5);
     expect((await texts(page, ".crop-yield, .crop-row .fit")).join("")).toBe("");
     expect(await rows(page, "Texture")).toEqual([]);
