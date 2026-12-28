@@ -19,6 +19,7 @@ import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, deformTerrain, heightAt, settleT
 import { aimPlant, clearPlants, plantAt, setPlanting, SPECIES, type Species, SPECIES_LIST, undoPlant, VegetationPlugin } from "./vegetation";
 import { selectVehicle, type Vehicle, vehicleOnRay, Vehicles } from "./vehicles";
 import { compose, IDENTITY, type Vec3 } from "./vehicles/rig";
+import { shownVehicle } from "./view/between";
 import { drapedLine, pickAt } from "./view/ground";
 import { screenRay } from "./view/screen";
 
@@ -425,7 +426,7 @@ function outlineVehicle(world: World, vehicle: Vehicle, width: number): void {
     const reach = (axis: 0 | 2, side: 1 | -1) =>
         Math.max(...parts.map((p) => side * p.offset[axis] + p.size[axis] / 2)) + margin;
     const [left, right, front, back] = [reach(0, 1), -reach(0, -1), reach(2, 1), -reach(2, -1)];
-    const root = vehicle.groundPose(world);
+    const root = shownVehicle(world, vehicle).groundPose(world);
     const corners = ([[left, front], [right, front], [right, back], [left, back]] as const).map(
         ([x, z]): Vec3 => compose(root, { translation: [x, 0.2, z], rotation: IDENTITY, scale: 1 }).translation,
     );

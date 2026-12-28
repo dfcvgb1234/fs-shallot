@@ -154,7 +154,7 @@ export function harvestPath(points: readonly Point2[], start: Point2, cutter: Cu
 }
 
 /** A random point on the outline, picked along its length. */
-export function randomEdgePoint(points: readonly Point2[], random = Math.random): Point2 {
+export function randomEdgePoint(points: readonly Point2[], random: () => number): Point2 {
     const lengths = points.map((p, i) => {
         const q = points[(i + 1) % points.length]!;
         return Math.hypot(q[0] - p[0], q[1] - p[1]);

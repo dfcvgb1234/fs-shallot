@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { seedChance } from "../sim/chance";
 import {
     DEFAULT_SETTINGS,
     generateHeightmap,
@@ -151,6 +152,7 @@ export function regenerate(world: World, settings?: Partial<TerrainSettings>): H
 function applyMap(world: World, generated: Heightmap, ms: number): void {
     const state = world.resource(Terrain);
     const { seed, size } = generated.settings;
+    seedChance(world, seed);
     state.base = new Float32Array(generated.heights);
     if (!state.editsFor || state.editsFor.seed !== seed || state.editsFor.size !== size) {
         state.offsets.fill(0);

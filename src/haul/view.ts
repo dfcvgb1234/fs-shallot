@@ -5,6 +5,7 @@ import { type Good, GOODS } from "../goods";
 import { GrainDock, type PartShape, Silo, Structures } from "../structures";
 import { BaleTrailer, Harvester, PALLET, TippingBed, Trailer, Truck, Vehicles } from "../vehicles";
 import { partMesh } from "../view/shapes";
+import { shownVehicle } from "../view/between";
 import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
 import { StructureViewPlugin } from "../view/structures";
 import { Haul, HaulPlugin } from ".";
@@ -103,13 +104,13 @@ export function syncGrain(world: World): void {
         if (bed.flow <= 0) continue;
         // Over the tail of the bed, down to the ground behind it.
         const lip = compose(pose, { translation: [0, floor + 0.08, -0.15], rotation: IDENTITY, scale: 1 }).translation;
-        const [bx, , bz] = rotate(vehicle.groundPose(world).rotation, [0, 0, -0.35]);
-        const foot: Vec3 = [lip[0] + bx, vehicle.groundPose(world).translation[1], lip[2] + bz];
-        pieces.push(stream(bed.good, lip, foot, bottom * 0.8, 0.22, vehicle.shownHeading));
+        const [bx, , bz] = rotate(shownVehicle(world, vehicle).groundPose(world).rotation, [0, 0, -0.35]);
+        const foot: Vec3 = [lip[0] + bx, shownVehicle(world, vehicle).groundPose(world).translation[1], lip[2] + bz];
+        pieces.push(stream(bed.good, lip, foot, bottom * 0.8, 0.22, shownVehicle(world, vehicle).shownHeading));
     }
     for (const vehicle of vehicles) {
         if (!(vehicle instanceof Harvester) || !vehicle.unloading || vehicle.augerOut < 1 || vehicle.grain <= 0) continue;
-        const root = vehicle.groundPose(world);
+        const root = shownVehicle(world, vehicle).groundPose(world);
         const from = compose(root, { translation: vehicle.spout, rotation: IDENTITY, scale: 1 }).translation;
         const under = tops.find((t) => Math.hypot(t[0] - from[0], t[2] - from[2]) < 2.5);
         pieces.push(stream(vehicle.crop, from, [from[0], under ? under[1] : root.translation[1], from[2]], 0.3, 0.3, 0));
@@ -136,7 +137,7 @@ export function syncGrain(world: World): void {
     for (const vehicle of vehicles) {
         if (!(vehicle instanceof BaleTrailer)) continue;
         const poses = vehicle.palletPoses();
-        const root = poses.length ? vehicle.groundPose(world) : null;
+        const root = poses.length ? shownVehicle(world, vehicle).groundPose(world) : null;
         for (const pose of poses) {
             const { translation, rotation } = compose(root!, pose);
             pieces.push({ good: vehicle.freight.good, shape: "box", at: translation, size: PALLET, rotation });

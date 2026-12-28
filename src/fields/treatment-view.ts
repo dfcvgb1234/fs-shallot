@@ -1,10 +1,11 @@
 import { MeshInstance, MeshMaterial, NotShadowCaster, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color } from "../boxes";
-import { Clock } from "../economy/clock";
+import { shownTime } from "../economy/clock";
 import { FIELD_ID, Ground } from "../terrain";
 import { type CareTool, ManureSpreader, Spreader, type Treatment } from "../vehicles";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
 import { partMesh } from "../view/shapes";
+import { shownVehicle } from "../view/between";
 import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
 import { Treating, TreatmentPlugin } from "./treatment";
 
@@ -107,12 +108,12 @@ function draw(world: World, bits: Record<Treatment, Bit[]>): void {
 /** Draw what the machines at work on these fields put out, and none of it beside the field. With nothing it makes one of each, so their pipelines compile at the start. */
 export function syncTreatments(world: World, jobs: readonly { field: number; tool: CareTool }[]): void {
     const view = world.resource(TreatmentView);
-    const time = world.resource(Clock).elapsed;
+    const time = shownTime(world);
     const bits: Record<Treatment, Bit[]> = { solid: [], liquid: [], herbicide: [], manure: [] };
     const { cover } = world.resource(Ground);
     for (const { field, tool } of jobs) {
         if (!tool.applying || !tool.load) continue;
-        const root = tool.groundPose(world);
+        const root = shownVehicle(world, tool).groundPose(world);
         const inside = ({ at }: Bit) => (cover.get(cover.cell(at[0]), cover.cell(at[2])) & FIELD_ID) === field;
         bits[tool.load].push(...(tool instanceof Spreader || tool instanceof ManureSpreader ? granules(tool, root, time) : mist(world, tool, root, time)).filter(inside));
     }

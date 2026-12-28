@@ -5,6 +5,7 @@ import { mayBeSeen, RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { Terrain } from "../terrain";
 import { atRest, buildRig, Carrier, Implement, type Rig, type Vehicle, VEHICLE_MODELS, Vehicles, VehiclesPlugin } from "../vehicles";
 import { compose, IDENTITY, multiply, type Pose, type Vec3 } from "../vehicles/rig";
+import { BetweenPlugin, shownVehicle } from "./between";
 
 /** What a vehicle is drawn with. The vehicle itself knows nothing of it. */
 export interface VehicleView {
@@ -94,14 +95,14 @@ export function vehicleView(world: World, vehicle: Vehicle): VehicleView {
     if (!view) {
         view = makeVehicleView(world, vehicle);
         views.set(vehicle, view);
-        writeVehiclePose(world, vehicle, view);
+        writeVehiclePose(world, shownVehicle(world, vehicle), view);
     }
     return view;
 }
 
-/** Draw a vehicle where it is now, and what it tows or carries with it. */
+/** Draw a vehicle where it is now, or on its way there (see ./between), and what it tows or carries with it. */
 export function poseVehicle(world: World, vehicle: Vehicle): void {
-    writeVehiclePose(world, vehicle, vehicleView(world, vehicle));
+    writeVehiclePose(world, shownVehicle(world, vehicle), vehicleView(world, vehicle));
     if (vehicle instanceof Carrier && vehicle.implement) poseVehicle(world, vehicle.implement);
 }
 
@@ -154,10 +155,10 @@ function poseVehicles(world: World): void {
         const { posed } = vehicleView(world, vehicle);
         // What is in tow is posed with what tows it.
         if (vehicle instanceof Implement && vehicle.tractor) continue;
-        const { position } = vehicle;
+        const { position, shownHeading } = shownVehicle(world, vehicle);
         if (posed && !everything) {
             const turn = (state.frame + i) % (atRest(vehicle) ? RESTING_EVERY : POSED_EVERY) === 0;
-            const moved = Math.hypot(position[0] - posed.x, position[1] - posed.z) + Math.abs(vehicle.shownHeading - posed.heading) * vehicle.length;
+            const moved = Math.hypot(position[0] - posed.x, position[1] - posed.z) + Math.abs(shownHeading - posed.heading) * vehicle.length;
             const distance = Math.hypot(position[0] - cx, cy, position[1] - cz);
             if (!turn && moved <= (atRest(vehicle) ? 1e-6 : distance < POSED_WITHIN ? -1 : distance * UNSEEN_MOVE)) continue;
             // Room around it for its shadow, and for coming into view before the next frame.
@@ -169,7 +170,7 @@ function poseVehicles(world: World): void {
 
 export const VehicleViewPlugin: Plugin = {
     name: "VehicleView",
-    dependencies: [VehiclesPlugin, RtsCameraPlugin],
+    dependencies: [VehiclesPlugin, RtsCameraPlugin, BetweenPlugin],
     initialize: loadVehicleAssets,
     systems: [{ name: "Vehicles/Pose", update: poseVehicles }],
 };

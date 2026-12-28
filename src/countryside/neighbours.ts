@@ -92,7 +92,7 @@ const sow = (world: World, field: Field, crop: Crop, at: Calendar) =>
     plant(world, field.id, crop, { ...sowing(crop, at, groundYield(world, field.id, crop)), drilled: false });
 
 /** What each field is sown with next, once it was worked out. */
-const Neighbours = { create: () => ({ plans: new Map<number, { crop: Crop; at: Calendar }>(), turn: 0 }) };
+export const Neighbours = { create: () => ({ plans: new Map<number, { crop: Crop; at: Calendar }>(), turn: 0 }) };
 
 /** What a neighbour's bare field is sown with next, and when. */
 export function planOf(world: World, field: Field): { crop: Crop; at: Calendar } {

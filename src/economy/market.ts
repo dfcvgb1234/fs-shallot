@@ -2,6 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { isGrain } from "../fields/crop-types";
 import { isBaleGood } from "../bales/stack";
 import { GOODS, lotOf, type MarketGood } from "../goods";
+import { chance } from "../sim/chance";
 import { dregsOf, finished, type GoodTrade, Market, MAX_GLUT, type Structure, Structures, StructuresPlugin } from "../structures";
 import { Clock, ClockPlugin, gameDelta, MONTH } from "./clock";
 import { earn } from "./money";
@@ -27,7 +28,7 @@ export function marketPrice(trade: GoodTrade, month: number): number {
 export const priceNow = (world: World, trade: GoodTrade) => marketPrice(trade, (world.resource(Clock).elapsed / MONTH) % 1);
 
 /** Where a month's drift goes from here: by chance, but the further out the more surely back. */
-export function nextDrift(drift: number, random = Math.random): number {
+export function nextDrift(drift: number, random: () => number): number {
     return Math.max(-MAX_DRIFT, Math.min(MAX_DRIFT, drift * (1 - PULL) + (random() * 2 - 1) * WANDER));
 }
 
@@ -75,7 +76,7 @@ export function advanceMarkets(world: World, seconds: number): void {
     for (; trade.month < Math.floor(now); trade.month++)
         for (const good of list) {
             good.drift = good.nextDrift;
-            good.nextDrift = nextDrift(good.drift);
+            good.nextDrift = nextDrift(good.drift, chance(world, "market"));
         }
     for (const good of list) {
         good.glut *= GLUT_LEFT ** (seconds / MONTH);

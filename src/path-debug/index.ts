@@ -4,6 +4,7 @@ import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
 import { heightAt, Terrain } from "../terrain";
 import { Implement, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
+import { shownVehicle } from "../view/between";
 import { drapedLine, postSize } from "../view/ground";
 
 /** Shows where vehicles are going: their paths on the map here, and labels and a list in `../ui-paths`. The console's `paths` turns it on. */
@@ -83,7 +84,7 @@ export function drawPaths(world: World): void {
     if (!map) return;
     for (const vehicle of drivers(world)) {
         const color = pathColor(world, vehicle);
-        let from = vehicle.position;
+        let from = shownVehicle(world, vehicle).position;
         for (let i = vehicle.target; i < vehicle.path.length; i++) {
             const point = vehicle.path[i]!;
             const to: Point2 = [point.x, point.z];

@@ -6,6 +6,7 @@ import { HayShelter, Structures, StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
 import { BaleTrailer, standingHeight, Vehicles, VehiclesPlugin } from "../vehicles";
 import { axisAngle, compose, type Pose } from "../vehicles/rig";
+import { shownVehicle } from "../view/between";
 import { BALE_GOODS, BALE_KINDS, BALE_SIZES, type BaleGood, type BaleKind, Bales, deckSlot, visibleSlots } from ".";
 
 /** Draws the bales there are: on fields near the camera, on trailers and in shelters. */
@@ -150,8 +151,9 @@ export function syncBales(world: World): void {
         if (!(vehicle instanceof BaleTrailer)) continue;
         const { kind, good, count } = vehicle.bales;
         if (!count) continue;
-        const root = vehicle.groundPose(world);
-        for (const pose of vehicle.balePoses()) all.get(`${kind} ${good}`)!.push(compose(root, pose));
+        const shown = shownVehicle(world, vehicle);
+        const root = shown.groundPose(world);
+        for (const pose of shown.balePoses()) all.get(`${kind} ${good}`)!.push(compose(root, pose));
     }
     for (const look of LOOKS) draw(world, look, all.get(look.look)!);
 }

@@ -280,7 +280,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `auction` | has a neighbour put land up for auction, in three days |
   | `contracts` | has neighbours and markets offer all the work they have now |
   | `skip <months>` | goes ahead in time, about a second and a half a month; everything still happens on the way |
-  | `step [frames]` | pauses, and lets one frame pass, or some |
+  | `step [ticks]` | pauses, and lets a tick pass, a tenth of a second, or some |
   | `weather [kind] [days]` | sets the weather from today on, or for some days: `clear`, `cloudy`, `rain`, `storm`, `snow` or `frost`; `auto` goes back to the map's own, `off` does without any; alone it tells today's |
   | `ripen [crop]` | makes the selected field's crop ripe, or puts a ripe one there |
   | `weeds <0-100>` | puts so many weeds in the crop on the selected field, in percent of the ground |
@@ -361,8 +361,11 @@ The rules and the drawing are apart. `SimPlugin` (`src/sim/`) is the game's rule
 | file | what |
 | --- | --- |
 | `src/sim/index.ts` | `SimPlugin`: every rule, in the order they run |
+| `src/sim/chance.ts` | what the rules leave to chance, from the map's seed |
+| `src/sim/hash.ts` | `hashSim`: a hash of each part of the game's state, to tell whether two runs went the same |
 | `src/view/index.ts` | `ViewPlugin`: everything that draws or listens, in the order it runs, and the lights and sky |
 | `src/view/vehicles.ts` | the model (or box) entities of each vehicle, posed from its state |
+| `src/view/between.ts` | `shownVehicle`: a machine on its way between two ticks, for all that draws on one |
 | `src/view/structures.ts`, `shapes.ts` | the entities of each building, the ghost being placed and the planned ones; the meshes of their parts |
 | `src/view/ground.ts` | what the tools share: the ground under the cursor, clicks on an outline, draped lines and posts |
 | `src/view/screen.ts` | screen-to-world rays and world-to-screen projection |
@@ -400,7 +403,7 @@ The rules and the drawing are apart. `SimPlugin` (`src/sim/`) is the game's rule
 | `src/roads/crossing.ts` | where a drawn road needs a bridge, where its ends go, and why it can't have one |
 | `src/roads/bridges.ts`, `src/vehicles/floors.ts` | how high a bridge's deck is, and driving on it |
 | `src/roads/bridge-view.ts` | what bridges are built of |
-| `src/economy/clock.ts` | `Clock`: game time, its speed and pausing, dates and durations |
+| `src/economy/clock.ts` | `Clock`: game time, which passes in whole ticks of a tenth of a second, its speed and pausing, dates and durations |
 | `src/economy/money.ts` | `Money`: spending, earning and paying back |
 | `src/economy/credit.ts` | the bank's rules: credit score, how much it lends, interest rates and installments |
 | `src/economy/net-worth.ts` | what everything the player has is worth |
@@ -580,6 +583,7 @@ bun check                          # typecheck
 bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route, barn, terrain brush and vegetation logic, and the console
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
 bun test ./tests/countryside.node.ts  # a map's own roads, bridges and markets, and a truck that sells at one
+bun test ./tests/repeatable.node.ts  # the drawn game goes as its rules do alone, and a tractor moves evenly from frame to frame
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/crew.node.ts      # two combines, then two tractors, share a field, join on the way, and help on rotations; a farmer alone harvests
 bun test ./tests/headers.node.ts   # combines fetch their headers, harvest with them and bring them back
