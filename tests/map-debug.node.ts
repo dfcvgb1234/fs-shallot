@@ -38,8 +38,9 @@ function run(line: string): string[] {
     return app.world.resource(Console).lines.slice(1).map((l) => l.text);
 }
 
+/** The view now. No time passes, or the wind in the trees, which a paused game keeps, would change the picture as well. */
 async function frame(name: string) {
-    app.world.step(1 / 60);
+    app.world.step(0);
     const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image.rgba.slice();
 }
