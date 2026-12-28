@@ -1,29 +1,24 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { balesOn, clearBales } from "../src/bales";
-import { Clock, MONTH, nextMonth, today } from "../src/economy/clock";
-import { Money } from "../src/economy/money";
+import { Clock, MONTH } from "../src/economy/clock";
 import { createField, deleteField, type Field, setCrop } from "../src/fields";
 import { attention } from "../src/fields/automation";
 import { baleStatus, Baling, cancelBaling, startBaling } from "../src/fields/baling";
 import { Harvest } from "../src/fields/harvest";
 import { assignRotation, createRotation, setBaling } from "../src/fields/rotation";
 import { tillProblem } from "../src/fields/tillage";
-import { GamePlugin } from "../src/game";
 import { BaleHaul, collectStatus } from "../src/haul/bales";
 import { buyVehicle, deleteStructure, HayShelter, type VehicleBarn } from "../src/structures";
-import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTruck, MediumBaler, SelfLoadingBaleTrailer, SmallCultivator, TrackedTractor, UtilityTractor, Vehicles } from "../src/vehicles";
 import { activeSteps } from "../src/workers/seasonal";
-import { withoutWeather } from "../src/weather";
-import { placeBarnNear, placeNear, placeSpaceNear, staff } from "./structures-helpers";
-import { restDrawing } from "./picture";
+import { placeBarnNear, placeNear, placeSpaceNear, staff } from "../src/sim/places";
+import { type Farm, openFarm } from "./farm";
 
-// Straw on fields that follow a rotation, and what goes wrong on the way, in the full game.
-// Run by path: `bun test ./tests/baling-rotation.node.ts`.
+// Straw on fields that follow a rotation, and what goes wrong on the way.
+// Run by path: `bun test ./tests/baling-rotation.test.ts`.
 setDefaultTimeout(TIMEOUT.node * 3);
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 let barn: VehicleBarn;
 let field: Field;
 let shelter: HayShelter;
@@ -31,13 +26,8 @@ let loader: SelfLoadingBaleTrailer;
 let rotation = 0;
 
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin] });
-    restDrawing(app.world);
-    const { world } = app;
-    withoutWeather(app.world);
-    regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    world.step(1 / 60);
-    world.resource(Money).balance = 1_000_000;
+    sim = await openFarm({ money: 1_000_000 });
+    const { world } = sim;
     staff(world, 6);
     field = createField(world, [[-35, -25], [35, -25], [35, 25], [-35, 25]]);
     world.step(1 / 60);
@@ -48,38 +38,28 @@ beforeAll(async () => {
     placeNear(world, "silo", [0, 0], barn, 110);
     shelter = placeNear(world, "hay-shelter", [0, 0], barn, 110) as HayShelter;
 });
-afterAll(() => app?.dispose());
+afterAll(() => sim?.dispose());
 
 /** Let game time pass, a second of it a frame, until something is so. */
-function until(done: () => boolean, limit = MONTH * 2): void {
-    for (let seconds = 0; !done(); seconds++) {
-        if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${app.world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        app.world.resource(Clock).skip = 1;
-        app.world.step(1 / 60);
-    }
-}
+const until = (done: () => boolean, limit = MONTH * 2) => sim.until(done, { limit });
 
 /** Jump to a time of the year at once. */
-function goTo(month: number): void {
-    const clock = app.world.resource(Clock);
-    clock.elapsed += (nextMonth(today(app.world), month) - today(app.world)) * MONTH + 1;
-    app.world.step(1 / 60);
-}
+const goTo = (month: number) => sim.goTo(month);
 
-const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
+const idle = () => sim.idle;
 /** Have a ripe crop stand on the field, and its rotation cut it. */
 const reap = () => {
     ripe();
     until(() => field.soil === "stubble");
 };
 const ripe = () => {
-    setCrop(app.world, field.id, null);
-    setCrop(app.world, field.id, "barley");
-    app.world.step(1 / 60);
+    setCrop(sim.world, field.id, null);
+    setCrop(sim.world, field.id, "barley");
+    sim.world.step(1 / 60);
 };
 
 test("a rotation has the straw baled and brought in before the soil is worked, if it says so", () => {
-    const { world } = app;
+    const { world } = sim;
     goTo(6);
     ({ id: rotation } = createRotation(world, ["barley", "rye"]));
     assignRotation(world, [field.id], rotation);
@@ -110,7 +90,7 @@ test("a rotation has the straw baled and brought in before the soil is worked, i
 });
 
 test("without a shelter, or without time, it goes on and says why", () => {
-    const { world } = app;
+    const { world } = sim;
     const had = shelter.straw;
     // Nobody can fetch the bales, and rye has to be sown by the end of October.
     goTo(6);
@@ -141,7 +121,7 @@ test("without a shelter, or without time, it goes on and says why", () => {
 });
 
 test("bales wait on the field while the shelter is full, and go in as soon as there is room", () => {
-    const { world } = app;
+    const { world } = sim;
     assignRotation(world, [field.id], 0);
     shelter = placeNear(world, "hay-shelter", [0, 0], barn, 110) as HayShelter;
     while (shelter.put("small"));
@@ -158,7 +138,7 @@ test("bales wait on the field while the shelter is full, and go in as soon as th
 });
 
 test("an order is taken back, and a field deleted at any time sends everyone home", () => {
-    const { world } = app;
+    const { world } = sim;
     assignRotation(world, [field.id], 0);
     /** Leave the field in stubble with straw on it, cut by the combine as always. */
     const cut = () => {

@@ -4,7 +4,7 @@ import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { GamePlugin, newWorld } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, PRESETS, regenerate, requestRegenerate, Terrain } from "../src/terrain";
-import { startInSummer } from "./dates";
+import { startInSummer } from "../src/sim/dates";
 import { restDrawing, takePicture } from "./picture";
 
 // A full-renderer capture of the generated island. Run by path: `bun test ./tests/terrain.node.ts`.

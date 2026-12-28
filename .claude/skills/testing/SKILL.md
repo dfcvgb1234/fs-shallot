@@ -12,10 +12,10 @@ Claude's cloud machines have no GPU. Everything that draws runs on the processor
 | When | Run |
 |---|---|
 | While you write | `bun check` (2 s) and `bun test ./src/<area>/<file>.test.ts` (seconds) |
-| Before you finish, once | `bun check`, `bun test` (about 1 minute), and the one to three checks below that fit the change |
+| Before you finish, once | `bun check`, `bun test --parallel --no-isolate` (a minute and a half; twice that without the options), and the one to three checks below that fit the change |
 | Everything | leave it to CI, which runs every check on a pull request to `main` |
 
-Put new rules (prices, states, what is allowed) in `*.test.ts`. They run in milliseconds and need no GPU. One that needs the whole farm at work starts `SimPlugin` alone (`src/sim/sim.test.ts`): that needs no GPU either, and a month takes about a second. `hashSim` (`src/sim/hash.ts`) tells whether two runs went the same, and in which part not. Game time passes in ticks of 0.1 s: at normal speed most frames have none, so step until one has passed. Write a renderer check only for what must be seen in a frame or needs the whole game, and a browser check only for panels and clicks. Prefer another step in a check that exists to a new file: each file starts the game again.
+Put new rules (prices, states, what is allowed) in `*.test.ts`. They run in milliseconds and need no GPU. One that needs the whole farm at work uses `createSim` (see below): that needs no GPU either, and a month takes about a second. Game time passes in ticks of 0.1 s: at normal speed most frames have none, so step until one has passed. Write a renderer check only for what must be seen in a frame or needs the whole game, and a browser check only for panels and clicks. Prefer another step in a check that exists to a new file: each file starts the game again.
 
 Before you add a renderer check, look for a unit test that already plays the same story: one that does is enough. Ask of each check what would break unseen without it. "The machine drives, works and the stock adds up" is a unit test. "It is drawn from its model" or "clicking there builds it" is a renderer check, and has to assert that, not just draw it for SHALLOT_CAPTURE_DIR.
 
@@ -27,28 +27,48 @@ bash tests/run.sh tests/fields.node.ts land.e2e.ts
 
 It installs what is missing, uses time limits that suit this machine, and runs two checks at a time. Run it in the background and carry on with other work. Don't start other heavy work beside it: checks that share the processor time out.
 
+## The game without a picture
+
+`createSim` (`src/sim/testing.ts`) runs all the rules and draws nothing. It starts in two or three seconds, and in much less when another test in the same run used that map.
+
+```ts
+const sim = await createSim({ month: 6, money: 50_000 });
+const field = sim.field([[-60, -50], [60, -50], [60, 50], [-60, 50]], { crop: "wheat" });
+sim.farm({ machines: [CombineHarvester, GrainTruck], buildings: ["silo"], workers: 4 });
+expect(sim.send({ type: "harvest", field: field.id })).toBeNull(); // or why it can't be
+sim.until(() => sim.idle);
+expect(sim.stock("wheat")).toBeGreaterThan(1000);
+sim.dispose();
+```
+
+`sim.world` is the world itself, for everything else. `sim.hash()` tells whether two runs went the same, and in which part not. `bun tools/sim.ts` does the same from the command line: how a farm of so many machines goes, what each machine sets out to do (`--log`), and which system takes the time.
+
+The stories in `tests/*.test.ts` open it with `openFarm` (`tests/farm.ts`), which adds `picture`. That does nothing until SHALLOT_CAPTURE_DIR is set: then the same story runs in the full game and writes the pictures. Set `CI=1` with it here, and name the one file you want: it takes a minute or more.
+
 ## Which checks fit
 
-| Changed | Renderer, `tests/*.node.ts` | Browser, `*.e2e.ts` |
+Those marked ° are `tests/*.test.ts`, which need no graphics and take seconds: `bun test ./tests/<name>.test.ts`. `bun test` runs them too.
+
+| Changed | Rules° and renderer, in `tests/` | Browser, `*.e2e.ts` |
 |---|---|---|
 | terrain shape, ground material | `terrain`, `overlays` | |
 | terrain tools | `terrain-tools` | |
-| fields, crops, soil, harvest | `fields`, `seasons` | `overlays` for soil samples |
-| tillage, drills, headers, implements | the one of that name | `tillage` |
-| straw, balers, bales, hay shelter | `baling`, `baling-rotation` | `tillage`, `rotations`, `hauling` for the cards |
-| grass, mower, hay | `grass`, `baling`, `fields` | `overlays`, `hauling`, `paths` for the cards |
-| several machines, rotations | `crew`, `rotation` | `crew`, `rotations` |
-| weather, sky, light | `weather`, `seasons` | `weather` |
+| fields, crops, soil, harvest | `fields`, `seasons`° | `overlays` for soil samples |
+| tillage, headers, implements, drills | `tillage`°, `headers`°, `implements`°, `drills` | `tillage` |
+| straw, balers, bales, hay shelter | `baling`°, `baling-rotation`° | `tillage`, `rotations`, `hauling` for the cards |
+| grass, mower, hay | `grass`, `baling`°, `fields` | `overlays`, `hauling`, `paths` for the cards |
+| several machines, rotations | `crew`°, `rotation`° | `crew`, `rotations` |
+| weather, sky, light | `weather`, `seasons`° | `weather` |
 | watering, water tanks, sprinklers | `weather` | `rotations` for the rotation's choice |
 | hauling, silos, markets | `hauling` | `hauling` |
-| seed, fertilizer and herbicide stores, filling up | `seasons` | `hauling` for the store's card |
+| seed, fertilizer and herbicide stores, filling up | `seasons`° | `hauling` for the store's card |
 | prices, planning, orders | `economy` | `economy` |
 | productions: mill, dairy, seed plant and so on | `production` | `hauling` for the card |
-| animals, their barns and machines, manure | `animals`, `treatment` | `hauling` for the build menu, `rotations` |
-| land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
+| animals, their barns and machines, manure | `animals`, `treatment`° | `hauling` for the build menu, `rotations` |
+| land, neighbours, auctions, map roads | `countryside`° | `land`, `auction` |
 | contracts, whose field or grain it is | `hauling` | `contracts` |
 | roads, bridges | `curved-roads`, `bridges` | `paths` |
-| buildings, vehicles, parking | `structures`, `parking` | `parking` |
+| buildings, vehicles, parking | `structures`, `parking`°, `machines` for models | `parking` |
 | areas, hedges, fences | `decorations` | `decorations` |
 | trees, bushes, grass | `vegetation` | |
 | depth of field | `depth-of-field` | |
@@ -81,6 +101,6 @@ When a check is slow, measure before you change it: `ProfilePlugin` and the `/el
 
 `load` and `open` in `tests/browser-helpers.ts` have the game draw at a quarter of the resolution, without shadows and without the map (`src/light-drawing.ts`). That makes a frame many times faster. The page, the panels and the clicks are the same. `startup.e2e.ts` loads the page without it, and so checks the full drawing, and so do the renderer checks. A fault in how something on the map is drawn, or a shader that is made too late, shows only in those.
 
-`load` and `open` also turn the weather off, which would stop harvests and change yields; `weather.e2e.ts` keeps it on. Renderer checks do the same with `startInSummer` or `setMonth` from `tests/dates.ts`, or `withoutWeather` from `src/weather`.
+`load` and `open` also turn the weather off, which would stop harvests and change yields; `weather.e2e.ts` keeps it on. Renderer checks do the same with `startInSummer` or `setMonth` from `src/sim/dates.ts`, or `withoutWeather` from `src/weather`.
 
 For pictures, set `SHALLOT_CAPTURE_DIR` to a folder outside the repository. The browser then draws in full and is slow again, so prefer a renderer check, and take pictures from one check only.

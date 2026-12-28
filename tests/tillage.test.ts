@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock } from "../src/economy/clock";
 import { createField, deleteField, type Field, harvested, polygonArea, setCrop } from "../src/fields";
 import { countCells } from "../src/fields/cover";
@@ -9,86 +7,56 @@ import type { Point2 } from "../src/fields/geometry";
 import { Harvest, startHarvest, harvestStatus } from "../src/fields/harvest";
 import { expectedYield, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
 import { cancelTilling, startTilling, Tilling, tillProblem, tillStatus } from "../src/fields/tillage";
-import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
-import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, FIELD_ID, Ground, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, FourFurrowPlough, GrainTruck, LargeDiscHarrow, LargeSeedbedCultivator, removeVehicle, SmallSeedDrill, type Tillage, TrackedTractor, TwelveFurrowPlough, type Vehicle, Vehicles } from "../src/vehicles";
-import { startInSummer } from "./dates";
-import { placeBarnNear, placeSpaceNear } from "./structures-helpers";
-import { restDrawing, takePicture } from "./picture";
+import { placeBarnNear, placeSpaceNear } from "../src/sim/places";
+import { type Farm, openFarm } from "./farm";
 
-// Working the soil with tractors, in the full game: stubble, seedbed, and sowing after them.
-// Run by path: `bun test ./tests/tillage.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
+// Working the soil with tractors: stubble, seedbed, and sowing after them.
+// Run by path: `bun test ./tests/tillage.test.ts`. With SHALLOT_CAPTURE_DIR set it draws the game too, and writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * (process.env.SHALLOT_CAPTURE_DIR ? 12 : 3));
-const WIDTH = 960;
-const HEIGHT = 540;
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 let fields: Field[];
 let tractor: TrackedTractor;
 
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin] });
-    restDrawing(app.world);
-    const { world } = app;
-    // The machines are bought at once, and money and months don't matter here.
-    world.resource(Intake).sandbox = true;
-    resizeViewport(world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(world);
-    regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    world.step(1 / 60);
+    sim = await openFarm({ sandbox: true, month: 5 });
+    const { world } = sim;
     fields = [-1, 1].map((i) => createField(world, [[i * 32 - 28, -28], [i * 32 + 28, -28], [i * 32 + 28, 28], [i * 32 - 28, 28]]));
     world.step(1 / 60);
 });
-afterAll(() => app?.dispose());
-
-/** Draw the game from close by, for the pictures alone. */
-async function frame(name: string, [x, z]: Point2, distance: number, yaw: number) {
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (!dir) return;
-    const camera = app.world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    app.world.resource(Clock).paused = true;
-    for (let i = 0; i < 3; i++) app.world.step(0.05);
-    app.world.resource(Clock).paused = false;
-    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
-}
+afterAll(() => sim?.dispose());
 
 /** Let game time pass, a second of it a frame, until something is so. */
-function until(done: () => boolean, limit = 2500): void {
-    for (let seconds = 0; !done(); seconds++) {
-        if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${app.world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        app.world.resource(Clock).skip = 1;
-        app.world.step(1 / 60);
-    }
-}
+const until = (done: () => boolean, limit = 2500) => sim.until(done, { limit });
 
-const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
-const find = <V extends Vehicle>(Model: new () => V) => app.world.resource(Vehicles).list.find((v): v is V => v instanceof Model)!;
+const idle = () => sim.idle;
+const find = <V extends Vehicle>(Model: new () => V) => sim.world.resource(Vehicles).list.find((v): v is V => v instanceof Model)!;
 const share = (field: Field, bit: number) => {
-    const { set, total } = countCells(app.world.resource(Ground).cover, field, bit);
+    const { set, total } = countCells(sim.world.resource(Ground).cover, field, bit);
     return set / total;
 };
 /** Leave a field in stubble, as a combine does. */
 const cutDown = (field: Field) => {
-    setCrop(app.world, field.id, null);
-    setCrop(app.world, field.id, "wheat");
-    app.world.step(1 / 60);
-    const { cover } = app.world.resource(Ground);
+    setCrop(sim.world, field.id, null);
+    setCrop(sim.world, field.id, "wheat");
+    sim.world.step(1 / 60);
+    const { cover } = sim.world.resource(Ground);
     for (const page of cover.pages.values()) {
         for (const [k, value] of page.data.entries()) if ((value & FIELD_ID) === field.id && value & CROP) page.data[k] = value | CUT;
         cover.touch(page);
     }
-    harvested(app.world, field);
+    harvested(sim.world, field);
     // The combine that did it is long home.
     const vehicle = find(CombineHarvester);
     const done = { field: field.id, vehicle, header: null, cutter: { workWidth: 5, reach: 5 }, berth: null!, lanes: [], joined: false, stage: "parking", workFrom: 0, workTo: 0, total: 1, worked: 1, whole: 1 } as const;
-    app.world.resource(Harvest).jobs.push({ ...done, lanes: [], done: true, cleared: true, crop: "wheat", contract: 0, sown: field.sown });
+    sim.world.resource(Harvest).jobs.push({ ...done, lanes: [], done: true, cleared: true, crop: "wheat", contract: 0, sown: field.sown });
 };
 
 test("a harvest leaves stubble, which a plough turns under where it drives, starting while the combine goes home", async () => {
-    const { world } = app;
+    const { world } = sim;
     const [field] = fields as [Field, Field];
     const barn = placeBarnNear(world, [0, 0], 90);
     for (const Model of [CombineHarvester, GrainTruck, SmallSeedDrill]) buyVehicle(world, barn, Model);
@@ -119,7 +87,7 @@ test("a harvest leaves stubble, which a plough turns under where it drives, star
     expect(share(field, CROP)).toBe(share(field, CUT));
     expect(field.soil).toBe("stubble");
     expect(tractor.speed).toBeLessThan(4.01);
-    await frame("ploughing", plough.position, 34, tractor.heading + 2.4);
+    await sim.picture("ploughing", plough.position, 34, tractor.heading + 2.4);
     until(() => field.soil === "worked");
     expect(field).toMatchObject({ workedBy: "plough", crop: null, previous: "wheat" });
     until(idle);
@@ -128,7 +96,7 @@ test("a harvest leaves stubble, which a plough turns under where it drives, star
 });
 
 test("a wide tool opens at the first lane, goes on to the next field, and is folded on every road", async () => {
-    const { world } = app;
+    const { world } = sim;
     for (const field of fields) cutDown(field);
     const disc = buyVehicle(world, placeSpaceNear(world, [0, 0]), LargeDiscHarrow) as LargeDiscHarrow;
     for (const { id } of fields) expect(startTilling(world, id, "disc-harrow")).toBe(true);
@@ -148,7 +116,7 @@ test("a wide tool opens at the first lane, goes on to the next field, and is fol
         if (tractor.working) swath.push(share(fields[0]!, CUT));
         if (!pictured && tractor.working && swath.length > 12) {
             pictured = true;
-            await frame("harrowing", disc.position, 40, tractor.heading + 2.4);
+            await sim.picture("harrowing", disc.position, 40, tractor.heading + 2.4);
         }
         if (swath.length > 3000) throw new Error("it never ends");
     }
@@ -159,7 +127,7 @@ test("a wide tool opens at the first lane, goes on to the next field, and is fol
 });
 
 test("the longest plough, and a seedbed after it, leave nothing out, and the crop gains from both", async () => {
-    const { world } = app;
+    const { world } = sim;
     const [field] = fields as [Field, Field];
     cutDown(field);
     const plain = expectedYield(world, field.id, "barley");
@@ -180,7 +148,7 @@ test("the longest plough, and a seedbed after it, leave nothing out, and the cro
     expect(expectedYield(world, field.id, "barley") / plain).toBeCloseTo(1.1, 6);
     expect(startTilling(world, field.id, "seedbed")).toBe(true);
     until(() => share(field, CUT) > 0.4);
-    await frame("seedbed", seedbed.position, 40, tractor.heading + 2.4);
+    await sim.picture("seedbed", seedbed.position, 40, tractor.heading + 2.4);
     until(() => field.soil === "fine" && idle());
     expect(share(field, CUT)).toBe(1);
     expect(share(field, CROP)).toBe(0);
@@ -198,7 +166,7 @@ test("the longest plough, and a seedbed after it, leave nothing out, and the cro
 });
 
 test("an order can be taken back, and a field deleted under the tractor sends it home folded", () => {
-    const { world } = app;
+    const { world } = sim;
     const [a, b] = fields as [Field, Field];
     for (const field of fields) cutDown(field);
     startTilling(world, a.id, "disc-harrow");
@@ -216,7 +184,7 @@ test("an order can be taken back, and a field deleted under the tractor sends it
 });
 
 test("new ground is meadow until the plough has been over it, and meadow again when the field is deleted halfway", async () => {
-    const { world } = app;
+    const { world } = sim;
     const [x, z] = [0, 75];
     const outline: Point2[] = [[x - 28, z - 24], [x + 20, z - 24], [x + 28, z + 24], [x - 28, z + 20]];
     const inside = polygonArea(outline);
@@ -238,7 +206,7 @@ test("new ground is meadow until the plough has been over it, and meadow again w
     const other = createField(world, [[x - 28, z + 40], [x, z + 40], [x, z + 60]], { soil: "unbroken" });
     world.step(1 / 60);
     expect(turned(field)).toBeLessThan(inside * 0.75);
-    await frame("new-ground", find(TwelveFurrowPlough).position, 60, tractor.heading + 2.4);
+    await sim.picture("new-ground", find(TwelveFurrowPlough).position, 60, tractor.heading + 2.4);
     let before = 0;
     until(() => {
         if (field.soil === "unbroken") before = turned(field);
@@ -264,7 +232,7 @@ test("new ground is meadow until the plough has been over it, and meadow again w
 });
 
 test("a new map puts tractor and tool back, and the sandbox works the soil without either", () => {
-    const { world } = app;
+    const { world } = sim;
     const field = fields[1]!;
     startTilling(world, field.id, "disc-harrow");
     until(() => tillStatus(world, field.id).state === "working");

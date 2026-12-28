@@ -3,7 +3,7 @@ import { expect, test } from "playwright/test";
 import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 
 // Building a parking space, choosing what it is for, and buying from the shop, in the browser. What the machines
-// do from there is checked in tests/parking.node.ts.
+// do from there is checked in tests/parking.test.ts.
 test.use(pipelineWarnings);
 
 test("a space is built and set to tractors, and the shop shows a tractor and parks it there", async ({ page }) => {

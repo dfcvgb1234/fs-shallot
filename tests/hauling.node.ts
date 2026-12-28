@@ -23,8 +23,8 @@ import {
 } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTrailer, GrainTruck, type Tractor, UtilityTractor } from "../src/vehicles";
-import { placeBarnNear } from "./structures-helpers";
-import { startInSummer } from "./dates";
+import { placeBarnNear } from "../src/sim/places";
+import { startInSummer } from "../src/sim/dates";
 import { restDrawing, takePicture } from "./picture";
 
 // Grain from the field to the silo, in the full game: the combine fills its tank and waits, the tractor and

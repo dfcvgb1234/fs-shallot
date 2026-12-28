@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Clock, MONTH, nextMonth, today } from "../src/economy/clock";
+import { Clock, MONTH, today } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
 import { type Crop, CROPS, createField, deleteField, type Field, Fields, setCrop } from "../src/fields";
 import { attention, runRotations, skipStep } from "../src/fields/automation";
@@ -10,62 +9,52 @@ import { Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { addStep, assignRotation, createRotation, deleteRotation, FALLOW_GAIN, FALLOW_MONTHS, nextStep, removeStep, REPEAT_LOSS } from "../src/fields/rotation";
 import { expectedYield, Sowing, sowStatus } from "../src/fields/sowing";
 import { missingToTill, tillStatus } from "../src/fields/tillage";
-import { GamePlugin } from "../src/game";
 import { seedOf } from "../src/goods";
 import { buyVehicle, type SeedSilo, type Silo, type VehicleBarn } from "../src/structures";
-import { CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
+import { CUT, Ground } from "../src/terrain";
 import { CombineHarvester, GrainTruck, SmallSeedDrill, SmallCultivator, TILLAGE_GAIN, UtilityTractor, Vehicles } from "../src/vehicles";
-import { withoutWeather } from "../src/weather";
-import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies } from "./structures-helpers";
-import { restDrawing } from "./picture";
+import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies } from "../src/sim/places";
+import { type Farm, openFarm } from "./farm";
 
-// Fields that follow rotations, in the full game: nothing here sows, and what is harvested by hand says so.
-// Run by path: `bun test ./tests/rotation.node.ts`.
+// Fields that follow rotations: nothing here sows, and what is harvested by hand says so.
+// Run by path: `bun test ./tests/rotation.test.ts`.
 setDefaultTimeout(TIMEOUT.node * 3);
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 let barn: VehicleBarn;
 let combine: CombineHarvester;
 let fields: Field[];
 let seed: SeedSilo;
 
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin] });
-    restDrawing(app.world);
-    withoutWeather(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    app.world.step(1 / 60);
+    sim = await openFarm();
 });
-afterAll(() => app?.dispose());
+afterAll(() => sim?.dispose());
 
 /** Let game time pass, ten seconds of it a frame. Returns whether what was waited for came. */
 function pass(seconds: number, until: () => boolean = () => false): boolean {
-    const clock = app.world.resource(Clock);
+    const clock = sim.world.resource(Clock);
     const end = clock.elapsed + seconds;
     while (clock.elapsed < end - 1e-6) {
         if (until()) return true;
         clock.skip = Math.min(10, end - clock.elapsed);
-        app.world.step(1 / 60);
+        sim.world.step(1 / 60);
     }
     return until();
 }
 
 /** Jump to the start of a month, at once: nothing is driving. */
-function goTo(month: number): void {
-    const clock = app.world.resource(Clock);
-    clock.elapsed += (nextMonth(today(app.world), month) - today(app.world)) * MONTH + 1;
-    app.world.step(1 / 60);
-}
+const goTo = (month: number) => sim.goTo(month);
 
-const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
+const idle = () => sim.idle;
 const all = (list: readonly Field[], crop: Crop) => list.every((f) => f.crop === crop);
-const month = () => Math.floor(today(app.world)) % 12;
+const month = () => Math.floor(today(sim.world)) % 12;
 const cut = (field: Field) => {
-    const { set, total } = countCells(app.world.resource(Ground).cover, field, CUT);
+    const { set, total } = countCells(sim.world.resource(Ground).cover, field, CUT);
     return set / total;
 };
 
 test("fields that share a rotation are sown, harvested and sown again with nobody doing a thing", () => {
-    const { world } = app;
+    const { world } = sim;
     world.resource(Money).balance = 1_000_000;
     fields = [-1, 0, 1].map((i) => createField(world, [[-25 + i * 55, -25], [25 + i * 55, -25], [25 + i * 55, 25], [-25 + i * 55, 25]]));
     world.step(1 / 60);
@@ -129,7 +118,7 @@ test("fields that share a rotation are sown, harvested and sown again with nobod
 });
 
 test("a changed rotation reaches its fields, and takes back orders for what was next", () => {
-    const { world } = app;
+    const { world } = sim;
     // Only one is left to its rotation from here on.
     assignRotation(world, [fields[1]!.id, fields[2]!.id], 0);
     const [field] = fields;
@@ -162,7 +151,7 @@ test("a changed rotation reaches its fields, and takes back orders for what was 
 });
 
 test("one crop left out waits for the season after, and a rest is waited for", () => {
-    const { world } = app;
+    const { world } = sim;
     const field = fields[0]!;
     goTo(8);
     const { id } = createRotation(world, ["wheat"]);
@@ -195,7 +184,7 @@ test("one crop left out waits for the season after, and a rest is waited for", (
 });
 
 test("a combine whose field is ploughed under goes home, and can be sent out again on the way", () => {
-    const { world } = app;
+    const { world } = sim;
     const [, a, b] = fields as [Field, Field, Field];
     for (const { id } of fields) setCrop(world, id, null);
     setCrop(world, a.id, "wheat");
@@ -222,7 +211,7 @@ test("a combine whose field is ploughed under goes home, and can be sent out aga
 });
 
 test("a field sown again doesn't stop its last combine from cutting the next one", () => {
-    const { world } = app;
+    const { world } = sim;
     const [, a, b] = fields as [Field, Field, Field];
     setCrop(world, a.id, null);
     setCrop(world, a.id, "wheat");
@@ -239,7 +228,7 @@ test("a field sown again doesn't stop its last combine from cutting the next one
 });
 
 test("hundreds of fields take little time to look after", () => {
-    const { world } = app;
+    const { world } = sim;
     for (const { id } of [...world.resource(Fields).list]) deleteField(world, id);
     for (let i = 0; i < 300; i++) {
         const [x, z] = [(i % 20) * 60 - 600, Math.floor(i / 20) * 60 - 450];

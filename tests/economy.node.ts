@@ -49,7 +49,7 @@ import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, shownMap, Terrain } fr
 import { CombineHarvester, FourFurrowPlough, GrainTrailer, GrainTruck, removeVehicle, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { clearPlants, Planted, plantAt, Vegetation } from "../src/vegetation";
 import { withoutWeather } from "../src/weather";
-import { buyVehicle, placeSpaceNear } from "./structures-helpers";
+import { buyVehicle, placeSpaceNear } from "../src/sim/places";
 import { structureView } from "../src/view/structures";
 import { restDrawing } from "./picture";
 

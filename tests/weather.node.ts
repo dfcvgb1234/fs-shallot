@@ -11,7 +11,7 @@ import { addStructure, deleteStructure, type Sprinkler } from "../src/structures
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { Moisture, moistureOf, setWeather, Weather, type WeatherKind, withoutWeather } from "../src/weather";
 import { WeatherLook } from "../src/weather/look";
-import { startInSummer } from "./dates";
+import { startInSummer } from "../src/sim/dates";
 import { restDrawing, takePicture } from "./picture";
 
 // Sprinklers turn, and rain and snow are seen to fall, in the full game. The rules of the weather are

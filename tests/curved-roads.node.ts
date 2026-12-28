@@ -10,7 +10,7 @@ import { GamePlugin } from "../src/game";
 import { Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
-import { startInSummer } from "./dates";
+import { startInSummer } from "../src/sim/dates";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
 

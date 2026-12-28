@@ -1,11 +1,11 @@
 import type { World } from "@dylanebert/shallot";
-import type { Point2 } from "../src/fields/geometry";
-import type { Good } from "../src/goods";
-import { Terrain } from "../src/terrain";
-import { hire, Workers } from "../src/workers";
-import { addStructure, type Housing, type Liquid, LiquidTank, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, type StructureKind, Structures, type SupplyStore, VehicleBarn } from "../src/structures";
+import type { Point2 } from "../fields/geometry";
+import type { Good } from "../goods";
+import { Terrain } from "../terrain";
+import { hire, Workers } from "../workers";
+import { addStructure, type Housing, type Liquid, LiquidTank, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, type StructureKind, Structures, type SupplyStore, VehicleBarn } from "../structures";
 
-export { buyVehicle, deleteStructure } from "../src/structures";
+export { buyVehicle, deleteStructure } from "../structures";
 
 /**
  * Place a vehicle barn at the first valid spot on rings around `near` (from `from` meters out), trying

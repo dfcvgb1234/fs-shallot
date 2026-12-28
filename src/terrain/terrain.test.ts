@@ -8,6 +8,7 @@ import {
     DEFAULT_SETTINGS,
     farmableFraction,
     generateHeightmap,
+    type Heightmap,
     heightAt,
     PRESETS,
     RESOLUTION,
@@ -23,7 +24,14 @@ const settings = (overrides: Partial<TerrainSettings> = {}): TerrainSettings => 
     seed: 1234,
     ...overrides,
 });
-const highest = (s: TerrainSettings) => generateHeightmap(s).max;
+const made = new Map<string, Heightmap>();
+/** A map to look at, made once for all the tests that look at the same one. */
+function mapOf(s: TerrainSettings): Heightmap {
+    const key = JSON.stringify(s);
+    if (!made.has(key)) made.set(key, generateHeightmap(s));
+    return made.get(key)!;
+}
+const highest = (s: TerrainSettings) => mapOf(s).max;
 
 test("perlin noise is deterministic per seed and bounded", () => {
     const a = new Perlin(42);
@@ -60,41 +68,41 @@ test("the mountain controls raise and remove peaks", () => {
 
 test("lake coverage adds water inland", () => {
     const base = { coast: 0, riverWidth: 0, seed: 77 };
-    const dry = waterFraction(generateHeightmap(settings({ ...base, lakeCoverage: 0 })));
-    const wet = waterFraction(generateHeightmap(settings({ ...base, lakeCoverage: 0.5 })));
+    const dry = waterFraction(mapOf(settings({ ...base, lakeCoverage: 0 })));
+    const wet = waterFraction(mapOf(settings({ ...base, lakeCoverage: 0.5 })));
     expect(wet).toBeGreaterThan(dry + 0.1);
 });
 
 test("rivers cut channels below the water line", () => {
     const base = { coast: 0, lakeCoverage: 0, mountainCoverage: 0, seed: 5 };
-    const dry = waterFraction(generateHeightmap(settings({ ...base, riverWidth: 0 })));
-    const wet = waterFraction(generateHeightmap(settings({ ...base, riverWidth: 0.5 })));
+    const dry = waterFraction(mapOf(settings({ ...base, riverWidth: 0 })));
+    const wet = waterFraction(mapOf(settings({ ...base, riverWidth: 0.5 })));
     expect(wet).toBeGreaterThan(dry + 0.01);
 });
 
 test("coast sinks the map edge", () => {
-    const inland = generateHeightmap(settings({ coast: 0, lakeCoverage: 0, riverWidth: 0 }));
-    const island = generateHeightmap(settings({ coast: 1 }));
+    const inland = mapOf(settings({ coast: 0, lakeCoverage: 0, riverWidth: 0 }));
+    const island = mapOf(settings({ coast: 1 }));
     expect(island.heights[0]!).toBeLessThan(SEA_LEVEL);
     expect(inland.heights[0]!).toBeGreaterThan(SEA_LEVEL);
 });
 
 test("flatness and the Farmland preset give mostly farmable land", () => {
-    const rough = farmableFraction(generateHeightmap(settings({ ...PRESETS.Highlands })));
-    const farm = farmableFraction(generateHeightmap(settings({ ...PRESETS.Farmland })));
+    const rough = farmableFraction(mapOf(settings({ ...PRESETS.Highlands })));
+    const farm = farmableFraction(mapOf(settings({ ...PRESETS.Farmland })));
     expect(farm).toBeGreaterThan(0.7);
     expect(farm).toBeGreaterThan(rough + 0.15);
 });
 
 test("map size scales the world without changing its shape per meter", () => {
-    const small = generateHeightmap(settings({ size: 1024, coast: 0 }));
-    const big = generateHeightmap(settings({ size: 4096, coast: 0 }));
+    const small = mapOf(settings({ size: 1024, coast: 0 }));
+    const big = mapOf(settings({ size: 4096, coast: 0 }));
     // The same world point has nearly the same height (only sampling density differs).
     expect(heightAt(big, 20, -30)).toBeCloseTo(heightAt(small, 20, -30), 0);
 });
 
 test("heightAt interpolates the samples and clamps outside the map", () => {
-    const map = generateHeightmap(settings());
+    const map = mapOf(settings());
     const n = RESOLUTION;
     const i = 100;
     const j = 150;
@@ -111,7 +119,7 @@ test("mountains dwarf the machines and barns, which are drawn at their real size
 
 for (const [name, preset] of Object.entries(PRESETS))
     test(`a new ${name} game starts on dry, level ground`, () => {
-        const map = generateHeightmap(settings({ ...preset, seed: 7 }));
+        const map = mapOf(settings({ ...preset, seed: 7 }));
         expect(heightAt(map, ...startPoint(map))).toBeGreaterThan(SEA_LEVEL + map.settings.beachHeight);
     });
 
@@ -138,7 +146,7 @@ test("ground chunks tile the map, face up, and put every vertex on a heightmap s
 });
 
 test("chunk ranges bound the chunk's heights", () => {
-    const map = generateHeightmap(settings());
+    const map = mapOf(settings());
     const ranges = chunkRanges(map);
     expect(Math.min(...ranges)).toBe(map.min);
     expect(Math.max(...ranges)).toBe(map.max);

@@ -3,7 +3,7 @@ import { expect, test } from "playwright/test";
 import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 
 // Sending a second combine to a field from its card, in the browser. How they share it is checked in
-// tests/crew.node.ts.
+// tests/crew.test.ts.
 test.use(pipelineWarnings);
 
 test("the field's card sends another combine to help, and says why when none can", async ({ page }) => {

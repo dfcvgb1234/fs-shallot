@@ -19,8 +19,8 @@ import {
     resetTerrainEdits,
     Terrain,
 } from "../src/terrain";
-import { placeBarnNear } from "./structures-helpers";
-import { startInSummer } from "./dates";
+import { placeBarnNear } from "../src/sim/places";
+import { startInSummer } from "../src/sim/dates";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
 

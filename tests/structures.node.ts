@@ -14,7 +14,7 @@ import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { CombineHarvester, GrainTruck, RowCropTractor, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
-import { startInSummer } from "./dates";
+import { startInSummer } from "../src/sim/dates";
 import { vehicleView } from "../src/view/vehicles";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";

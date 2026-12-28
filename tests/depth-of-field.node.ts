@@ -8,7 +8,7 @@ import { addCorner, finishField, selectField, setCrop, startDrawing } from "../s
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
-import { startInSummer } from "./dates";
+import { startInSummer } from "../src/sim/dates";
 
 // Renders the same view with depth of field on and off and compares their detail.
 // Run by path: `bun test ./tests/depth-of-field.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.

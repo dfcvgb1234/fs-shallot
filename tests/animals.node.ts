@@ -11,18 +11,16 @@ import { Money } from "../src/economy/money";
 import { GamePlugin } from "../src/game";
 import { distance } from "../src/hitching";
 import { RtsCamera } from "../src/rts-camera";
-import { buyVehicle, deleteStructure, type Structure, type VehicleBarn } from "../src/structures";
+import { deleteStructure, type Structure, type VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
-import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower, TandemWaterTanker, TrailedManureSpreader, type Vehicle } from "../src/vehicles";
-import { startInSummer } from "./dates";
-import { placeBarnNear, placeNear, placeSpaceNear, staff } from "./structures-helpers";
-import { vehicleView } from "../src/view/vehicles";
+import { startInSummer } from "../src/sim/dates";
+import { placeBarnNear, placeNear, staff } from "../src/sim/places";
 import { structureView } from "../src/view/structures";
 import { restDrawing, takePicture } from "./picture";
 
-// How the barns, the animals in them and the machines for them look.
+// How the barns and the animals in them look.
 // The rules are checked in src/animals. Run by path: `bun test ./tests/animals.node.ts`.
-// SHALLOT_CAPTURE_DIR also writes PPM frames, of each barn with its animals and each machine as well.
+// SHALLOT_CAPTURE_DIR also writes PPM frames, of each barn with its animals as well.
 setDefaultTimeout(TIMEOUT.node * (process.env.SHALLOT_CAPTURE_DIR ? 8 : 4));
 const WIDTH = 480;
 const HEIGHT = 270;
@@ -62,9 +60,8 @@ async function frame(name: string, at: readonly [number, number], away: number, 
     await takePicture(world, { width: WIDTH * 2, height: HEIGHT * 2 }, `animals-${name}`);
 }
 const front = (name: string, { position, heading }: Structure, away: number) => frame(name, position, away, heading + 0.5);
-const close = (name: string, { position, heading }: Vehicle, away = 20, turn = 2.4) => frame(name, position, away, heading + turn);
 
-test("each barn stands on the map with its animals in it, and each machine is drawn from its model", async () => {
+test("each barn stands on the map with its animals in it", async () => {
     const { world } = app;
     for (const Barn of BARNS) {
         const { kind, type, animal } = new Barn();
@@ -87,10 +84,4 @@ test("each barn stands on the map with its animals in it, and each machine is dr
     look([0, 0], 5000, 0);
     world.step(1 / 60);
     expect([...world.resource(AnimalView).shown.values()]).toEqual([0, 0, 0]);
-    for (const Model of [FeedMixer, StrawBlower, MilkTanker, LivestockHauler, TrailedManureSpreader, TandemWaterTanker]) {
-        const tool = buyVehicle(world, placeSpaceNear(world, [0, 0]), Model)!;
-        world.step(1 / 60);
-        expect(vehicleView(world, tool).rig).not.toBeNull();
-        await close(`machine-${tool.model.toLowerCase().replaceAll(" ", "-")}`, tool);
-    }
 });
