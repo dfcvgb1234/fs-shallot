@@ -122,7 +122,7 @@ function* measure(world: World): Generator<void> {
             const pace = (shownTime(world) - from) / ((mean * count) / 1000 || 1);
             const name = `${view.name} ${Math.round(view.distance)} m${view.rain ? ", rain" : ""}${view.shadows ? `, ${view.shadows} shadows` : ""}${view.without ? `, no ${view.without}` : ""}`;
             const most = [...passes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([path, sum]) => `${path} ${(sum / count).toFixed(1)}`);
-            print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)} ${pace.toFixed(0).padStart(6)}× ${clock.stepCost.toFixed(2).padStart(6)}${timed ? ` ${ms(gpu / count)}  ${most.join(", ")}` : ""}`);
+            print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)} ${pace.toFixed(0).padStart(6)}× ${world.resource(Clock).stepCost.toFixed(2).padStart(6)}${timed ? ` ${ms(gpu / count)}  ${most.join(", ")}` : ""}`);
         }
         const parts = [...timings(store, "/elapsed_cpu")];
         const slow = [...parts].sort((a, b) => b.value - a.value).slice(0, 8);
