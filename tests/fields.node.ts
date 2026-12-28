@@ -9,6 +9,7 @@ import { countCells } from "../src/fields/cover";
 import { Crops } from "../src/fields/crops";
 import { advanceHarvest, Harvest, harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { setTool } from "../src/build";
+import { pick, picked } from "../src/selection";
 import { buyVehicle, deleteStructure, placeBarnNear } from "../src/sim/places";
 import { CombineHarvester, Vehicles } from "../src/vehicles";
 import { GamePlugin } from "../src/game";
@@ -114,7 +115,7 @@ test("clicking four corners and the first again creates a field", async () => {
     const field = state.list[0]!;
     // Picking lands within a fraction of a cell of the intended corners.
     expect(Math.abs(polygonArea(field.points) - polygonArea(CORNERS)) / polygonArea(CORNERS)).toBeLessThan(0.03);
-    expect(state.selected).toBe(field.id);
+    expect(picked(app.world, "field")).toBe(field.id);
 });
 
 test("the field is tinted, selected and outlined in the frame", async () => {
@@ -127,7 +128,7 @@ test("the field is tinted, selected and outlined in the frame", async () => {
 
     // Clicking outside clears the selection, and the selection highlight leaves the frame.
     await clickGround(80, 80);
-    expect(app.world.resource(Fields).selected).toBe(0);
+    expect(picked(app.world, "field")).toBe(0);
     const idle = (await frame("fields-idle")).rgba;
     const unselected = meanColor(idle, cx, cy, 6);
     expect(unselected[0]).toBeLessThan(after[0]!);
@@ -139,12 +140,12 @@ test("the field is tinted, selected and outlined in the frame", async () => {
 
     // Clicking inside selects it again.
     await clickGround(0, 0);
-    expect(app.world.resource(Fields).selected).toBe(app.world.resource(Fields).list[0]!.id);
+    expect(picked(app.world, "field")).toBe(app.world.resource(Fields).list[0]!.id);
 });
 
 test("the selected field reports size, terrain and soil statistics", () => {
     const state = app.world.resource(Fields);
-    const stats = statsFor(app.world, state.selected)!;
+    const stats = statsFor(app.world, picked(app.world, "field"))!;
     console.info("field stats", JSON.stringify({ ...stats, soil: stats.soil && { ...stats.soil } }));
     expect(Math.abs(stats.area - polygonArea(CORNERS))).toBeLessThan(10);
     expect(stats.surfaceArea).toBeGreaterThanOrEqual(stats.area);
@@ -360,6 +361,5 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
 }, TIMEOUT.node * 3);
 
 function selectField(id: number) {
-    app.world.resource(Fields).selected = id;
-    app.world.resource(Fields).version++;
+    pick(app.world, id ? { kind: "field", id } : null);
 }

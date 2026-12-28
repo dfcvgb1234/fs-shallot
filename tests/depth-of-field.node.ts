@@ -4,9 +4,10 @@ import { attachTexture, captureTexture, detachView, EffectPasses } from "@dylane
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { DepthOfField } from "../src/depth-of-field";
-import { addCorner, finishField, selectField, setCrop, startDrawing } from "../src/fields";
+import { addCorner, finishField, setCrop, startDrawing } from "../src/fields";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
+import { pick } from "../src/selection";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { startInSummer } from "../src/sim/dates";
 
@@ -106,7 +107,7 @@ test("up close over wheat, the focus stays sharp and the distance and foreground
     startDrawing(world);
     for (const [x, z] of [[-35, -35], [35, -35], [35, 35], [-35, 35]] as const) addCorner(world, x, z);
     setCrop(world, finishField(world)!.id, "wheat");
-    selectField(world, 0);
+    pick(world, null);
     look(5, 5, 22);
     // At this small frame size the default blur is only a pixel or two wide.
     world.resource(DepthOfField).strength = 1;

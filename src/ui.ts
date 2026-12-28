@@ -1,7 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { FrameStats } from "./frame-stats";
 import { openSettings } from "./settings";
-import { Terrain } from "./terrain";
 import { auctionNote, auctionWindow } from "./ui-auction";
 import { bankNote, bankPanel } from "./ui-bank";
 import { buildBar } from "./ui-build";
@@ -61,7 +60,6 @@ const INPUTS = ["pointerdown", "pointerup", "click", "keydown", "keyup", "input"
 
 /** Everything over the map: the top bar, the dock and its panels, the cards, and the menu. Mounted through runApp's `ui`. */
 export function hud(container: HTMLElement, world: World): () => void {
-    const terrain = world.resource(Terrain);
     const fps = fpsCounter(world);
     const card = fieldCard(world);
     const barnCard = structureCard(world);
@@ -129,7 +127,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     let touched = 0;
     const update = () => {
         updated = performance.now();
-        card.update(terrain.version);
+        card.update();
         for (const part of parts) part.update();
         refreshDeleteButtons(world, cards);
     };

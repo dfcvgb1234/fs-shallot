@@ -6,7 +6,6 @@ import { DepthOfField } from "./depth-of-field";
 import { Dock, DockPlugin } from "./dock";
 import { Clock } from "./economy/clock";
 import { Loans } from "./economy/loans";
-import { Fields } from "./fields";
 import { FrameStats } from "./frame-stats";
 import { newWorld } from "./game";
 import { LoanDesk } from "./loan-desk";
@@ -168,7 +167,7 @@ function busy(world: World): boolean {
         world.resource(LoanDesk).request !== null ||
         world.resource(Console).open ||
         world.resource(Selection).target !== null ||
-        [Fields, Land].some((kind) => world.resource(kind as typeof Fields).selected !== 0)
+        world.resource(Land).selected !== 0
     );
 }
 

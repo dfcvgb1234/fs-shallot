@@ -1,30 +1,11 @@
 import type { World } from "@dylanebert/shallot";
-import { soilKnown } from "./countryside/samples";
-import { cropMonths, CROP_TYPES, CROPS, type Field, Fields } from "./fields";
-import { attention, careProblem, chooseStep, plansText, skipStep } from "./fields/automation";
-import {
-    addStep,
-    assignRotation,
-    createRotation,
-    cycle,
-    deleteRotation,
-    FALLOW_GAIN,
-    MAX_STEPS,
-    moveStepUp,
-    nextStep,
-    removeStep,
-    renameRotation,
-    setBaling,
-    REPEAT_LOSS,
-    type Rotation,
-    rotationOf,
-    Rotations,
-    setCare,
-    type Step,
-    stepEffect,
-} from "./fields/rotation";
-import { groundYield, sowStatus } from "./fields/sowing";
-import { deleteButton, element, perHectare } from "./ui-fields";
+import { cropMonths, CROP_TYPES, CROPS } from "./fields";
+import { FALLOW_GAIN, MAX_STEPS, REPEAT_LOSS, type Step } from "./fields/rotation";
+import { look, type PanelData, send } from "./protocol";
+import { deleteButton, element, type FieldData, perHectare } from "./ui-fields";
+
+type Rotation = PanelData<"rotations">[number];
+type Effect = Rotation["steps"][number]["effect"];
 
 const stepName = (step: Step) => (step === "fallow" ? "Fallow year" : CROP_TYPES[step].name);
 const stepMonths = (step: Step) =>
@@ -38,8 +19,7 @@ export function inUse(node: HTMLElement): boolean {
 }
 
 /** What a step's place in the rotation does to its yield, as a stamp. */
-function effectTag(steps: readonly Step[], i: number): HTMLElement[] {
-    const effect = stepEffect(steps, i);
+function effectTag(effect: Effect): HTMLElement[] {
     if (!effect) return [];
     const tag = element(
         "span",
@@ -50,19 +30,13 @@ function effectTag(steps: readonly Step[], i: number): HTMLElement[] {
     return [tag];
 }
 
-/** What a step's place in the rotation multiplies its yield by. */
-function stepFactor(steps: readonly Step[], i: number): number {
-    const effect = stepEffect(steps, i);
-    return effect === "rested" ? 1 + FALLOW_GAIN : effect === "repeat" ? 1 - REPEAT_LOSS : 1;
-}
-
 /** A list to choose a rotation from, with working by hand first. */
-export function rotationPicker(world: World, className: string, chosen: number, pick: (id: number) => void): HTMLSelectElement {
+export function rotationPicker(rotations: readonly Pick<Rotation, "id" | "name">[], className: string, chosen: number, pick: (id: number) => void): HTMLSelectElement {
     const select = element(
         "select",
         { className: `control-input ${className}`, title: "What the field grows in turn. It is sown and harvested by itself" },
         element("option", { value: "0" }, "By hand"),
-        ...world.resource(Rotations).list.map((r) => element("option", { value: String(r.id) }, r.name)),
+        ...rotations.map((r) => element("option", { value: String(r.id) }, r.name)),
     );
     select.value = String(chosen);
     select.addEventListener("change", () => {
@@ -73,30 +47,28 @@ export function rotationPicker(world: World, className: string, chosen: number, 
 }
 
 /** Rows for a field's rotation: the choice of one, and its steps with the one that comes next. */
-export function rotationRows(world: World, field: Field): HTMLElement[] {
+export function rotationRows(world: World, { id: field, rotation, rotations }: FieldData): HTMLElement[] {
     const picker = element(
         "label",
         { className: "row rotation-choice" },
         element("span", { className: "stat-label" }, "Rotation"),
-        rotationPicker(world, "rotation-pick", field.rotation, (id) => assignRotation(world, [field.id], id)),
+        rotationPicker(rotations, "rotation-pick", rotation?.id ?? 0, (id) => send(world, { type: "assignRotation", fields: [field], rotation: id })),
     );
-    const rotation = rotationOf(world, field);
     if (!rotation) return [picker];
-    const known = soilKnown(world, field.points);
-    const next = nextStep(world, field) === null ? -1 : field.step % rotation.steps.length;
+    const { next } = rotation;
     return [
         picker,
-        ...rotation.steps.map((step, i) => {
+        ...rotation.steps.map(({ step, effect, yield: gives }, i) => {
             const button = element(
                 "button",
                 { className: `crop-row rotation-step${i === next ? " active" : ""}`, title: i === next ? "Comes next" : `Go on with ${stepName(step).toLowerCase()} next` },
                 element("span", { className: "crop-name" }, `${i + 1}. ${stepName(step)}`, ...(i === next ? [element("span", { className: "step-next" }, " · next")] : [])),
-                element("span", { className: "step-marks" }, ...effectTag(rotation.steps, i)),
+                element("span", { className: "step-marks" }, ...effectTag(effect)),
                 element("span", { className: "crop-months" }, stepMonths(step)),
-                element("span", { className: "crop-yield" }, step === "fallow" || !known ? "" : perHectare(groundYield(world, field.id, step) * stepFactor(rotation.steps, i), step)),
+                element("span", { className: "crop-yield" }, step === "fallow" || gives === null ? "" : perHectare(gives, step)),
             );
             button.addEventListener("click", () => {
-                if (i !== next) chooseStep(world, field, i);
+                if (i !== next) send(world, { type: "chooseStep", field, step: i });
             });
             return button;
         }),
@@ -104,19 +76,18 @@ export function rotationRows(world: World, field: Field): HTMLElement[] {
 }
 
 /** What a field with a rotation waits for, or needs from the player, and the button that leaves out what is next. */
-export function rotationStatus(world: World, field: Field, bare: boolean): HTMLElement[] {
-    const need = attention(world, field);
-    const care = need ? null : careProblem(world, field);
-    const next = nextStep(world, field);
-    const waiting = sowStatus(world, field.id).state === "waiting";
+export function rotationStatus(world: World, { id, note, bare, rotation, states }: FieldData): HTMLElement[] {
+    if (!rotation) return [];
+    const { need, care, plans } = rotation;
+    const next = rotation.next === null ? null : rotation.steps[rotation.next]!.step;
     const rows: HTMLElement[] = [];
-    if (field.note) rows.push(element("div", { className: "field-hint muted" }, `${field.note}.`));
-    if (need) rows.push(element("div", { className: "field-hint harvest-hint" }, `${need.full}.`));
+    if (note) rows.push(element("div", { className: "field-hint muted" }, `${note}.`));
+    if (need) rows.push(element("div", { className: "field-hint harvest-hint" }, `${need}.`));
     if (care) rows.push(element("div", { className: "field-hint muted" }, `${care}.`));
-    if (!need && bare && next) rows.push(element("div", { className: "field-hint rotation-plans" }, next === "fallow" ? `${plansText(world, field)}.` : `Next sowing: ${plansText(world, field).replace(/^./, (c) => c.toLowerCase())}.`));
-    if (next && (bare || waiting)) {
+    if (!need && bare && next) rows.push(element("div", { className: "field-hint rotation-plans" }, next === "fallow" ? `${plans}.` : `Next sowing: ${plans.replace(/^./, (c) => c.toLowerCase())}.`));
+    if (next && (bare || states.sow === "waiting")) {
         const skip = element("button", { className: "button skip-step", title: "Leave it out this time and go on with what comes after" }, next === "fallow" ? "Skip the rest" : "Skip this crop");
-        skip.addEventListener("click", () => skipStep(world, field));
+        skip.addEventListener("click", () => send(world, { type: "skipStep", field: id }));
         rows.push(skip);
     }
     return rows;
@@ -124,14 +95,13 @@ export function rotationStatus(world: World, field: Field, bare: boolean): HTMLE
 
 /** The Fields panel's page of rotations: each with its steps, which open for changing. */
 export function rotationsPage(world: World): { node: HTMLElement; update(): void } {
-    const state = world.resource(Rotations);
-    const fields = world.resource(Fields);
     const list = element("div", { className: "list-rows rotation-list" });
     const create = element("button", { className: "button primary new-rotation" }, "New rotation");
     let open = 0;
     let shown = "";
-    create.addEventListener("click", () => {
-        open = createRotation(world).id;
+    create.addEventListener("click", async () => {
+        await send(world, { type: "newRotation" });
+        open = look(world, "rotations")?.at(-1)?.id ?? 0;
         shown = "";
         update();
         list.lastElementChild?.scrollIntoView({ block: "nearest" });
@@ -153,37 +123,37 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
         };
         const add = [...CROPS, "fallow" as const].map((step) => {
             const full = steps.length >= MAX_STEPS;
-            const rested = step === "fallow" && steps.at(-1) === "fallow";
+            const rested = step === "fallow" && steps.at(-1)?.step === "fallow";
             const button = element("button", { className: "button add-step", disabled: full || rested, title: full ? `At most ${MAX_STEPS} steps` : stepMonths(step) }, `+ ${stepName(step)}`);
-            button.addEventListener("click", () => addStep(world, id, step));
+            button.addEventListener("click", () => send(world, { type: "addStep", rotation: id, step }));
             return button;
         });
         const check = (care: "fertilize" | "herbicide" | "irrigate", label: string, title: string) => {
             const box = element("input", { type: "checkbox", className: `rotation-${care}`, checked: rotation[care] });
             box.addEventListener("change", () => {
                 box.blur();
-                setCare(world, id, care, box.checked);
+                send(world, { type: "setCare", rotation: id, care, on: box.checked });
             });
             return element("label", { className: "tick-label rotation-care", title }, box, label);
         };
         const name = element("input", { className: "control-input rotation-name", type: "text", value: rotation.name, maxLength: 40, title: "Name" });
-        name.addEventListener("change", () => renameRotation(world, id, name.value));
+        name.addEventListener("change", () => send(world, { type: "renameRotation", rotation: id, name: name.value }));
         name.addEventListener("keydown", (event) => {
             if (event.key === "Enter") name.blur();
         });
         const bale = element("input", { type: "checkbox", className: "rotation-bale", checked: rotation.bale });
-        bale.addEventListener("change", () => setBaling(world, id, bale.checked));
+        bale.addEventListener("change", () => send(world, { type: "setCare", rotation: id, care: "bale", on: bale.checked }));
         const straw = element("label", { className: "tick-label", title: "Before the soil is worked, if there is time: with a baler, a self-loading bale trailer and a hay shelter. Maize leaves no straw to bale. Hay is always baled" }, bale, "Bale straw after each harvest");
         return [
             name,
-            ...steps.map((step, i) =>
+            ...steps.map(({ step, effect }, i) =>
                 element(
                     "div",
                     { className: "step-row" },
                     element("span", { className: "crop-name" }, `${i + 1}. ${stepName(step)}`),
-                    element("span", { className: "step-marks" }, ...effectTag(steps, i)),
-                    small("↑", "Move up", i === 0, () => moveStepUp(world, id, i)),
-                    small("×", "Take out", false, () => removeStep(world, id, i)),
+                    element("span", { className: "step-marks" }, ...effectTag(effect)),
+                    small("↑", "Move up", i === 0, () => send(world, { type: "moveStepUp", rotation: id, at: i })),
+                    small("×", "Take out", false, () => send(world, { type: "removeStep", rotation: id, at: i })),
                 ),
             ),
             element("div", { className: "add-steps" }, ...add),
@@ -191,25 +161,25 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
             check("herbicide", "Spray weeds", "Once weeds have come up, if you have a sprayer and herbicide"),
             check("irrigate", "Water dry crops", "When the soil gets too dry, with a water tanker and a water tank or pump to fill it at. Sprinklers do their part without it"),
             straw,
-            deleteButton(world, `rotation ${id}`, "Its fields are worked by hand again", () => deleteRotation(world, id), "Delete rotation"),
+            deleteButton(world, `rotation ${id}`, "Its fields are worked by hand again", () => send(world, { type: "removeRotation", rotation: id }), "Delete rotation"),
         ];
     };
 
     function update(): void {
-        const key = `${state.version}:${open}:${fields.list.map((f) => f.rotation).join()}`;
+        const rotations = look(world, "rotations") ?? [];
+        const key = JSON.stringify([open, rotations]);
         if (key === shown || inUse(list)) return;
         shown = key;
         const top = list.scrollTop;
         list.replaceChildren(
-            ...state.list.map((rotation) => {
-                const { harvests, years } = cycle(rotation.steps);
-                const used = fields.list.filter((f) => f.rotation === rotation.id).length;
+            ...rotations.map((rotation) => {
+                const { harvests, years, fields } = rotation;
                 const head = element(
                     "button",
                     { className: `field-row rotation-row${rotation.id === open ? " selected" : ""}` },
                     element("span", { className: "field-name" }, rotation.name),
                     element("span", { className: "rotation-pace" }, harvests ? `${plural(harvests, "harvest")} in ${plural(years, "year")}` : "No crops yet"),
-                    element("span", { className: "field-size" }, plural(used, "field")),
+                    element("span", { className: "field-size" }, plural(fields, "field")),
                 );
                 head.addEventListener("click", () => {
                     open = open === rotation.id ? 0 : rotation.id;

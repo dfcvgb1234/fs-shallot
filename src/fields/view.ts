@@ -1,6 +1,7 @@
 import type { Plugin } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { RtsCamera } from "../rts-camera";
+import { picked, pointedAt } from "../selection";
 import { shownMap } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
 import { TerrainView, TerrainViewPlugin } from "../terrain/view";
@@ -23,10 +24,11 @@ export const FieldsViewPlugin: Plugin = {
             update(world) {
                 const state = world.resource(Fields);
                 const view = world.resource(FieldsView);
+                const [selected, hovered] = [picked(world, "field"), pointedAt(world, "field")];
                 const { material } = world.resource(TerrainView);
-                if (material && view.selected !== state.selected) {
-                    world.resource(TerrainMaterial).update(material, { selectedField: state.selected });
-                    view.selected = state.selected;
+                if (material && view.selected !== selected) {
+                    world.resource(TerrainMaterial).update(material, { selectedField: selected });
+                    view.selected = selected;
                 }
                 const map = shownMap(world);
                 if (!map) return;
@@ -34,10 +36,10 @@ export const FieldsViewPlugin: Plugin = {
                 // From high up, thick outlines would hide small fields.
                 const idleWidth = world.resource(RtsCamera).shownDistance > 1200 ? 1 : 2;
                 for (const field of state.list) {
-                    const active = field.id === state.selected || field.id === state.hovered;
+                    const active = field.id === selected || field.id === hovered;
                     // A neighbour's shows by its crop alone.
                     if (field.owner && !active) continue;
-                    const width = field.id === state.selected ? 4 : active ? 3 : idleWidth;
+                    const width = field.id === selected ? 4 : active ? 3 : idleWidth;
                     const color = active ? field.color : 0xf0e6d6;
                     for (let i = 0; i < field.points.length; i++)
                         drapedLine(world, map, field.points[i]!, field.points[(i + 1) % field.points.length]!, color, width);

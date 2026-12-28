@@ -2,22 +2,28 @@ import type { World } from "@dylanebert/shallot";
 import { AnimalBarn, buyAnimals, buyProblem as animalProblem, keepBack, sellAtOnce, sendProblem, sendToMarket, setBrought } from "../animals";
 import { deleteArea, renameArea } from "../areas";
 import { deleteBarrier, deleteGate } from "../barriers";
+import { clearBales } from "../bales";
+import { acceptContract, acceptProblem, type Contract, contractOf, Contracts, giveUp, isFieldContract, lookedAt, startProblem, startWork, type Way } from "../contracts";
+import { sampleProblem, takeSample } from "../countryside/samples";
 import { Clock, type Speed } from "../economy/clock";
 import { Loans, payOff, payOffProblem } from "../economy/loans";
 import { markets, setSellOrder } from "../economy/market";
 import { type Bay, borrow } from "../economy/purchases";
 import { buyProblem, buySupply, liquidProblem, setAutoBuy, setLiquid } from "../economy/supplies";
-import type { Crop } from "../fields";
+import { type Crop, deleteField, type Field, fieldById, Fields, renameField, setCrop } from "../fields";
+import { chooseStep, skipStep } from "../fields/automation";
 import type { Grain } from "../fields/crop-types";
-import { baleProblem, startBaling } from "../fields/baling";
+import { baleProblem, cancelBaling, startBaling } from "../fields/baling";
+import { FieldWorks } from "../fields/crew";
 import { harvestProblem, startHarvest } from "../fields/harvest";
-import { irrigateProblem, startIrrigation } from "../fields/irrigation";
-import { mowingProblem, startMowing } from "../fields/mowing";
-import { assignRotation, createRotation, type Step } from "../fields/rotation";
-import { sowProblem, startSowing } from "../fields/sowing";
+import { cancelIrrigation, irrigateProblem, startIrrigation } from "../fields/irrigation";
+import { cancelMowing, mowingProblem, startMowing } from "../fields/mowing";
+import { addStep, assignRotation, createRotation, deleteRotation, moveStepUp, removeStep, renameRotation, setBaling, setCare, type Step } from "../fields/rotation";
+import { cancelSowing, sowProblem, startSowing } from "../fields/sowing";
 import { switchSprinkler } from "../fields/sprinkling";
-import { startTilling, tillProblem } from "../fields/tillage";
-import { startTreatment, treatProblem } from "../fields/treatment";
+import { ploughUp, ploughUpProblem } from "../fields/sward";
+import { cancelTilling, startTilling, tillProblem } from "../fields/tillage";
+import { cancelTreatment, startTreatment, treatProblem } from "../fields/treatment";
 import type { Good, MarketGood } from "../goods";
 import { planSurface } from "../planning";
 import { bring, bringProblem, Production, SeedPlant, setSupplied, setSwitched, setTakes, stopBringing } from "../production";
@@ -47,6 +53,22 @@ function at<S extends Structure>(world: World, id: number, kind: abstract new (.
     return building ? (act(building) ?? null) : GONE;
 }
 
+/** Do something with a field of the player's own, which may have been taken away since. */
+function own(world: World, id: number, act: (field: Field) => unknown): string | null {
+    const field = fieldById(world, id);
+    if (!field || field.owner) return field ? "That field isn't yours" : GONE;
+    act(field);
+    return null;
+}
+
+function withContract(world: World, id: number, act: (contract: Contract) => string | null): string | null {
+    const contract = contractOf(world, id);
+    return contract ? act(contract) : "That contract is no longer there";
+}
+
+/** What takes a field out of the queue for each kind of work. */
+const CANCEL = { sow: cancelSowing, till: cancelTilling, treat: cancelTreatment, bale: cancelBaling, mow: cancelMowing, irrigate: cancelIrrigation };
+
 export const COMMANDS = {
     // Time.
     pause(world: World) {
@@ -67,8 +89,91 @@ export const COMMANDS = {
     sow: (world: World, { field, crop }: { field: number; crop: Crop }) => attempt(sowProblem(world, field, crop), () => startSowing(world, field, crop)),
     till: (world: World, { field, tool }: { field: number; tool: TillageCategory }) => attempt(tillProblem(world, field, tool), () => startTilling(world, field, tool)),
     treat: (world: World, { field, treatment }: { field: number; treatment: Treatment }) => attempt(treatProblem(world, field, treatment), () => startTreatment(world, field, treatment)),
+    /** Take a field out of the queue for a kind of work that waits for machines. */
+    cancelWork(world: World, { field, work }: { field: number; work: keyof typeof CANCEL }) {
+        CANCEL[work](world, field);
+        return null;
+    },
+    /** Have another machine help with work that is being done on a field, named by what does it. */
+    sendHelp(world: World, { field, machine }: { field: number; machine: string }) {
+        const work = world.resource(FieldWorks).find((w) => w.machine === machine && w.crew(world, field).length > 0);
+        return work ? attempt(work.helpProblem(world, field), () => work.sendHelp(world, field)) : "That work is done";
+    },
+    renameField(world: World, { field, name }: { field: number; name: string }) {
+        renameField(world, field, name);
+        return null;
+    },
+    removeField: (world: World, { field }: { field: number }) => own(world, field, () => deleteField(world, field)),
+    /** Clear the crop off a field. */
+    clearCrop: (world: World, { field }: { field: number }) => own(world, field, () => setCrop(world, field, null)),
+    /** Plough up grass for good. */
+    ploughUp: (world: World, { field }: { field: number }) => attempt(ploughUpProblem(world, field), () => ploughUp(world, field)),
+    /** Throw away the bales on a field, so it can be worked. */
+    clearBales: (world: World, { field }: { field: number }) =>
+        own(world, field, () => {
+            clearBales(world, field);
+            world.resource(Fields).version++;
+        }),
+    /** Have the soil of a piece of land sampled. */
+    sample: (world: World, { plot }: { plot: number }) => attempt(sampleProblem(world, plot), () => takeSample(world, plot)),
+
+    // Rotations.
     rotate(world: World, { fields, steps }: { fields: number[]; steps: Step[] }) {
         assignRotation(world, fields, createRotation(world, steps).id);
+        return null;
+    },
+    /** Have fields follow a rotation there is, or none with 0. */
+    assignRotation(world: World, { fields, rotation }: { fields: number[]; rotation: number }) {
+        assignRotation(world, fields, rotation);
+        return null;
+    },
+    /** Go on with another step of a field's rotation, or leave out what is next. */
+    chooseStep: (world: World, { field, step }: { field: number; step: number }) => own(world, field, (field) => chooseStep(world, field, step)),
+    skipStep: (world: World, { field }: { field: number }) => own(world, field, (field) => skipStep(world, field)),
+    /** Make a rotation without any steps. It comes last. */
+    newRotation(world: World) {
+        createRotation(world);
+        return null;
+    },
+    removeRotation(world: World, { rotation }: { rotation: number }) {
+        deleteRotation(world, rotation);
+        return null;
+    },
+    renameRotation(world: World, { rotation, name }: { rotation: number; name: string }) {
+        renameRotation(world, rotation, name);
+        return null;
+    },
+    addStep(world: World, { rotation, step }: { rotation: number; step: Step }) {
+        addStep(world, rotation, step);
+        return null;
+    },
+    removeStep(world: World, { rotation, at }: { rotation: number; at: number }) {
+        removeStep(world, rotation, at);
+        return null;
+    },
+    moveStepUp(world: World, { rotation, at }: { rotation: number; at: number }) {
+        moveStepUp(world, rotation, at);
+        return null;
+    },
+    /** What a rotation has done for its crops besides. */
+    setCare(world: World, { rotation, care, on }: { rotation: number; care: "fertilize" | "herbicide" | "irrigate" | "bale"; on: boolean }) {
+        if (care === "bale") setBaling(world, rotation, on);
+        else setCare(world, rotation, care, on);
+        return null;
+    },
+
+    // Contracts.
+    acceptContract: (world: World, { contract }: { contract: number }) => withContract(world, contract, (c) => attempt(acceptProblem(world, c), () => acceptContract(world, contract))),
+    startContract: (world: World, { contract, way }: { contract: number; way: Way }) =>
+        withContract(world, contract, (c) => (isFieldContract(c) ? attempt(startProblem(world, c, way), () => startWork(world, c, way)) : "There is no work on a field to it")),
+    giveUpContract: (world: World, { contract }: { contract: number }) => withContract(world, contract, () => attempt(null, () => giveUp(world, contract))),
+    /** The player has seen the offers there are, or read the news. */
+    offersSeen(world: World) {
+        lookedAt(world);
+        return null;
+    },
+    contractNewsRead(world: World) {
+        world.resource(Contracts).news = "";
         return null;
     },
 

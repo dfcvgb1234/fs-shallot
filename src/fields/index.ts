@@ -74,10 +74,6 @@ export const Fields = {
     create: () => ({
         list: [] as Field[],
         nextId: 1,
-        /** id of the selected field, or 0 */
-        selected: 0,
-        /** id of the field under the cursor, or 0 */
-        hovered: 0,
         mode: "idle" as "idle" | "drawing",
         /** corners placed so far while drawing */
         draft: [] as Point2[],
@@ -129,7 +125,6 @@ export function startDrawing(world: World): void {
     const state = world.resource(Fields);
     state.mode = "drawing";
     state.draft = [];
-    state.selected = 0;
     state.message = "";
     changed(state);
 }
@@ -204,7 +199,6 @@ export function finishField(world: World): Field | null {
         state.mode = "idle";
         state.draft = [];
         const field = planned(world, { kind: "field", points }) ? null : createField(world, points);
-        if (field) state.selected = field.id;
         changed(state);
         return field;
     }
@@ -214,12 +208,6 @@ export function finishField(world: World): Field | null {
 
 /** The fields the player farms. */
 export const ownFields = (world: World): Field[] => world.resource(Fields).list.filter((f) => f.owner === 0);
-
-export function selectField(world: World, id: number): void {
-    const state = world.resource(Fields);
-    state.selected = state.list.some((f) => f.id === id) ? id : 0;
-    changed(state);
-}
 
 export function renameField(world: World, id: number, name: string): void {
     const state = world.resource(Fields);
@@ -302,14 +290,13 @@ export function growCrops(world: World): void {
         const stage = `${id}:${Math.floor(now * 6)}`;
         if (stage === state.stages.get(id)) continue;
         state.stages.set(id, stage);
-        if (field.owner === 0 || id === state.selected) state.version++;
+        if (field.owner === 0) state.version++;
     }
 }
 
 export function deleteField(world: World, id: number): void {
     const state = world.resource(Fields);
     state.list = state.list.filter((f) => f.id !== id);
-    if (state.selected === id) state.selected = 0;
     changed(state, true);
 }
 

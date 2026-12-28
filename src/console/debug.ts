@@ -211,8 +211,7 @@ export const DEBUG_COMMANDS: Command[] = [
         run(world, args) {
             if (args.length > 1) throw new CommandError("Name one crop.");
             const named = args[0] === undefined ? null : cropNamed(args[0]);
-            const { list, selected } = world.resource(Fields);
-            const field = list.find((f) => f.id === selected);
+            const field = world.resource(Fields).list.find((f) => f.id === picked(world, "field"));
             if (!field) return "Select a field first";
             if (beingSown(world, field.id)) return `${field.name} is still being sown`;
             const { state } = harvestStatus(world, field.id);
@@ -233,8 +232,7 @@ export const DEBUG_COMMANDS: Command[] = [
         run(world, args) {
             const share = Number(args[0]);
             if (args.length !== 1 || !(share >= 0 && share <= 100)) throw new CommandError("Give a share of the ground from 0 to 100.");
-            const { list, selected } = world.resource(Fields);
-            const field = list.find((f) => f.id === selected);
+            const field = world.resource(Fields).list.find((f) => f.id === picked(world, "field"));
             if (!field) return "Select a field first";
             const { growth } = field;
             if (!growth || field.bareSince !== null) return `Nothing grows on ${field.name}`;

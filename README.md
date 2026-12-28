@@ -387,7 +387,8 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/fields/geometry.ts` | polygon area, perimeter, point-in-polygon, self-intersection, cells inside |
 | `src/fields/stats.ts` | `fieldStats`: size, terrain and soil statistics for one field |
 | `src/fields/outline.ts` | an outline drawn by its corners, shared by fields and ground areas: adding one, and why it can't be closed |
-| `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields, and their crops growing |
+| `src/fields/index.ts` | `FieldsPlugin`: drawing, renaming and deleting fields, and their crops growing |
+| `src/fields/panels.ts`, `src/fields/status.ts` | the data for the list and the card of fields and for the rotations, and what is said of the work on a field |
 | `src/fields/input.ts`, `view.ts` | the field tool's keys and clicks; the outlines |
 | `src/fields/cover.ts` | writes fields and their crops into the ground cover, and counts cells sown or cut |
 | `src/fields/crop-types.ts` | the grain crops and grass: months, yields, prices, colours, and how they grow, ripen and are lost by date |
@@ -400,9 +401,11 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/countryside/land.ts`, `land-view.ts` | `Land`: who owns what, buying it, and what may be done where; the outlines |
 | `src/countryside/neighbours.ts` | `NeighboursPlugin`: who the neighbours are, their fields, and sowing and cutting them in season |
 | `src/countryside/samples.ts` | soil samples of the player's land: taking one, its results, and what is known under a field |
+| `src/countryside/panels.ts` | the data for having soil sampled |
 | `src/overlays/index.ts` | `Overlay`, `OverlayPlugin`: soil types and crop yields as colors over sampled land |
 | `src/countryside/auction.ts`, `input.ts` | `AuctionPlugin`: when land comes up for sale, the bidding, and handing it over; the game hears no keys meanwhile |
 | `src/contracts/index.ts` | `ContractsPlugin`: accepting contracts, starting the work, deadlines and pay |
+| `src/contracts/panels.ts` | the data for the contracts panel and a neighbour's field |
 | `src/contracts/offers.ts` | which neighbours and markets offer what, and when |
 | `src/contracts/machines.ts` | the machines and the time a contract takes, and what the farm lacks |
 | `src/contracts/state.ts` | `Contracts`: the list, and `mayWork`, whether the player may do some work on a field |
@@ -470,6 +473,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/fields/grain-material.ts` | crop shader (TypeGPU): procedural stalks, ears and maize leaves on cut-out cards, with wind sway; stands them on the ground where a crop grows, as high and ripe as it is |
 | `src/seasons.ts` | how the land looks at a date: snow, autumn leaves, bare trees, dull and fresh grass |
 | `src/weather/spells.ts` | the weather of any day, from the map's seed and the date |
+| `src/weather/panels.ts` | the data for the weather report and the weather on a field's card |
 | `src/weather/state.ts` | `Weather`: today's weather, setting it by hand, and whether it is too wet to cut |
 | `src/weather/soil-water.ts`, `moisture.ts` | how wet soil gets and dries, and the wetness of each of the player's fields; `water` adds some |
 | `src/weather/loss.ts` | what drought, wet, frost and storms take off a crop's yield |

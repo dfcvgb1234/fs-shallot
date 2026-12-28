@@ -1,56 +1,29 @@
 import type { World } from "@dylanebert/shallot";
 import { formatMoney } from "./economy/money";
 import { SPRINKLER_DAY, WATER_PRICE } from "./economy/prices";
-import type { Field } from "./fields";
-import { cancelIrrigation, canIrrigate, irrigateProblem, irrigating, irrigationStatus, startIrrigation, type WaterStatus } from "./fields/irrigation";
-import { sprinkled, TANK_FILLS } from "./fields/sprinkling";
-import { Intake } from "./planning/intake";
+import { TANK_FILLS } from "./fields/sprinkling";
 import { look, send } from "./protocol";
-import { element, row } from "./ui-fields";
-import { moistureOf, needsWater } from "./weather/moisture";
+import { element, type FieldData, row } from "./ui-fields";
 
 /** What the player sees of watering: rows on a field's card, and the cards of water tanks, pumps and sprinklers. */
 
-/** What a field's card shows of watering, in short, to tell when it has changed. */
-export const irrigationKey = (world: World, field: Field): string => `${canIrrigate(world)}:${irrigateProblem(world, field.id)}:${sprinkled(world, field)}:${needsWater(world, field)}`;
-
-/** What the water tanker for a field is doing. */
-export function irrigationText({ state, progress }: WaterStatus): string {
-    switch (state) {
-        case "none":
-            return "";
-        case "waiting":
-            return "Waiting for a free worker, tractor and water tanker…";
-        case "fetching":
-            return "Tractor fetching the water tanker…";
-        case "travelling":
-            return "Water tanker on its way to the field…";
-        case "working":
-            return `Watering… ${Math.floor(progress * 100)}%`;
-        case "returning":
-            return "Watered · water tanker returning to its space";
-    }
-}
-
 /** For a crop on a field: a button that has it watered, and why it can't be; what to do when it is dry. */
-export function irrigationRows(world: World, field: Field): HTMLElement[] {
-    const { id } = field;
-    if (!field.crop || field.bareSince !== null || moistureOf(world, field) === null) return [];
-    const dry = needsWater(world, field);
+export function irrigationRows(world: World, { id, water, states, rotation }: FieldData): HTMLElement[] {
+    if (!water) return [];
+    const { dry, sprinkled, able, busy, problem } = water;
     const hint = (text: string, urgent: boolean) => element("div", { className: `field-hint ${urgent ? "harvest-hint" : "muted"} irrigation-hint` }, text);
-    if (irrigationStatus(world, id).state === "waiting") {
+    if (states.water === "waiting") {
         const cancel = element("button", { className: "button cancel-irrigation", title: "Take the field out of the queue" }, "Cancel watering");
-        cancel.addEventListener("click", () => cancelIrrigation(world, id));
+        cancel.addEventListener("click", () => send(world, { type: "cancelWork", field: id, work: "irrigate" }));
         // One that a rotation ordered would only be ordered again.
-        return field.rotation ? [] : [cancel];
+        return rotation ? [] : [cancel];
     }
-    if (irrigating(world, id)) return [];
-    if (dry && sprinkled(world, field)) return [hint("It is dry. The sprinklers beside it give it water.", false)];
-    if (field.rotation) return [];
-    if (!canIrrigate(world) && !world.resource(Intake).sandbox) return dry ? [hint("It needs water: buy a water tanker in the shop, or build a sprinkler beside it.", true)] : [];
-    const problem = irrigateProblem(world, id);
+    if (busy) return [];
+    if (dry && sprinkled) return [hint("It is dry. The sprinklers beside it give it water.", false)];
+    if (rotation) return [];
+    if (!able) return dry ? [hint("It needs water: buy a water tanker in the shop, or build a sprinkler beside it.", true)] : [];
     const button = element("button", { className: "button irrigate", disabled: problem !== null, title: problem ?? "A tractor fetches the water tanker, fills it up and waters the crop" }, "Water the crop");
-    button.addEventListener("click", () => startIrrigation(world, id));
+    button.addEventListener("click", () => send(world, { type: "irrigate", field: id }));
     return [button, ...(problem ? [hint(`Water: ${problem.replace(/^./, (c) => c.toLowerCase())}.`, dry)] : [])];
 }
 
