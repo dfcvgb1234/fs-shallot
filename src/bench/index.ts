@@ -1,7 +1,7 @@
 import { DiagnosticsStore, type Plugin, type World } from "@dylanebert/shallot";
 import { print } from "../console";
 import { DepthOfField } from "../depth-of-field";
-import { Clock, MONTH } from "../economy/clock";
+import { Clock, MONTH, shownTime } from "../economy/clock";
 import { center, Fields, pointInPolygon } from "../fields";
 import { Crops } from "../fields/crops";
 import type { Point2 } from "../fields/geometry";
@@ -108,8 +108,7 @@ function* measure(world: World): Generator<void> {
             for (let i = 0; i < settle; i++) yield;
             const times: number[] = [];
             let gpu = 0;
-            const clock = world.resource(Clock);
-            const from = clock.elapsed;
+            const from = shownTime(world);
             passes.clear();
             for (let i = 0; i < count; i++) {
                 yield;
@@ -120,7 +119,7 @@ function* measure(world: World): Generator<void> {
             }
             times.sort((a, b) => a - b);
             const mean = times.reduce((sum, t) => sum + t, 0) / count;
-            const pace = (clock.elapsed - from) / ((mean * count) / 1000 || 1);
+            const pace = (shownTime(world) - from) / ((mean * count) / 1000 || 1);
             const name = `${view.name} ${Math.round(view.distance)} m${view.rain ? ", rain" : ""}${view.shadows ? `, ${view.shadows} shadows` : ""}${view.without ? `, no ${view.without}` : ""}`;
             const most = [...passes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([path, sum]) => `${path} ${(sum / count).toFixed(1)}`);
             print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)} ${pace.toFixed(0).padStart(6)}× ${clock.stepCost.toFixed(2).padStart(6)}${timed ? ` ${ms(gpu / count)}  ${most.join(", ")}` : ""}`);
