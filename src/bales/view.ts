@@ -22,7 +22,7 @@ const COLORS: Record<BaleGood, Color> = { straw: GOODS.straw.color, hay: [0.31, 
 const MOST = 6000;
 
 /** Entities that draw the bales, reused from frame to frame. */
-const BaleView = { create: () => ({ pools: new Map<Look, number[]>(), shown: new Map<Look, number>(), meshes: new Map<BaleKind, MeshHandle>(), lying: { key: "", poses: new Map<Look, Pose[]>() } }) };
+const BaleView = { create: () => ({ pools: new Map<Look, number[]>(), shown: new Map<Look, number>(), meshes: new Map<BaleKind, MeshHandle>(), lying: { key: "", poses: new Map<Look, Pose[]>() }, sheltered: new WeakMap<HayShelter, { key: string; poses: { look: Look; pose: Pose }[] }>(), drawn: new Map<number, Pose>() }) };
 
 /** A bale: a box with its edges taken off, and the strings around it standing out a little. */
 export function baleMesh(kind: BaleKind): { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } {
@@ -80,13 +80,20 @@ function draw(world: World, { kind, good, look }: (typeof LOOKS)[number], poses:
         pool.push(entity);
     }
     for (let i = 0; i < count; i++) {
+        const entity = pool[i]!;
+        // Those that lie still are where they were drawn before.
+        if (view.drawn.get(entity) === poses[i]) continue;
+        view.drawn.set(entity, poses[i]!);
         const { translation, rotation } = poses[i]!;
         transform.translation.set(pool[i]!, ...translation);
         transform.rotation.set(pool[i]!, ...rotation);
         transform.scale.set(pool[i]!, 1, 1, 1);
     }
     const before = view.shown.get(look) ?? pool.length;
-    for (let i = count; i < Math.max(before, 1) && i < pool.length; i++) transform.translation.set(pool[i]!, 0, -1000, 0);
+    for (let i = count; i < Math.max(before, 1) && i < pool.length; i++) {
+        view.drawn.delete(pool[i]!);
+        transform.translation.set(pool[i]!, 0, -1000, 0);
+    }
     view.shown.set(look, count);
 }
 
@@ -112,26 +119,39 @@ function lying(world: World): Map<Look, Pose[]> {
     return poses;
 }
 
+/** Where the bales in a shelter that can be seen are, worked out again when some come or go. */
+function sheltered(world: World, shelter: HayShelter): { look: Look; pose: Pose }[] {
+    const { sheltered } = world.resource(BaleView);
+    const key = `${shelter.position} ${shelter.floor} ${shelter.heading} ${shelter.bays.map(({ kind, good, count }) => `${kind} ${good} ${count}`)}`;
+    const known = sheltered.get(shelter);
+    if (known?.key === key) return known.poses;
+    const rotation = axisAngle([0, 1, 0], shelter.heading);
+    const poses = shelter.bays.flatMap(({ deck, x, kind, good, count }) =>
+        visibleSlots(deck, kind, count).map((i) => {
+            const [dx, y, z] = deckSlot(deck, kind, i);
+            const [wx, wz] = shelter.toWorld(x + dx, z);
+            return { look: `${kind} ${good}` as Look, pose: { translation: [wx, shelter.floor + y, wz], rotation, scale: 1 } as Pose };
+        }),
+    );
+    sheltered.set(shelter, { key, poses });
+    return poses;
+}
+
 /** Draw all the bales there are to see. */
 export function syncBales(world: World): void {
     const all = new Map<Look, Pose[]>([...lying(world)].map(([look, poses]) => [look, [...poses]]));
+    const { focusX, focusZ, shownDistance } = world.resource(RtsCamera);
+    for (const shelter of world.resource(Structures).list) {
+        if (!(shelter instanceof HayShelter) || Math.hypot(shelter.position[0] - focusX, shelter.position[1] - focusZ) > Math.max(NEAREST, shownDistance * 5)) continue;
+        for (const { look, pose } of sheltered(world, shelter)) all.get(look)!.push(pose);
+    }
+    // Last, so that those that lie still keep their places while these move.
     for (const vehicle of world.resource(Vehicles).list) {
         if (!(vehicle instanceof BaleTrailer)) continue;
         const { kind, good, count } = vehicle.bales;
         if (!count) continue;
         const root = vehicle.groundPose(world);
         for (const pose of vehicle.balePoses()) all.get(`${kind} ${good}`)!.push(compose(root, pose));
-    }
-    const { focusX, focusZ, shownDistance } = world.resource(RtsCamera);
-    for (const shelter of world.resource(Structures).list) {
-        if (!(shelter instanceof HayShelter) || Math.hypot(shelter.position[0] - focusX, shelter.position[1] - focusZ) > Math.max(NEAREST, shownDistance * 5)) continue;
-        const rotation = axisAngle([0, 1, 0], shelter.heading);
-        for (const { deck, x, kind, good, count } of shelter.bays)
-            for (const i of visibleSlots(deck, kind, count)) {
-                const [dx, y, z] = deckSlot(deck, kind, i);
-                const [wx, wz] = shelter.toWorld(x + dx, z);
-                all.get(`${kind} ${good}`)!.push({ translation: [wx, shelter.floor + y, wz], rotation, scale: 1 });
-            }
     }
     for (const look of LOOKS) draw(world, look, all.get(look.look)!);
 }

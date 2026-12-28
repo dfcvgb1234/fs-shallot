@@ -1,7 +1,7 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
 import { MarketPlugin, markets } from "../economy/market";
-import { spend, spendable } from "../economy/money";
+import { Money, spend, spendable } from "../economy/money";
 import { type Grain, isGrain } from "../fields/crop-types";
 import { type Good, goodName, GOODS, type MarketGood } from "../goods";
 import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, keptOf, requestProblem, sellProblem } from "../haul/goods";
@@ -53,7 +53,10 @@ export function standstill(world: World, production: Production): Standstill | n
 /** Months of a production's work there is money for. */
 function affordable(world: World, production: Production): number {
     const cost = runningCost(world, production);
-    return cost > 0 ? Math.max(0, spendable(world) / cost - AT_HAND) : Infinity;
+    if (cost <= 0) return Infinity;
+    // With cash for a month and more the credit line, which takes looking at the whole farm, doesn't matter.
+    const cash = world.resource(Money).balance / cost - AT_HAND;
+    return cash >= 1 ? cash : Math.max(0, spendable(world) / cost - AT_HAND);
 }
 
 /** Euros a month that all productions cost that work now. */

@@ -42,7 +42,7 @@ const WORTH_HELPING = 60;
 /** Share of the ground weeds have to cover before a rotation has them sprayed: later than one could, so none come up after. */
 const WEEDS_WORTH = 0.12;
 
-export const Automation = { create: () => ({ next: 0 }) };
+export const Automation = { create: () => ({ next: 0, /** the round that is under way, on a farm too large for one frame */ round: null as Generator<void> | null }) };
 
 const nameOf = (crop: Crop) => CROP_TYPES[crop].name;
 
@@ -271,15 +271,35 @@ function helpOut(world: World): void {
     }
 }
 
-/** Look after every field that follows a rotation. */
-export function runRotations(world: World): void {
-    for (const field of world.resource(Fields).list) if (field.rotation) advance(world, field);
+/** Fields that are looked after in one frame. The rest of a larger farm's follow in the next ones, or the game would stutter. */
+const AT_ONCE = 40;
+
+/** Look after every field that follows a rotation, with a pause after every so many. */
+function* round(world: World): Generator<void> {
+    const state = world.resource(Fields);
+    let done = 0;
+    for (const field of [...state.list]) {
+        if (!field.rotation || !state.list.includes(field)) continue;
+        if (done++ && done % AT_ONCE === 1) yield;
+        advance(world, field);
+    }
+    if (done > AT_ONCE) yield;
     harvestRipe(world);
-    for (const field of world.resource(Fields).list) if (field.rotation && rotationOf(world, field)) {
+    if (done > AT_ONCE) yield;
+    done = 0;
+    for (const field of [...state.list]) {
+        if (!field.rotation || !rotationOf(world, field) || !state.list.includes(field)) continue;
+        if (done++ && done % AT_ONCE === 1) yield;
         care(world, field);
         irrigate(world, field);
     }
+    if (done > AT_ONCE) yield;
     helpOut(world);
+}
+
+/** Look after every field that follows a rotation. */
+export function runRotations(world: World): void {
+    for (const _ of round(world));
 }
 
 /** Have a field go on with another step, taking back an order for what was next. */
@@ -382,9 +402,12 @@ export const RotationPlugin: Plugin = {
             update(world) {
                 const state = world.resource(Automation);
                 const { elapsed } = world.resource(Clock);
-                if (elapsed < state.next) return;
-                state.next = elapsed + EVERY;
-                runRotations(world);
+                if (!state.round) {
+                    if (elapsed < state.next) return;
+                    state.next = elapsed + EVERY;
+                    state.round = round(world);
+                }
+                if (state.round.next().done) state.round = null;
             },
         },
     ],

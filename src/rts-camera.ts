@@ -205,6 +205,25 @@ export function snapPose(world: World): void {
     state.shownY = map ? heightAt(map, state.focusX, state.focusZ) : 0;
 }
 
+/** Vertical angle the camera takes in, radians, and the widest screen that is allowed for, across by down. */
+const VIEW_ANGLE = Math.PI / 3;
+const WIDEST = 3.6;
+/** Half the angle from corner to corner of such a screen. */
+const HALF_ACROSS = Math.atan(Math.tan(VIEW_ANGLE / 2) * Math.hypot(1, WIDEST));
+
+/** Whether any of a ball in the world may be in view, for leaving out what isn't. Something just outside counts as in view too. */
+export function mayBeSeen(world: World, x: number, y: number, z: number, radius: number): boolean {
+    const { camera, shownX, shownY, shownZ } = world.resource(RtsCamera);
+    if (!camera) return true;
+    const { translation } = world.storage(Transform);
+    const [ex, ey, ez] = [translation.x.get(camera), translation.y.get(camera), translation.z.get(camera)];
+    const [dx, dy, dz] = [x - ex, y - ey, z - ez];
+    const [fx, fy, fz] = [shownX - ex, shownY - ey, shownZ - ez];
+    const ahead = (dx * fx + dy * fy + dz * fz) / Math.max(1e-6, Math.hypot(fx, fy, fz));
+    const aside = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - ahead * ahead));
+    return aside * Math.cos(HALF_ACROSS) - ahead * Math.sin(HALF_ACROSS) <= radius;
+}
+
 export const RtsCameraPlugin: Plugin = {
     name: "RtsCamera",
     initialize(world) {

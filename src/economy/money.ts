@@ -23,7 +23,8 @@ export function spendable(world: World): number {
 }
 
 export function canAfford(world: World, amount: number): boolean {
-    return amount <= 0 || spendable(world) >= amount;
+    // The credit line is worked out from all there is on the farm: only when it takes that.
+    return amount <= 0 || world.resource(Money).balance >= amount || spendable(world) >= amount;
 }
 
 /** Why an amount can't be paid, or null. */

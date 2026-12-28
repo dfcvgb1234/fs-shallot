@@ -2,6 +2,7 @@ import { MeshInstance, MeshMaterial, NotShadowCaster, Transform, type World } fr
 import { boxMaterial, type Color } from "../boxes";
 import { Clock } from "../economy/clock";
 import { partMesh, Sprinkler, Structures } from "../structures";
+import { mayBeSeen, RtsCamera } from "../rts-camera";
 import { FIELD_ID, Ground, heightAt, shownMap } from "../terrain";
 import type { WaterTanker } from "../vehicles";
 import { axisAngle, compose, IDENTITY, multiply, type Quat, type Vec3 } from "../vehicles/rig";
@@ -120,25 +121,33 @@ function reachRing(world: World, { position: [x, z], reach }: Sprinkler): void {
     for (let i = 0; i < sides; i++) drapedLine(world, map, at(i), at(i + 1), RING, 3);
 }
 
+/** Meters from what the camera looks at within which the water of sprinklers is drawn, as a share of how far away the camera is, and at least. */
+const WATER_RANGE = 5;
+const WATER_NEAREST = 400;
+
 /** Draw the water of tankers at work and sprinklers that run. With nothing it makes one of each, so their pipelines compile at the start. */
 export function drawWatering(world: World, jobs: readonly { field: number; tool: WaterTanker }[]): void {
     const view = world.resource(WateringView);
     const time = world.resource(Clock).elapsed;
     const structures = world.resource(Structures);
+    const camera = world.resource(RtsCamera);
     const bits: Record<Look, Bit[]> = { spray: [], drop: [] };
     const { cover } = world.resource(Ground);
     for (const { field, tool } of jobs)
         if (tool.applying) bits.spray.push(...underBoom(world, tool, time).filter(({ at }) => (cover.get(cover.cell(at[0]), cover.cell(at[2])) & FIELD_ID) === field));
     for (const structure of structures.list) {
         if (!(structure instanceof Sprinkler)) continue;
+        if (structure.id === structures.selected) reachRing(world, structure);
         if (structure.running) {
             structure.turned = (time * TURNS + structure.id) % (Math.PI * 2);
             structure.sync(world);
+            const [x, z] = structure.position;
+            const far = Math.hypot(x - camera.shownX, z - camera.shownZ) > Math.max(WATER_NEAREST, camera.shownDistance * WATER_RANGE);
+            if (far || !mayBeSeen(world, x, structure.floor, z, structure.reach + 20)) continue;
             const { spray, drop } = jet(world, structure, time);
             bits.spray.push(...spray);
             bits.drop.push(...drop);
         }
-        if (structure.id === structures.selected) reachRing(world, structure);
     }
     const { ghost } = structures;
     if (ghost instanceof Sprinkler && ghost.position[1] > -1e3) reachRing(world, ghost);

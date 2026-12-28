@@ -4,7 +4,7 @@ import { boxMaterial, type Color } from "../boxes";
 import { Clock } from "../economy/clock";
 import type { Point2 } from "../fields/geometry";
 import { GOODS } from "../goods";
-import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
+import { mayBeSeen, RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { heightAt, shownMap } from "../terrain";
 import { VegetationPlugin } from "../vegetation";
 import type { Animal } from "../vehicles/cargo";
@@ -94,6 +94,9 @@ function onGround(world: World, [x, z]: Point2, heading: number): Pose {
 }
 
 /** Draw the animals there are to see. They walk on real time, and stand still while the game is paused. */
+/** Meters around a barn that its animals and their shadows are within. */
+const ROOM = 60;
+
 export function syncAnimals(world: World): void {
     const view = world.resource(AnimalView);
     if (!world.resource(Clock).paused) view.time += Math.min(0.1, world.time.deltaTime);
@@ -101,7 +104,7 @@ export function syncAnimals(world: World): void {
     const all: Record<Animal, Pose[]> = { cattle: [], sheep: [], pigs: [] };
     const range = shownDistance > FARTHEST ? 0 : Math.max(NEAREST, shownDistance * RANGE);
     for (const barn of animalBarns(world)) {
-        if (Math.hypot(barn.position[0] - focusX, barn.position[1] - focusZ) > range) continue;
+        if (Math.hypot(barn.position[0] - focusX, barn.position[1] - focusZ) > range || !mayBeSeen(world, barn.position[0], barn.floor, barn.position[1], ROOM)) continue;
         const floor = barn.floor + (barn instanceof SheepBarn ? 0.1 : 0.03);
         const time = view.time + barn.id * 37;
         const spots = SPOTS[barn.animal].length;

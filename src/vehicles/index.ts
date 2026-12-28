@@ -1,6 +1,6 @@
 import { type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { ClockPlugin, gameDelta } from "../economy/clock";
-import { RtsCamera } from "../rts-camera";
+import { mayBeSeen, RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { loadModels } from "../assets";
 import { rayBox } from "../picking";
@@ -126,6 +126,8 @@ function poseVehicles(world: World): void {
             const moved = Math.hypot(position[0] - posed.x, position[1] - posed.z) + Math.abs(vehicle.shownHeading - posed.heading) * vehicle.length;
             const distance = Math.hypot(position[0] - cx, cy, position[1] - cz);
             if (!turn && moved <= (atRest(vehicle) ? 1e-6 : distance < POSED_WITHIN ? -1 : distance * UNSEEN_MOVE)) continue;
+            // Room around it for its shadow, and for coming into view before the next frame.
+            if (!turn && !mayBeSeen(world, position[0], 0, position[1], 80)) continue;
         }
         vehicle.sync(world);
     }

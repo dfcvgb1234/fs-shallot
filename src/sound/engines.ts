@@ -18,6 +18,9 @@ export const Engines = {
 const LOUDEST = 1;
 const HALF_AT = 200;
 
+/** Most engines that are heard at once: the nearest. */
+const MOST = 16;
+
 /** How loud an engine is from so many meters away. Gentler than in the open air, as the camera is mostly high up. */
 export const engineVolume = (distance: number): number => LOUDEST / (1 + distance / HALF_AT);
 
@@ -37,15 +40,18 @@ export function loadEngineSounds(world: World): void {
 export function updateEngines(world: World): void {
     const { clips, running } = world.resource(Engines);
     const passing = gameDelta(world) > 0;
-    const driving = new Set(passing ? world.resource(Vehicles).list.filter((vehicle) => vehicle.driving) : []);
+    const { translation } = world.storage(Transform);
+    const { camera } = world.resource(RtsCamera);
+    const [cx, cy, cz] = [translation.x.get(camera), translation.y.get(camera), translation.z.get(camera)];
+    const away = ({ position }: Vehicle) => Math.hypot(position[0] - cx, position[1] - cz);
+    let heard = passing ? world.resource(Vehicles).list.filter((vehicle) => vehicle.driving && vehicle.engineSound !== null) : [];
+    if (heard.length > MOST) heard = heard.sort((a, b) => away(a) - away(b)).slice(0, MOST);
+    const driving = new Set(heard);
     for (const [vehicle, sound] of running) {
         if (driving.has(vehicle)) continue;
         world.destroy(sound);
         running.delete(vehicle);
     }
-    const { translation } = world.storage(Transform);
-    const { camera } = world.resource(RtsCamera);
-    const [cx, cy, cz] = [translation.x.get(camera), translation.y.get(camera), translation.z.get(camera)];
     for (const vehicle of driving) {
         const clip = vehicle.engineSound === null ? undefined : clips.get(vehicle.engineSound);
         if (clip === undefined) continue;
