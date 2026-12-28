@@ -18,6 +18,7 @@ import { CombineHarvester, GrainTruck, MediumBaler, SelfLoadingBaleTrailer, Smal
 import { activeSteps } from "../src/workers/seasonal";
 import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear, placeSpaceNear, staff } from "./structures-helpers";
+import { restDrawing } from "./picture";
 
 // Straw on fields that follow a rotation, and what goes wrong on the way, in the full game.
 // Run by path: `bun test ./tests/baling-rotation.node.ts`.
@@ -31,6 +32,7 @@ let rotation = 0;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     withoutWeather(app.world);
     regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });

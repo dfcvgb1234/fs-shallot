@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
 import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Build, setTool } from "../src/build";
@@ -13,6 +12,7 @@ import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { startInSummer } from "./dates";
 import { projectToScreen } from "../src/view/screen";
+import { restDrawing, takePicture } from "./picture";
 
 // Draws curved roads through the build menu's input as a player would, and checks them in the frame.
 // Run by path: `bun test ./tests/curved-roads.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -25,16 +25,9 @@ let origin: Point2;
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureCurves",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
     app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
@@ -70,13 +63,7 @@ function step(frames = 1) {
 
 async function frame(name: string) {
     step(4);
-    const image = await captureTexture(app.world, app.world.resource(RtsCamera).camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
-    }
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image;
 }
 

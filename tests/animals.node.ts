@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { animalBarns, buyAnimals, type CattleBarn, fillBarn, MANURE_REACH, type ManureStore, needs } from "../src/animals";
@@ -22,6 +21,7 @@ import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower, TrackedTractor, Tr
 import { startInSummer } from "./dates";
 import { placeBarnNear, placeNear, placeSpaceNear, staff } from "./structures-helpers";
 import { structureView } from "../src/view/structures";
+import { restDrawing, takePicture } from "./picture";
 
 // Cattle fed and bedded from the farm's stores, their milk taken to a dairy and their manure spread on a field, in the full game.
 // The rules are checked in src/animals. Run by path: `bun test ./tests/animals.node.ts`.
@@ -35,6 +35,7 @@ let field: Field;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
     // Without weather as well.
@@ -59,17 +60,11 @@ async function frame(name: string, at: readonly [number, number], away: number, 
     if (!dir) return;
     const { world } = app;
     look(at, away, yaw);
-    const { camera } = world.resource(RtsCamera);
-    attachTexture(world, camera, { width: WIDTH * 2, height: HEIGHT * 2 });
     const clock = world.resource(Clock);
     clock.paused = true;
     for (let i = 0; i < 3; i++) world.step(0.05);
     clock.paused = false;
-    const { rgba, width, height } = await captureTexture(world, camera);
-    detachView(world, camera);
-    const rgb = new Uint8Array(width * height * 3);
-    for (let p = 0; p < width * height; p++) rgb.set(rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/animals-${name}.ppm`, new Blob([`P6\n${width} ${height}\n255\n`, rgb]));
+    await takePicture(world, { width: WIDTH * 2, height: HEIGHT * 2 }, `animals-${name}`);
 }
 const front = (name: string, { position, heading }: Structure, away: number) => frame(name, position, away, heading + 0.5);
 const close = (name: string, { position, heading }: Vehicle, away = 20, turn = 2.4) => frame(name, position, away, heading + turn);

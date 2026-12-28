@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock } from "../src/economy/clock";
@@ -16,6 +15,7 @@ import { FlatBaleTrailer, GrainTruck, TrackedTractor, Vehicles } from "../src/ve
 import { startInSummer } from "./dates";
 import { placeBarnNear, placeNear } from "./structures-helpers";
 import { structureView } from "../src/view/structures";
+import { restDrawing, takePicture } from "./picture";
 
 // Wheat from the silo to a mill, and its flour to a market that pays for it, in the full game. The rules of productions
 // are checked in src/production/production.test.ts. Run by path: `bun test ./tests/production.node.ts`.
@@ -28,6 +28,7 @@ let barn: VehicleBarn;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
     // Without weather as well.
@@ -46,16 +47,11 @@ async function frame(name: string, { position: [x, z], heading }: Structure, dis
     const camera = world.resource(RtsCamera);
     const yaw = heading + 0.6;
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    attachTexture(world, camera.camera, { width: WIDTH * 2, height: HEIGHT * 2 });
     const clock = world.resource(Clock);
     clock.paused = true;
     for (let i = 0; i < 3; i++) world.step(0.05);
     clock.paused = false;
-    const { rgba, width, height } = await captureTexture(world, camera.camera);
-    detachView(world, camera.camera);
-    const rgb = new Uint8Array(width * height * 3);
-    for (let p = 0; p < width * height; p++) rgb.set(rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/production-${name}.ppm`, new Blob([`P6\n${width} ${height}\n255\n`, rgb]));
+    await takePicture(world, { width: WIDTH * 2, height: HEIGHT * 2 }, `production-${name}`);
 }
 
 /** Let game time pass, two seconds of it a frame, until something is so. */

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport, Transform } from "@dylanebert/shallot";
 import { pointerMove, pressButton, releaseButton } from "@dylanebert/shallot/input";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { today } from "../src/economy/clock";
@@ -21,6 +20,7 @@ import { startInSummer } from "./dates";
 import { poseVehicle, vehicleView } from "../src/view/vehicles";
 import { ModelAssets } from "../src/assets";
 import { projectToScreen } from "../src/view/screen";
+import { restDrawing, takePicture } from "./picture";
 
 // Draws a field through real pointer input on the rendered terrain, then checks the tint, the selection
 // and the stats. Run by path: `bun test ./tests/fields.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -31,16 +31,9 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureFields",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
     // Screen coordinates for clicks match the captured frame.
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
     app.world.resource(Intake).sandbox = true;
@@ -61,14 +54,7 @@ function step(frames = 1) {
 
 async function frame(name: string) {
     step(4);
-    const image = await captureTexture(app.world, app.world.resource(RtsCamera).camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const header = `P6\n${image.width} ${image.height}\n255\n`;
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/${name}.ppm`, new Blob([header, rgb]));
-    }
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image;
 }
 

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, today } from "../src/economy/clock";
@@ -17,6 +16,7 @@ import { RowCropTractor, TandemWaterTanker, Vehicles, type WaterTanker } from ".
 import { Moisture, moistureOf, setWeather } from "../src/weather";
 import { setMonth } from "./dates";
 import { vehicleView } from "../src/view/vehicles";
+import { restDrawing, takePicture } from "./picture";
 
 // Watering a dry field in the full game, outside the sandbox: a tanker that fills up at a water tank, and a sprinkler.
 // The rules are checked in src/fields/irrigation.test.ts. Run by path: `bun test ./tests/irrigation.node.ts`.
@@ -38,15 +38,10 @@ async function frame(name: string, [x, z]: Point2, distance: number, yaw: number
     const camera = world.resource(RtsCamera);
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
     if (pitch !== undefined) Object.assign(camera, { pitch, shownPitch: pitch });
-    attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
     world.resource(Clock).paused = true;
     for (let i = 0; i < 3; i++) world.step(0.05);
     world.resource(Clock).paused = false;
-    const image = await captureTexture(world, camera.camera);
-    detachView(world, camera.camera);
-    const rgb = new Uint8Array(image.width * image.height * 3);
-    for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/irrigation-${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
+    await takePicture(world, { width: WIDTH, height: HEIGHT }, `irrigation-${name}`);
 }
 
 /** Let game time pass, two seconds of it a frame, until something is so. */
@@ -69,6 +64,7 @@ const parch = () => {
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     world.resource(Intake).sandbox = false;
     world.resource(Money).balance = 1_000_000;

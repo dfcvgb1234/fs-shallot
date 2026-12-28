@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Countryside } from "../src/countryside";
@@ -24,6 +23,7 @@ import { standingHeight } from "../src/vehicles/vehicle";
 import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear } from "./structures-helpers";
 import { poseVehicle } from "../src/view/vehicles";
+import { restDrawing, takePicture } from "./picture";
 
 // The roads, bridges and markets a map comes with, in the full game.
 // Run by path: `bun test ./tests/countryside.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -33,16 +33,9 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureCountryside",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     app.world.resource(Intake).sandbox = true;
     app.world.resource(Countryside).enabled = true;
@@ -53,25 +46,11 @@ beforeAll(async () => {
 });
 afterAll(() => app?.dispose());
 
-/** Set how large a picture is drawn: a small one while a check only waits for the game. */
-function picture(width: number, height: number): void {
-    const { camera } = app.world.resource(RtsCamera);
-    detachView(app.world, camera);
-    attachTexture(app.world, camera, { width, height });
-    resizeViewport(app.world, 0, width, height, 1);
-}
-
 async function frame(name: string, [x, z]: readonly [number, number], distance: number, yaw: number) {
     const camera = app.world.resource(RtsCamera);
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
     for (let i = 0; i < 8; i++) app.world.step(0.05);
-    const image = await captureTexture(app.world, camera.camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
-    }
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image;
 }
 
@@ -142,7 +121,6 @@ test("a truck finds its way to a market that came with the map, and sells there"
     const before = world.resource(Money).balance;
     setSellOrder(world, shop, "wheat", 10_000);
     const { wheat } = shop.trade;
-    picture(WIDTH / 10, HEIGHT / 10);
     world.resource(Clock).paused = false;
     const clock = world.resource(Clock);
     for (let i = 0; i < 80 && (wheat.order || wheat.unpaid || shop.heap); i++) {
@@ -152,7 +130,6 @@ test("a truck finds its way to a market that came with the map, and sells there"
     }
     clock.paused = true;
     clock.ahead = 0;
-    picture(WIDTH, HEIGHT);
     expect(wheat.bought).toBeCloseTo(10_000, 0);
     expect(world.resource(Money).balance - before).toBeCloseTo(wheat.paid, 3);
     expect(wheat.paid).toBeGreaterThan(500);

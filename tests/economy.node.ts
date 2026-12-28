@@ -51,6 +51,7 @@ import { clearPlants, Planted, plantAt, Vegetation } from "../src/vegetation";
 import { withoutWeather } from "../src/weather";
 import { buyVehicle, placeSpaceNear } from "./structures-helpers";
 import { structureView } from "../src/view/structures";
+import { restDrawing } from "./picture";
 
 // Planning, paying, waiting and selling, in the full game with its own clock.
 // Run by path: `bun test ./tests/economy.node.ts`.
@@ -59,6 +60,7 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);

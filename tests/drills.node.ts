@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock } from "../src/economy/clock";
@@ -17,6 +16,7 @@ import { CROP, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terr
 import { type Drill, LargeSeedDrill, MediumSeedDrill, RowCropTractor, SmallSeedDrill, type Tractor, TrackedTractor, UtilityTractor, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
 import { vehicleNode, vehicleView } from "../src/view/vehicles";
+import { restDrawing, takePicture } from "./picture";
 
 // The three seed drills at work in the full game: which tractor takes which, and their wings.
 // Run by path: `bun test ./tests/drills.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -35,15 +35,10 @@ async function frame(name: string, [x, z]: Point2, distance: number, yaw: number
     if (!dir) return;
     const camera = app.world.resource(RtsCamera);
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    attachTexture(app.world, camera.camera, { width: WIDTH, height: HEIGHT });
     app.world.resource(Clock).paused = true;
     for (let i = 0; i < 3; i++) app.world.step(0.05);
     app.world.resource(Clock).paused = false;
-    const image = await captureTexture(app.world, camera.camera);
-    detachView(app.world, camera.camera);
-    const rgb = new Uint8Array(image.width * image.height * 3);
-    for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
+    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
 }
 
 /** Let game time pass, half a second of it a frame, until something is so; `each` looks at every frame. */
@@ -58,6 +53,7 @@ function until(done: () => boolean, each = () => {}, limit = 2000): void {
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     world.resource(Intake).sandbox = true;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);

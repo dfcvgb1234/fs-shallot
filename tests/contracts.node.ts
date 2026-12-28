@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { acceptContract, contractProgress, type ContractWork, Contracts, type FieldContract, lacks, makeOffers, startWork } from "../src/contracts";
@@ -18,6 +17,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTruck, Harvester, SmallSeedDrill, TrackedTractor, Vehicles } from "../src/vehicles";
 import { setMonth } from "./dates";
 import { placeBarnNear, placeNear, placeSupplies, staff } from "./structures-helpers";
+import { restDrawing, takePicture } from "./picture";
 
 // Work on a neighbour's fields with the player's machines, in the full game and outside the sandbox: whose the seed and
 // the grain are. The rules for offers, pay and deadlines are checked in src/contracts/contracts.test.ts.
@@ -34,6 +34,7 @@ let seeds: SeedSilo;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
     // March, and no rain.
@@ -90,15 +91,10 @@ async function frame(name: string, field: Field) {
     const camera = world.resource(RtsCamera);
     const [x, z] = center(field.points);
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance: 130, shownDistance: 130 });
-    attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
     world.resource(Clock).paused = true;
     for (let i = 0; i < 6; i++) world.step(0.05);
     world.resource(Clock).paused = false;
-    const image = await captureTexture(world, camera.camera);
-    detachView(world, camera.camera);
-    const rgb = new Uint8Array(image.width * image.height * 3);
-    for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
+    await takePicture(world, { width: WIDTH, height: HEIGHT }, name);
 }
 
 /** Have the neighbour offer some work on a field, take it and send the machines. */

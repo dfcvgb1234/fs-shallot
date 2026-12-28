@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { GamePlugin, newWorld } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, PRESETS, regenerate, requestRegenerate, Terrain } from "../src/terrain";
 import { startInSummer } from "./dates";
+import { restDrawing, takePicture } from "./picture";
 
 // A full-renderer capture of the generated island. Run by path: `bun test ./tests/terrain.node.ts`.
 // Set SHALLOT_CAPTURE_DIR to also write the frames as PPM images.
@@ -16,31 +16,16 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureTerrain",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
     console.info("terrain adapter", app.world.gpu.adapter);
 });
 afterAll(() => app?.dispose());
 
 async function frame(name: string) {
     for (let i = 0; i < 6; i++) app.world.step(1 / 60);
-    const image = await captureTexture(app.world, app.world.resource(RtsCamera).camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const header = `P6\n${image.width} ${image.height}\n255\n`;
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++)
-            rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/${name}.ppm`, new Blob([header, rgb]));
-    }
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image;
 }
 

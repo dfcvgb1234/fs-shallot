@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport, Transform } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock } from "../src/economy/clock";
@@ -17,6 +16,7 @@ import { setWeather, Weather, type WeatherKind, withoutWeather } from "../src/we
 import { WeatherLook } from "../src/weather/look";
 import { startInSummer } from "./dates";
 import { placeBarnNear } from "./structures-helpers";
+import { restDrawing, takePicture } from "./picture";
 
 // Rain stops a combine in its lanes, and rain and snow are seen to fall, in the full game. The rules of the weather are
 // checked in src/weather/*.test.ts. Run by path: `bun test ./tests/weather.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -29,6 +29,7 @@ let combine: Harvester;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
     startInSummer(world);
@@ -83,14 +84,10 @@ async function look(distance: number, name: string) {
     const { world } = app;
     const camera = world.resource(RtsCamera);
     Object.assign(camera, { focusX: 0, shownX: 0, focusZ: 0, shownZ: 0, distance, shownDistance: distance });
-    attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
     for (let i = 0; i < 3; i++) world.step(1e-6);
-    const image = await captureTexture(world, camera.camera);
-    detachView(world, camera.camera);
+    const image = await takePicture(world, { width: WIDTH, height: HEIGHT }, `weather-${name}`);
     const rgb = new Uint8Array(WIDTH * HEIGHT * 3);
     for (let p = 0; p < WIDTH * HEIGHT; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) await Bun.write(`${dir}/weather-${name}.ppm`, new Blob([`P6\n${WIDTH} ${HEIGHT}\n255\n`, rgb]));
     return rgb;
 }
 

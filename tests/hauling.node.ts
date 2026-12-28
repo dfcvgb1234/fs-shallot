@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { addCorner, Fields, finishField, setCrop } from "../src/fields";
@@ -26,6 +25,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTrailer, GrainTruck, type Tractor, UtilityTractor } from "../src/vehicles";
 import { placeBarnNear } from "./structures-helpers";
 import { startInSummer } from "./dates";
+import { restDrawing, takePicture } from "./picture";
 
 // Grain from the field to the silo, in the full game: the combine fills its tank and waits, the tractor and
 // trailer pull up beside it, take the load, reverse to a silo, tip, and park again.
@@ -43,16 +43,9 @@ let field = 0;
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureHauling",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
     app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
@@ -68,13 +61,7 @@ async function frame(name: string, [x, z]: readonly [number, number], distance: 
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
     // A moment for the camera to settle.
     for (let i = 0; i < 8; i++) app.world.step(0.05);
-    const image = await captureTexture(app.world, camera.camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
-    }
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image;
 }
 

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, MONTH, today } from "../src/economy/clock";
@@ -18,6 +17,7 @@ import { CROP, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terr
 import { SmallSeedDrill, SmallSprayer, TrackedTractor, Vehicles } from "../src/vehicles";
 import { placeBarnNear, placeSpaceNear, placeSupplies } from "./structures-helpers";
 import { setMonth } from "./dates";
+import { restDrawing, takePicture } from "./picture";
 
 // Seed and herbicide out of the farm's own stores, in the full game and outside the sandbox. What a tool does with
 // leftovers and an empty store is checked in src/fields/supplies.test.ts.
@@ -34,6 +34,7 @@ let drill: SmallSeedDrill;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
     // March, and no rain.
@@ -67,15 +68,10 @@ async function frame(name: string, building: Structure, distance: number) {
     const [x, z] = building.position;
     const yaw = building.heading + 0.5;
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
     world.resource(Clock).paused = true;
     for (let i = 0; i < 6; i++) world.step(0.05);
     world.resource(Clock).paused = false;
-    const image = await captureTexture(world, camera.camera);
-    detachView(world, camera.camera);
-    const rgb = new Uint8Array(image.width * image.height * 3);
-    for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
+    await takePicture(world, { width: WIDTH, height: HEIGHT }, name);
 }
 
 const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
