@@ -25,6 +25,8 @@ export interface Page<A> {
     data: A;
     /** cells changed since the last upload, inclusive: x0, z0, x1, z1 */
     dirty: [number, number, number, number] | null;
+    /** the grid's version when a cell of it last changed */
+    version: number;
 }
 
 export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>> {
@@ -99,10 +101,9 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
         if (page) return page;
         const data = new this.Cells(PAGE * PAGE * this.channels);
         if (this.empty !== 0) data.fill(this.empty);
-        page = { px, pz, slot: this.free.pop() ?? this.slots++, data, dirty: [0, 0, PAGE - 1, PAGE - 1] };
+        page = { px, pz, slot: this.free.pop() ?? this.slots++, data, dirty: [0, 0, PAGE - 1, PAGE - 1], version: ++this.version };
         this.pages.set(key, page);
         this.tableDirty = true;
-        this.version++;
         return page;
     }
 
@@ -127,7 +128,7 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
         page.dirty = d
             ? [Math.min(d[0], x0), Math.min(d[1], z0), Math.max(d[2], x1), Math.max(d[3], z1)]
             : [x0, z0, x1, z1];
-        this.version++;
+        page.version = ++this.version;
     }
 
     /** Create the GPU textures. Without this (cheap tests) the grid works on the CPU alone. */

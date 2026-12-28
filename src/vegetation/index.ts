@@ -88,6 +88,18 @@ interface Tile {
     obstructed: boolean;
 }
 
+/** A tile that is to be drawn at another level of detail, or looked at again. */
+interface Change {
+    tile: Tile;
+    level: number;
+    ti: number;
+    tj: number;
+    /** its low corner */
+    x0: number;
+    z0: number;
+    distance: number;
+}
+
 export const Vegetation = {
     create: () => ({
         /** what the sliders edit, through `setVegetation` */
@@ -110,6 +122,12 @@ export const Vegetation = {
         maskFor: "",
         groundFor: "",
         obstaclesFor: "",
+        /** the versions of what is built that `obstaclesFor` was put together from */
+        builtFor: "",
+        /** entities of plants that are gone, hidden, for the next ones to stand */
+        spare: [] as number[],
+        /** where the camera was in the last frame */
+        lastEye: [Infinity, 0, 0] as [number, number, number],
         eye: [Infinity, 0, 0] as [number, number, number],
         /** whether some tiles have to be looked at again though nothing else changed */
         recheck: false,
@@ -230,6 +248,14 @@ function eyeOf(world: World): [number, number, number] {
     return [x.get(camera), y.get(camera), z.get(camera)];
 }
 
+/** Hidden plants kept to stand again elsewhere, at most: making one costs more than moving it. */
+const MOST_SPARE = 2000;
+/** Milliseconds a frame for tiles that only change how much of them is drawn, and tiles that change however long it takes. */
+const TILE_TIME = 0.8;
+const LEAST_TILES = 1;
+/** Meters the camera moves in a frame only when it is put elsewhere: then everything is changed at once. */
+const JUMP = 1500;
+
 /** Stand these plants on a tile in place of what it had, keeping the entities of those that stay. */
 function plantTile(world: World, tile: Tile, plants: readonly Plant[]): void {
     const state = world.resource(Vegetation);
@@ -238,7 +264,11 @@ function plantTile(world: World, tile: Tile, plants: readonly Plant[]): void {
     const wanted = new Set(plants.map((p) => p.key));
     for (const key of tile.standing) {
         if (wanted.has(key)) continue;
-        world.destroy(state.plants.get(key)!.entity);
+        const { entity } = state.plants.get(key)!;
+        if (state.spare.length < MOST_SPARE) {
+            state.spare.push(entity);
+            transform.translation.set(entity, 0, -1e4, 0);
+        } else world.destroy(entity);
         state.plants.delete(key);
     }
     tile.standing = [...wanted];
@@ -246,8 +276,9 @@ function plantTile(world: World, tile: Tile, plants: readonly Plant[]): void {
         const meshes = state.meshes.get(plant.species)!;
         const mesh = meshes[tile.level > 0 ? VARIANTS : plant.key % 4 >> 1]!;
         const old = state.plants.get(plant.key);
-        const entity = old?.entity ?? world.create();
-        if (!old) {
+        const kept = old?.entity ?? state.spare.pop();
+        const entity = kept ?? world.create();
+        if (kept === undefined) {
             world.add(entity, Transform);
             world.add(entity, MeshInstance, { mesh });
             world.add(entity, MeshMaterial, state.plantMaterial!);
@@ -281,13 +312,17 @@ function syncPlants(world: World, map: Heightmap): void {
     const structures = world.resource(Structures).list;
     const fields = world.resource(Fields).list;
     const graph = world.resource(Roads).graph;
-    const obstaclesFor = [
+    const [fieldsNow, structuresNow, areas, barriers] = [world.resource(Fields), world.resource(Structures), world.resource(Areas), world.resource(Barriers)];
+    const builtFor = `${fieldsNow.version} ${fields.length} ${structuresNow.version} ${structures.length} ${graph.version} ${areas.version} ${areas.list.length} ${barriers.version} ${barriers.list.length}`;
+    // Versions go up for many things that move nothing: whether anything did is only worked out then.
+    const obstaclesFor = builtFor === state.builtFor ? state.obstaclesFor : [
         fields.map((f) => `${f.id}@${f.points[0]}`).join(";"),
         structures.map((s) => `${s.id}@${s.position}/${s.heading}`).join(";"),
         graph.version,
         world.resource(Areas).list.map((a) => a.id).join(),
         world.resource(Barriers).list.map((b) => b.id).join(),
     ].join("|");
+    state.builtFor = builtFor;
     const rebuilt = obstaclesFor !== state.obstaclesFor || !state.obstacles;
     if (rebuilt) {
         state.obstaclesFor = obstaclesFor;
@@ -296,6 +331,8 @@ function syncPlants(world: World, map: Heightmap): void {
 
     const eye = eyeOf(world);
     const moved = Math.hypot(eye[0] - state.eye[0], eye[1] - state.eye[1], eye[2] - state.eye[2]) > 10;
+    const jumped = Math.hypot(eye[0] - state.lastEye[0], eye[1] - state.lastEye[1], eye[2] - state.lastEye[2]) > JUMP;
+    state.lastEye = eye;
     if (!regrow && !rebuilt && !moved && !state.recheck) return;
     state.recheck = false;
     state.eye = eye;
@@ -310,6 +347,20 @@ function syncPlants(world: World, map: Heightmap): void {
     }
     const above = Math.max(0, eye[1] - heightAt(map, eye[0], eye[2]));
     const corner = (-cells / 2) * PLANT_CELL;
+    /** Stand on a tile what grows there at a level of detail. */
+    const grow = ({ tile, level, ti, tj, x0, z0 }: Change, fresh: boolean) => {
+        if (fresh) {
+            tile.level = level;
+            const range = { i0: ti * TILE_CELLS, j0: tj * TILE_CELLS, i1: (ti + 1) * TILE_CELLS, j1: (tj + 1) * TILE_CELLS };
+            tile.plants = placePlants(map, state.settings, state.mask!, range, LEVELS[level]!);
+            if (state.cleared.size > 0) tile.plants = tile.plants.filter((p) => !state.cleared.has(p.key));
+        }
+        const blocked = state.obstacles!.within([x0, z0, x0 + TILE, z0 + TILE]);
+        if (fresh || blocked || tile.obstructed)
+            plantTile(world, tile, blocked ? tile.plants.filter((p) => !blocked(p.x, p.z, p.kind)) : tile.plants);
+        tile.obstructed = blocked !== null;
+    };
+    const later: Change[] = [];
     for (const [k, tile] of state.tiles.entries()) {
         const ti = k % across;
         const tj = Math.floor(k / across);
@@ -320,16 +371,18 @@ function syncPlants(world: World, map: Heightmap): void {
         const distance = Math.hypot(dx, above, dz);
         const level = LEVELS.findIndex((l) => distance < l.until);
         const fresh = regrow || level !== tile.level;
-        if (fresh) {
-            tile.level = level;
-            const range = { i0: ti * TILE_CELLS, j0: tj * TILE_CELLS, i1: (ti + 1) * TILE_CELLS, j1: (tj + 1) * TILE_CELLS };
-            tile.plants = placePlants(map, state.settings, state.mask!, range, LEVELS[level]!);
-            if (state.cleared.size > 0) tile.plants = tile.plants.filter((p) => !state.cleared.has(p.key));
-        } else if (!rebuilt) continue;
-        const blocked = state.obstacles!.within([x0, z0, x0 + TILE, z0 + TILE]);
-        if (fresh || blocked || tile.obstructed)
-            plantTile(world, tile, blocked ? tile.plants.filter((p) => !blocked(p.x, p.z, p.kind)) : tile.plants);
-        tile.obstructed = blocked !== null;
+        // What was cleared or never stood can't wait; the rest changes little by little, the nearest first.
+        if (fresh && !regrow && !rebuilt && !jumped && tile.level >= 0) later.push({ tile, level, ti, tj, x0, z0, distance });
+        else if (fresh || rebuilt) grow({ tile, level, ti, tj, x0, z0, distance }, fresh);
+    }
+    later.sort((a, b) => a.distance - b.distance);
+    const from = performance.now();
+    for (const [n, change] of later.entries()) {
+        if (n >= LEAST_TILES && performance.now() - from > TILE_TIME) {
+            state.recheck = true;
+            break;
+        }
+        grow(change, true);
     }
 }
 

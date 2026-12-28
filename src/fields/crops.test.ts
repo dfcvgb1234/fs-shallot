@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, generateHeightmap, heightAt, PRESETS, RESOLUTION, SEA
 import { CROP, CUT, FIELD_ID, Ground } from "../terrain/ground";
 import type { Field } from ".";
 import { countCells, coverField, cropGrows, regrowField, uncoverField } from "./cover";
-import { cardWidth, TILE_SIZES, TILE_TUFTS, tuftTile } from "./crops";
+import { cardWidth, standing, TILE_SIZES, TILE_TUFTS, tuftTile } from "./crops";
 import { type Point2, pointInPolygon, polygonArea } from "./geometry";
 
 const map = generateHeightmap({ ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
@@ -165,4 +165,27 @@ test("editing the ground moves the crop with it, inside the edit only, and leave
     flat.heights.fill(12);
     regrowField(cover, planted, flat, [0, 0, 40, 40]);
     expect(cell(10.5, 10.5)).toBe(3 | CROP);
+});
+
+test("where crop stands on a page is known by square, and again after every change", () => {
+    const cover = grid();
+    const points = square(0, 0, 90);
+    coverField(cover, field(3, points), map);
+    const scan = (page: Parameters<typeof standing>[0]) => {
+        let bits = 0;
+        for (let k = 0; k < 64 * 64; k++) if ((page.data[k]! & (CROP | CUT)) === CROP) bits |= 1 << ((k >> 10) * 4 + ((k & 63) >> 4));
+        return bits;
+    };
+    const check = () => [...cover.pages.values()].map((page) => {
+        expect(standing(page)).toBe(scan(page));
+        return standing(page);
+    });
+    const before = check();
+    expect(before.some((bits) => bits !== 0 && bits !== 0xffff)).toBe(true);
+    // Cut a page but for one stalk.
+    const page = [...cover.pages.values()].find((p) => standing(p) === 0xffff)!;
+    for (let k = 1; k < page.data.length; k++) page.data[k]! |= CUT;
+    cover.touch(page);
+    expect(standing(page)).toBe(1);
+    check();
 });

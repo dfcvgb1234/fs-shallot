@@ -12,7 +12,7 @@ import { AlphaMode, type MaterialHandle } from "@dylanebert/shallot/standard/ren
 import * as d from "typegpu/data";
 import { RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
-import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, shownMap, Terrain } from "../terrain";
+import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, PAGE, shownMap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { FieldsPlugin } from ".";
 import { CROP_WIND, GrainMaterial, GrainMaterialPlugin } from "./grain-material";
@@ -99,10 +99,28 @@ export interface Tile {
     z: number;
 }
 
-/** Whether any crop still stands on a page of the cover grid. */
-function standing(page: Page<Uint16Array>): boolean {
-    for (const value of page.data) if ((value & (CROP | CUT)) === CROP) return true;
-    return false;
+/** Squares along a side of a page that are told apart by whether crop stands on them: as wide as the finest tiles. */
+const PARTS = PAGE / TILE_SIZES[0];
+const EVERYWHERE = 0xffff;
+
+const stood = new WeakMap<Page<Uint16Array>, { version: number; parts: number }>();
+
+/** On which of the 4 × 4 squares of a page of the cover grid crop still stands, a bit for each. Kept until the page changes. */
+export function standing(page: Page<Uint16Array>): number {
+    const known = stood.get(page);
+    if (known?.version === page.version) return known.parts;
+    let parts = 0;
+    for (let j = 0; j < PAGE && parts !== EVERYWHERE; j++)
+        for (let i = 0; i < PAGE; i++) if ((page.data[j * PAGE + i]! & (CROP | CUT)) === CROP) parts |= 1 << (Math.floor(j / (PAGE / PARTS)) * PARTS + Math.floor(i / (PAGE / PARTS)));
+    stood.set(page, { version: page.version, parts });
+    return parts;
+}
+
+/** The bits of `standing` for `across` × `across` squares from square (i, j) on. */
+function partsOf(i: number, j: number, across: number): number {
+    let bits = 0;
+    for (let b = j; b < j + across; b++) for (let a = i; a < i + across; a++) bits |= 1 << (b * PARTS + a);
+    return bits;
 }
 
 /** The crop tiles to draw for a camera at `eye`: fine ones near it, coarser ones out to CROP_DISTANCE. */
@@ -119,10 +137,13 @@ export function cropTiles(world: World, eye: readonly [number, number, number]):
         );
     const page = TILE_SIZES[2];
     const index = (v: number) => Math.max(0, Math.min(cover.size - 1, cover.cell(v))) >> 6;
-    const add = (level: number, x: number, z: number) => {
+    /** Add a tile, or finer ones in its place, from square (i, j) of a page on; not where nothing of `parts` stands. */
+    const add = (level: number, x: number, z: number, parts: number, i = 0, j = 0) => {
         const side = TILE_SIZES[level]!;
+        const across = side / TILE_SIZES[0];
+        if (!(parts & partsOf(i, j, across))) return;
         if (level > 0 && distance(x, z, side) < LEVEL_DISTANCE[level - 1]!) {
-            for (const dx of [-1, 1]) for (const dz of [-1, 1]) add(level - 1, x + (dx * side) / 4, z + (dz * side) / 4);
+            for (const dx of [0, 1]) for (const dz of [0, 1]) add(level - 1, x + ((dx - 0.5) * side) / 2, z + ((dz - 0.5) * side) / 2, parts, i + (dx * across) / 2, j + (dz * across) / 2);
         } else tiles.push({ level, x, z });
     };
     for (let pz = index(eye[2] - CROP_DISTANCE); pz <= index(eye[2] + CROP_DISTANCE); pz++)
@@ -131,7 +152,7 @@ export function cropTiles(world: World, eye: readonly [number, number, number]):
             if (!found) continue;
             const x = (px + 0.5) * page - cover.size / 2;
             const z = (pz + 0.5) * page - cover.size / 2;
-            if (distance(x, z, page) < CROP_DISTANCE && standing(found)) add(2, x, z);
+            if (distance(x, z, page) < CROP_DISTANCE) add(2, x, z, standing(found));
         }
     return tiles;
 }
@@ -144,6 +165,8 @@ export const Crops = {
         pool: TILE_SIZES.map(() => [] as number[]),
         /** how many of each pool are placed */
         used: TILE_SIZES.map(() => 0),
+        /** where each tile's entity was last put */
+        placed: new Map<number, { x: number; y: number; z: number }>(),
         /** what the tiles were last laid for */
         eye: [Infinity, 0, 0] as [number, number, number],
         coverVersion: -1,
@@ -199,10 +222,17 @@ function layTiles(world: World): void {
     crops.used = TILE_SIZES.map(() => 0);
     for (const { level, x, z } of cropTiles(world, eye)) {
         const entity = crops.pool[level]![crops.used[level]!++] ?? tileEntity(world, level);
-        at.set(entity, x, heightAt(map, x, z), z);
+        const y = heightAt(map, x, z);
+        const placed = crops.placed.get(entity);
+        if (placed && placed.x === x && placed.y === y && placed.z === z) continue;
+        crops.placed.set(entity, { x, y, z });
+        at.set(entity, x, y, z);
     }
     for (let level = 0; level < TILE_SIZES.length; level++)
-        for (let i = crops.used[level]!; i < before[level]!; i++) at.set(crops.pool[level]![i]!, 0, PARKED, 0);
+        for (let i = crops.used[level]!; i < before[level]!; i++) {
+            crops.placed.delete(crops.pool[level]![i]!);
+            at.set(crops.pool[level]![i]!, 0, PARKED, 0);
+        }
 }
 
 export const CropsPlugin: Plugin = {
