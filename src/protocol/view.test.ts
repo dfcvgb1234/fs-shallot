@@ -11,43 +11,31 @@ import { dirname, join, relative } from "node:path";
 const STILL_TO_DO: string[] = [
     "animals/outside.ts",
     "animals/view.ts",
-    "app.ts",
     "areas/view.ts",
     "bales/view.ts",
     "barriers/view.ts",
     "build.ts",
-    "console/commands.ts",
-    "console/debug.ts",
     "fields/crops.ts",
     "fields/irrigation-view.ts",
     "fields/treatment-view.ts",
     "fields/view.ts",
-    "game.ts",
     "haul/view.ts",
-    "main-menu.ts",
-    "map-debug/index.ts",
-    "new-game.ts",
-    "overlays/index.ts",
     "roads/view.ts",
     "rts-camera.ts",
-    "seasons.ts",
-    "settings.ts",
     "sound/engines.ts",
-    "sound/rain.ts",
     "terrain/textures.ts",
     "terrain/view.ts",
-    "ui-overlays.ts",
-    "ui-settings.ts",
     "vegetation/planted-view.ts",
     "vegetation/view.ts",
     "view/between.ts",
     "view/structures.ts",
     "view/vehicles.ts",
-    "weather/look.ts",
 ];
 
 /** How something would fit where the player points can't wait for an answer: it is worked out from the page's copy of the map. */
 const PREVIEWS = "protocol/fits.ts";
+/** The one place that starts the rules, on this same thread. */
+const LOCAL = "protocol/local.ts";
 
 const SRC = join(import.meta.dir, "..");
 const name = (file: string) => relative(SRC, file).replaceAll("\\", "/");
@@ -76,7 +64,7 @@ function madeOf(...start: string[]): Set<string> {
 test("the page and the picture leave the rules to the protocol, but for what is still to do", () => {
     const rules = madeOf("sim/index.ts", "sim/serve.ts");
     const reaching = [...madeOf("app.ts", "ui.ts")]
-        .filter((file) => !rules.has(file) && !name(file).startsWith("bench/") && name(file) !== PREVIEWS)
+        .filter((file) => !rules.has(file) && !name(file).startsWith("bench/") && ![PREVIEWS, LOCAL].includes(name(file)))
         .filter((file) => {
             const code = readFileSync(file, "utf8");
             const theirs = importsOf(file).filter(({ from }) => rules.has(from)).flatMap(({ names }) => names);

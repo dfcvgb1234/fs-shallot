@@ -3,17 +3,18 @@ import { barn, manure } from "../animals/panels";
 import { area } from "../areas/panels";
 import { barrier } from "../barriers/panels";
 import { contractNews, contracts } from "../contracts/panels";
-import { auction, auctionNews, land, plot, sample } from "../countryside/panels";
+import { auction, auctionNews, land, map, mapWorth, plot, sample, soil } from "../countryside/panels";
 import { bank, bankNews, market, supplies, topBar } from "../economy/panels";
 import { loanOffers } from "../economy/purchases";
 import { field, fields, rotations } from "../fields/panels";
 import { buildMenu, dock, earthworks, newest, plan, planMap, projects } from "../planning/panels";
 import { production } from "../production/panels";
-import { road } from "../roads/panels";
-import { building, parking, shop, water } from "../structures/panels";
+import { network, road } from "../roads/panels";
+import { bounds, building, parking, shop, water } from "../structures/panels";
 import { machine, machines, paths, routes } from "../vehicles/panels";
-import { report as weatherReport, today as weather } from "../weather/panels";
+import { moment, report as weatherReport, today as weather } from "../weather/panels";
 import { drivers, housing } from "../workers/panels";
+import { debugReply } from "./debug";
 
 /**
  * All that can be looked up about the game from outside the rules, by name: what a panel shows, as plain data with
@@ -26,6 +27,7 @@ export const PANELS = {
     fields, field, rotations, sample, contracts, contractNews, weather, weatherReport,
     dock, land, plot, auctionNews, auction, plan, projects, planMap, buildMenu, earthworks, newest,
     drivers, machines, machine, paths, routes,
+    moment, map, mapWorth, soil, network, bounds, debugReply,
 };
 
 type Panels = typeof PANELS;

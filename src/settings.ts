@@ -4,19 +4,16 @@ import { Build, leavePlanning } from "./build";
 import { Console } from "./console";
 import { DepthOfField } from "./depth-of-field";
 import { Dock, DockPlugin } from "./dock";
-import { Clock } from "./economy/clock";
-import { Loans } from "./economy/loans";
 import { FrameStats } from "./frame-stats";
 import { newWorld } from "./game";
 import { LoanDesk } from "./loan-desk";
-import { currentLand, type MapChoice, startOver } from "./new-game";
-import { Auctions } from "./countryside/auction";
+import type { MapChoice } from "./countryside/choice";
+import { startOver } from "./new-game";
 import { LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
-import { Planning } from "./planning";
+import { look, send } from "./protocol";
 import { confirmRemoval } from "./removal";
 import { Shop } from "./shop";
-import { DEFAULT_SETTINGS, requestRegenerate, Terrain, type TerrainSettings } from "./terrain";
-import { setVegetation, Vegetation } from "./vegetation";
+import { DEFAULT_SETTINGS } from "./terrain";
 import { Selection } from "./selection";
 
 export type SettingsPage = "graphics" | "controls" | "map";
@@ -47,13 +44,14 @@ export const Settings = {
 export function openSettings(world: World): void {
     const state = world.resource(Settings);
     if (state.open) return;
-    const clock = world.resource(Clock);
     state.open = true;
-    state.paused = clock.paused;
+    state.paused = look(world, "topBar")?.paused ?? false;
     state.heard = world.resource(Devices).enabled;
-    state.draft = currentLand(world);
+    state.draft = look(world, "map")!.choice;
     state.version++;
-    clock.paused = true;
+    send(world, { type: "pause", on: true });
+    // Nobody can bid from here.
+    send(world, { type: "holdAuction", on: true });
     setInputEnabled(world, false);
 }
 
@@ -62,7 +60,8 @@ export function closeSettings(world: World): void {
     const state = world.resource(Settings);
     if (!state.open) return;
     state.open = false;
-    world.resource(Clock).paused = state.paused;
+    send(world, { type: "pause", on: state.paused });
+    send(world, { type: "holdAuction", on: false });
     setInputEnabled(world, state.heard);
 }
 
@@ -74,19 +73,14 @@ export function draftMap(world: World, change: Partial<MapDraft>): void {
 }
 
 /** Why the drafted map can't be created now, or null. */
-export const createProblem = (world: World): string | null => (world.resource(Planning).active ? "Close the plan first: a new map would lose it" : null);
+export const createProblem = (world: World): string | null => (look(world, "dock")?.planning ? "Close the plan first: a new map would lose it" : null);
 
 /** Make the drafted map, unless it is the one there is. */
 export function applyDraft(world: World): void {
-    const { trees, bushes, repossession, ...terrain } = world.resource(Settings).draft;
-    const { settings } = world.resource(Terrain);
-    const moved = terrain.seed !== settings.seed;
-    setVegetation(world, { trees, bushes });
-    world.resource(Loans).repossession = repossession;
-    if (Object.entries(terrain).every(([key, value]) => settings[key as keyof TerrainSettings] === value)) return;
-    requestRegenerate(world, terrain, 0);
+    const { draft } = world.resource(Settings);
     // Somewhere else: look at where it starts.
-    if (moved) newWorld(world, terrain.seed);
+    if (draft.seed !== look(world, "map")!.choice.seed) newWorld(world, draft);
+    else send(world, { type: "newMap", choice: draft });
 }
 
 /** Start a new game on the drafted map. It has to be asked for twice; returns whether it was. */
@@ -137,8 +131,8 @@ export function applyGraphics(world: World, { depthOfField, blur, grass, resolut
     const effect = world.resource(DepthOfField);
     if (depthOfField !== undefined) effect.enabled = depthOfField;
     if (blur !== undefined) effect.strength = blur;
-    if (grass !== undefined) setVegetation(world, { grass });
     const picture = world.resource(Picture);
+    if (grass !== undefined) picture.grass = grass;
     if (resolution !== undefined) picture.resolution = resolution;
     if (shadows !== undefined) picture.shadows = shadows;
     if (fps !== undefined) world.resource(FrameStats).shown = fps;
@@ -146,7 +140,7 @@ export function applyGraphics(world: World, { depthOfField, blur, grass, resolut
 
 export function currentGraphics(world: World): Graphics {
     const { enabled, strength } = world.resource(DepthOfField);
-    return { depthOfField: enabled, blur: strength, grass: world.resource(Vegetation).settings.grass, ...world.resource(Picture), fps: world.resource(FrameStats).shown };
+    return { depthOfField: enabled, blur: strength, ...world.resource(Picture), fps: world.resource(FrameStats).shown };
 }
 
 /** The browser's storage, or null where there is none or it is not allowed. */
@@ -186,13 +180,12 @@ export const SettingsPlugin: Plugin = {
             name: "Settings/Escape",
             update(world) {
                 const state = world.resource(Settings);
-                world.resource(Auctions).held = state.open;
                 // Many systems put something away on this key, before or after this one: what counts is what there was before it.
                 const { busy: wasBusy } = state;
                 state.busy = busy(world);
                 if (state.open || wasBusy || !world.resource(Devices).keys.pressed.has("Escape")) return;
                 const dock = world.resource(Dock);
-                if (world.resource(Planning).active) leavePlanning(world);
+                if (look(world, "dock")?.planning) leavePlanning(world);
                 else if (dock.panel !== null) dock.panel = null;
                 else openSettings(world);
             },

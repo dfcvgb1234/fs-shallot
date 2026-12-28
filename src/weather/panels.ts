@@ -1,8 +1,22 @@
 import type { World } from "@dylanebert/shallot";
+import { Clock, shownTime, today as dateNow } from "../economy/clock";
 import type { Field } from "../fields";
 import { forecast, type LossCause, moistureOf, moistureState, Weather, warnings, weatherLoss, weatherNow } from ".";
 
 /** What the player is told of the weather, as plain data (see ../sim/panels). */
+
+/** What the picture and the sounds go by from frame to frame. */
+export const moment = (world: World) => ({
+    /** seconds of game time, going on evenly */
+    time: shownTime(world),
+    /** whether it goes on */
+    running: world.resource(Clock).running,
+    date: dateNow(world),
+    /** null where there is none */
+    weather: world.resource(Weather).on ? weatherNow(world).kind : null,
+    /** mm of water in the snow that fell and still lies */
+    snow: world.resource(Weather).snow,
+});
 
 /** Today's, or null where there is none. */
 export const today = (world: World) => (world.resource(Weather).on ? { ...weatherNow(world) } : null);

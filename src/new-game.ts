@@ -1,15 +1,7 @@
-import type { Plugin, World } from "@dylanebert/shallot";
-import { Loans } from "./economy/loans";
-import { DEFAULT_SETTINGS, Terrain, type TerrainSettings } from "./terrain";
-import { Vegetation } from "./vegetation";
-
-/** What a new game is started with: its terrain, how much grows on it, and its rules. */
-export interface MapChoice extends TerrainSettings {
-    trees: number;
-    bushes: number;
-    /** whether the bank takes back what isn't paid for */
-    repossession: boolean;
-}
+import type { Plugin } from "@dylanebert/shallot";
+import type { MapChoice } from "./countryside/choice";
+import { Starting } from "./protocol/local";
+import { DEFAULT_SETTINGS } from "./terrain";
 
 const STORED_AS = "farm-new-game";
 
@@ -19,12 +11,6 @@ export const NewGame = {
         chosen: false,
     }),
 };
-
-/** The land there is. */
-export function currentLand(world: World): MapChoice {
-    const { trees, bushes } = world.resource(Vegetation).settings;
-    return { ...world.resource(Terrain).settings, trees, bushes, repossession: world.resource(Loans).repossession };
-}
 
 /** The land that was stored, or null when it makes no sense. */
 export function readLand(text: string | null): MapChoice | null {
@@ -57,10 +43,7 @@ export const NewGamePlugin: Plugin = {
         // Only once: loading the page by hand goes to the main menu.
         sessionStorage.removeItem(STORED_AS);
         if (!land) return;
-        const { trees, bushes, repossession, ...terrain } = land;
-        Object.assign(world.resource(Terrain).settings, terrain);
-        Object.assign(world.resource(Vegetation).settings, { trees, bushes });
-        world.resource(Loans).repossession = repossession;
+        world.resource(Starting).choice = land;
         world.resource(NewGame).chosen = true;
     },
 };

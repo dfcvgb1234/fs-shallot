@@ -1,12 +1,12 @@
 import type { World } from "@dylanebert/shallot";
 
-/** Something the console can do. Its reply is printed; throw a `CommandError` for input it cannot use. */
+/** Something the console can do. Its reply is printed, once it is there; throw a `CommandError` for input it cannot use. */
 export interface Command {
     name: string;
     /** its arguments, e.g. "[on|off]" */
     usage: string;
     help: string;
-    run(world: World, args: readonly string[]): string;
+    run(world: World, args: readonly string[]): string | Promise<string>;
 }
 
 /** What was typed after a command makes no sense to it. The message is printed, with the usage. */
@@ -31,6 +31,8 @@ export const Console = {
         /** what was typed, oldest first */
         history: [] as string[],
         commands: new Map<string, Command>(),
+        /** counts what the rules were asked */
+        asked: 0,
     }),
 };
 
@@ -54,8 +56,8 @@ export function clearLines(world: World): void {
     state.version++;
 }
 
-/** Run one typed line, and print it and the reply. */
-export function execute(world: World, line: string): void {
+/** Run one typed line, and print it and the reply. What the page can do by itself is done when this returns; the rules may take a moment. */
+export async function execute(world: World, line: string): Promise<void> {
     const { commands, history } = world.resource(Console);
     const typed = line.trim();
     if (!typed) return;
@@ -67,7 +69,8 @@ export function execute(world: World, line: string): void {
     const command = commands.get(name!.toLowerCase());
     if (!command) return print(world, "error", `Unknown command "${name}". Type help for a list.`);
     try {
-        const reply = command.run(world, args);
+        const answer = command.run(world, args);
+        const reply = typeof answer === "string" ? answer : await answer;
         if (reply) print(world, "output", reply);
     } catch (error) {
         if (!(error instanceof CommandError)) throw error;
@@ -81,7 +84,7 @@ export function complete(world: World, prefix: string): string[] {
 }
 
 /** A command that turns something on or off, or the other way when neither is said. */
-export function toggleCommand(name: string, label: string, get: (world: World) => boolean, set: (world: World, on: boolean) => void): Command {
+export function toggleCommand(name: string, label: string, get: (world: World) => boolean, set: (world: World, on: boolean) => unknown): Command {
     return {
         name,
         usage: "[on|off]",

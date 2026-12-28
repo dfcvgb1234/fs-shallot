@@ -6,10 +6,10 @@ import { MainMenu, startGame } from "./main-menu";
 import { LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
 import { confirmRemoval, removalAsked } from "./removal";
 import { applyGraphics, closeSettings, createMap, createProblem, draftMap, type MapDraft, Settings, type SettingsPage } from "./settings";
-import { farmableFraction, MAP_SIZES, PRESETS, randomSeed, Terrain, type TerrainSettings, waterFraction } from "./terrain";
+import { latest } from "./protocol";
+import { MAP_SIZES, PRESETS, randomSeed, type TerrainSettings } from "./terrain";
 import { element } from "./ui-fields";
 import { icon, type IconName } from "./ui-icons";
-import { Vegetation } from "./vegetation";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
 
@@ -191,7 +191,6 @@ const SHADOW_LABELS: Record<Shadows, string> = { sharp: "Sharp", soft: "Softer, 
 function graphicsPage(world: World): Page {
     const effect = world.resource(DepthOfField);
     const stats = world.resource(FrameStats);
-    const { settings } = world.resource(Vegetation);
     const blur = switchRow("Depth of field", (depthOfField) => applyGraphics(world, { depthOfField }));
     const strength = sliderRow({ label: "Strength", min: 0, max: 1, step: 0.01 }, (value) => applyGraphics(world, { blur: value }));
     const grass = sliderRow({ label: "Thickness", min: 0, max: 1, step: 0.01 }, (value) => applyGraphics(world, { grass: value }));
@@ -223,13 +222,13 @@ function graphicsPage(world: World): Page {
         node,
         // The console changes some of these too.
         update() {
-            const key = [effect.enabled, effect.strength, settings.grass, picture.resolution, picture.shadows, stats.shown].join();
+            const key = [effect.enabled, effect.strength, picture.grass, picture.resolution, picture.shadows, stats.shown].join();
             if (key === shown) return;
             shown = key;
             blur.input.checked = effect.enabled;
             strength.input.disabled = !effect.enabled;
             strength.show(effect.strength);
-            grass.show(settings.grass);
+            grass.show(picture.grass);
             resolution.show(Math.round(picture.resolution * 100));
             shadows.value = picture.shadows;
             fps.input.checked = stats.shown;
@@ -254,7 +253,6 @@ function controlsPage(): Page {
 
 function mapPage(world: World): Page {
     const state = world.resource(Settings);
-    const terrain = world.resource(Terrain);
 
     const size = element("select", { className: "control-input" });
     for (const value of MAP_SIZES) size.append(element("option", { value: String(value) }, `${value / 1024} × ${value / 1024} km`));
@@ -322,11 +320,11 @@ function mapPage(world: World): Page {
     return {
         node,
         update() {
-            const { map } = terrain;
-            const version = `${terrain.version}.${terrain.settled}.${menu.open}`;
-            if (map && version !== shownMap) {
+            const worth = latest(world, "mapWorth");
+            const version = `${worth?.version}.${menu.open}`;
+            if (worth && version !== shownMap) {
                 shownMap = version;
-                stats.textContent = `${menu.open ? "The land behind the menu" : "The map you are on"}: ${(farmableFraction(map) * 100).toFixed(0)}% can be farmed, ${(waterFraction(map) * 100).toFixed(0)}% is water.`;
+                stats.textContent = `${menu.open ? "The land behind the menu" : "The map you are on"}: ${(worth.farmable * 100).toFixed(0)}% can be farmed, ${(worth.water * 100).toFixed(0)}% is water.`;
             }
             const problem = createProblem(world);
             title.textContent = menu.open ? "Your land" : "New map";

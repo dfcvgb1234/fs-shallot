@@ -9,7 +9,6 @@ import { Picture, type Shadows } from "../picture";
 import { RtsCamera, snapPose } from "../rts-camera";
 import { SimPlugin } from "../sim";
 import { heightAt, Terrain } from "../terrain";
-import { setVegetation, Vegetation } from "../vegetation";
 import { densestForest, VegetationView } from "../vegetation/view";
 import { Vehicles } from "../vehicles";
 import { setWeather, Weather } from "../weather";
@@ -95,16 +94,15 @@ function* measure(world: World): Generator<void> {
     const { settle, count } = world.resource(Bench);
     const camera = world.resource(RtsCamera);
     const blur = world.resource(DepthOfField);
-    const vegetation = world.resource(Vegetation).settings;
     const weather = world.resource(Weather);
     const picture = world.resource(Picture);
     const store = world.resource(DiagnosticsStore);
     const timed = store.get("render/timestamp_query")?.value() === 1;
-    const before = { focusX: camera.focusX, focusZ: camera.focusZ, distance: camera.distance, blur: blur.enabled, grass: vegetation.grass, shadows: picture.shadows, on: weather.on, forced: weather.forced };
+    const before = { focusX: camera.focusX, focusZ: camera.focusZ, distance: camera.distance, blur: blur.enabled, grass: picture.grass, shadows: picture.shadows, on: weather.on, forced: weather.forced };
     const switches = ({ without, shadows = before.shadows, rain }: Partial<View> = {}) => {
         const off = (what: string) => without?.includes(what) ?? false;
         blur.enabled = before.blur && !off("blur");
-        setVegetation(world, { grass: off("grass") ? 0 : before.grass });
+        picture.grass = off("grass") ? 0 : before.grass;
         picture.shadows = off("shadows") ? "off" : shadows;
         world.resource(Crops).hidden = off("crops");
         if (rain) setWeather(world, "rain");

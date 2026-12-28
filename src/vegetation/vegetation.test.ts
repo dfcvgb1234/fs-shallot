@@ -49,9 +49,9 @@ test("forests are as dense on the largest map, and a share of the plants is a su
     const big = generateHeightmap({ ...map.settings, size: 8192 });
     const mask = forestMask(1234, 8192, 1);
     const range = { i0: 500, j0: 500, i1: 560, j1: 560 };
-    const all = place(big, { trees: 1, bushes: 1, grass: 1 }, mask, range);
+    const all = place(big, { trees: 1, bushes: 1 }, mask, range);
     expect(all.filter((p) => p.kind === "tree").length).toBeGreaterThan(60 * 60 * 0.5);
-    const some = place(big, { trees: 1, bushes: 1, grass: 1 }, mask, range, { tree: 0.2, bush: 0 });
+    const some = place(big, { trees: 1, bushes: 1 }, mask, range, { tree: 0.2, bush: 0 });
     const byKey = new Map(all.map((p) => [p.key, p]));
     expect(some.length).toBeGreaterThan(300);
     for (const p of some) expect(byKey.get(p.key)!).toEqual(p);

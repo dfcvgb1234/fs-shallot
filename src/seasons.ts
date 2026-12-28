@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
-import { type Calendar, today } from "./economy/clock";
-import { Weather } from "./weather/state";
+import type { Calendar } from "./economy/clock";
+import { look } from "./protocol";
 
 /** How the land looks at a time of year, each 0 to 1. */
 export interface Season {
@@ -51,9 +51,10 @@ const WHITE = 6;
 /** How the land looks now. Snow that fell lies on top of what the time of year has. */
 export function seasonShown(world: World): Season {
     const { month } = world.resource(Scenery);
-    const season = seasonAt(month ?? today(world));
-    const fallen = month === null ? Math.min(1, world.resource(Weather).snow / WHITE) : 0;
-    return { ...season, snow: Math.max(season.snow, fallen) };
+    if (month !== null) return seasonAt(month);
+    const { date, snow } = look(world, "moment")!;
+    const season = seasonAt(date);
+    return { ...season, snow: Math.max(season.snow, Math.min(1, snow / WHITE)) };
 }
 
 /** "Winter": December to February, and so on. */

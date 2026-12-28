@@ -1,11 +1,9 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { setInputEnabled } from "@dylanebert/shallot/input";
-import { settled } from "./countryside";
-import { Clock } from "./economy/clock";
+import { look, send } from "./protocol";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { Scenery } from "./seasons";
 import { applyDraft, closeSettings, openSettings, Settings, SettingsPlugin } from "./settings";
-import { Terrain } from "./terrain";
 
 /** The menu before a game: its land lies behind it, with the camera going slowly around. */
 export const MainMenu = {
@@ -27,7 +25,7 @@ const MONTH_SHOWN = 5.3;
 /** Open the main menu. No time passes, and the game hears no keys or mouse. */
 export function openMainMenu(world: World): void {
     world.resource(MainMenu).open = true;
-    world.resource(Clock).paused = true;
+    send(world, { type: "pause", on: true });
     world.resource(Scenery).month = MONTH_SHOWN;
     setInputEnabled(world, false);
     const camera = world.resource(RtsCamera);
@@ -54,7 +52,7 @@ export function startGame(world: World): void {
 function play(world: World): void {
     const menu = world.resource(MainMenu);
     menu.open = menu.starting = false;
-    world.resource(Clock).paused = false;
+    send(world, { type: "pause", on: false });
     world.resource(Scenery).month = null;
     setInputEnabled(world, true);
     const camera = world.resource(RtsCamera);
@@ -72,8 +70,7 @@ export const MainMenuPlugin: Plugin = {
             update(world) {
                 const menu = world.resource(MainMenu);
                 if (!menu.open) return;
-                const { pendingAt, inFlight, ready } = world.resource(Terrain);
-                if (menu.starting && pendingAt < 0 && !inFlight && !ready && settled(world)) return play(world);
+                if (menu.starting && look(world, "map")?.finished) return play(world);
                 const camera = world.resource(RtsCamera);
                 camera.distance = DISTANCE;
                 camera.yaw += Math.min(world.time.realDeltaTime, 0.1) * TURN;

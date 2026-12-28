@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { bounds, cellsInside, type Point2, pointInPolygon, polygonArea, rowSpans, selfIntersects } from "../fields/geometry";
-import { roadNetworks } from "../map-debug";
+import { roadNetworks } from "../roads/networks";
 import { closestOnPolygon, closestOnSegment, deckHeight, RoadGraph, ROAD_TYPES } from "../roads/graph";
 import { route } from "../roads/route";
 import { DEFAULT_SETTINGS, generateHeightmap, heightAt, PRESETS } from "../terrain/generate";

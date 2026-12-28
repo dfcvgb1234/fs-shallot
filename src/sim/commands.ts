@@ -6,6 +6,7 @@ import { clearBales } from "../bales";
 import { acceptContract, acceptProblem, type Contract, contractOf, Contracts, giveUp, isFieldContract, lookedAt, startProblem, startWork, type Way } from "../contracts";
 import { askedPrice, attend, Auctions, bidProblem, leaveAuction, mayLeave, playerBid, settleAuction } from "../countryside/auction";
 import { buyPlot, buyProblem as landProblem, Land } from "../countryside/land";
+import { type MapChoice, makeMap } from "../countryside/choice";
 import { sampleProblem, takeSample } from "../countryside/samples";
 import { Clock, type Speed } from "../economy/clock";
 import { Loans, payOff, payOffProblem } from "../economy/loans";
@@ -42,6 +43,7 @@ import type { TillageCategory, Treatment } from "../vehicles";
 import { dismiss, hire, hireProblem, workers } from "../workers";
 import { setWanted } from "../workers/seasonal";
 import { buildingOf } from "./building";
+import { debug } from "./debug";
 
 /**
  * All a player can have done, by name. What it is given is plain data that names things by their id, so that it can
@@ -77,15 +79,26 @@ const CANCEL = { sow: cancelSowing, till: cancelTilling, treat: cancelTreatment,
 
 export const COMMANDS = {
     // Time.
-    pause(world: World) {
+    /** Stop time or have it go on; the other of the two when it isn't said which. */
+    pause(world: World, { on }: { on?: boolean }) {
         const clock = world.resource(Clock);
-        clock.paused = !clock.paused;
+        clock.paused = on ?? !clock.paused;
         return null;
     },
     speed(world: World, { speed }: { speed: Speed }) {
         Object.assign(world.resource(Clock), { speed, paused: false });
         return null;
     },
+
+    // The map.
+    /** Have a map made in place of the one there is; what isn't said stays as it was. */
+    newMap(world: World, { choice }: { choice: Partial<MapChoice> }) {
+        makeMap(world, choice);
+        return null;
+    },
+
+    /** For whoever is looking for a mistake: see ./debug. */
+    debug,
 
     // Field work.
     harvest: (world: World, { field }: { field: number }) => attempt(harvestProblem(world, field), () => startHarvest(world, field)),
@@ -149,6 +162,11 @@ export const COMMANDS = {
     leaveAuction(world: World) {
         if (!mayLeave(world)) return "You can't leave yet";
         leaveAuction(world);
+        return null;
+    },
+    /** Have an auction stand still while nobody can bid, or go on. */
+    holdAuction(world: World, { on }: { on: boolean }) {
+        world.resource(Auctions).held = on;
         return null;
     },
     auctionNewsRead(world: World) {

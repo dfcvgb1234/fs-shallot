@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { RESOLUTION } from "./generate";
-import { ATLAS_PAGES, type FieldLooks, Ground, LOOKS, type OverlayColors, PAGE, type PagedGrid, TABLE } from "./ground";
+import { type OverlayColors, Overlaid } from "../overlays/colors";
+import { ATLAS_PAGES, type FieldLooks, Ground, LOOKS, PAGE, type PagedGrid, TABLE } from "./ground";
 
 /** What `./ground` knows of the ground's cover, as textures for the materials that draw it. */
 
@@ -135,5 +136,5 @@ export function uploadGround(world: World): void {
     uploadLooks(world, textures.looks, ground.looks);
     textures.roads.upload(world);
     textures.areas.upload(world);
-    uploadOverlay(world, textures.overlay, ground.overlay);
+    uploadOverlay(world, textures.overlay, world.resource(Overlaid));
 }

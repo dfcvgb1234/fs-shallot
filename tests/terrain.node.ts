@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { GamePlugin, newWorld } from "../src/game";
+import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, PRESETS, regenerate, requestRegenerate, Terrain } from "../src/terrain";
 import { startInSummer } from "../src/sim/dates";
@@ -96,7 +96,7 @@ test("a zoomed-in RTS view keeps the ground in frame", async () => {
 test("regenerating with another seed changes the frame", async () => {
     overview();
     const before = await frame("seed-a");
-    newWorld(app.world, 98765, true);
+    regenerate(app.world, { seed: 98765 });
     overview();
     const after = await frame("seed-b");
     let changed = 0;

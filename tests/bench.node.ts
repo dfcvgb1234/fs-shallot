@@ -12,6 +12,7 @@ import { regenerate, Terrain } from "../src/terrain";
 import { Vegetation } from "../src/vegetation";
 import { Vehicles } from "../src/vehicles";
 import { Weather } from "../src/weather";
+import { Picture } from "../src/picture";
 
 // The bench command from start to end on a small stress farm. It draws nothing here, so its times say nothing.
 setDefaultTimeout(TIMEOUT.node * 4);
@@ -35,7 +36,7 @@ test("it measures every view, and leaves everything as it was", () => {
     const read = () => {
         const { focusX, focusZ, distance } = world.resource(RtsCamera);
         const { on, forced } = world.resource(Weather);
-        return { focusX, focusZ, distance, on, forced, blur: world.resource(DepthOfField).enabled, grass: world.resource(Vegetation).settings.grass };
+        return { focusX, focusZ, distance, on, forced, blur: world.resource(DepthOfField).enabled, grass: world.resource(Picture).grass };
     };
     const before = read();
     const { lines } = world.resource(Console);

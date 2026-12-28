@@ -12,6 +12,7 @@ import { Devices } from "@dylanebert/shallot/input";
 import { RenderLayers } from "@dylanebert/shallot/rendering";
 import { Countryside } from "./countryside";
 import { lightDrawing } from "./light-drawing";
+import { ConnectPlugin } from "./protocol/local";
 import { heightAt, shownMap, startPoint, Terrain } from "./terrain";
 import { TerrainMaterial } from "./terrain/material";
 import { TerrainView, updateChunks } from "./terrain/view";
@@ -230,6 +231,8 @@ export function mayBeSeen(world: World, x: number, y: number, z: number, radius:
 
 export const RtsCameraPlugin: Plugin = {
     name: "RtsCamera",
+    // The ground under it looks as the time of year has it.
+    dependencies: [ConnectPlugin],
     initialize(world) {
         const state = world.resource(RtsCamera);
         const camera = world.create();

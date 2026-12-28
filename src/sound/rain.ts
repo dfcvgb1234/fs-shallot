@@ -1,9 +1,8 @@
 import { play, registerClip, Sound, type World } from "@dylanebert/shallot";
-import { Clock } from "../economy/clock";
+import { look } from "../protocol";
 import { RtsCamera } from "../rts-camera";
 import { mulberry32 } from "../terrain/noise";
 import { WeatherLook } from "../weather/look";
-import { Weather } from "../weather/state";
 
 /** The sound of rain, and whether it is heard now. */
 export const RainSound = {
@@ -48,7 +47,8 @@ export const rainVolume = (rain: number, distance: number): number => (LOUDEST *
 /** Let the rain be heard for as long as it is seen to fall. It is silent while the game stands still. */
 export function updateRain(world: World): void {
     const state = world.resource(RainSound);
-    const rain = world.resource(Clock).running && world.resource(Weather).on ? (world.resource(WeatherLook).now?.rain ?? 0) : 0;
+    const { running, weather } = look(world, "moment")!;
+    const rain = running && weather ? (world.resource(WeatherLook).now?.rain ?? 0) : 0;
     if (rain < 0.02) {
         if (state.sound !== null) world.destroy(state.sound);
         state.sound = null;

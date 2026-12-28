@@ -7,11 +7,14 @@ import { RtsCamera, START_DISTANCE } from "./rts-camera";
 import { Scenery } from "./seasons";
 import { closeSettings, draftMap, openSettings, Settings } from "./settings";
 import { Terrain } from "./terrain";
+import { connect } from "./protocol";
+import { inProcess } from "./sim/serve";
 
 /** The main menu open, without the rest of the game around it. */
 async function atMenu(check: (world: World, frame: () => void) => void) {
     const app = await createApp({ defaults: false, plugins: [InputPlugin] });
     try {
+        connect(app.world, inProcess(app.world));
         openMainMenu(app.world);
         check(app.world, () => MainMenuPlugin.systems!.forEach((system) => system.update!(app.world)));
     } finally {

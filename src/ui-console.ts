@@ -44,7 +44,8 @@ export function consolePanel(world: World): { node: HTMLElement; update(): void;
         // What is typed here is not for the game, which listens on the window.
         event.stopPropagation();
         if (event.key === "Enter") {
-            execute(world, input.value);
+            // What the rules are asked is answered a moment later.
+            void execute(world, input.value).then(update);
             input.value = "";
             at = state.history.length;
             update();
