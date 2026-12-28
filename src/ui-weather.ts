@@ -1,9 +1,9 @@
 import type { World } from "@dylanebert/shallot";
 import { Dock, togglePanel } from "./dock";
-import type { Field } from "./fields";
+import { look, type PanelData } from "./protocol";
 import { element, row } from "./ui-fields";
 import { icon, type IconName } from "./ui-icons";
-import { dayText, forecast, type LossCause, moistureOf, moistureState, type Outlook, warnings, Weather, type WeatherKind, weatherLoss, weatherNow } from "./weather";
+import { dayText, type LossCause, type Outlook, type WeatherKind } from "./weather";
 import { DRY, WET } from "./weather/loss";
 
 /** What the player is told of the weather: the report in the dock, the sign in the top bar, and what it does to a field. */
@@ -28,18 +28,10 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 const chanceText = (v: number) => `${Math.max(5, Math.min(95, Math.round(v * 10) * 10))}%`;
 const degrees = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v)}°`;
 
-/** What a field's card shows of the weather, in short, to tell when it has changed. */
-export function weatherKey(world: World, field: Field): string {
-    const level = moistureOf(world, field);
-    const { weather } = field.growth ?? {};
-    return `${level === null ? "" : `${Math.round(level * 25)}${moistureState(level)}`}:${weather ? Object.values(weather).map((v) => Math.round(v * 100)).join() : ""}:${world.resource(Weather).on && weatherNow(world).kind}`;
-}
-
 /** How wet a field is, and what the weather has taken off the crop on it. */
-export function weatherRows(world: World, field: Field): HTMLElement[] {
-    const level = moistureOf(world, field);
-    if (level === null) return [];
-    const state = moistureState(level);
+export function weatherRows(weather: PanelData<"field">["weather"]): HTMLElement[] {
+    if (!weather) return [];
+    const { level, state } = weather;
     const fill = element("span", { className: "moisture-fill" });
     fill.style.width = pct(level);
     // Where it is good for a crop.
@@ -57,12 +49,7 @@ export function weatherRows(world: World, field: Field): HTMLElement[] {
             element("span", { className: "stat-value moisture-state" }, { dry: "Dry", good: "Good", wet: "Wet" }[state]),
         ),
     ];
-    const { growth } = field;
-    if (!growth?.weather || field.bareSince !== null) return rows;
-    const lost = Object.entries(growth.weather) as [LossCause, number][];
-    // Together they take no more than there is to take.
-    const share = weatherLoss(growth) / Math.max(1e-9, lost.reduce((sum, [, v]) => sum + v, 0));
-    for (const [cause, v] of lost) if (v * share >= 0.005) rows.push(row(CAUSES[cause][0], `${pct(v * share)} of the yield lost`, CAUSES[cause][1]));
+    for (const { cause, share } of weather.lost) rows.push(row(CAUSES[cause][0], `${pct(share)} of the yield lost`, CAUSES[cause][1]));
     return rows;
 }
 
@@ -85,7 +72,6 @@ function dayColumn(told: Outlook): HTMLElement {
 /** The dock's Weather panel: the days ahead, and what they mean for the fields. */
 export function weatherPanel(world: World): { node: HTMLElement; update(): void } {
     const dock = world.resource(Dock);
-    const state = world.resource(Weather);
     const title = element("span", { className: "field-size weather-today" });
     const days = element("div", { className: "weather-days" });
     const notes = element("ul", { className: "warnings weather-warnings" });
@@ -103,11 +89,11 @@ export function weatherPanel(world: World): { node: HTMLElement; update(): void 
     return {
         node,
         update() {
-            node.hidden = dock.panel !== "weather" || !state.on;
-            if (node.hidden) return;
-            const told = forecast(world);
-            const wise = warnings(world);
-            const lying = state.snow >= 0.5 ? `Snow on the ground: ${Math.max(1, Math.round(state.snow))} cm${state.snow < 4 ? ", too little to keep frost off a crop" : ""}.` : told[0]!.temperature <= 0 ? "No fresh snow lies on the ground to keep frost off the crops." : "";
+            const report = dock.panel === "weather" ? look(world, "weatherReport") : null;
+            node.hidden = !report;
+            if (!report) return;
+            const { days: told, warnings: wise, snow: depth } = report;
+            const lying = depth >= 0.5 ? `Snow on the ground: ${Math.max(1, Math.round(depth))} cm${depth < 4 ? ", too little to keep frost off a crop" : ""}.` : told[0]!.temperature <= 0 ? "No fresh snow lies on the ground to keep frost off the crops." : "";
             const key = JSON.stringify([told, wise, lying]);
             if (key === shown) return;
             shown = key;
@@ -123,16 +109,16 @@ export function weatherPanel(world: World): { node: HTMLElement; update(): void 
 
 /** Today's weather for the top bar. It opens the report. */
 export function weatherSign(world: World): { node: HTMLElement; update(): void } {
-    const state = world.resource(Weather);
     const node = element("button", { className: "button speed top-weather" });
     node.addEventListener("click", () => togglePanel(world, "weather"));
     let shown = "";
     return {
         node,
         update() {
-            node.hidden = !state.on;
-            if (node.hidden) return;
-            const { kind, temperature, rain } = weatherNow(world);
+            const now = look(world, "weather");
+            node.hidden = !now;
+            if (!now) return;
+            const { kind, temperature, rain } = now;
             const key = `${kind}${temperature}:${rain}`;
             if (key === shown) return;
             shown = key;

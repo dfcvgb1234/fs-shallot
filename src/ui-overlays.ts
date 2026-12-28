@@ -1,8 +1,8 @@
 import type { World } from "@dylanebert/shallot";
-import { Land, ownPlots, type Plot } from "./countryside/land";
-import { priceOfSample, sampledPlots, sampleProblem, sampleState, takeSample } from "./countryside/samples";
+import { type PanelData, send } from "./protocol";
+import { Land, ownPlots } from "./countryside/land";
+import { sampledPlots, sampleState } from "./countryside/samples";
 import { Dock } from "./dock";
-import { durationText, today } from "./economy/clock";
 import { formatMoney } from "./economy/money";
 import { Fields } from "./fields";
 import { CROP_TYPES, CROPS, sowMonths } from "./fields/crop-types";
@@ -19,16 +19,14 @@ export function swatch(color: number): HTMLElement {
 }
 
 /** In place of what isn't known of a piece of land's soil: when the results come, or the button that has it sampled. */
-export function sampleRow(world: World, plot: Plot): HTMLElement[] {
-    if (sampleState(world, plot) === "lab") return [row("Soil sample", `Results in ${durationText(plot.sampledAt! - today(world))}`, `The sample of plot ${plot.id} is at the laboratory`)];
-    const problem = sampleProblem(world, plot.id);
-    const { cost, months } = priceOfSample(plot);
+export function sampleRow(world: World, { plot, results, problem, cost, takes }: PanelData<"sample">): HTMLElement[] {
+    if (results !== null) return [row("Soil sample", `Results in ${results}`, `The sample of plot ${plot} is at the laboratory`)];
     const button = element(
         "button",
-        { className: "button primary take-sample", disabled: problem !== null, title: problem ?? `One sample does for all of the plot. The results take ${durationText(months)}` },
-        `Sample the soil of plot ${plot.id} · ${formatMoney(cost)}`,
+        { className: "button primary take-sample", disabled: problem !== null, title: problem ?? `One sample does for all of the plot. The results take ${takes}` },
+        `Sample the soil of plot ${plot} · ${formatMoney(cost)}`,
     );
-    button.addEventListener("click", () => takeSample(world, plot.id));
+    button.addEventListener("click", () => send(world, { type: "sample", plot }));
     return [row("Soil", "Not known yet"), button, ...(problem ? [element("div", { className: "field-hint harvest-hint" }, `${problem}.`)] : [])];
 }
 

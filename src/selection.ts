@@ -7,11 +7,11 @@ export type Target =
 
 /**
  * What the player has picked, and what is under the cursor. That is the player's affair and not the rules', so what is
- * gone since can still be named here; `Build/Selection` lets go of it. Fields and plots are still kept with their rules.
+ * gone since can still be named here; `Build/Selection` lets go of it. Plots are still kept with their rules.
  */
 export const Selection = { create: () => ({ target: null as Target | null, hovered: null as Target | null }) };
 
-/** Pick one thing instead of what was, or nothing. `select` in ./build also lets go of a field or a plot. */
+/** Pick one thing instead of what was, or nothing. `select` in ./build also lets go of a plot. */
 export function pick(world: World, target: Target | null): void {
     world.resource(Selection).target = target;
 }

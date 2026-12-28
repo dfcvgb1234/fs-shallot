@@ -2,12 +2,16 @@ import type { World } from "@dylanebert/shallot";
 import { barn, manure } from "../animals/panels";
 import { area } from "../areas/panels";
 import { barrier } from "../barriers/panels";
+import { contractNews, contracts } from "../contracts/panels";
+import { sample } from "../countryside/panels";
 import { bank, bankNews, market, supplies, topBar } from "../economy/panels";
 import { loanOffers } from "../economy/purchases";
+import { field, fields, rotations } from "../fields/panels";
 import { production } from "../production/panels";
 import { road } from "../roads/panels";
 import { building, parking, shop, water } from "../structures/panels";
 import { machine, machines, paths, routes } from "../vehicles/panels";
+import { report as weatherReport, today as weather } from "../weather/panels";
 import { drivers, housing } from "../workers/panels";
 
 /**
@@ -18,6 +22,7 @@ export const PANELS = {
     topBar, bank, bankNews, loanOffers,
     building, parking, shop, market, supplies, production, barn, manure, water, housing,
     road, area, barrier,
+    fields, field, rotations, sample, contracts, contractNews, weather, weatherReport,
     drivers, machines, machine, paths, routes,
 };
 

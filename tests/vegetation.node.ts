@@ -2,10 +2,11 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport, Transform } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { addCorner, deleteField, Fields, finishField, selectField, startDrawing } from "../src/fields";
+import { addCorner, deleteField, Fields, finishField, startDrawing } from "../src/fields";
 import { GamePlugin } from "../src/game";
 import { addRoadPoint, deleteRoad, finishRoad, startRoad } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
+import { pick } from "../src/selection";
 import {
     DEFAULT_SETTINGS,
     deformTerrain,
@@ -146,7 +147,7 @@ test("a field and a road clear the plants in their way, and they grow back", asy
     startDrawing(world);
     for (const [u, v] of [[-15, -15], [15, -15], [15, 15], [-15, 15]] as const) addCorner(world, spot[0] + u, spot[1] + v);
     const field = finishField(world)!;
-    selectField(world, 0);
+    pick(world, null);
     look(spot[0], spot[1], 45);
     const cleared = await frame("vegetation-field");
     expect(near(spot[0], spot[1], 12).length).toBe(0);

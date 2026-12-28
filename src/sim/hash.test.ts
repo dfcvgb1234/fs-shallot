@@ -3,7 +3,7 @@ import { createApp, type World } from "@dylanebert/shallot";
 import { bareMap, buildFarms, STRESS_LAND } from "../bench/farms";
 import { Clock, MONTH } from "../economy/clock";
 import { Money } from "../economy/money";
-import { Fields, selectField } from "../fields";
+import { Fields, startDrawing } from "../fields";
 import { DEFAULT_SETTINGS, regenerate } from "../terrain";
 import { Vehicles } from "../vehicles";
 import { hashSim } from "./hash";
@@ -51,7 +51,7 @@ test("a hash tells the part that differs, and leaves out what is only looked at"
             const now = hashSim(world);
             return Object.keys(now).filter((part) => now[part as keyof typeof now] !== before[part as keyof typeof now]);
         };
-        selectField(world, world.resource(Fields).list[0]!.id);
+        startDrawing(world);
         expect(differing()).toEqual([]);
         world.resource(Money).balance += 0.01;
         expect(differing()).toEqual(["money"]);

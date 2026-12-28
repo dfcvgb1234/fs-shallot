@@ -10,6 +10,7 @@ import { center, type FieldStats, fieldStats, polygonArea } from "./fields";
 import { RtsCamera } from "./rts-camera";
 import { Terrain } from "./terrain";
 import { soilNoise } from "./terrain/soil";
+import { look } from "./protocol";
 import { element, formatArea, row } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
 import { sampleRow, soilMapButton, swatch } from "./ui-overlays";
@@ -100,7 +101,8 @@ export function plotCard(world: World): { node: HTMLElement; update(): void } {
             rows.push(row("Can be farmed", formatArea(plot.usable), "Dry ground that isn't too steep"));
             const secret = plot.owner === PLAYER && sampleState(world, plot) !== "known";
             const stats = secret ? null : statsOf(plot);
-            if (secret) rows.push(...sampleRow(world, plot));
+            const unknown = secret ? look(world, "sample", { plot: plot.id }) : null;
+            if (unknown) rows.push(...sampleRow(world, unknown));
             if (stats?.soil) {
                 rows.push(row("Soil", stats.soil.texture), row("Fertility", `${stats.soil.fertility} / 100`));
                 rows.push(row("Suits", stats.crops.slice(0, 2).map((c) => c.name).join(", ").toLowerCase() || "no grain well"));

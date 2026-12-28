@@ -6,10 +6,15 @@ import { PANELS, type PanelName } from "../sim/panels";
 import { inProcess } from "../sim/serve";
 import { createSim, type Sim } from "../sim/testing";
 import { addRoad } from "../roads";
+import { makeOffers } from "../contracts";
+import { Land, type Plot } from "../countryside/land";
+import { today } from "../economy/clock";
+import { createField, plant, setCrop, sowing } from "../fields";
 import { createArea } from "../areas";
 import { addBarrier } from "../barriers";
 import type { LiquidTank } from "../structures";
 import { GrainTruck, UtilityTractor } from "../vehicles";
+import { Weather } from "../weather";
 import { connect, look, send } from ".";
 
 let sim: Sim | null = null;
@@ -189,6 +194,81 @@ test("roads, areas and hedges are looked at and taken away", async () => {
     expect([look(world, "road", { id: road }), look(world, "area", { id: area }), look(world, "barrier", { id: barrier })]).toEqual([null, null, null]);
 });
 
+test("a field is worked, given a rotation and cleared, and its card tells", async () => {
+    const { sim, world } = await farm();
+    const { id } = sim.field([[-60, -50], [60, -50], [60, 50], [-60, 50]]);
+    const card = () => look(world, "field", { id, crop: null })!;
+    expect(card()).toMatchObject({ bare: true, stands: false, growth: null, neighbour: null, rotation: null });
+    expect(card().sow!.crops.map((c) => c.crop)).toContain("barley");
+    expect(look(world, "field", { id, crop: "rye" })!.sow!.crop).toBe("rye");
+    await send(world, { type: "renameField", field: id, name: "Hill" });
+    expect(look(world, "fields")).toMatchObject([{ id, name: "Hill", rotation: null, size: 12_000 }]);
+
+    await send(world, { type: "newRotation" });
+    const rotation = look(world, "rotations")!.at(-1)!.id;
+    for (const step of ["fallow", "wheat", "wheat"] as const) await send(world, { type: "addStep", rotation, step });
+    await send(world, { type: "setCare", rotation, care: "bale", on: true });
+    await send(world, { type: "assignRotation", fields: [id], rotation });
+    expect(look(world, "rotations")!.at(-1)).toMatchObject({ bale: true, fields: 1, harvests: 2, steps: [{ step: "fallow" }, { step: "wheat", effect: "rested" }, { step: "wheat", effect: "repeat" }] });
+    await send(world, { type: "chooseStep", field: id, step: 2 });
+    expect(card()).toMatchObject({ rotation: { id: rotation, next: 2 }, sow: null, till: null });
+    await send(world, { type: "assignRotation", fields: [id], rotation: 0 });
+    await send(world, { type: "removeRotation", rotation });
+    expect(look(world, "rotations")!.some((r) => r.id === rotation)).toBe(false);
+
+    setCrop(world, id, "wheat");
+    expect(card()).toMatchObject({ bare: false, stands: true, sow: null, growth: { crop: "wheat", ripe: true } });
+    expect(await send(world, { type: "harvest", field: id })).toBe(card().harvestProblem);
+    await send(world, { type: "clearCrop", field: id });
+    expect(card().growth).toBeNull();
+    expect(await send(world, { type: "sendHelp", field: id, machine: "combine" })).toBe("That work is done");
+    await send(world, { type: "removeField", field: id });
+    expect(look(world, "field", { id, crop: null })).toBeNull();
+    expect(await send(world, { type: "clearCrop", field: id })).toBe("It is no longer there");
+});
+
+test("from one moment to the next only the live lines of a field's card change, so its buttons can be clicked", async () => {
+    const { sim, world } = await farm();
+    const ids = ([null, "wheat", "grass"] as const).map((crop, i) => {
+        const z = -300 + 80 * i;
+        const { id } = sim.field([[-60, z], [60, z], [60, z + 60], [-60, z + 60]]);
+        if (crop) plant(world, id, crop, sowing(crop, today(world) - 6, 0.7));
+        return id;
+    });
+    const cards = () => ids.map((id) => {
+        const { work: _, growth, ...rest } = look(world, "field", { id, crop: null })!;
+        return JSON.stringify([rest, growth && { ...growth, live: null }]);
+    });
+    let changes = 0;
+    for (let i = 0, before = cards(); i < 100; i++) {
+        sim.run(0.5);
+        const now = cards();
+        changes += now.filter((card, k) => card !== before[k]).length;
+        before = now;
+    }
+    // Over a day and a half some step by a percent or a day.
+    expect(changes).toBeLessThanOrEqual(12);
+});
+
+test("work on a neighbour's field is offered, and only what may be done is", async () => {
+    const { world } = await farm();
+    world.resource(Land).enforced = true;
+    const theirs = createField(world, [[0, 0], [200, 0], [200, 200], [0, 200]], { id: 4000, owner: 1 });
+    setCrop(world, theirs.id, "wheat");
+    makeOffers(world);
+    const offers = () => look(world, "contracts", { state: "offered" })!;
+    const [offer] = offers().list;
+    expect(offer).toMatchObject({ state: "offered", owner: 1, subject: { kind: "field", id: 4000, at: [100, 100] }, progress: "" });
+    expect(look(world, "field", { id: 4000, crop: null })!.neighbour).toMatchObject({ crop: "wheat", contract: { id: offer!.id } });
+    expect(offers().fresh).toBe(true);
+    await send(world, { type: "offersSeen" });
+    expect(offers().fresh).toBe(false);
+    // Whatever keeps it from being taken is what the panel says.
+    expect(await send(world, { type: "acceptContract", contract: offer!.id })).toBe(offer!.problem);
+    expect(await send(world, { type: "acceptContract", contract: 999 })).toBe("That contract is no longer there");
+    expect(await send(world, { type: "clearCrop", field: 4000 })).toBe("That field isn't yours");
+});
+
 test("what is gone, or is something else, is said to be gone and shows nothing", async () => {
     const { world, market, house } = await farm();
     expect(await send(world, { type: "sell", market: house, good: "rye", amount: 5 })).toBe("It is no longer there");
@@ -210,10 +290,14 @@ test("every panel gets plain data, with nothing of the rules in it", async () =>
     const [mill, pigs, heap, sprinkler] = buildings.map(({ id }) => ({ id }));
     const [tractor] = machines;
     const laid = lay(world);
+    world.resource(Land).plots.push({ id: 1, points: [[400, 400], [500, 400], [500, 500], [400, 500]], usable: 10_000, price: 1, owner: 0 } as Plot);
+    world.resource(Weather).on = true;
+    const land = sim.field([[-60, -300], [60, -300], [60, -200], [-60, -200]]);
     tractor!.drive([{ x: 0, z: 20, why: "Leave" }]);
     const subjects: Partial<Record<PanelName, object>> = {
         market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house }, machine: { id: tractor!.id },
         building: mill, production: mill, barn: { ...pigs, count: Infinity }, manure: heap, water: sprinkler, parking: { id: barn.id }, shop: { model: tractor!.model, bay: { parking: barn.id, bay: 0 } },
+        field: { id: land.id, crop: null }, sample: { plot: 1 }, contracts: { state: "offered" },
         loanOffers: { purchase: { what: "plan" }, every: 3 }, road: { id: laid.road }, area: { id: laid.area }, barrier: { id: laid.barrier },
     };
     for (const [name, panel] of Object.entries(PANELS)) {

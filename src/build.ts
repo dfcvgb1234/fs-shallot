@@ -7,7 +7,7 @@ import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierAt, Barriers, type BarrierType
 import { barrierClick, barrierReach, BarriersInputPlugin } from "./barriers/input";
 import { buildsMarkets } from "./countryside";
 import { earthReach, Land, plotAt, selectPlot } from "./countryside/land";
-import { cancelDrawing, fieldAt, Fields, selectField, startDrawing } from "./fields";
+import { cancelDrawing, fieldAt, Fields, startDrawing } from "./fields";
 import { click as fieldClick, FieldsInputPlugin } from "./fields/input";
 import { Intake, keepStroke, Planning, PlanningPlugin, setPlanning, undoPlan } from "./planning";
 import { cancelRoad, choosingBend, clearDraft, ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType, setRoadShape, startRoad } from "./roads";
@@ -175,17 +175,16 @@ export function setTool(world: World, tool: Tool): void {
 
 /** Select one thing on the map (or nothing), and clear every other selection. */
 export function select(world: World, target: Target | null): void {
-    const field = target?.kind === "field" ? target.id : 0;
     const plot = target?.kind === "plot" ? target.id : 0;
-    selectField(world, field);
     selectPlot(world, plot);
-    pick(world, field || plot ? null : target);
+    pick(world, plot ? null : target);
 }
 
 /** Whether what was picked is still there. */
 function isThere(world: World, target: Target): boolean {
     const has = (list: readonly { id: number }[]) => list.some(({ id }) => id === target.id);
     if (target.kind === "vehicle") return has(world.resource(Vehicles).list);
+    if (target.kind === "field") return has(world.resource(Fields).list);
     if (target.kind === "structure") return has(world.resource(Structures).list);
     if (target.kind === "area") return has(world.resource(Areas).list);
     if (target.kind === "road") return world.resource(Roads).graph.roads.has(target.id);

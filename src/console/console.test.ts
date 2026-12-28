@@ -147,7 +147,7 @@ test("ripen works on the selected field, growing or bare", () =>
     withConsole((world, run) => {
         expect(run("ripen")).toContain("Select a field first");
         const field = createField(world, [[0, 0], [100, 0], [100, 100], [0, 100]]);
-        world.resource(Fields).selected = field.id;
+        pick(world, { kind: "field", id: field.id });
         expect(run("ripen")).toContain("Nothing grows on Field 1");
         expect(run("ripen rice")).toStartWith("error: Crops are wheat");
         expect(field.crop).toBeNull();
@@ -169,7 +169,7 @@ test("weeds puts them in the crop on the selected field, whatever has been spray
     withConsole((world, run) => {
         expect(run("weeds 40")).toContain("Select a field first");
         const field = createField(world, [[0, 0], [100, 0], [100, 100], [0, 100]]);
-        world.resource(Fields).selected = field.id;
+        pick(world, { kind: "field", id: field.id });
         expect(run("weeds 40")).toContain("Nothing grows on Field 1");
         run("ripen oats");
         for (const wrong of ["weeds", "weeds 101", "weeds many"]) expect(run(wrong)).toStartWith("error: ");
