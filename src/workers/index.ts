@@ -3,7 +3,7 @@ import { Clock, MONTH } from "../economy/clock";
 import { canAfford, formatMoney, spend } from "../economy/money";
 import { NOTICE, SEASONAL_TERM, UNPAID_LIMIT, WAGES } from "../economy/prices";
 import { Intake } from "../planning/intake";
-import { type FarmWorker, Housing, type SeasonalStep, Structures, type WorkerKind } from "../structures";
+import { type FarmWorker, finished, Housing, type SeasonalStep, type Structure, type WorkerKind } from "../structures";
 import { Harvester, Implement, type Vehicle, Vehicles } from "../vehicles";
 
 /**
@@ -29,7 +29,8 @@ export const Workers = {
 const NAMES = ["Alex", "Robin", "Kim", "Sam", "Charlie", "Noor", "Mika", "Jo", "Sasha", "Toni", "Andrea", "Chris", "Nikita", "Eli", "Lou", "Billie", "Marlow", "Remy", "Ash", "Jules"];
 
 /** Every house workers live in or could, but for building sites. */
-export const houses = (world: World): Housing[] => world.resource(Structures).list.filter((s): s is Housing => s instanceof Housing && s.construction === null);
+export const houses = (world: World): readonly Housing[] => finished(world, isHousing);
+const isHousing = (s: Structure): s is Housing => s instanceof Housing;
 
 export const workers = (world: World): FarmWorker[] => houses(world).flatMap((house) => house.residents);
 
@@ -43,18 +44,29 @@ const standsStill = (vehicle: Vehicle): boolean => vehicle instanceof Harvester 
 const willing = (worker: FarmWorker): boolean => !worker.leaving && worker.unpaidSince === null;
 
 /** The farmer and everyone who takes on work or still has a machine to bring home. */
-const drivers = (world: World): number => 1 + workers(world).filter((w) => willing(w) || (w.vehicle && isOut(w.vehicle))).length;
+function drivers(world: World): number {
+    let count = 1;
+    for (const house of houses(world)) for (const worker of house.residents) if (willing(worker) || (worker.vehicle && isOut(worker.vehicle))) count++;
+    return count;
+}
+
+/** How many machines there are of those that `is` picks out. Every search for work asks, so it makes no list. */
+function countOf(world: World, is: (vehicle: Vehicle) => boolean): number {
+    let count = 0;
+    for (const vehicle of world.resource(Vehicles).list) if (is(vehicle)) count++;
+    return count;
+}
 
 /** How many people are free to take out a machine. Below 0 while a combine waits for the driver it lent. */
 export function freeDrivers(world: World): number {
     if (world.resource(Intake).sandbox) return Infinity;
-    return drivers(world) - world.resource(Vehicles).list.filter(isOut).length;
+    return drivers(world) - countOf(world, isOut);
 }
 
 /** As `freeDrivers`, with those of combines that stand still: to empty one of those, or to drive it on. */
 export function lentDrivers(world: World): number {
     if (world.resource(Intake).sandbox) return Infinity;
-    return drivers(world) - world.resource(Vehicles).list.filter((v) => isOut(v) && !standsStill(v)).length;
+    return drivers(world) - countOf(world, (v) => isOut(v) && !standsStill(v));
 }
 
 /** Whether a machine on its way home may be given something else to do: not with a driver who is leaving or not paid. */

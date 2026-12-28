@@ -3,7 +3,7 @@ import { berthOf, canTurnBack, fetchImplement, findRig, isIdle, nearest, returnI
 import { parkVehicle } from "../structures";
 import { type FieldTool, Implement, SelfPropelledSprayer, type Tractor, type Vehicle, Vehicles } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
-import { type Field, Fields } from ".";
+import { type Field, fieldById, Fields } from ".";
 import { type Machine, setOutOn, type Share } from "./crew";
 import { type Cutter, type Departure, leaving, markSwath, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
@@ -159,7 +159,7 @@ function workBehind<T extends WorkTool>(world: World, work: TractorWork<T>, job:
     if (reached <= job.along) return;
     const at = (along: number): Point2 => [a.x + sin * along, a.z + cos * along];
     const cutter: Cutter = { workWidth: work.width ?? tool.toolWidth, reach: BITE };
-    const field = world.resource(Fields).list.find((f) => f.id === job.field);
+    const field = fieldById(world, job.field);
     const wanted = field?.sown === job.sown;
     let marked = 0;
     if (work.mark) marked = markSwath(world, job.field, at(job.along), at(reached), heading, cutter, work.mark(world, tool, job, wanted ? field : undefined), field?.soil === "unbroken" ? field.points : undefined);
@@ -222,7 +222,7 @@ export function stepJobs<T extends WorkTool>(world: World, work: TractorWork<T>,
     for (const job of jobs) {
         const { vehicle: tractor } = job;
         const rig = hitched(job);
-        const field = fields.list.find((f) => f.id === job.field);
+        const field = fieldById(world, job.field);
         const wanted = field?.sown === job.sown;
         if (job.stage === "working" && job.workTo > 0 && !job.cleared) {
             if (!wanted) {

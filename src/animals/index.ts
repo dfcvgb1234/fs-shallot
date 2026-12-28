@@ -4,10 +4,11 @@ import { MarketPlugin, markets, priceNow, setSellOrder } from "../economy/market
 import { earn, shortage, spend } from "../economy/money";
 import { amountText, type Good, goodName, GOODS, type MarketGood, worthOf } from "../goods";
 import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, KeptGoods, requestProblem, sellProblem } from "../haul/goods";
+import { fetchable } from "../haul/goods-jobs";
 import { distance } from "../hitching";
 import { Intake } from "../planning/intake";
 import { freeStock } from "../production";
-import { Market, storesWith, Structures, StructuresPlugin } from "../structures";
+import { finished, Market, storesWith, type Structure, Structures, StructuresPlugin } from "../structures";
 import { AnimalBarn, MANURE_REACH } from "./barn";
 import { ManureStore } from "./buildings";
 import { AT_ONCE, BREEDS_FROM, CARE, givingAt } from "./herds";
@@ -34,10 +35,12 @@ const TINY = 1e-6;
 export const AnimalClock = { create: () => ({ due: 0 }) };
 
 /** Every finished barn for animals. */
-export const animalBarns = (world: World): AnimalBarn[] => world.resource(Structures).list.filter((s): s is AnimalBarn => s instanceof AnimalBarn && s.construction === null);
+export const animalBarns = (world: World): readonly AnimalBarn[] => finished(world, isAnimalBarn);
+const isAnimalBarn = (s: Structure): s is AnimalBarn => s instanceof AnimalBarn;
 
 /** Every finished manure store. */
-export const manureStores = (world: World): ManureStore[] => world.resource(Structures).list.filter((s): s is ManureStore => s instanceof ManureStore && s.construction === null);
+export const manureStores = (world: World): readonly ManureStore[] => finished(world, isManureStore);
+const isManureStore = (s: Structure): s is ManureStore => s instanceof ManureStore;
 
 /** The manure stores near enough to a barn, the nearest first. */
 export const manureStoresNear = (world: World, barn: AnimalBarn): ManureStore[] =>
@@ -98,7 +101,7 @@ export function keptForAnimals(world: World, good: Good): number {
             if (!goods.includes(good as never)) continue;
             let need = (barn.capacityOf(goods[0]!) * barn.herd) / barn.type.places;
             for (const kind of brought(barn, goods).sort(byPrice)) {
-                const there = left.get(kind) ?? storesWith(world, kind).reduce((sum, store) => sum + store.stockOf(kind), 0);
+                const there = left.get(kind) ?? fetchable(world, kind);
                 const share = Math.min(need, there);
                 left.set(kind, there - share);
                 need -= share;

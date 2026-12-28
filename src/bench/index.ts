@@ -74,7 +74,7 @@ function views(world: World): View[] {
 
 const ms = (value: number) => value.toFixed(1).padStart(6);
 
-/** Go through the views, one frame at a time. */
+/** Go through the views, one frame at a time. `speed` is how fast time really went, `step` the milliseconds that 0.1 seconds of driving took. */
 function* measure(world: World): Generator<void> {
     const { settle, count } = world.resource(Bench);
     const camera = world.resource(RtsCamera);
@@ -99,7 +99,7 @@ function* measure(world: World): Generator<void> {
         const { width, height } = typeof document === "undefined" ? { width: 0, height: 0 } : (document.querySelector("canvas") ?? { width: 0, height: 0 });
         const day = Math.floor((world.resource(Clock).elapsed / MONTH) * 10) / 10;
         print(world, "output", `${width}x${height}, ${world.resource(Vehicles).list.length} machines, ${world.resource(Fields).list.length} fields, map ${world.resource(Terrain).map?.settings.size} m, month ${day}, speed ${world.resource(Clock).speed}`);
-        print(world, "output", `${"view".padEnd(38)}   fps   mean   1%${timed ? "    gpu" : ""}    ms`);
+        print(world, "output", `${"view".padEnd(38)}   fps   mean   1%   speed   step${timed ? "    gpu" : ""}    ms`);
         for (const view of views(world)) {
             switches(view);
             Object.assign(camera, { focusX: view.at[0], focusZ: view.at[1], distance: view.distance });
@@ -107,6 +107,8 @@ function* measure(world: World): Generator<void> {
             for (let i = 0; i < settle; i++) yield;
             const times: number[] = [];
             let gpu = 0;
+            const clock = world.resource(Clock);
+            const from = clock.elapsed;
             passes.clear();
             for (let i = 0; i < count; i++) {
                 yield;
@@ -117,12 +119,14 @@ function* measure(world: World): Generator<void> {
             }
             times.sort((a, b) => a - b);
             const mean = times.reduce((sum, t) => sum + t, 0) / count;
+            const pace = (clock.elapsed - from) / ((mean * count) / 1000 || 1);
             const name = `${view.name} ${Math.round(view.distance)} m${view.rain ? ", rain" : ""}${view.shadows ? `, ${view.shadows} shadows` : ""}${view.without ? `, no ${view.without}` : ""}`;
             const most = [...passes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([path, sum]) => `${path} ${(sum / count).toFixed(1)}`);
-            print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)}${timed ? ` ${ms(gpu / count)}  ${most.join(", ")}` : ""}`);
+            print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)} ${pace.toFixed(0).padStart(6)}× ${clock.stepCost.toFixed(2).padStart(6)}${timed ? ` ${ms(gpu / count)}  ${most.join(", ")}` : ""}`);
         }
-        const slow = [...timings(store, "/elapsed_cpu")].sort((a, b) => b.value - a.value).slice(0, 8);
-        if (slow.length) print(world, "output", `On the processor: ${slow.map(({ path, value }) => `${path} ${value.toFixed(2)}`).join(", ")}`);
+        const parts = [...timings(store, "/elapsed_cpu")];
+        const slow = [...parts].sort((a, b) => b.value - a.value).slice(0, 8);
+        if (slow.length) print(world, "output", `On the processor, ${parts.reduce((sum, { value }) => sum + value, 0).toFixed(1)} ms a frame in all, and ${(store.get("frame/fence_wait")?.smoothed() ?? 0).toFixed(1)} ms waiting for the graphics card: ${slow.map(({ path, value }) => `${path} ${value.toFixed(2)}`).join(", ")}`);
         print(world, "output", timed ? "Done: select the lines above and copy them." : "Done. For times on the graphics card, load the page with ?profile in the address.");
     } finally {
         switches();

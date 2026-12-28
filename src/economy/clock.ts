@@ -16,6 +16,12 @@ export type Calendar = number;
 /** Most seconds of game time a frame goes ahead, so that machines still drive every meter of it. */
 const AHEAD_PER_FRAME = 10;
 
+/** Seconds of game time that machines are driven at a time, so that a fast clock drives as well as a slow one. */
+export const DRIVE_STEP = 0.1;
+/** Seconds the real speed is averaged over, and the longest frame that counts for it: a longer one is a page that was out of sight. */
+const PACE_OVER = 1;
+const PACE_FRAME = 5;
+
 /** Game time. The camera, wind and controls stay on real time. */
 export const Clock = {
     create: () => ({
@@ -29,12 +35,47 @@ export const Clock = {
         ahead: 0,
         /** seconds of game time this frame stands for */
         delta: 0,
+        /** most milliseconds of a frame that driving gets: beyond that the clock goes slower than its `speed`. The game sets it; checks go without, so that they don't hang on the computer. */
+        budget: Infinity,
+        /** milliseconds that one step of driving takes, smoothed; 0 before the first */
+        stepCost: 0,
+        /** how fast time really goes, over the last second or so, and what that is being worked out from */
+        pace: { real: 1, speed: 1, time: 0, passed: 0 },
     }),
 };
 
 /** Seconds of game time this frame stands for: 0 while paused. */
 export function gameDelta(world: World): number {
     return world.resource(Clock).delta;
+}
+
+/** Seconds of game time for a frame of so many seconds: as many steps of driving as the computer has time for, but never slower than normal speed. */
+export function frameTime({ speed, budget, stepCost }: { speed: number; budget: number; stepCost: number }, seconds: number): number {
+    const steps = stepCost > 0 ? Math.max(1, Math.floor(budget / stepCost)) : Infinity;
+    return Math.min(seconds * speed, Math.max(seconds, steps * DRIVE_STEP));
+}
+
+/** What a step of driving costs, with that of one more frame. It rises slowly and falls fast, so that one route that is hard to find, or the first frame, doesn't hold the clock back. */
+export function smoothCost(known: number, latest: number): number {
+    if (!known) return latest;
+    return latest > known ? known + (Math.min(latest, 3 * known) - known) * 0.1 : known + (latest - known) * 0.3;
+}
+
+/** How fast time really goes, to the nearest whole number: less than the clock's `speed` when the computer can't keep up. */
+export function realSpeed(world: World): number {
+    const { speed, pace } = world.resource(Clock);
+    return pace.speed === speed ? Math.min(speed, Math.max(1, Math.round(pace.real))) : speed;
+}
+
+/** Keep count of how fast time really goes. */
+function keepPace(world: World, passed: number): void {
+    const { paused, speed, pace } = world.resource(Clock);
+    if (paused || pace.speed !== speed) return void Object.assign(pace, { real: speed, speed, time: 0, passed: 0 });
+    const seconds = world.time.rawDeltaTime;
+    if (seconds > PACE_FRAME) return;
+    pace.time += seconds;
+    pace.passed += passed;
+    if (pace.time >= PACE_OVER) Object.assign(pace, { real: pace.passed / pace.time, time: 0, passed: 0 });
 }
 
 export const calendarAt = (elapsed: number): Calendar => elapsed / MONTH + FIRST_MONTH;
@@ -83,7 +124,9 @@ export const ClockPlugin: Plugin = {
             update(world) {
                 const clock = world.resource(Clock);
                 const ahead = Math.min(clock.ahead, AHEAD_PER_FRAME);
-                clock.delta = (clock.paused ? 0 : Math.min(world.time.deltaTime, 0.1) * clock.speed + clock.skip) + ahead;
+                const own = clock.paused ? 0 : frameTime(clock, Math.min(world.time.deltaTime, 0.1));
+                keepPace(world, own);
+                clock.delta = own + (clock.paused ? 0 : clock.skip) + ahead;
                 clock.skip = 0;
                 clock.ahead -= ahead;
                 clock.elapsed += clock.delta;

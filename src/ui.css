@@ -98,7 +98,10 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--green); cursor
 .top-bar { position: absolute; top: var(--gap); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 5px 14px; white-space: nowrap; }
 .top-date { min-width: 190px; font: 600 15px/22px "Vollkorn", "IBM Plex Sans", Georgia, serif; }
 .top-money { min-width: 84px; padding-left: 14px; border-left: 1px solid var(--rule); text-align: right; font-size: 17px; font-weight: 600; }
-.speeds { display: flex; gap: 2px; }
+.speeds { position: relative; display: flex; gap: 2px; }
+/* Below the bar, so that nothing in it moves when this comes and goes. */
+.real-speed { position: absolute; top: calc(100% + 9px); left: 50%; transform: translateX(-50%); padding: 1px 9px; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow); color: var(--ochre); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.real-speed[hidden] { display: none; }
 .speed { min-width: 36px; padding: 2px 6px; background: transparent; border-color: transparent; }
 .menu-button { position: absolute; top: var(--gap); right: var(--gap); display: grid; place-items: center; width: 36px; height: 36px; padding: 0; box-shadow: var(--shadow); pointer-events: auto; color: var(--ink); }
 .fps { position: absolute; left: var(--gap); bottom: var(--gap); padding: 2px 8px; font: 400 12px/18px "IBM Plex Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }

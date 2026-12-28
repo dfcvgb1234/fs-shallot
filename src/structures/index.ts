@@ -32,6 +32,7 @@ export * from "./barn";
 export * from "./dock";
 export * from "./farm";
 export * from "./filter";
+export * from "./finished";
 export * from "./housing";
 export * from "./market";
 export * from "./parking";

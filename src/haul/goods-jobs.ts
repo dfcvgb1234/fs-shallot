@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import type { Berth } from "../fields/field-work";
 import type { Good } from "../goods";
-import type { Market, StoreDock } from "../structures";
+import { type Market, type StoreDock, storesWith } from "../structures";
 import type { Cargo, Implement, Tractor, Truck } from "../vehicles";
 import type { DockUser } from "./trips";
 
@@ -56,6 +56,9 @@ export function summed(world: World, name: string, sum: () => number): number {
     sums?.set(name, value);
     return value;
 }
+
+/** How much of a good there is to be fetched in all the stores together. */
+export const fetchable = (world: World, good: Good): number => summed(world, `stored ${good}`, () => storesWith(world, good).reduce((sum, store) => sum + store.stockOf(good), 0));
 
 /** How much of a good in a store the haulers of goods are still to fetch. */
 export const goodsClaimed = (world: World, store: unknown, good: Good): number =>

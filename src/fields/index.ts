@@ -102,6 +102,8 @@ export const Fields = {
         message: "",
         /** bumped on any change the UI should show */
         version: 0,
+        /** where each field was in the list when it was last looked up, by id */
+        places: new Map<number, number>(),
         /** stats cache keyed by field id; cleared when the terrain or a field changes */
         stats: new Map<number, FieldStats>(),
         lastClick: { time: -1, x: 0, y: 0 },
@@ -119,6 +121,16 @@ export const Fields = {
         shaderSelected: -1,
     }),
 };
+
+/** A field by its id. Every step of the work on it asks, so this looks where it was before first. */
+export function fieldById(world: World, id: number): Field | undefined {
+    const { list, places } = world.resource(Fields);
+    const at = places.get(id);
+    if (at !== undefined && list[at]?.id === id) return list[at];
+    const place = list.findIndex((f) => f.id === id);
+    if (place >= 0) places.set(id, place);
+    return list[place];
+}
 
 type FieldsState = ReturnType<typeof Fields.create>;
 

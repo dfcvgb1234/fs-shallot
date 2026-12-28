@@ -74,6 +74,25 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
     expect((await text(page, ".workers-title")).toLowerCase()).toBe("drivers · 1 of 1 free");
 });
 
+test("time that goes slower than its button says shows how fast it really goes", async ({ page }) => {
+    test.setTimeout(TIMEOUT.browser * 2);
+    await page.setViewportSize({ width: 900, height: 540 });
+    const frames = await holdFrames(page, ".top-bar");
+    await open(page, frames);
+    expect(await texts(page, ".real-speed")).toEqual([]);
+    // Frames of more than the 0.1 seconds that one may stand for, as on a computer that can't keep up.
+    const slowly = async () => {
+        await page.waitForTimeout(250);
+        await frames.run();
+    };
+    await click(page, ".speed", "30×");
+    await expect.poll(async () => { await slowly(); return (await texts(page, ".real-speed"))[0] ?? ""; }, { timeout: TIMEOUT.browser, intervals: [0] }).toMatch(/^Running at ([1-9]|[12]\d)×$/);
+    expect(await texts(page, ".speed.active")).toEqual(["30×"]);
+    if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/real-speed.png` });
+    await click(page, ".speed", "1×");
+    await until(frames, () => texts(page, ".real-speed")).toEqual([]);
+});
+
 test("land is bought on a loan, the bank keeps the books, and money below zero shows in red", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 900, height: 540 });

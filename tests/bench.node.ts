@@ -43,6 +43,7 @@ test("it measures every view, and leaves everything as it was", () => {
     expect(state.running).toBeNull();
     expect(lines.at(-1)!.text).toStartWith("Done");
     for (const name of ["here 15 m", "crop 40 m", "meadow 260 m", "map", "crop 40 m, no grass", "meadow 40 m, rain"]) expect(lines.some((l) => l.text.startsWith(name))).toBe(true);
+    expect(lines.find((l) => l.text.startsWith("crop 40 m"))!.text).toMatch(/ 1× +\d+\.\d\d$/);
     expect(read()).toEqual(before);
 
     toggleBench(world);

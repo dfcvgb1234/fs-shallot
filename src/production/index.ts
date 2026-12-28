@@ -5,10 +5,10 @@ import { Money, spend, spendable } from "../economy/money";
 import { type Grain, isGrain } from "../fields/crop-types";
 import { type Good, goodName, GOODS, type MarketGood } from "../goods";
 import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, keptOf, requestProblem, sellProblem } from "../haul/goods";
-import { summed } from "../haul/goods-jobs";
+import { fetchable, summed } from "../haul/goods-jobs";
 import { nearest } from "../hitching";
 import { Intake } from "../planning/intake";
-import { Market, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
+import { finished, Market, type StoreDock, storesFor, storesWith, type Structure, Structures, StructuresPlugin } from "../structures";
 import { SeedPlant } from "./buildings";
 import { Production } from "./production";
 import { gainOf } from "./recipes";
@@ -33,7 +33,8 @@ const TINY = 1e-6;
 const AT_HAND = 1 / 30;
 
 /** Every finished production. */
-export const productions = (world: World): Production[] => world.resource(Structures).list.filter((s): s is Production => s instanceof Production && s.construction === null);
+export const productions = (world: World): readonly Production[] => finished(world, isProduction);
+const isProduction = (s: Structure): s is Production => s instanceof Production;
 
 const changed = (world: World) => void world.resource(Structures).version++;
 
@@ -88,7 +89,7 @@ const ordered = (world: World, good: Good): number => markets(world).reduce((sum
 
 /** How much of a good in the stores that give it nobody is coming for. */
 function unclaimed(world: World, good: Good): number {
-    const there = storesWith(world, good).reduce((sum, store) => sum + store.stockOf(good), 0);
+    const there = fetchable(world, good);
     const claims = world.resource(GoodsHaul).jobs.map((job) => {
         // Those for a market that was asked for an amount are in that order already.
         const inOrder = job.to instanceof Market && orderedAt(job.to, good) > 0;

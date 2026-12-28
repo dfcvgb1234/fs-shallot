@@ -8,7 +8,7 @@ import { advanceVehicles, Harvester, Header, VehicleJobs, Vehicles, VehiclesPlug
 import { weatherLoss } from "../weather/loss";
 import { tooWetToCut, wetProblem } from "../weather/state";
 import { driverStays, freeDrivers } from "../workers";
-import { CROP_TYPES, type Field, Fields, FieldsPlugin, type Grain, harvested, isGrain, shareLeft, strawOf } from ".";
+import { CROP_TYPES, type Field, fieldById, Fields, FieldsPlugin, type Grain, harvested, isGrain, shareLeft, strawOf } from ".";
 import { crewStatus, type FieldWork, FieldWorks, findSplit, joinField, type Machine, setOutOn, type Share, type ShareState, shareState, TOO_LITTLE, unfinished, wholeField } from "./crew";
 import { type Departure, leaving, markSwath, resized, STRAW_WIDTH, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
@@ -244,7 +244,7 @@ export function cropStands(world: World, x: number, z: number): boolean {
 function clear(world: World, job: HarvestJob): void {
     if (job.cleared) return;
     job.cleared = true;
-    const field = world.resource(Fields).list.find((f) => f.id === job.field);
+    const field = fieldById(world, job.field);
     if (field?.sown === job.sown) field.straw?.rows.push(...job.lanes.map((lane) => resized(lane, -job.cutter.reach / 2)));
     if (field?.sown === job.sown && harvestJobs(world, job.field).every((other) => other.cleared)) harvested(world, field);
 }
@@ -267,7 +267,7 @@ function finish(world: World): void {
     for (const job of harvest.jobs) {
         if (job.done) continue;
         const { vehicle, header } = job;
-        const field = fields.list.find((f) => f.id === job.field);
+        const field = fieldById(world, job.field);
         if (job.stage === "working" && vehicle.target >= job.workTo) clear(world, job);
         if (!vehicle.settled) continue;
         if (header && job.stage === "fetching") {
@@ -332,7 +332,7 @@ function remove(world: World, job: HarvestJob, home = false): void {
 function validate(world: World): void {
     const fields = world.resource(Fields);
     for (const job of world.resource(Harvest).jobs) {
-        const field = fields.list.find((f) => f.id === job.field);
+        const field = fieldById(world, job.field);
         if (!field?.crop || field.sown !== job.sown) remove(world, job);
     }
 }

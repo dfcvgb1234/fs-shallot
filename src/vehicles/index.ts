@@ -1,5 +1,5 @@
 import { type Plugin, Transform, type World } from "@dylanebert/shallot";
-import { ClockPlugin, gameDelta } from "../economy/clock";
+import { Clock, ClockPlugin, DRIVE_STEP, gameDelta, smoothCost } from "../economy/clock";
 import { mayBeSeen, RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { loadModels } from "../assets";
@@ -74,6 +74,9 @@ export const VehicleJobs = {
     create: () => [] as ((world: World, seconds: number) => void)[],
 };
 
+/** Whether the machines are being driven now, and the number of the frame's driving, `run`: what stays the same for all its steps can be looked up once. */
+export const Driving = { create: () => ({ on: false, run: 0 }) };
+
 /** Seconds after parking until every moving part of a machine has come to rest. */
 const SETTLED = 12;
 
@@ -133,6 +136,22 @@ function poseVehicles(world: World): void {
     }
 }
 
+/** Drive for some seconds of game time in short steps, and keep count of what a step costs. */
+function drive(world: World, seconds: number): void {
+    if (seconds <= 1e-9) return;
+    const clock = world.resource(Clock);
+    const driving = world.resource(Driving);
+    const start = performance.now();
+    let steps = 0;
+    Object.assign(driving, { on: true, run: driving.run + 1 });
+    try {
+        for (let left = seconds; left > 1e-9; left -= DRIVE_STEP, steps++) driveVehicles(world, Math.min(left, DRIVE_STEP));
+    } finally {
+        driving.on = false;
+    }
+    clock.stepCost = smoothCost(clock.stepCost, (performance.now() - start) / steps);
+}
+
 export const VehiclesPlugin: Plugin = {
     name: "Vehicles",
     dependencies: [TerrainPlugin, ClockPlugin],
@@ -141,8 +160,7 @@ export const VehiclesPlugin: Plugin = {
         {
             name: "Vehicles/Drive",
             update(world) {
-                // On game time, in short steps so that a fast clock drives as well as a slow one.
-                for (let left = gameDelta(world); left > 1e-9; left -= 0.1) driveVehicles(world, Math.min(left, 0.1));
+                drive(world, gameDelta(world));
                 poseVehicles(world);
             },
         },
