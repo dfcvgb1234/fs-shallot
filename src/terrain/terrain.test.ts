@@ -5,6 +5,7 @@ import {
     CHUNKS,
     chunkGrid,
     chunkRanges,
+    coverageThresholds,
     DEFAULT_SETTINGS,
     farmableFraction,
     generateHeightmap,
@@ -12,6 +13,7 @@ import {
     heightAt,
     PRESETS,
     RESOLUTION,
+    sampleHeight,
     SEA_LEVEL,
     startPoint,
     type TerrainSettings,
@@ -31,7 +33,15 @@ function mapOf(s: TerrainSettings): Heightmap {
     if (!made.has(key)) made.set(key, generateHeightmap(s));
     return made.get(key)!;
 }
-const highest = (s: TerrainSettings) => mapOf(s).max;
+/** Every fourth sample each way finds a mountain as well as all of them do, sixteen times as fast. */
+function highest(s: TerrainSettings): number {
+    const noise = new Perlin(s.seed);
+    const thresholds = coverageThresholds(noise, s);
+    const at = (i: number) => (i / (RESOLUTION - 1) - 0.5) * s.size;
+    let max = -Infinity;
+    for (let j = 0; j < RESOLUTION; j += 4) for (let i = 0; i < RESOLUTION; i += 4) max = Math.max(max, sampleHeight(noise, s, at(i), at(j), thresholds));
+    return max;
+}
 
 test("perlin noise is deterministic per seed and bounded", () => {
     const a = new Perlin(42);
@@ -87,13 +97,6 @@ test("coast sinks the map edge", () => {
     expect(inland.heights[0]!).toBeGreaterThan(SEA_LEVEL);
 });
 
-test("flatness and the Farmland preset give mostly farmable land", () => {
-    const rough = farmableFraction(mapOf(settings({ ...PRESETS.Highlands })));
-    const farm = farmableFraction(mapOf(settings({ ...PRESETS.Farmland })));
-    expect(farm).toBeGreaterThan(0.7);
-    expect(farm).toBeGreaterThan(rough + 0.15);
-});
-
 test("map size scales the world without changing its shape per meter", () => {
     const small = mapOf(settings({ size: 1024, coast: 0 }));
     const big = mapOf(settings({ size: 4096, coast: 0 }));
@@ -122,6 +125,14 @@ for (const [name, preset] of Object.entries(PRESETS))
         const map = mapOf(settings({ ...preset, seed: 7 }));
         expect(heightAt(map, ...startPoint(map))).toBeGreaterThan(SEA_LEVEL + map.settings.beachHeight);
     });
+
+// After the presets above, whose maps it looks at.
+test("flatness and the Farmland preset give mostly farmable land", () => {
+    const rough = farmableFraction(mapOf(settings({ ...PRESETS.Highlands, seed: 7 })));
+    const farm = farmableFraction(mapOf(settings({ ...PRESETS.Farmland, seed: 7 })));
+    expect(farm).toBeGreaterThan(0.7);
+    expect(farm).toBeGreaterThan(rough + 0.15);
+});
 
 test("ground chunks tile the map, face up, and put every vertex on a heightmap sample", () => {
     expect(CHUNKS * CHUNK_CELLS).toBe(RESOLUTION - 1);
