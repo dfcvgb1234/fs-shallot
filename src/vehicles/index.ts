@@ -1,6 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Clock, ClockPlugin, DRIVE_STEP, gameDelta, smoothCost } from "../economy/clock";
-import { TerrainPlugin } from "../terrain";
+import { Terrain, TerrainPlugin } from "../terrain";
 import { rayBox } from "../picking";
 import { Carrier, Implement } from "./categories";
 import { compose, IDENTITY, type Vec3 } from "./rig";
@@ -71,7 +71,7 @@ export const VehicleJobs = {
  * its steps can be looked up once. What draws them is told of a frame's last step, `before` and `after` it.
  */
 export const Driving = {
-    create: () => ({ on: false, run: 0, before: [] as ((world: World) => void)[], after: [] as ((world: World) => void)[] }),
+    create: () => ({ on: false, run: 0, /** the ground the jobs last ran on */ ground: -1, before: [] as ((world: World) => void)[], after: [] as ((world: World) => void)[] }),
 };
 
 /** Seconds after parking until every moving part of a machine has come to rest. */
@@ -93,7 +93,14 @@ export function advanceVehicles(world: World, seconds: number): void {
 /** Drive for some seconds of game time, a tick at a time, and keep count of what a step costs. */
 function drive(world: World, seconds: number): void {
     const steps = Math.round(seconds / DRIVE_STEP);
-    if (!steps) return;
+    const { version } = world.resource(Terrain);
+    const moved = world.resource(Driving).ground !== version;
+    world.resource(Driving).ground = version;
+    if (!steps) {
+        // On a new map the jobs of the old one end at once, or they would take those given before the next tick with them.
+        if (moved) for (const job of world.resource(VehicleJobs)) job(world, 0);
+        return;
+    }
     const clock = world.resource(Clock);
     const driving = world.resource(Driving);
     const start = performance.now();
