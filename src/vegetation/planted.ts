@@ -4,6 +4,7 @@ import { landProblem } from "../countryside/land";
 import { pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { planGraph, Roads } from "../roads";
+import { chance } from "../sim/chance";
 import { Structures } from "../structures";
 import { heightAt, shownMap, Terrain } from "../terrain";
 import type { Species } from "./placement";
@@ -56,7 +57,8 @@ export const Planted = {
 function shuffle(world: World): void {
     const state = world.resource(Planted);
     const tree = !state.planting || SPECIES[state.planting].tree;
-    state.next = { angle: Math.random() * Math.PI * 2, scale: tree ? 0.95 + Math.random() * 0.6 : 0.8 + Math.random() * 0.6 };
+    const random = chance(world, "planting");
+    state.next = { angle: random() * Math.PI * 2, scale: tree ? 0.95 + random() * 0.6 : 0.8 + random() * 0.6 };
 }
 
 /** Start planting a species, or stop with null. */

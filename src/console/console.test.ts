@@ -125,8 +125,8 @@ test("skip and step hand the clock time to go through", () =>
         expect(clock.ahead).toBe(2 * MONTH);
         clock.ahead = 0;
         run("step");
-        expect(clock.ahead).toBeCloseTo(1 / 60);
-        run("step 59");
+        expect(clock.ahead).toBeCloseTo(0.1);
+        run("step 9");
         expect(clock.ahead).toBeCloseTo(1);
         expect(clock.paused).toBe(true);
     }));

@@ -63,7 +63,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     let bought = "";
     const order = (Model: Model, bay: BayRef | null, loan?: number): boolean => {
         const vehicle = new Model();
-        const ref = orderVehicle(world, Model, bay, Math.random, loan);
+        const ref = orderVehicle(world, Model, bay, loan);
         if (!ref) return false;
         const { months } = vehiclePrice(vehicle);
         const name = ref.parking.bayCount > 1 ? `bay ${ref.bay + 1} of ${ref.parking.name}` : ref.parking.name;

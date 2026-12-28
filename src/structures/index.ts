@@ -9,6 +9,7 @@ import { landProblem } from "../countryside/land";
 import { ANIMAL_BUILDINGS } from "../animals/buildings";
 import { PRODUCTIONS } from "../production/buildings";
 import { planGraph, RoadsPlugin } from "../roads";
+import { chance } from "../sim/chance";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, Implement, removeVehicle, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/floors";
@@ -187,6 +188,7 @@ export function addStructure(world: World, kind: StructureKind, position: Point2
     structure.position = [...position];
     structure.heading = heading;
     structure.construction = construction;
+    if (structure instanceof Market) structure.setPrices(chance(world, "market"));
     structure.settle(world);
     state.list.push(structure);
     changed(world);
@@ -321,7 +323,7 @@ export function openBays(world: World, vehicle: Vehicle): BayRef[] {
  * for tractors fill up before ones meant for anything, even if less than that fits in one. Bays that are finished go
  * before ones being built.
  */
-export function pickBay(world: World, vehicle: Vehicle, random = Math.random): BayRef | null {
+export function pickBay(world: World, vehicle: Vehicle, random = chance(world, "bays")): BayRef | null {
     const rank = ({ parking, bay }: BayRef) => (parking.construction === null ? 0 : 1000) + (parking.filters[bay] === null ? 500 : 0) + breadth(parking, bay);
     const open = openBays(world, vehicle).map((ref) => ({ ref, rank: rank(ref) }));
     const best = Math.min(...open.map((o) => o.rank));
@@ -409,11 +411,11 @@ export function orderProblem(world: World, Model: Model, bay: BayRef | null = nu
 }
 
 /** Buy a machine: it is paid now, a bay is kept for it (see `pickBay`), and it is delivered there later. `loan` is the one that pays for it. */
-export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, random = Math.random, loan?: number): BayRef | null {
+export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, loan?: number): BayRef | null {
     const vehicle = new Model();
     if (orderProblem(world, Model, bay)) return null;
     const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : vehiclePrice(vehicle);
-    const ref = bay ?? pickBay(world, vehicle, random);
+    const ref = bay ?? pickBay(world, vehicle);
     if (!ref || !spend(world, cost)) return null;
     const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH, loan };
     ref.parking.orders[ref.bay] = order;

@@ -5,7 +5,7 @@ import { Barriers } from "../barriers";
 import { contractTitle, hasContracts, makeOffers } from "../contracts";
 import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
-import { Clock, dateText, MONTH, today } from "../economy/clock";
+import { Clock, dateText, DRIVE_STEP, MONTH, today } from "../economy/clock";
 import { type Crop, CROP_TYPES, CROPS, Fields, GRAINS, isGrain, ownFields, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
 import { amountText, goodName, GOODS, seedOf } from "../goods";
 import { harvestStatus } from "../fields/harvest";
@@ -26,8 +26,7 @@ import { setWeather, Weather, WEATHER_KINDS, weatherNow, withoutWeather } from "
 import { type Command, CommandError, toggleCommand } from ".";
 import { pickAt } from "../view/ground";
 
-/** Game frames `step` counts in. */
-const FRAME = 1 / 60;
+/** Most ticks `step` goes on for. */
 const MOST_STEPS = 600;
 const MOST_MONTHS = 24;
 
@@ -153,15 +152,15 @@ export const DEBUG_COMMANDS: Command[] = [
     },
     {
         name: "step",
-        usage: "[frames]",
-        help: "Pauses, and lets one frame of the game pass, or some",
+        usage: "[ticks]",
+        help: "Pauses, and lets a tick of the game pass, a tenth of a second, or some",
         run(world, args) {
-            const frames = args.length ? Number(args[0]) : 1;
-            if (args.length > 1 || !Number.isInteger(frames) || frames < 1 || frames > MOST_STEPS) throw new CommandError(`Give a whole number of frames, up to ${MOST_STEPS}.`);
+            const ticks = args.length ? Number(args[0]) : 1;
+            if (args.length > 1 || !Number.isInteger(ticks) || ticks < 1 || ticks > MOST_STEPS) throw new CommandError(`Give a whole number of ticks, up to ${MOST_STEPS}.`);
             const clock = world.resource(Clock);
             clock.paused = true;
-            clock.ahead += frames * FRAME;
-            return `Paused, ${frames} frame${frames === 1 ? "" : "s"} on`;
+            clock.ahead += ticks * DRIVE_STEP;
+            return `Paused, ${ticks} tick${ticks === 1 ? "" : "s"} on`;
         },
     },
     {

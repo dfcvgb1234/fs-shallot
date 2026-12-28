@@ -24,7 +24,7 @@ export interface SellOrder {
 /** What a market pays for one good, and what it was asked to buy of it. How the price moves is in ../economy/market. */
 export class GoodTrade {
     readonly good: MarketGood;
-    /** euros per 1,000 L or kg, or for an animal, that it pays in a normal month: within 20% of the usual price */
+    /** euros per 1,000 L or kg, or for an animal, that it pays in a normal month: the usual price, until `setPrices` */
     base: number;
     /** share this month's price is above or below that, at its start and at its end */
     drift = 0;
@@ -40,7 +40,7 @@ export class GoodTrade {
 
     constructor(good: MarketGood) {
         this.good = good;
-        this.base = GOODS[good].price * (0.8 + Math.random() * 0.4);
+        this.base = GOODS[good].price;
     }
 }
 
@@ -60,6 +60,11 @@ export class Market extends GrainDock {
 
     /** liters on the grate that it doesn't pay for as a sale: they came for a contract */
     settled = 0;
+
+    /** Settle on its own prices, each within 20% of the usual one. */
+    setPrices(random: () => number): void {
+        for (const trade of Object.values(this.trade)) trade.base = GOODS[trade.good].price * (0.8 + random() * 0.4);
+    }
 
     get room(): number {
         return Infinity;

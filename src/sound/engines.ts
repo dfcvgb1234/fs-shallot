@@ -1,6 +1,6 @@
 import { play, Sound, Transform, type World } from "@dylanebert/shallot";
 import { loadClip } from "@dylanebert/shallot/standard/audio";
-import { gameDelta } from "../economy/clock";
+import { Clock } from "../economy/clock";
 import { RtsCamera } from "../rts-camera";
 import { ModelAssets } from "../assets";
 import { type Vehicle, VEHICLE_MODELS, Vehicles } from "../vehicles";
@@ -40,7 +40,7 @@ export function loadEngineSounds(world: World): void {
 /** Loop the sound of every vehicle that is driving, and stop it when the vehicle does. */
 export function updateEngines(world: World): void {
     const { clips, running } = world.resource(Engines);
-    const passing = gameDelta(world) > 0;
+    const passing = world.resource(Clock).running;
     const { translation } = world.storage(Transform);
     const { camera } = world.resource(RtsCamera);
     const [cx, cy, cz] = [translation.x.get(camera), translation.y.get(camera), translation.z.get(camera)];

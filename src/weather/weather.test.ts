@@ -427,7 +427,7 @@ test("looks ease into each other, and a clear day looks as it did before there w
 test("the look follows the weather with the game's time, and stands still with it", () =>
     withWeather((world) => {
         const frame = (delta: number) => {
-            world.resource(Clock).delta = delta;
+            Object.assign(world.resource(Clock), { delta, running: delta > 0 });
             WeatherLookPlugin.systems![0]!.update!(world);
             return world.resource(WeatherLook).now!.rain;
         };
@@ -458,7 +458,7 @@ test("rain is heard for as long as it falls, and not while the game stands still
         const { world } = app;
         const volumes = () => [...world.query([Sound])].map((sound) => world.storage(Sound).volume.get(sound));
         const frame = (delta: number, rain: number) => {
-            world.resource(Clock).delta = delta;
+            Object.assign(world.resource(Clock), { delta, running: delta > 0 });
             world.resource(WeatherLook).now = { ...WEATHER_LOOKS.rain, rain };
             updateRain(world);
             return volumes();

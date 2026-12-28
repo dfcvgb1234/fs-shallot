@@ -50,6 +50,9 @@ test("nothing the rules are made of draws, listens or needs the page", () => {
             if (OUTSIDE.test(name(next))) wrong.push(way(next));
         }
     expect(wrong).toEqual([]);
+    // Nor leaves anything to luck that isn't the map's own (./chance), but for which map it is.
+    const lucky = [...from.keys()].filter((file) => readFileSync(file, "utf8").split("\n").some((line) => /\bMath\.random\b/.test(line) && !/\/\/|`|0xffffffff/.test(line)));
+    expect(lucky.map(name)).toEqual([]);
     // It did go through them.
     expect(from.size).toBeGreaterThan(100);
 });

@@ -15,7 +15,7 @@ Claude's cloud machines have no GPU. Everything that draws runs on the processor
 | Before you finish, once | `bun check`, `bun test` (about 1 minute), and the one to three checks below that fit the change |
 | Everything | leave it to CI, which runs every check on a pull request to `main` |
 
-Put new rules (prices, states, what is allowed) in `*.test.ts`. They run in milliseconds and need no GPU. One that needs the whole farm at work starts `SimPlugin` alone (`src/sim/sim.test.ts`): that needs no GPU either, and a month takes about a second. Write a renderer check only for what must be seen in a frame or needs the whole game, and a browser check only for panels and clicks. Prefer another step in a check that exists to a new file: each file starts the game again.
+Put new rules (prices, states, what is allowed) in `*.test.ts`. They run in milliseconds and need no GPU. One that needs the whole farm at work starts `SimPlugin` alone (`src/sim/sim.test.ts`): that needs no GPU either, and a month takes about a second. `hashSim` (`src/sim/hash.ts`) tells whether two runs went the same, and in which part not. Game time passes in ticks of 0.1 s: at normal speed most frames have none, so step until one has passed. Write a renderer check only for what must be seen in a frame or needs the whole game, and a browser check only for panels and clicks. Prefer another step in a check that exists to a new file: each file starts the game again.
 
 A change to text, comments, CSS or documentation needs no renderer check. A change to a check itself needs only that check.
 
