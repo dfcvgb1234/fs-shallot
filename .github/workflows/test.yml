@@ -63,6 +63,10 @@ jobs:
 
   renderer:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/3", "2/3", "3/3"]
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -76,4 +80,4 @@ jobs:
           bun install
       - name: renderer tier
         run: |
-          bash tests/run.sh renderer
+          bash tests/run.sh renderer ${{ matrix.part }}

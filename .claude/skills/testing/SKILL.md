@@ -30,7 +30,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | Changed | Renderer, `tests/*.node.ts` | Browser, `*.e2e.ts` |
 |---|---|---|
 | terrain shape, ground material | `terrain`, `overlays` | |
-| terrain tools | `terrain-tools` (5 min) | |
+| terrain tools | `terrain-tools` | |
 | fields, crops, soil, harvest | `fields`, `seasons` | `overlays` for soil samples |
 | tillage, drills, headers, implements | the one of that name | `tillage` |
 | straw, balers, bales, hay shelter | `baling`, `baling-rotation` | `tillage`, `rotations`, `hauling` for the cards |
@@ -46,8 +46,8 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
 | contracts, whose field or grain it is | `contracts`, `hauling` | `contracts` |
 | roads, bridges | `curved-roads`, `bridges` | `paths` |
-| buildings, vehicles, parking | `structures` (3.5 min), `parking` | `parking` |
-| areas, hedges, fences | `decorations` (2 min) | `decorations` |
+| buildings, vehicles, parking | `structures`, `parking` | `parking` |
+| areas, hedges, fences | `decorations` | `decorations` |
 | trees, bushes, grass | `vegetation` | |
 | depth of field | `depth-of-field` | |
 | console, map debugging | `map-debug` | `console` |
@@ -55,7 +55,7 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | sound | | `sound` |
 | `index.html`, loading, new shaders or pipelines | `terrain` | `startup` |
 
-Most renderer checks take 10 to 40 seconds, `fields`, `hauling`, `vegetation` and `countryside` 1 to 2 minutes, and most browser checks about 1 minute.
+No renderer check takes more than a minute, most 10 to 40 seconds, and most browser checks half a minute.
 
 Run all of them (`bash tests/run.sh renderer`, then `browser`) only when the change reaches everything: a new Shallot or Playwright version, or `tests/run.sh`, `tests/browser-helpers.ts` or `playwright.config.ts` themselves. For `src/game.ts`, run the checks of what you added to it.
 
@@ -69,9 +69,15 @@ Run all of them (`bash tests/run.sh renderer`, then `browser`) only when the cha
 - *Executable doesn't exist*: `playwright.config.ts` falls back to the Chromium in `/opt/pw-browsers`. Don't run `playwright install`.
 - Renderer checks need `CI=1` here, which `tests/run.sh` sets: without it their time limits are those for a real GPU. Browser checks need no such thing.
 
-## Browser checks draw lightly
+## Renderer checks draw only what they look at
 
-`load` and `open` in `tests/browser-helpers.ts` have the game draw a quarter of the resolution, without shadows (`src/light-drawing.ts`). That makes a frame 3 to 4 times faster. The page, the panels and the clicks are the same. `startup.e2e.ts` loads the page without it, and so checks the full drawing, and so do the renderer checks. Don't judge how the game looks from a light frame.
+A drawn frame takes about half a second without a GPU, one that is not drawn a few hundredths. So `restDrawing(app.world)` right after `openGpuApp` stops the drawing, and `takePicture(world, size, name)` draws one picture in full, shadows included (`tests/picture.ts`). Don't attach a view for longer than that. Clicks work without one.
+
+When a check is slow, measure before you change it: `ProfilePlugin` and the `/elapsed_gpu` paths in `DiagnosticsStore` say which pass takes the time.
+
+## Browser checks don't draw the map
+
+`load` and `open` in `tests/browser-helpers.ts` have the game draw at a quarter of the resolution, without shadows and without the map (`src/light-drawing.ts`). That makes a frame many times faster. The page, the panels and the clicks are the same. `startup.e2e.ts` loads the page without it, and so checks the full drawing, and so do the renderer checks. A fault in how something on the map is drawn, or a shader that is made too late, shows only in those.
 
 `load` and `open` also turn the weather off, which would stop harvests and change yields; `weather.e2e.ts` keeps it on. Renderer checks do the same with `startInSummer` or `setMonth` from `tests/dates.ts`, or `withoutWeather` from `src/weather`.
 

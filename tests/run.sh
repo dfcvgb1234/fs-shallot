@@ -3,19 +3,26 @@
 # more at once than it can take. Prints one line for each check, and the end of the output of those that failed.
 #   bash tests/run.sh tests/fields.node.ts land.e2e.ts     these checks
 #   bash tests/run.sh renderer | browser                   all checks of a kind
+#   bash tests/run.sh renderer 2/3                         the second third of the renderer checks, as CI splits them
 set -uo pipefail
 cd "$(dirname "$0")/.."
-[ $# -gt 0 ] || { sed -n '2,5p' "$0"; exit 2; }
-renderer=() browser=()
+[ $# -gt 0 ] || { sed -n '2,6p' "$0"; exit 2; }
+renderer=() browser=() part=1/1
 for check in "$@"; do
     case "$check" in
         renderer) renderer+=(tests/*.node.ts) ;;
         browser) browser+=(*.e2e.ts) ;;
         *.node.ts) [ -f "$check" ] || { echo "no such check: $check"; exit 2; }; renderer+=("$check") ;;
         *.e2e.ts) [ -f "$check" ] || { echo "no such check: $check"; exit 2; }; browser+=("$check") ;;
+        [1-9]/[1-9]) part=$check ;;
         *) echo "not a *.node.ts or *.e2e.ts check: $check"; exit 2 ;;
     esac
 done
+if [ "$part" != 1/1 ]; then
+    all=(${renderer[@]+"${renderer[@]}"}) renderer=()
+    for i in "${!all[@]}"; do [ $((i % ${part#*/} + 1)) = "${part%/*}" ] && renderer+=("${all[$i]}"); done
+    [ ${#renderer[@]} -gt 0 ] || { echo "no renderer checks in part $part"; exit 2; }
+fi
 
 [ -d node_modules ] || bun install || exit 1
 if [ "$(uname)" = Linux ] && ! ls /usr/share/vulkan/icd.d/lvp_icd*.json >/dev/null 2>&1; then

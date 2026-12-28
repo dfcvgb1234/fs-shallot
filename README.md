@@ -563,7 +563,7 @@ The rules and the drawing are apart. `SimPlugin` (`src/sim/`) is the game's rule
 | `src/sound/engines.ts` | the engine sound of every vehicle that is driving, by its distance and direction from the camera |
 | `public/music/`, `public/sounds/` | the songs, and the tractor's and combine's engine loops |
 | `src/game.ts` | `GamePlugin`: sun, sky, pausing and new worlds |
-| `src/light-drawing.ts` | drawing small and without shadows, for the browser checks on machines without a GPU |
+| `src/light-drawing.ts` | drawing small, without shadows and without the map, for the browser checks on machines without a GPU |
 
 Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. 
 
