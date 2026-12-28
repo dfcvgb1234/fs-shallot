@@ -579,7 +579,7 @@ Heights are absolute meters, with the water at 0. Coverage sliders use the mask 
 bun check                          # typecheck
 bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route, barn, terrain brush and vegetation logic, and the console
 bun test ./tests/terrain.node.ts   # renders frames with the real renderer through Dawn (needs a Vulkan driver, e.g. mesa-vulkan-drivers)
-bun test ./tests/countryside.node.ts  # a map's own roads, bridges and markets, and a truck that crosses a bridge and sells at one
+bun test ./tests/countryside.node.ts  # a map's own roads, bridges and markets, and a truck that sells at one
 bun test ./tests/fields.node.ts    # draws a field with simulated clicks, checks the soil, wheat, harvest and stats in the frame
 bun test ./tests/crew.node.ts      # two combines, then two tractors, share a field, join on the way, and help on rotations; a farmer alone harvests
 bun test ./tests/headers.node.ts   # combines fetch their headers, harvest with them and bring them back
@@ -589,14 +589,12 @@ bun test ./tests/hauling.node.ts   # empties a combine into a trailer and a truc
 bun test ./tests/map-debug.node.ts  # the console's map overlays, what it tells about the ground, and stepping and skipping time
 bun test ./tests/overlays.node.ts  # soil types and crop yields over sampled land, in winter and summer
 bun test ./tests/economy.node.ts   # plans, pays, builds over months, orders vehicles, and sells a harvest to a market
-bun test ./tests/production.node.ts  # a mill is brought wheat, and its flour is sold to a market; each production in the frame
-bun test ./tests/animals.node.ts   # cattle are fed and bedded, their milk goes to a dairy and their manure on a field; each barn and machine in the frame
+bun test ./tests/production.node.ts  # each production, store and sprinkler, drawn from its model
+bun test ./tests/animals.node.ts   # each barn with its animals, and each machine for them, drawn from its model
 bun test ./tests/seasons.node.ts   # a farm year: sows with the drill, harvests in time and too late, and keeps grains apart
-bun test ./tests/weather.node.ts   # rain stops a combine until it is dry; rain, storm and snow in the frame
-bun test ./tests/supplies.node.ts  # a drill fills at the seed silo, runs out, fills again and finishes, and a sprayer changes liquids
+bun test ./tests/weather.node.ts   # a sprinkler turns; rain, storm and snow in the frame
 bun test ./tests/tillage.node.ts   # ploughs, harrows and prepares a seedbed, with wings opening on the field, and sows in it
 bun test ./tests/treatment.node.ts # spreads and sprays a field with each of the six machines, clears weeds, and leaves it to a rotation
-bun test ./tests/irrigation.node.ts # a tanker fills at a water tank and waters a dry field, and a sprinkler waters what it reaches
 bun test ./tests/baling.node.ts    # bales a field with each baler, brings the bales in, and sells them to a market
 bun test ./tests/grass.node.ts     # mows grass, bales the hay and brings it in, and mows it again; short and tall grass in the frame
 bun test ./tests/baling-rotation.node.ts  # a rotation has its straw baled, or goes on without; a full shelter, and orders taken back

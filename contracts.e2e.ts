@@ -3,7 +3,7 @@ import { expect, test } from "playwright/test";
 import { buyLand, click, open, texts, until } from "./tests/browser-helpers";
 
 // The Contracts panel, its news and the card of a contracted field in the browser. The rules are checked in
-// src/contracts/contracts.test.ts, and the work itself in tests/contracts.node.ts.
+// src/contracts/contracts.test.ts, the work itself included.
 test.use(pipelineWarnings);
 
 test("offers come with news, say what the player lacks, and lead to the field and its card", async ({ page }) => {

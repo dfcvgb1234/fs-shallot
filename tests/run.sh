@@ -2,7 +2,7 @@
 # Runs checks the way a machine without a GPU can: with a software Vulkan driver, time limits made for it, and no
 # more at once than it can take. Prints one line for each check, and the end of the output of those that failed.
 #   bash tests/run.sh tests/fields.node.ts land.e2e.ts     these checks
-#   bash tests/run.sh renderer | browser                   all checks of a kind
+#   bash tests/run.sh renderer | browser                   all checks of a kind; not scale.node.ts, a benchmark
 #   bash tests/run.sh renderer 2/3                         the second third of the renderer checks, as CI splits them
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 renderer=() browser=() part=1/1
 for check in "$@"; do
     case "$check" in
-        renderer) renderer+=(tests/*.node.ts) ;;
+        renderer) for f in tests/*.node.ts; do [ "$f" = tests/scale.node.ts ] || renderer+=("$f"); done ;;
         browser) browser+=(*.e2e.ts) ;;
         *.node.ts) [ -f "$check" ] || { echo "no such check: $check"; exit 2; }; renderer+=("$check") ;;
         *.e2e.ts) [ -f "$check" ] || { echo "no such check: $check"; exit 2; }; browser+=("$check") ;;

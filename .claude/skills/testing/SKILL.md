@@ -17,6 +17,8 @@ Claude's cloud machines have no GPU. Everything that draws runs on the processor
 
 Put new rules (prices, states, what is allowed) in `*.test.ts`. They run in milliseconds and need no GPU. One that needs the whole farm at work starts `SimPlugin` alone (`src/sim/sim.test.ts`): that needs no GPU either, and a month takes about a second. Write a renderer check only for what must be seen in a frame or needs the whole game, and a browser check only for panels and clicks. Prefer another step in a check that exists to a new file: each file starts the game again.
 
+Before you add a renderer check, look for a unit test that already plays the same story: one that does is enough. Ask of each check what would break unseen without it. "The machine drives, works and the stock adds up" is a unit test. "It is drawn from its model" or "clicking there builds it" is a renderer check, and has to assert that, not just draw it for SHALLOT_CAPTURE_DIR.
+
 A change to text, comments, CSS or documentation needs no renderer check. A change to a check itself needs only that check.
 
 ```bash
@@ -37,14 +39,14 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | grass, mower, hay | `grass`, `baling`, `fields` | `overlays`, `hauling`, `paths` for the cards |
 | several machines, rotations | `crew`, `rotation` | `crew`, `rotations` |
 | weather, sky, light | `weather`, `seasons` | `weather` |
-| watering, water tanks, sprinklers | `irrigation` | `rotations` for the rotation's choice |
+| watering, water tanks, sprinklers | `weather` | `rotations` for the rotation's choice |
 | hauling, silos, markets | `hauling` | `hauling` |
-| seed, fertilizer and herbicide stores, filling up | `supplies`, `seasons` | `hauling` for the store's card |
+| seed, fertilizer and herbicide stores, filling up | `seasons` | `hauling` for the store's card |
 | prices, planning, orders | `economy` | `economy` |
 | productions: mill, dairy, seed plant and so on | `production` | `hauling` for the card |
 | animals, their barns and machines, manure | `animals`, `treatment` | `hauling` for the build menu, `rotations` |
 | land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
-| contracts, whose field or grain it is | `contracts`, `hauling` | `contracts` |
+| contracts, whose field or grain it is | `hauling` | `contracts` |
 | roads, bridges | `curved-roads`, `bridges` | `paths` |
 | buildings, vehicles, parking | `structures`, `parking` | `parking` |
 | areas, hedges, fences | `decorations` | `decorations` |

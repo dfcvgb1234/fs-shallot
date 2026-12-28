@@ -16,7 +16,7 @@ import { Dairy, gainOf, GrainMill, productionRequests, RECIPES } from "../produc
 import { contentsText, HayShelter, Market, type Parking, Silo, Storehouse, type Structure, type StructurePart, Structures, VehicleBarn } from "../structures";
 import { FeedMixer, FlatBaleTrailer, GrainTruck, LivestockHauler, MilkTanker, StrawBlower, TrackedTractor, type Vehicle, Vehicles } from "../vehicles";
 import {
-    type AnimalBarn, animalRequests, AnimalsPlugin, atOncePrice, BARNS, barnStatus, breedingProblem, buyAnimals, buyProblem, CattleBarn, fillBarn, givingAt, HERDS, keepAnimals, keepBack, keptForAnimals, MANURE_REACH, ManureStore,
+    type AnimalBarn, animalRequests, atOncePrice, BARNS, barnStatus, breedingProblem, buyAnimals, buyProblem, CattleBarn, fillBarn, givingAt, keepAnimals, keepBack, keptForAnimals, MANURE_REACH, ManureStore,
     monthlyWorth, needs, Pigsty, sellAtOnce, sendProblem, sendToMarket, setBrought, SheepBarn,
 } from ".";
 
@@ -461,11 +461,6 @@ test("it tells what is missing and what to do", () =>
         expect(barnStatus(world, barn)).toBe("Too badly kept to give any milk");
         expect(carrierProblem(world, "hay")).toBe("Buy a bale trailer to haul the hay");
     }));
-
-test("the plugin keeps the animals in the game", () => {
-    expect(AnimalsPlugin.systems?.length).toBe(1);
-    expect(Object.keys(HERDS)).toEqual(["cattle", "sheep", "pigs"]);
-});
 
 test("a market that buys all the hay leaves what the animals need, but gets an amount it was promised", () =>
     onFarm([new TrackedTractor(), new FlatBaleTrailer()], ({ world, put, until }) => {

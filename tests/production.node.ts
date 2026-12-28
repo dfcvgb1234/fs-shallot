@@ -3,27 +3,24 @@ import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock } from "../src/economy/clock";
-import { setSellOrder } from "../src/economy/market";
-import { Money } from "../src/economy/money";
 import { GamePlugin } from "../src/game";
-import { GoodsHaul } from "../src/haul/goods";
-import { type GrainMill, PRODUCTION_KINDS, RECIPES, setSupplied, standstill, statusText } from "../src/production";
+import { PRODUCTION_KINDS } from "../src/production";
 import { RtsCamera } from "../src/rts-camera";
-import { buyVehicle, deleteStructure, type Market, type Silo, type Structure, type VehicleBarn } from "../src/structures";
+import { deleteStructure, type Structure, type StructureKind, type VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
-import { FlatBaleTrailer, GrainTruck, TrackedTractor, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
 import { placeBarnNear, placeNear } from "./structures-helpers";
 import { structureView } from "../src/view/structures";
 import { restDrawing, takePicture } from "./picture";
 
-// Wheat from the silo to a mill, and its flour to a market that pays for it, in the full game. The rules of productions
-// are checked in src/production/production.test.ts. Run by path: `bun test ./tests/production.node.ts`.
+// How the buildings of the productions and the stores look. Their rules are checked in src/production, src/fields/supplies.test.ts
+// and src/fields/irrigation.test.ts. Run by path: `bun test ./tests/production.node.ts`.
 // SHALLOT_CAPTURE_DIR also writes PPM frames, of each production as well.
 setDefaultTimeout(TIMEOUT.node * (process.env.SHALLOT_CAPTURE_DIR ? 6 : 3));
 const WIDTH = 480;
 const HEIGHT = 270;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+const STORES: StructureKind[] = ["seed-silo", "fertilizer-silo", "liquid-tank", "water-tank", "sprinkler"];
 let barn: VehicleBarn;
 
 beforeAll(async () => {
@@ -54,56 +51,12 @@ async function frame(name: string, { position: [x, z], heading }: Structure, dis
     await takePicture(world, { width: WIDTH * 2, height: HEIGHT * 2 }, `production-${name}`);
 }
 
-/** Let game time pass, two seconds of it a frame, until something is so. */
-function until(done: () => boolean, limit = 3000): void {
+test("each production, store and sprinkler is drawn from its model", async () => {
     const { world } = app;
-    const clock = world.resource(Clock);
-    const start = clock.elapsed;
-    while (!done()) {
-        if (clock.elapsed - start > limit) throw new Error(`still waiting after ${limit} s: ${world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        clock.skip = 2;
-        world.step(1 / 60);
-    }
-}
-
-test("a mill is brought wheat from the silo, and its flour is taken to a market and paid for", async () => {
-    const { world } = app;
-    const silo = placeNear(world, "silo", [0, 0], barn) as Silo;
-    const mill = placeNear(world, "grain-mill", [0, 0], barn) as GrainMill;
-    const market = placeNear(world, "market", [0, 0], barn) as Market;
-    for (const Model of [GrainTruck, TrackedTractor, FlatBaleTrailer]) expect(buyVehicle(world, barn, Model)).not.toBeNull();
-    silo.putIn("wheat", 30_000);
-    for (const good of ["rye", "oats"] as const) setSupplied(world, mill, good, false);
-    expect(standstill(world, mill)).toBe("no-input");
-    const before = world.resource(Money).balance;
-    setSellOrder(world, market, "flour", 2_000);
-
-    until(() => mill.stockOf("wheat") > 1_000);
-    await frame("supplied", mill, 60);
-    until(() => mill.stockOf("flour") > 100);
-    expect(statusText(world, mill)).toBe("Making flour");
-    until(() => market.trade.flour.order === null && market.trade.flour.unpaid === 0);
-    await frame("sold", market, 60);
-    until(() => world.resource(GoodsHaul).jobs.length === 0 && mill.left("wheat") < 1e-6);
-
-    const { flour } = market.trade;
-    expect(flour.bought).toBeCloseTo(2_000, 3);
-    // Every liter became flour, or is still in the silo.
-    const milled = 30_000 - silo.grain;
-    expect(milled).toBeGreaterThan(4_000);
-    expect(mill.stockOf("flour") + flour.bought).toBeCloseTo(milled * 0.6, 2);
-    const { cost, rate } = RECIPES["grain-mill"];
-    expect(world.resource(Money).balance - before).toBeCloseTo(flour.paid - (milled / rate) * cost, 2);
-    expect(flour.paid).toBeGreaterThan(3_000);
-    for (const { id } of [silo, mill, market]) deleteStructure(world, id);
-});
-
-test("each production stands on the map, and is seen", async () => {
-    const { world } = app;
-    for (const kind of PRODUCTION_KINDS) {
+    for (const kind of [...PRODUCTION_KINDS, ...STORES]) {
         const building = placeNear(world, kind, [0, 0], barn);
-        expect(structureView(world, building).entities.length).toBeGreaterThan(0);
         world.step(1 / 60);
+        expect(structureView(world, building).entities.length).toBeGreaterThan(0);
         await frame(kind, building, 42);
         deleteStructure(world, building.id);
     }

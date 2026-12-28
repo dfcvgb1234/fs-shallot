@@ -324,6 +324,8 @@ test("rain stops a combine on a neighbour's field too, and what isn't done by th
 
 test("a neighbour's field is sown, without any seed of the farm's", () =>
     onFarm([new TrackedTractor(), new SmallSeedDrill()], ({ world, field, until, offer, money }) => {
+        const drill = world.resource(Vehicles).list[1] as SmallSeedDrill;
+        drill.hold.put("oats-seed", 50);
         const contract = offer("sow");
         acceptContract(world, contract.id);
         const before = money();
@@ -336,6 +338,7 @@ test("a neighbour's field is sown, without any seed of the farm's", () =>
         until(() => home(world));
         expect(sowStatus(world, field.id).state).toBe("none");
         expect(tend(world, field)).toBe(false);
+        expect(drill.hold.amount).toBe(50);
     }), 30_000);
 
 test("stubble is worked, and a crop is fertilized and sprayed, with the neighbour's own supplies", async () => {

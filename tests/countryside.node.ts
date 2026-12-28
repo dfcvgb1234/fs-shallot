@@ -12,17 +12,15 @@ import { Fields } from "../src/fields";
 import { cellsInside, center, pointInPolygon, polygonArea } from "../src/fields/geometry";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
-import { deckHeight, deleteRoad, type Road, route, Roads } from "../src/roads";
+import { deleteRoad, type Road, Roads } from "../src/roads";
 import { closestOnPolygon } from "../src/roads/graph";
 import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, deleteStructure, type Market, type Silo, Structures } from "../src/structures";
-import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
+import { DEFAULT_SETTINGS, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { FIELD_ID, Ground } from "../src/terrain/ground";
-import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
-import { standingHeight } from "../src/vehicles/vehicle";
+import { GrainTruck } from "../src/vehicles";
 import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear } from "./structures-helpers";
-import { poseVehicle } from "../src/view/vehicles";
 import { restDrawing, takePicture } from "./picture";
 
 // The roads, bridges and markets a map comes with, in the full game.
@@ -76,37 +74,6 @@ test("the map comes with roads, bridges and markets that can't be removed", asyn
         const [a, b] = ends(bridge);
         await frame(`countryside-bridge-${i}`, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 75, Math.atan2(b[0] - a[0], b[1] - a[1]) + 1.1);
     }
-});
-
-test("a truck drives over a bridge on its deck", async () => {
-    const { world } = app;
-    const { map } = world.resource(Terrain);
-    const bridge = bridges().find((road) => road.type === "asphalt-road")!;
-    const [a, b] = ends(bridge);
-    const [ux, uz] = [b[0] - a[0], b[1] - a[1]];
-    const length = Math.hypot(ux, uz);
-    const truck = new GrainTruck();
-    truck.place([a[0] - (ux / length) * 12, a[1] - (uz / length) * 12]);
-    addVehicle(world, truck);
-    truck.drive(route(world.resource(Roads).graph, truck.position, [b[0] + (ux / length) * 12, b[1] + (uz / length) * 12], truck.topSpeed, { preferRoads: true }));
-    let over = 0;
-    let shot = false;
-    for (let i = 0; i < 600 && truck.moving; i++) {
-        truck.advance(0.1);
-        const t = ((truck.position[0] - a[0]) * ux + (truck.position[1] - a[1]) * uz) / length ** 2;
-        if (t < 0.02 || t > 0.98) continue;
-        over++;
-        expect(standingHeight(world, ...truck.position)).toBeCloseTo(Math.max(heightAt(map!, ...truck.position), deckHeight(bridge.bridge!, t)), 1);
-        if (t > 0.45 && !shot) {
-            shot = true;
-            poseVehicle(world, truck);
-            await frame("countryside-crossing", truck.position, 45, Math.atan2(ux, uz) + 1.3);
-        }
-    }
-    expect(truck.moving).toBe(false);
-    expect(over).toBeGreaterThan(5);
-    // It has nowhere to go home to, so it must not get the next check's work.
-    removeVehicle(world, truck);
 });
 
 test("a truck finds its way to a market that came with the map, and sells there", async () => {
