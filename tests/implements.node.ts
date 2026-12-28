@@ -13,6 +13,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { type Carrier, RowCropTractor, SHOP, Tillage, TrackedTractor, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
 import { angleDelta } from "../src/vehicles/rig";
 import { startInSummer } from "./dates";
+import { vehicleView } from "../src/view/vehicles";
 
 // Ploughs, cultivators and harrows: bought from the shop, kept in large spaces, and moved by tractors, in the full
 // game. Run by path: `bun test ./tests/implements.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -84,7 +85,6 @@ test("all twelve are bought from the shop into large spaces, and their models ar
             const made = lay([Math.sin(a * 0.52) * r, Math.cos(a * 0.52) * r]);
             found = made.every((space) => !placementProblem(world, space));
             if (found) break search;
-            for (const space of made) space.despawn(world);
             state.list = state.list.filter((s) => !made.includes(s as Parking));
         }
     expect(found).toBe(true);
@@ -94,7 +94,7 @@ test("all twelve are bought from the shop into large spaces, and their models ar
         const tool = front[i]!.bays[0]!;
         expect(tool.model).toBe(new Model().model);
         // Its model, not boxes.
-        expect(tool.rig).not.toBeNull();
+        expect(vehicleView(world, tool).rig).not.toBeNull();
         stands(tool, front[i]!);
     }
     for (const [i, Model] of [UtilityTractor, RowCropTractor, TrackedTractor].entries()) buyVehicle(world, back[i]!, Model);

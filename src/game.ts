@@ -10,6 +10,11 @@ import {
 } from "@dylanebert/shallot";
 import { Sky, SkyPlugin, skyBackgroundHandle } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
+import { GrainViewPlugin } from "./haul/view";
+import { IrrigationViewPlugin } from "./fields/irrigation-view";
+import { TreatmentViewPlugin } from "./fields/treatment-view";
+import { StructureViewPlugin } from "./view/structures";
+import { VehicleViewPlugin } from "./view/vehicles";
 import { AnimalsPlugin } from "./animals";
 import { AnimalViewPlugin } from "./animals/view";
 import { AreasPlugin } from "./areas";
@@ -69,7 +74,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [PicturePlugin, ClockPlugin, WeatherPlugin, WeatherLookPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, IrrigationPlugin, MowingPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, GoodsHaulPlugin, SuppliesPlugin, ProductionPlugin, AnimalsPlugin, AnimalViewPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, ContractsPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
+    dependencies: [PicturePlugin, ClockPlugin, WeatherPlugin, WeatherLookPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, IrrigationPlugin, MowingPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, GoodsHaulPlugin, SuppliesPlugin, ProductionPlugin, AnimalsPlugin, VehicleViewPlugin, StructureViewPlugin, GrainViewPlugin, TreatmentViewPlugin, IrrigationViewPlugin, AnimalViewPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, ContractsPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });

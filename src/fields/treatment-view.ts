@@ -1,10 +1,12 @@
-import { MeshInstance, MeshMaterial, NotShadowCaster, Transform, type World } from "@dylanebert/shallot";
+import { MeshInstance, MeshMaterial, NotShadowCaster, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color } from "../boxes";
 import { Clock } from "../economy/clock";
-import { partMesh } from "../structures";
 import { FIELD_ID, Ground } from "../terrain";
 import { type CareTool, ManureSpreader, Spreader, type Treatment } from "../vehicles";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
+import { partMesh } from "../view/shapes";
+import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
+import { Treating, TreatmentPlugin } from "./treatment";
 
 /** Draws what comes out of spreaders and sprayers at work: granules thrown wide, and mist under the boom. */
 
@@ -58,8 +60,8 @@ function granules(tool: Spreader | ManureSpreader, root: Pose, time: number): Bi
 }
 
 /** Cones of mist from under the boom down to the crop, each wavering a little. */
-function mist(tool: CareTool, root: Pose, time: number): Bit[] {
-    const frame = tool.nodePose("Boom_Frame") ?? compose(root, { translation: [0, 0.68, tool.toolAt], rotation: IDENTITY, scale: 1 });
+function mist(world: World, tool: CareTool, root: Pose, time: number): Bit[] {
+    const frame = vehicleNode(world, tool, "Boom_Frame") ?? compose(root, { translation: [0, 0.68, tool.toolAt], rotation: IDENTITY, scale: 1 });
     const count = Math.round(tool.toolWidth / PUFF);
     const crop = tool.cropHeight * 0.75;
     // The nozzles are along the bottom of the boom, over the crop's height above the ground.
@@ -112,9 +114,17 @@ export function syncTreatments(world: World, jobs: readonly { field: number; too
         if (!tool.applying || !tool.load) continue;
         const root = tool.groundPose(world);
         const inside = ({ at }: Bit) => (cover.get(cover.cell(at[0]), cover.cell(at[2])) & FIELD_ID) === field;
-        bits[tool.load].push(...(tool instanceof Spreader || tool instanceof ManureSpreader ? granules(tool, root, time) : mist(tool, root, time)).filter(inside));
+        bits[tool.load].push(...(tool instanceof Spreader || tool instanceof ManureSpreader ? granules(tool, root, time) : mist(world, tool, root, time)).filter(inside));
     }
     const any = Object.values(bits).some((list) => list.length > 0);
     if (any || view.shown || !view.pools.size) draw(world, bits);
     view.shown = any;
 }
+
+export const TreatmentViewPlugin: Plugin = {
+    name: "TreatmentView",
+    dependencies: [TreatmentPlugin, VehicleViewPlugin],
+    // Its entities are made now, so that their pipelines compile at warm-up.
+    initialize: (world) => syncTreatments(world, []),
+    systems: [{ name: "Treatment/Draw", update: (world) => syncTreatments(world, world.resource(Treating).jobs) }],
+};

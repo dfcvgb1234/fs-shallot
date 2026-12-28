@@ -115,24 +115,17 @@ export class ManureStore extends Storehouse {
     readonly width = 10;
     readonly depth = 8;
     readonly capacity: Partial<Record<Good, number>> = { manure: 80_000 };
-    /** how full it is drawn */
-    private shown = 0;
 
     get fill(): number {
         return this.stockOf("manure") / this.capacityOf("manure");
     }
 
-    /** Whether its heap has changed enough since it was last drawn to be drawn anew: call `sync` then. */
-    get stale(): boolean {
-        return Math.abs(this.fill - this.shown) >= NOTICED || (this.fill <= 0) !== (this.shown <= 0);
+    /** Its heap is drawn anew when it has changed enough to be noticed. */
+    override get look(): number {
+        return Math.ceil(this.fill / NOTICED);
     }
 
-    override sync(...args: Parameters<Storehouse["sync"]>): void {
-        this.shown = this.fill;
-        super.sync(...args);
-    }
-
-    protected override nodeScale(node: RigNode): Vec3 | null {
+    override nodeScale(node: RigNode): Vec3 | null {
         return node.name === "Heap" ? [1, Math.max(0.001, 2 * this.fill), 1] : null;
     }
 

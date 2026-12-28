@@ -1,11 +1,10 @@
-import { Meshes, type MeshHandle, MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
-import { ModelAssets } from "../assets";
-import { boxMaterial, type Color, setMaterial } from "../boxes";
+import type { World } from "@dylanebert/shallot";
+import type { Color } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { rayBox } from "../picking";
 import { heightAt, shownMap } from "../terrain";
-import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
-import { buildRig, type Rig, type RigNode, type Waypoint } from "../vehicles/vehicle";
+import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
+import type { RigNode, Waypoint } from "../vehicles/vehicle";
 
 /** The kinds of structure; each has a class (see `./barn`, `./parking`, `./farm` and `../production/buildings`). */
 export type StructureKind =
@@ -56,20 +55,12 @@ export interface StructurePart {
     opacity?: number;
 }
 
-/** Ghost colors while placing. */
-const GHOST_OK: Color = [0.35, 0.85, 0.4];
-/** Part of the plan, waiting for it to be confirmed. */
-const GHOST_PLANNED: Color = [0.3, 0.6, 0.95];
-const GHOST_BAD: Color = [0.9, 0.25, 0.2];
-export const GHOST_COLORS = [GHOST_OK, GHOST_PLANNED, GHOST_BAD];
-export const GHOST_OPACITY = 0.45;
-
 /**
  * Base class for anything built on the map. Subclasses give the footprint (`width` across, `depth` front
  * to back) and the parts it is drawn with. A structure stands level at the mean ground height under its
  * footprint, on a plinth that hides small slopes.
  *
- * With an `asset` a finished building is drawn from that glTF model instead of its parts, which stay what it looks
+ * It is plain state: `src/view/structures` draws it. With an `asset` a finished building is drawn from that glTF model instead of its parts, which stay what it looks
  * like while it is placed and built, what is clicked on, and what is drawn when the file is missing.
  */
 export abstract class Structure {
@@ -90,11 +81,8 @@ export abstract class Structure {
     position: Point2 = [0, 0];
     /** radians around the vertical; 0 has the front facing +z */
     heading = 0;
-    /** floor height, set by `sync` */
+    /** floor height, set by `settle` */
     floor = 0;
-    entities: number[] = [];
-    private rig: Rig | null = null;
-    private nodePoses: Pose[] = [];
     /** drawn translucent green or red, for placing */
     ghost: { valid: boolean; planned?: boolean } | null = null;
     /** how much of it stands, 0 to 1, while it is being built; null once finished */
@@ -191,55 +179,19 @@ export abstract class Structure {
         return out;
     }
 
-    /** Turn of a node of the model from rest, or null. Whatever changes it calls `sync` after. */
-    protected nodeMotion(_node: RigNode): Quat | null {
+    /** Changes when what `parts`, `nodeMotion` or `nodeScale` return does, for it to be drawn anew. */
+    get look(): number {
+        return 0;
+    }
+
+    /** Turn of a node of the model from rest, or null. */
+    nodeMotion(_node: RigNode): Quat | null {
         return null;
     }
 
     /** How much larger than it was made a node of the model is drawn along each axis, or null. What is on it isn't. */
-    protected nodeScale(_node: RigNode): Vec3 | null {
+    nodeScale(_node: RigNode): Vec3 | null {
         return null;
-    }
-
-    /** Where a node of the model is in the world, or null (no such node, or drawn from its parts). */
-    nodePose(name: string): Pose | null {
-        const i = this.rig?.nodes.findIndex((node) => node.name === name) ?? -1;
-        return this.nodePoses[i] ?? null;
-    }
-
-    spawn(world: World): this {
-        const gltf = this.asset && !this.ghost && this.construction === null ? world.resource(ModelAssets).models.get(this.asset) : undefined;
-        this.rig = gltf ? buildRig(gltf) : null;
-        for (const primitive of gltf?.primitives ?? []) {
-            const entity = world.create();
-            world.add(entity, Transform);
-            world.add(entity, MeshInstance, { mesh: primitive.mesh });
-            world.add(entity, MeshMaterial, primitive.material);
-            this.entities.push(entity);
-        }
-        if (!gltf) for (const part of this.parts()) {
-            const entity = world.create();
-            world.add(entity, Transform);
-            world.add(entity, MeshInstance, partMesh(world, part.shape));
-            world.add(entity, MeshMaterial, this.material(world, part));
-            this.entities.push(entity);
-        }
-        this.sync(world);
-        return this;
-    }
-
-    private material(world: World, part: StructurePart) {
-        if (!this.ghost) return boxMaterial(world, part.color, part.opacity);
-        return boxMaterial(world, !this.ghost.valid ? GHOST_BAD : this.ghost.planned ? GHOST_PLANNED : GHOST_OK, GHOST_OPACITY);
-    }
-
-    /** Recolor a ghost for its validity. */
-    setGhostValid(world: World, valid: boolean): void {
-        if (!this.ghost || this.ghost.valid === valid) return;
-        this.ghost.valid = valid;
-        const parts = this.parts();
-        for (let i = 0; i < this.entities.length; i++)
-            setMaterial(world, this.entities[i]!, this.material(world, parts[i]!));
     }
 
     /** How high the floor lies, given the ground's heights under it. */
@@ -247,8 +199,14 @@ export abstract class Structure {
         return samples.reduce((a, b) => a + b, 0) / samples.length + 0.15;
     }
 
+    /** Stand on the ground there is now. */
+    settle(world: World): this {
+        this.floor = Math.max(0, this.floorOn(this.groundSamples(world)));
+        return this;
+    }
+
     /** The structure's frame in the world, on its floor. */
-    private pose(): Pose {
+    pose(): Pose {
         return {
             translation: [this.position[0], this.floor, this.position[1]],
             rotation: axisAngle([0, 1, 0], this.heading),
@@ -277,54 +235,12 @@ export abstract class Structure {
         return nearest;
     }
 
-    /** Stand on the ground and write every part's pose. */
-    sync(world: World): void {
-        const samples = this.groundSamples(world);
-        this.floor = Math.max(0, this.floorOn(samples));
-        const root = this.pose();
-        const transform = world.storage(Transform);
-        if (this.rig) {
-            const poses: Pose[] = [];
-            for (const node of this.rig.nodes) {
-                const motion = this.nodeMotion(node);
-                poses.push(compose(node.parent < 0 ? root : poses[node.parent]!, { ...node, rotation: motion ? multiply(node.rotation, motion) : node.rotation }));
-            }
-            this.nodePoses = poses;
-            for (const [i, entity] of this.entities.entries()) {
-                const node = this.rig.primitiveNodes[i]!;
-                const { translation, rotation, scale } = poses[node]!;
-                const [x, y, z] = this.nodeScale(this.rig.nodes[node]!) ?? [1, 1, 1];
-                transform.translation.set(entity, ...translation);
-                transform.rotation.set(entity, ...rotation);
-                transform.scale.set(entity, scale * x, scale * y, scale * z);
-            }
-            return;
-        }
-        const parts = this.parts();
-        const standing = this.standing(parts);
-        for (let i = 0; i < this.entities.length; i++) {
-            const part = parts[i]!;
-            const pose = compose(root, { translation: part.offset, rotation: part.rotation ?? IDENTITY, scale: 1 });
-            const entity = this.entities[i]!;
-            transform.translation.set(entity, pose.translation[0], standing.has(i) ? pose.translation[1] : -1e4, pose.translation[2]);
-            transform.rotation.set(entity, ...pose.rotation);
-            transform.scale.set(entity, ...part.size);
-        }
-    }
-
     /** The parts there are so far: all of them, or while it is being built the lowest ones. */
-    private standing(parts: readonly StructurePart[]): Set<number> {
+    standing(parts: readonly StructurePart[]): Set<number> {
         const order = parts.map((_, i) => i);
         if (this.construction === null) return new Set(order);
         order.sort((a, b) => parts[a]!.offset[1] - parts[b]!.offset[1]);
         return new Set(order.slice(0, 1 + Math.floor(this.construction * (parts.length - 1))));
-    }
-
-    despawn(world: World): void {
-        for (const entity of this.entities) world.destroy(entity);
-        this.entities = [];
-        this.rig = null;
-        this.nodePoses = [];
     }
 }
 
@@ -362,102 +278,4 @@ export function gableRoof(
             rotation: axisAngle([1, 0, 0], side * pitch),
         });
     return parts;
-}
-
-/** The shared unit meshes of the parts that aren't boxes. */
-export const StructureMeshes = {
-    create: () => new Map<PartShape, MeshHandle>(),
-};
-
-/** MeshInstance values for a part's shape; a box is the engine's default mesh. */
-export function partMesh(world: World, shape: PartShape = "box"): { mesh?: MeshHandle } {
-    if (shape === "box") return {};
-    const cache = world.resource(StructureMeshes);
-    let mesh = cache.get(shape);
-    if (!mesh) {
-        mesh = world.resource(Meshes).add({ name: `structure ${shape}`, ...(shape === "prism" ? prism() : turned(shape)) });
-        cache.set(shape, mesh);
-    }
-    return { mesh };
-}
-
-/** A shape turned around the vertical: its outline from bottom to top, 24 sides, shaded smoothly around. */
-export function turned(shape: "cylinder" | "cone" | "dome"): { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } {
-    const sides = 24;
-    // Rings as [radius, y, outward normal, upward normal]; each pair of rings is one band.
-    type Ring = [r: number, y: number, out: number, up: number];
-    const bands: [Ring, Ring][] = [];
-    if (shape === "cylinder")
-        bands.push(
-            [[0, -0.5, 0, -1], [0.5, -0.5, 0, -1]],
-            [[0.5, -0.5, 1, 0], [0.5, 0.5, 1, 0]],
-            [[0.5, 0.5, 0, 1], [0, 0.5, 0, 1]],
-        );
-    else if (shape === "cone") {
-        const l = Math.hypot(1, 0.5);
-        bands.push([[0, 0, 0, -1], [0.5, 0, 0, -1]], [[0.5, 0, 1 / l, 0.5 / l], [0, 1, 1 / l, 0.5 / l]]);
-    } else {
-        const steps = 6;
-        const ring = (i: number): Ring => {
-            const a = (i / steps) * (Math.PI / 2);
-            const l = Math.hypot(2 * Math.cos(a), Math.sin(a));
-            return [Math.cos(a) / 2, Math.sin(a), (2 * Math.cos(a)) / l, Math.sin(a) / l];
-        };
-        for (let i = 0; i < steps; i++) bands.push([ring(i), ring(i + 1)]);
-    }
-    const vertices: number[] = [];
-    const indices: number[] = [];
-    for (const band of bands) {
-        const base = vertices.length / 8;
-        for (let i = 0; i <= sides; i++) {
-            const a = (i / sides) * Math.PI * 2;
-            const [sin, cos] = [Math.sin(a), Math.cos(a)];
-            for (const [r, y, out, up] of band) vertices.push(sin * r, y, cos * r, 0, sin * out, up, cos * out, 0);
-        }
-        for (let i = 0; i < sides; i++) {
-            const k = base + i * 2;
-            if (band[0][0] > 0) indices.push(k, k + 2, k + 1);
-            if (band[1][0] > 0) indices.push(k + 1, k + 2, k + 3);
-        }
-    }
-    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
-}
-
-/** The gable prism: base 1 deep along z at y 0, apex at y 1, 1 thick along x, centered on x and z. */
-function prism(): { vertices: Float32Array<ArrayBuffer>; indices: Uint32Array<ArrayBuffer> } {
-    // Corners: front/back (z ±0.5) at the base, apex at y 1, each on both sides (x ±0.5).
-    const faces: { corners: Vec3[]; normal: Vec3 }[] = [];
-    const slope = 1 / Math.hypot(1, 0.5);
-    for (const side of [-0.5, 0.5]) {
-        const triangle: Vec3[] = [
-            [side, 0, -0.5],
-            [side, 0, 0.5],
-            [side, 1, 0],
-        ];
-        faces.push({ corners: side > 0 ? triangle : [triangle[0]!, triangle[2]!, triangle[1]!], normal: [Math.sign(side), 0, 0] });
-    }
-    // Sloped faces (front and back), and the base.
-    const quads: { corners: Vec3[]; normal: Vec3 }[] = [
-        { corners: [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0], [-0.5, 1, 0]], normal: [0, 0.5 * slope, slope] },
-        { corners: [[0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, 0], [0.5, 1, 0]], normal: [0, 0.5 * slope, -slope] },
-        { corners: [[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5]], normal: [0, -1, 0] },
-    ];
-    const vertices: number[] = [];
-    const indices: number[] = [];
-    const push = (corners: Vec3[], normal: Vec3) => {
-        const base = vertices.length / 8;
-        // Wind each face counter-clockwise seen along -normal (from outside).
-        const [a, b, c] = corners as [Vec3, Vec3, Vec3];
-        const cross: Vec3 = [
-            (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
-            (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
-            (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
-        ];
-        const flip = cross[0] * normal[0] + cross[1] * normal[1] + cross[2] * normal[2] < 0;
-        const ordered = flip ? [...corners].reverse() : corners;
-        for (const p of ordered) vertices.push(p[0], p[1], p[2], 0, normal[0], normal[1], normal[2], 0);
-        for (let k = 1; k + 1 < ordered.length; k++) indices.push(base, base + k, base + k + 1);
-    };
-    for (const face of [...faces, ...quads]) push(face.corners, face.normal);
-    return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) };
 }

@@ -83,11 +83,6 @@ export abstract class Carrier extends Vehicle {
         super.tick(step);
         this.implement?.follow();
     }
-
-    override sync(world: World, root?: Pose): void {
-        super.sync(world, root);
-        this.implement?.sync(world);
-    }
 }
 
 /** Radians a combine raises its feeder, and the header on it, to drive. */
@@ -208,7 +203,7 @@ export abstract class Harvester extends Carrier {
     }
     private headerSpin = 0;
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         // The reel's top runs forward, sweeping the crop back onto the cutter bar.
         if (node.name === this.reelNode) return axisAngle([1, 0, 0], this.reelAngle);
         if (node.name === this.headerAugerNode) return axisAngle([1, 0, 0], -this.headerAugerAngle);
@@ -432,7 +427,7 @@ export abstract class Trailer extends Implement {
         this.bed.tick(step);
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return this.bed.nodeMotion(node.name) ?? super.nodeMotion(node);
     }
 }
@@ -490,7 +485,7 @@ export abstract class FieldTool extends Implement {
     }
 
     /** The inner wings swing down first, then the outer ones over the top of them. */
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         const wing = /^Wing_([LR])(_Outer)?$/.exec(node.name);
         if (!wing) return super.nodeMotion(node);
         const side = wing[1] === "L" ? -1 : 1;
@@ -535,7 +530,7 @@ export abstract class Drill extends FieldTool {
     }
 
     /** The wheels come up into the frame as it is let down on them. */
-    protected override nodeShift(node: RigNode): Vec3 | null {
+    override nodeShift(node: RigNode): Vec3 | null {
         return this.sunk > 0 && /^wheel/i.test(node.name) ? [0, this.sunk, 0] : super.nodeShift(node);
     }
 }
@@ -571,7 +566,7 @@ export abstract class Header extends Implement {
         this.augerAngle += auger;
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         if (node.name === this.reelNode) return axisAngle([1, 0, 0], this.reelAngle);
         if (node.name === this.augerNode) return axisAngle([1, 0, 0], -this.augerAngle);
         return super.nodeMotion(node);
@@ -762,7 +757,7 @@ export abstract class Spreader extends CropCare {
     }
 
     /** They turn outward at the back, against each other. */
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         const disc = /^Disc_([LR])$/.exec(node.name);
         return disc ? axisAngle([0, 1, 0], disc[1] === "L" ? this.discAngle : -this.discAngle) : super.nodeMotion(node);
     }
@@ -793,7 +788,7 @@ export abstract class ManureSpreader extends CropCare {
         if (this.applying) this.beaterAngle += 25 * step;
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         const beater = /^Beater_([LR])$/.exec(node.name);
         return beater ? axisAngle([0, 1, 0], beater[1] === "L" ? this.beaterAngle : -this.beaterAngle) : super.nodeMotion(node);
     }
@@ -817,11 +812,11 @@ export abstract class Sprayer extends CropCare {
         return this.boom;
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return boomTurn(node.name, this.open) ?? super.nodeMotion(node);
     }
 
-    protected override nodeShift(node: RigNode): Vec3 | null {
+    override nodeShift(node: RigNode): Vec3 | null {
         return boomDrop(node.name, this.open, this.cropHeight) ?? super.nodeShift(node);
     }
 }
@@ -868,11 +863,11 @@ export abstract class WaterTanker extends FieldTool {
         return this.tractor !== null;
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return boomTurn(node.name, this.open) ?? super.nodeMotion(node);
     }
 
-    protected override nodeShift(node: RigNode): Vec3 | null {
+    override nodeShift(node: RigNode): Vec3 | null {
         return boomDrop(node.name, this.open, this.cropHeight) ?? super.nodeShift(node);
     }
 }
@@ -933,11 +928,11 @@ export abstract class SelfPropelledSprayer extends Vehicle {
         this.open = foldStep(this.open, this.unfold, step);
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return boomTurn(node.name, this.open) ?? super.nodeMotion(node);
     }
 
-    protected override nodeShift(node: RigNode): Vec3 | null {
+    override nodeShift(node: RigNode): Vec3 | null {
         return boomDrop(node.name, this.open, this.cropHeight) ?? super.nodeShift(node);
     }
 }
@@ -1003,14 +998,14 @@ export abstract class Baler extends FieldTool {
     }
 
     /** The pickup's tines come up at the front, so its bottom runs forward. */
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         if (node.name === "Pickup") return axisAngle([1, 0, 0], -this.pickupAngle);
         if (node.name === "Flywheel") return axisAngle([0, 0, 1], this.flywheelAngle);
         if (node.name.startsWith("Gauge")) return axisAngle([1, 0, 0], this.odometer / node.radius);
         return super.nodeMotion(node);
     }
 
-    protected override nodeShift(node: RigNode): Vec3 | null {
+    override nodeShift(node: RigNode): Vec3 | null {
         return node.name === "Pickup" || node.name.startsWith("Gauge") ? [0, PICKUP_LIFT * this.lift, 0] : super.nodeShift(node);
     }
 }
@@ -1045,11 +1040,11 @@ export abstract class Mower extends FieldTool {
     }
 
     /** The reel's fingers sweep the grass back over the bar. */
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return node.name === "Reel" ? axisAngle([1, 0, 0], -this.reelAngle) : super.nodeMotion(node);
     }
 
-    protected override nodeShift(node: RigNode): Vec3 | null {
+    override nodeShift(node: RigNode): Vec3 | null {
         return node.name === "Reel" ? [0, BAR_LIFT * this.lift, 0] : super.nodeShift(node);
     }
 }
@@ -1151,7 +1146,7 @@ export abstract class Truck extends Vehicle {
         this.bed.tick(step);
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return this.bed.nodeMotion(node.name) ?? super.nodeMotion(node);
     }
 }

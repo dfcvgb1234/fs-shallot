@@ -1,7 +1,5 @@
-import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "@dylanebert/shallot";
+import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { loadModels } from "../assets";
-import { boxMaterial } from "../boxes";
 import { Clock, ClockPlugin, MONTH, today } from "../economy/clock";
 import { canAfford, formatMoney, refund, spend } from "../economy/money";
 import { vehiclePrice } from "../economy/prices";
@@ -25,7 +23,7 @@ import { Market } from "./market";
 import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
 import { WATER_BUILDINGS } from "./water";
 import { SUPPLY_STORES } from "./supplies";
-import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
+import type { Structure, StructureKind } from "./structure";
 
 export * from "./avoid";
 export * from "./barn";
@@ -103,7 +101,7 @@ export function startPlacing(world: World, kind: StructureKind): void {
     ghost.ghost = { valid: true };
     ghost.heading = state.heading;
     ghost.position = [0, -1e4];
-    ghost.spawn(world);
+    ghost.settle(world);
     state.ghost = ghost;
     state.selected = 0;
     changed(world);
@@ -112,7 +110,6 @@ export function startPlacing(world: World, kind: StructureKind): void {
 export function cancelPlacing(world: World): void {
     const state = world.resource(Structures);
     if (!state.ghost) return;
-    state.ghost.despawn(world);
     state.ghost = null;
     state.turning = 0;
     state.problem = "";
@@ -181,8 +178,8 @@ export function moveGhost(world: World, at: Point2 | null): void {
     ghost.heading = row?.heading ?? state.heading;
     ghost.position = row?.position ?? at ?? [0, -1e4];
     const problem = at ? placementProblem(world, ghost) : "Point at the ground";
-    ghost.setGhostValid(world, problem === null);
-    ghost.sync(world);
+    ghost.ghost!.valid = problem === null;
+    ghost.settle(world);
     if ((problem ?? "") !== state.problem) {
         state.problem = problem ?? "";
         changed(world);
@@ -198,7 +195,7 @@ export function addStructure(world: World, kind: StructureKind, position: Point2
     structure.position = [...position];
     structure.heading = heading;
     structure.construction = construction;
-    structure.spawn(world);
+    structure.settle(world);
     state.list.push(structure);
     changed(world);
     return structure;
@@ -207,11 +204,7 @@ export function addStructure(world: World, kind: StructureKind, position: Point2
 /** Show how far a building site has come; null finishes it. */
 export function setConstruction(world: World, structure: Structure, construction: number | null): void {
     structure.construction = construction;
-    if (construction === null && structure.asset) {
-        // From the parts it was built of to its model.
-        structure.despawn(world);
-        structure.spawn(world);
-    } else structure.sync(world);
+    structure.settle(world);
     if (construction === null) changed(world);
 }
 
@@ -300,7 +293,6 @@ export function deleteStructure(world: World, id: number): boolean {
         // What was on its way is sent back.
         for (const order of structure.orders) if (order) refund(world, order.cost, order.loan);
     }
-    structure.despawn(world);
     state.list = state.list.filter((s) => s !== structure);
     if (state.selected === id) state.selected = 0;
     changed(world);
@@ -322,7 +314,6 @@ export function parkVehicle(world: World, vehicle: Vehicle): void {
     vehicle.task = null;
     vehicle.engaged = false;
     vehicle.onMove = null;
-    vehicle.sync(world);
     changed(world);
 }
 
@@ -511,24 +502,6 @@ export const StructuresPlugin: Plugin = {
         // Vehicles stand on structure floors.
         world.resource(Floors).push((x, z) => floorAt(world, x, z));
         world.resource(RtsCamera).wheelClaims.push(wheelTurnsStructure);
-        // Register the materials and meshes now, so their pipelines compile at warm-up rather than when the
-        // first building or ghost appears.
-        const shapes = new Set<PartShape>(["box"]);
-        for (const Type of STRUCTURE_TYPES)
-            for (const part of new Type().parts()) {
-                boxMaterial(world, part.color, part.opacity);
-                shapes.add(part.shape ?? "box");
-            }
-        for (const color of GHOST_COLORS) {
-            const material = boxMaterial(world, color, GHOST_OPACITY);
-            for (const shape of shapes) {
-                const warm = world.create();
-                world.add(warm, Transform, { translation: [0, -1000, 0], scale: [0.01, 0.01, 0.01] });
-                world.add(warm, MeshInstance, partMesh(world, shape));
-                world.add(warm, MeshMaterial, material);
-            }
-        }
-        return loadModels(world, STRUCTURE_TYPES.map((Type) => new Type().asset), "building");
     },
     systems: [
         { name: "Structures/Deliver", update: deliverVehicles },
@@ -558,14 +531,14 @@ export const StructuresPlugin: Plugin = {
                 if (state.terrainShape !== terrain.shape) {
                     // Edited ground: buildings settle onto it, and parked vehicles with them.
                     state.terrainShape = terrain.shape;
-                    for (const structure of state.list) structure.sync(world);
+                    for (const structure of state.list) structure.settle(world);
                     for (const vehicle of world.resource(Vehicles).list)
                         if (!vehicle.task && vehicle.home) parkVehicle(world, vehicle);
                 }
                 if (state.terrainVersion === terrain.version) return;
                 state.terrainVersion = terrain.version;
                 // New ground: stand everything on it again, and bring parked vehicles back to their bays.
-                for (const structure of state.list) structure.sync(world);
+                for (const structure of state.list) structure.settle(world);
                 for (const vehicle of world.resource(Vehicles).list) if (!vehicle.task && vehicle.home) parkVehicle(world, vehicle);
             },
         },

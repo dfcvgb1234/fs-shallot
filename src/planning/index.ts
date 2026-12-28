@@ -82,10 +82,7 @@ export function setPlanning(world: World, active: boolean): void {
     if (state.active === active || (active && world.resource(Intake).sandbox)) return;
     state.active = active;
     world.resource(Intake).take = active ? (spec) => take(world, spec) : null;
-    for (const { structure } of state.items) {
-        if (active) structure?.spawn(world);
-        else structure?.despawn(world);
-    }
+    if (active) for (const { structure } of state.items) structure?.settle(world);
     changed(world);
     refreshGround(world);
 }
@@ -114,7 +111,7 @@ function take(world: World, spec: Spec): void {
         structure.position = [...spec.position];
         structure.heading = spec.heading;
         structure.ghost = { valid: true, planned: true };
-        structure.spawn(world);
+        structure.settle(world);
     }
     state.gesture = world.resource(Intake).gesture;
     state.items.push({ id: state.nextId++, spec, structure, problem: "" });
@@ -190,7 +187,6 @@ export function removeItems(world: World, items: readonly PlanItem[]): void {
     const barriers = new Set(items.map(({ spec }) => (spec.kind === "barrier" ? spec.barrier.id : 0)));
     for (const item of state.items) if (item.spec.kind === "gate" && barriers.has(item.spec.barrier)) gone.add(item);
     if (gone.size === 0) return;
-    for (const { structure } of gone) if (state.active) structure?.despawn(world);
     state.items = state.items.filter((item) => !gone.has(item));
     if ([...gone].some(({ spec }) => spec.kind === "stroke")) recountEarth(world);
     changed(world);
@@ -254,7 +250,7 @@ function checkItems(world: World, now = false): void {
     state.checkedFor = checkedFor;
     for (const item of state.items) {
         item.problem = itemProblem(world, item);
-        item.structure?.setGhostValid(world, item.problem === "");
+        if (item.structure?.ghost) item.structure.ghost.valid = item.problem === "";
     }
 }
 
@@ -318,7 +314,6 @@ export function confirmPlan(world: World, loan?: number): boolean {
         const plan = items[0]!.structure;
         const after = state.projects.filter((p) => mustWait(world, work, plan, p, size)).map((p) => p.id);
         // The building site stands where the plan showed it.
-        plan?.despawn(world);
         const structure = work.kind === "structure" ? addStructure(world, work.structure, work.position, work.heading, 0) : null;
         if (structure) structure.loan = loan;
         state.projects.push({ ...job, id: state.nextId++, progress: 0, after, structure, moved: 0, loan });
@@ -367,7 +362,6 @@ export function cancelProject(world: World, id: number): void {
 function removeSite(world: World, structure: Structure): void {
     const structures = world.resource(Structures);
     if (!structures.list.includes(structure)) return;
-    structure.despawn(world);
     structures.list = structures.list.filter((s) => s !== structure);
     if (structures.selected === structure.id) structures.selected = 0;
     structures.version++;
@@ -513,7 +507,7 @@ export const PlanningPlugin: Plugin = {
                 if (world.resource(Intake).roads && state.roadsFor !== String(world.resource(Roads).graph.version)) syncIntake(world);
                 if (state.active && state.shape !== shape) {
                     state.shape = shape;
-                    for (const { structure } of state.items) structure?.sync(world);
+                    for (const { structure } of state.items) structure?.settle(world);
                 }
                 checkItems(world);
                 draw(world, map);

@@ -2,7 +2,8 @@ import { play, Sound, Transform, type World } from "@dylanebert/shallot";
 import { loadClip } from "@dylanebert/shallot/standard/audio";
 import { gameDelta } from "../economy/clock";
 import { RtsCamera } from "../rts-camera";
-import { type Vehicle, VEHICLE_MODELS, VehicleAssets, Vehicles } from "../vehicles";
+import { ModelAssets } from "../assets";
+import { type Vehicle, VEHICLE_MODELS, Vehicles } from "../vehicles";
 
 /** Engine sounds, and the vehicles that are heard now. */
 export const Engines = {
@@ -27,7 +28,7 @@ export const engineVolume = (distance: number): number => LOUDEST / (1 + distanc
 /** Load the engine sounds behind the game. One that fails is reported and stays silent. */
 export function loadEngineSounds(world: World): void {
     if (typeof AudioContext === "undefined") return;
-    const { base } = world.resource(VehicleAssets);
+    const { base } = world.resource(ModelAssets);
     const paths = new Set(VEHICLE_MODELS.map((Model) => new Model().engineSound).filter((path) => path !== null));
     for (const path of paths)
         loadClip(world, new URL(path, base).href).then(

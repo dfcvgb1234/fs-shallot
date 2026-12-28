@@ -15,6 +15,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { FlatBaleTrailer, GrainTruck, TrackedTractor, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
 import { placeBarnNear, placeNear } from "./structures-helpers";
+import { structureView } from "../src/view/structures";
 
 // Wheat from the silo to a mill, and its flour to a market that pays for it, in the full game. The rules of productions
 // are checked in src/production/production.test.ts. Run by path: `bun test ./tests/production.node.ts`.
@@ -105,7 +106,7 @@ test("each production stands on the map, and is seen", async () => {
     const { world } = app;
     for (const kind of PRODUCTION_KINDS) {
         const building = placeNear(world, kind, [0, 0], barn);
-        expect(building.entities.length).toBeGreaterThan(0);
+        expect(structureView(world, building).entities.length).toBeGreaterThan(0);
         world.step(1 / 60);
         await frame(kind, building, 42);
         deleteStructure(world, building.id);

@@ -70,7 +70,6 @@ export function placeSpaceNear(world: World, near: Point2, from = 100): Parking 
             const angle = (a / 24) * Math.PI * 2;
             const space = addStructure(world, "parking-large", [near[0] + Math.sin(angle) * radius, near[1] + Math.cos(angle) * radius], angle + Math.PI) as Parking;
             if (!placementProblem(world, space)) return space;
-            space.despawn(world);
             state.list = state.list.filter((s) => s !== space);
         }
     throw new Error("no place for a parking space");

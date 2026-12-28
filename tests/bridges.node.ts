@@ -19,6 +19,7 @@ import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src
 import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
 import { standingHeight } from "../src/vehicles/vehicle";
 import { startInSummer } from "./dates";
+import { poseVehicle } from "../src/view/vehicles";
 
 // The player draws a road over a river, pays for the bridge, waits for it and drives over it, in the full game.
 // Run by path: `bun test ./tests/bridges.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -190,7 +191,7 @@ test("a truck crosses it on its deck, and it can be taken down", async () => {
     expect(truck.moving).toBe(false);
     expect(over).toBeGreaterThan(5);
     truck.place(middleOf(a, b));
-    truck.sync(world);
+    poseVehicle(world, truck);
     look(middle, 75, 0.9);
     await frame("bridge-built");
     removeVehicle(world, truck);

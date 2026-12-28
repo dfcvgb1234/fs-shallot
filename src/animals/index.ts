@@ -302,7 +302,6 @@ export const AnimalsPlugin: Plugin = {
             name: "Animals/Live",
             update(world) {
                 keepAnimals(world, gameDelta(world));
-                for (const store of manureStores(world)) if (store.stale && store.entities.length) store.sync(world);
             },
         },
     ],

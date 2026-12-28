@@ -14,7 +14,6 @@ import { angleDelta } from "../vehicles/rig";
 import { driverStays, freeDrivers, lentDrivers } from "../workers";
 import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
 import { counting, GoodsHaul, goodsClaimed, keptOf, saleable } from "./goods-jobs";
-import { GrainView, syncGrain } from "./view";
 
 /** A combine this full calls for its tank to be emptied where the hauler can pull up without crushing crop. */
 const CALL_AT = 0.8;
@@ -669,7 +668,5 @@ export const HaulPlugin: Plugin = {
     initialize(world) {
         world.resource(VehicleJobs).push(haulStep);
         world.resource(DockUsers).push(() => world.resource(Haul).jobs);
-        world.resource(GrainView).warm(world);
     },
-    systems: [{ name: "Haul/Grain", update: syncGrain }],
 };

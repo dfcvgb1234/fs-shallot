@@ -21,6 +21,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower, TrackedTractor, TrailedManureSpreader, type Vehicle, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
 import { placeBarnNear, placeNear, placeSpaceNear, staff } from "./structures-helpers";
+import { structureView } from "../src/view/structures";
 
 // Cattle fed and bedded from the farm's stores, their milk taken to a dairy and their manure spread on a field, in the full game.
 // The rules are checked in src/animals. Run by path: `bun test ./tests/animals.node.ts`.
@@ -132,7 +133,7 @@ test("each barn stands on the map with its animals in it, and each machine is se
     for (const Barn of BARNS) {
         const { kind, type, animal } = new Barn();
         const placed = placeNear(world, kind, [0, 0], barn) as InstanceType<typeof Barn>;
-        expect(placed.entities.length).toBeGreaterThan(0);
+        expect(structureView(world, placed).entities.length).toBeGreaterThan(0);
         fillBarn(placed);
         placed.herd = type.places;
         look(placed.position, 45, placed.heading + 0.5);

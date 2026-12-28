@@ -89,13 +89,15 @@ test("the heap in a manure store is as high as it is full", async () => {
     const { nodes } = await loadGltf(new URL("../../public/models/manure-store.glb", import.meta.url));
     const heap = buildRig({ nodes, primitives: [] }).nodes.find(({ name }) => name === "Heap")!;
     const store = new ManureStore();
+    const { look } = store;
     const high = () => (store as unknown as { nodeScale(node: RigNode): [number, number, number] }).nodeScale(heap)[1];
     expect(high()).toBeCloseTo(0, 2);
     store.putIn("manure", store.capacityOf("manure") / 2);
     const half = high();
     store.putIn("manure", store.capacityOf("manure") / 2);
     expect(high()).toBeCloseTo(2 * half, 6);
-    expect(store.stale).toBe(true);
+    // It is drawn anew when it has changed enough.
+    expect(store.look).not.toBe(look);
 });
 
 /** A cattle barn alone on level grass, facing +z. */

@@ -11,7 +11,7 @@ import { Crops } from "../src/fields/crops";
 import { advanceHarvest, Harvest, harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { setTool } from "../src/build";
 import { buyVehicle, deleteStructure, placeBarnNear } from "./structures-helpers";
-import { CombineHarvester, VehicleAssets, Vehicles } from "../src/vehicles";
+import { CombineHarvester, Vehicles } from "../src/vehicles";
 import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
@@ -19,6 +19,8 @@ import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { CROP, CUT, Ground } from "../src/terrain/ground";
 import { startInSummer } from "./dates";
+import { poseVehicle, vehicleView } from "../src/view/vehicles";
+import { ModelAssets } from "../src/assets";
 
 // Draws a field through real pointer input on the rendered terrain, then checks the tint, the selection
 // and the stats. Run by path: `bun test ./tests/fields.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -253,10 +255,10 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     expect(harvester === bought).toBe(true);
     expect(harvestStatus(world, id).state).toBe("travelling");
     // Drawn from its glTF model: one entity per primitive, and the model's size is the combine's.
-    const model = world.resource(VehicleAssets).models.get(harvester.asset!)!;
+    const model = world.resource(ModelAssets).models.get(harvester.asset!)!;
     expect(model).toBeDefined();
-    expect(harvester.rig).not.toBeNull();
-    expect(harvester.entities.length).toBe(model.primitives.length);
+    expect(vehicleView(world, harvester).rig).not.toBeNull();
+    expect(vehicleView(world, harvester).entities.length).toBe(model.primitives.length);
     const { min, max } = model.bounds;
     const scale = harvester.modelScale;
     console.info("combine model", model.primitives.length, "primitives", min, max);
@@ -264,7 +266,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     expect((max[2] - min[2]) * scale).toBeCloseTo(harvester.length, 0);
     expect(max[1] * scale).toBeCloseTo(harvester.height, 0);
     expect(max[2] * scale).toBeLessThanOrEqual(harvester.reach / 2); // the cut reaches past the header
-    const entities = [...harvester.entities];
+    const entities = [...vehicleView(world, harvester).entities];
     expect(world.resource(Vehicles).list).toContain(harvester);
     console.info("harvest route", harvester.path.length, "waypoints", job.total.toFixed(0), "m");
     /** Fast-forward until the field work has come `fraction` of the way, or the combine is back home. */
@@ -292,10 +294,11 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     expect(half.state).toBe("harvesting");
     if (half.state === "harvesting") expect(half.progress).toBeGreaterThan(0.4);
     // The model is placed facing the way it drives: the header leads and the wheels stand on the ground.
+    poseVehicle(world, harvester);
     const translation = world.storage(Transform).translation;
     const at = (name: string) => {
         const i = model.primitives.findIndex((p) => p.node === name);
-        const e = harvester.entities[i]!;
+        const e = vehicleView(world, harvester).entities[i]!;
         return [translation.x.get(e), translation.y.get(e), translation.z.get(e)] as const;
     };
     const ahead = (p: readonly number[]) =>

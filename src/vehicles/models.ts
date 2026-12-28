@@ -144,7 +144,7 @@ export class TrackedTractor extends Tractor {
     override readonly height = 3.8;
     override readonly color: [number, number, number] = [0.7, 0.09, 0.11];
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return node.name === "Frame_Front" ? axisAngle([0, 1, 0], this.steer) : super.nodeMotion(node);
     }
 }
@@ -662,13 +662,13 @@ export class SelfLoadingBaleTrailer extends BaleTrailer {
         return axisAngle([0, 0, 1], ARM_TURN * this.arm);
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         if (node.name === "Arm") return this.turned;
         if (node.name === "Bed") return axisAngle([1, 0, 0], -this.tip);
         return super.nodeMotion(node);
     }
 
-    protected override nodeShift(node: RigNode): Vec3 | null {
+    override nodeShift(node: RigNode): Vec3 | null {
         return node.name === "Arm" ? [-0.95 * (1 - this.armOut), -0.02, 0] : super.nodeShift(node);
     }
 

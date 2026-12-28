@@ -12,7 +12,6 @@ import { CROP_TYPES, type Field, Fields, FieldsPlugin, lookAt, polygonArea } fro
 import { Baling } from "./baling";
 import { crewStatus, wholeField } from "./crew";
 import { Harvest, harvestStatus } from "./harvest";
-import { drawWatering } from "./irrigation-view";
 import { Mowing } from "./mowing";
 import { beingSown, sowingWaits, workedOn } from "./sowing";
 import { sprinklingStep } from "./sprinkling";
@@ -220,10 +219,6 @@ export const IrrigationPlugin: Plugin = {
     dependencies: [FieldsPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(irrigationStep);
-        drawWatering(world, []);
     },
-    systems: [
-        { name: "Irrigation/Sprinkle", update: sprinklingStep },
-        { name: "Irrigation/Draw", update: (world) => drawWatering(world, world.resource(Irrigating).jobs) },
-    ],
+    systems: [{ name: "Irrigation/Sprinkle", update: sprinklingStep }],
 };

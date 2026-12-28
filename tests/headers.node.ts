@@ -16,6 +16,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { DraperHeader, GrainHeader, GrainTruck, type Harvester, type Header, LargeCombine, MediumCombine, RowCropTractor, TrackedTractor, type Vehicle, Vehicles } from "../src/vehicles";
 import { angleDelta } from "../src/vehicles/rig";
 import { startInSummer } from "./dates";
+import { poseVehicle, vehicleView } from "../src/view/vehicles";
 
 // Combines that fetch a header from its space, harvest with it, and bring it back, in the full game.
 // Run by path: `bun test ./tests/headers.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -102,7 +103,6 @@ test("headers have spaces of their own; without one a combine can't harvest", as
             const clear = (kind: StructureKind, x: number, z: number) => {
                 const probe = addStructure(world, kind, [origin[0] + x, origin[1] + z], 0);
                 const problem = placementProblem(world, probe);
-                probe.despawn(world);
                 const state = world.resource(Structures);
                 state.list = state.list.filter((s) => s !== probe);
                 return !problem;
@@ -282,9 +282,9 @@ test("the larger tractors stand on their wheels and tracks beside each other", a
     const [a, b] = [-34, -42].map((x) => addStructure(world, "parking-small", [origin[0] + x, origin[1] + 2], 0) as Parking);
     const machines = [buyVehicle(world, a!, RowCropTractor)!, buyVehicle(world, b!, TrackedTractor)!];
     world.step(1 / 60);
-    for (const machine of machines) expect(machine.rig).not.toBeNull();
+    for (const machine of machines) expect(vehicleView(world, machine).rig).not.toBeNull();
     // Mid-turn, for the picture: the front half swings to the left.
     machines[1]!.steer = 0.45;
-    machines[1]!.sync(world);
+    poseVehicle(world, machines[1]!);
     await frame("tractors", [origin[0] - 38, origin[1] + 2], 22, 0.7);
 });

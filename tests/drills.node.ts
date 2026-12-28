@@ -16,6 +16,7 @@ import { addStructure, buyVehicle, type Parking, placementProblem, type Structur
 import { CROP, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { type Drill, LargeSeedDrill, MediumSeedDrill, RowCropTractor, SmallSeedDrill, type Tractor, TrackedTractor, UtilityTractor, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
+import { vehicleNode, vehicleView } from "../src/view/vehicles";
 
 // The three seed drills at work in the full game: which tractor takes which, and their wings.
 // Run by path: `bun test ./tests/drills.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -72,7 +73,6 @@ beforeAll(async () => {
             const clear = (kind: StructureKind, x: number, z: number) => {
                 const probe = addStructure(world, kind, [at[0] + x, at[1] + z], 0);
                 const problem = placementProblem(world, probe);
-                probe.despawn(world);
                 state.list = state.list.filter((s) => s !== probe);
                 return !problem;
             };
@@ -93,14 +93,16 @@ afterAll(() => app?.dispose());
 
 /** How far from the middle of the drill the hinge of its last wing is drawn, and how high above its wheels. */
 function hinge(drill: Drill): { out: number; up: number } {
-    const at = (drill.nodePose("Wing_L_Outer") ?? drill.nodePose("Wing_L"))!.translation;
-    const body = drill.nodePose("Body")!.translation;
+    const { world } = app;
+    const at = (vehicleNode(world, drill, "Wing_L_Outer") ?? vehicleNode(world, drill, "Wing_L"))!.translation;
+    const body = vehicleNode(world, drill, "Body")!.translation;
     return { out: Math.hypot(at[0] - body[0], at[2] - body[2]), up: at[1] - body[1] };
 }
 
 test("the drills stand folded in their spaces, drawn from their models", async () => {
+    const { world } = app;
     for (const drill of drills) {
-        expect(drill.rig).not.toBeNull();
+        expect(vehicleView(world, drill).rig).not.toBeNull();
         expect(drill.open).toBe(0);
     }
     await frame("drills", [middle[0] - 11, middle[1] + 1], 27, 0.55);
@@ -141,7 +143,7 @@ for (const [i, name] of ["small", "medium", "large"].entries())
                 expect(now.up).toBeLessThan(folded.up - 2.5);
             }
             // Let down on its wheels, which stay on the ground.
-            expect(drill.nodePose("Wheel_L")!.translation[1] - drill.nodePose("Body")!.translation[1]).toBeGreaterThan(folded.up > 0 ? 0.7 : 0);
+            expect(vehicleNode(world, drill, "Wheel_L")!.translation[1] - vehicleNode(world, drill, "Body")!.translation[1]).toBeGreaterThan(folded.up > 0 ? 0.7 : 0);
         }
         await frame(`drill-${name}-sowing`, drill.position, 14 + drill.sowingWidth * 1.4, drill.heading + 0.7);
         until(() => status() === "returning");
