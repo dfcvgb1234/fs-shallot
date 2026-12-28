@@ -1,5 +1,4 @@
 import type { World } from "@dylanebert/shallot";
-import { select } from "./build";
 import type { Contract } from "./contracts";
 import { ownerColor } from "./countryside/land-view";
 import { Dock } from "./dock";
@@ -8,6 +7,7 @@ import { CONTRACT_PENALTY } from "./economy/prices";
 import { look, type PanelData, send } from "./protocol";
 import { RtsCamera } from "./rts-camera";
 import { deleteButton, element, row } from "./ui-fields";
+import { pick } from "./selection";
 
 type Data = PanelData<"contracts">["list"][number];
 
@@ -21,7 +21,7 @@ function visit(world: World, { subject }: Data): void {
     if (!subject) return;
     const { kind, id, at } = subject;
     Object.assign(world.resource(RtsCamera), { focusX: at[0], focusZ: at[1] });
-    select(world, { kind, id });
+    pick(world, { kind, id });
 }
 
 /** The line that tells how a contract comes along. It changes all the time, and the buttons beside it have to stay put for a click, so it is written in place. */

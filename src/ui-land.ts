@@ -1,32 +1,25 @@
 import type { World } from "@dylanebert/shallot";
-import { select } from "./build";
-import { buyPlot, buyProblem, Land, landArea, ownerName, ownPlots, PLAYER, type Plot, plotOf } from "./countryside/land";
-import { sampleState } from "./countryside/samples";
-import { attend, Auctions } from "./countryside/auction";
+import { PLAYER } from "./countryside/land";
 import { FOR_SALE, OWN, ownerColor } from "./countryside/land-view";
 import { Dock } from "./dock";
-import { formatMoney, Money } from "./economy/money";
-import { center, type FieldStats, fieldStats, polygonArea } from "./fields";
+import { formatMoney } from "./economy/money";
+import { center, type Point2 } from "./fields/geometry";
+import { Overlay } from "./overlays";
+import { latest, look, type PanelData, send } from "./protocol";
 import { RtsCamera } from "./rts-camera";
-import { Terrain } from "./terrain";
-import { soilNoise } from "./terrain/soil";
-import { look } from "./protocol";
+import { pick, picked } from "./selection";
 import { element, formatArea, row } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
 import { sampleRow, soilMapButton, swatch } from "./ui-overlays";
-import { Overlay } from "./overlays";
-import { DAYS_PER_MONTH, today } from "./economy/clock";
 
 /** Bring a piece of land into view and open its card. */
-function visit(world: World, plot: Plot): void {
-    const [x, z] = center(plot.points);
+export function visitPlot(world: World, id: number, [x, z]: Point2): void {
     Object.assign(world.resource(RtsCamera), { focusX: x, focusZ: z });
-    select(world, { kind: "plot", id: plot.id });
+    pick(world, { kind: "plot", id });
 }
 
 /** How far a piece of land's soil sample is, as a stamp. */
-function sampleTag(world: World, plot: Plot): HTMLElement {
-    const state = sampleState(world, plot);
+function sampleTag(state: PanelData<"land">["plots"][number]["sample"]): HTMLElement {
     if (state === "none") return element("span");
     const tag = element("span", { className: "tag" }, state === "lab" ? "At the lab" : "Sampled");
     if (state === "lab") tag.dataset.tone = "busy";
@@ -35,7 +28,6 @@ function sampleTag(world: World, plot: Plot): HTMLElement {
 
 /** The dock's Land panel: what the player owns, and what the outlines on the map mean. */
 export function landPanel(world: World): { node: HTMLElement; update(): void } {
-    const land = world.resource(Land);
     const dock = world.resource(Dock);
     const hint = element("div", { className: "hint land-hint" });
     const legend = element("div", { className: "land-legend" });
@@ -47,20 +39,23 @@ export function landPanel(world: World): { node: HTMLElement; update(): void } {
         node,
         update() {
             node.hidden = dock.panel !== "land";
-            const key = `${land.version}:${land.selected}`;
-            if (node.hidden || key === shown) return;
+            const land = node.hidden ? null : latest(world, "land");
+            if (!land) return;
+            const selected = picked(world, "plot");
+            const key = `${land.version}:${selected}`;
+            if (key === shown) return;
             shown = key;
-            const own = ownPlots(world);
-            total.textContent = own.length ? formatArea(landArea(own)) : "";
+            const own = land.plots.filter(({ owner }) => owner === PLAYER);
+            total.textContent = own.length ? formatArea(own.reduce((sum, { area }) => sum + area, 0)) : "";
             hint.textContent = own.length
                 ? "Click any piece of land on the map for its price and soil."
                 : "You own no land yet, and can only build on your own. Click a piece outlined in red to see its price and soil, and buy your first.";
             const entry = (color: number, text: string) => element("span", { className: "land-key" }, swatch(color), text);
             legend.replaceChildren(entry(OWN, "Yours"), entry(FOR_SALE, "For sale"), ...land.neighbours.map(({ id, name }) => entry(ownerColor(id), name)));
             list.replaceChildren(
-                ...own.map((plot) => {
-                    const line = element("button", { className: `field-row${plot.id === land.selected ? " selected" : ""}` }, swatch(OWN), element("span", { className: "field-name" }, `Plot ${plot.id}`), sampleTag(world, plot), element("span", { className: "field-size" }, formatArea(polygonArea(plot.points))));
-                    line.addEventListener("click", () => visit(world, plot));
+                ...own.map(({ id, points, area, sample }) => {
+                    const line = element("button", { className: `field-row${id === selected ? " selected" : ""}` }, swatch(OWN), element("span", { className: "field-name" }, `Plot ${id}`), sampleTag(sample), element("span", { className: "field-size" }, formatArea(area)));
+                    line.addEventListener("click", () => visitPlot(world, id, center(points)));
                     return line;
                 }),
             );
@@ -70,62 +65,45 @@ export function landPanel(world: World): { node: HTMLElement; update(): void } {
 
 /** The card of a piece of land: how large and how good it is, whose it is, and what it costs. */
 export function plotCard(world: World): { node: HTMLElement; update(): void } {
-    const land = world.resource(Land);
-    const money = world.resource(Money);
-    const auctions = world.resource(Auctions);
     const overlay = world.resource(Overlay);
     const node = element("div", { className: "field-card plot-card", hidden: true });
     let shown = "";
-    let measured = { id: 0, version: "", stats: null as FieldStats | null };
-    /** Its soil and slope: worked out once, as adding up a whole parcel takes a while. */
-    const statsOf = (plot: Plot): FieldStats | null => {
-        const { map, version, settled } = world.resource(Terrain);
-        const on = `${version}.${settled}`;
-        if (measured.id !== plot.id || measured.version !== on) measured = { id: plot.id, version: on, stats: map && fieldStats(plot.points, map, soilNoise(map.settings.seed)) };
-        return measured.stats;
-    };
     return {
         node,
         update() {
-            const plot = plotOf(world, land.selected);
-            const key = `${plot?.id}:${land.version}:${Math.round(money.balance)}:${auctions.version}:${overlay.shown}:${plot?.sampledAt ? Math.ceil((plot.sampledAt - today(world)) * DAYS_PER_MONTH) : ""}`;
+            const id = picked(world, "plot");
+            const plot = id ? look(world, "plot", { id }) : null;
+            const key = `${JSON.stringify(plot)}:${overlay.shown}`;
             if (key === shown) return;
             shown = key;
             node.hidden = !plot;
             if (!plot) return;
+            const { owner, price, problem, unknown, soil, attending } = plot;
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
-            close.addEventListener("click", () => select(world, null));
-            const rows: HTMLElement[] = [element("div", { className: "card-head" }, swatch(ownerColor(plot.owner)), element("span", { className: "card-title" }, `Plot ${plot.id}`), close)];
-            rows.push(row("Owner", plot.owner === PLAYER ? "You" : plot.owner === null ? "Nobody: for sale" : ownerName(world, plot.owner)));
-            rows.push(row("Size", formatArea(polygonArea(plot.points))));
+            close.addEventListener("click", () => pick(world, null));
+            const rows: HTMLElement[] = [element("div", { className: "card-head" }, swatch(ownerColor(owner)), element("span", { className: "card-title" }, `Plot ${id}`), close)];
+            rows.push(row("Owner", owner === PLAYER ? "You" : (plot.neighbour ?? "Nobody: for sale")));
+            rows.push(row("Size", formatArea(plot.area)));
             rows.push(row("Can be farmed", formatArea(plot.usable), "Dry ground that isn't too steep"));
-            const secret = plot.owner === PLAYER && sampleState(world, plot) !== "known";
-            const stats = secret ? null : statsOf(plot);
-            const unknown = secret ? look(world, "sample", { plot: plot.id }) : null;
             if (unknown) rows.push(...sampleRow(world, unknown));
-            if (stats?.soil) {
-                rows.push(row("Soil", stats.soil.texture), row("Fertility", `${stats.soil.fertility} / 100`));
-                rows.push(row("Suits", stats.crops.slice(0, 2).map((c) => c.name).join(", ").toLowerCase() || "no grain well"));
-                if (plot.owner === PLAYER) rows.push(soilMapButton(world));
+            if (soil) {
+                rows.push(row("Soil", soil.texture), row("Fertility", `${soil.fertility} / 100`));
+                rows.push(row("Suits", soil.suits.join(", ").toLowerCase() || "no grain well"));
+                if (owner === PLAYER) rows.push(soilMapButton(world));
             }
-            rows.push(row(plot.owner === null ? "Price" : "Worth", element("span", { className: "plot-price" }, formatMoney(plot.price))));
-            if (plot.owner === null) {
-                const problem = buyProblem(world, plot.id);
-                const buy = element("button", { className: "button primary buy-plot", disabled: problem !== null, title: problem ?? "" }, `Buy for ${formatMoney(plot.price)}`);
-                buy.addEventListener("click", () => buyPlot(world, plot.id));
+            rows.push(row(owner === null ? "Price" : "Worth", element("span", { className: "plot-price" }, formatMoney(price))));
+            if (owner === null) {
+                const buy = element("button", { className: "button primary buy-plot", disabled: problem !== null, title: problem ?? "" }, `Buy for ${formatMoney(price)}`);
+                buy.addEventListener("click", () => send(world, { type: "buyPlot", plot: id }));
                 rows.push(buy);
-                if (loanFits(world, plot.price))
-                    rows.push(
-                        loanButton(world, () => ({ purchase: { what: "plot", plot: plot.id } })),
-                    );
+                if (loanFits(world, price)) rows.push(loanButton(world, () => ({ purchase: { what: "plot", plot: id } })));
                 if (problem) rows.push(element("div", { className: "field-hint harvest-hint" }, `${problem}.`));
             }
-            const { coming } = auctions;
-            if (coming?.plot === plot.id) {
-                const go = element("button", { className: `button buy-plot${coming.attending ? " active" : " primary"}` }, coming.attending ? "You will be at its auction" : "Attend its auction");
-                go.addEventListener("click", () => attend(world, !coming.attending));
+            if (attending !== null) {
+                const go = element("button", { className: `button buy-plot${attending ? " active" : " primary"}` }, attending ? "You will be at its auction" : "Attend its auction");
+                go.addEventListener("click", () => send(world, { type: "attend", going: !attending }));
                 rows.push(go);
-            } else if (plot.owner) rows.push(element("div", { className: "field-hint muted" }, "Neighbours put a piece of land up for auction now and then."));
+            } else if (owner) rows.push(element("div", { className: "field-hint muted" }, "Neighbours put a piece of land up for auction now and then."));
             node.replaceChildren(...rows);
         },
     };

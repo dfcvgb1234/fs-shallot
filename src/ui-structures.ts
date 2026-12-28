@@ -1,8 +1,7 @@
 import type { World } from "@dylanebert/shallot";
-import { select } from "./build";
 import { look, type PanelData, send } from "./protocol";
 import { ROAD_TYPES } from "./roads";
-import { picked } from "./selection";
+import { pick, picked } from "./selection";
 import { openShop } from "./shop";
 import { type BayFilter, FILTER_TREE, type FilterNode, filterText, nodeState, withNode } from "./structures";
 import { deleteButton, element, row } from "./ui-fields";
@@ -68,7 +67,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
             remove.disabled = problem !== null;
             if (problem) remove.title = problem;
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
-            close.addEventListener("click", () => select(world, null));
+            close.addEventListener("click", () => pick(world, null));
 
             const used = parking.bays.filter(({ vehicle, ordered }) => vehicle || ordered).length;
             statusLines = parking.bays.map(({ status }) => element("span", { className: "bay-status" }, status));
@@ -82,7 +81,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
                 let line: HTMLElement;
                 if (vehicle) {
                     line = element("button", { className: "bay-row", title: "Show its stats" }, ...cells);
-                    line.addEventListener("click", () => select(world, { kind: "vehicle", id: vehicle.id }));
+                    line.addEventListener("click", () => pick(world, { kind: "vehicle", id: vehicle.id }));
                 } else line = element("div", { className: `bay-row ${ordered ? "ordered" : "empty"}` }, ...cells);
 
                 const own = `${id}:${bay}`;
@@ -137,7 +136,7 @@ export function roadCard(world: World): { node: HTMLElement; update(): void } {
             const spec = ROAD_TYPES[road.type];
             const remove = deleteButton(world, `road ${id}`, "Delete this road", () => send(world, { type: "removeRoad", road: id }));
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
-            close.addEventListener("click", () => select(world, null));
+            close.addEventListener("click", () => pick(world, null));
             node.replaceChildren(
                 element("div", { className: "card-head" }, element("span", { className: "card-title" }, road.bridge ? "Bridge" : spec.label), ...(road.public ? [] : [remove]), close),
                 ...(road.public ? [row("Owner", "Public")] : []),

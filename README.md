@@ -358,12 +358,12 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 
 The rules and the drawing are apart. `SimPlugin` (`src/sim/`) is the game's rules and all they keep, as plain data, and runs without a graphics device. `ViewPlugin` (`src/view/`) reads that data and draws it, and has the keys and mouse. `GamePlugin` is the two together. In each folder, `index.ts` and most files are rules, `view.ts` (or `…-view.ts`) draws them, and `input.ts` has their keys and clicks. `src/sim/imports.test.ts` fails when a rule imports what draws.
 
-The page and the picture are being moved off the rules' own objects, so that the rules can run on another thread. They have things done with `send(world, { type: "payOff", loan: 3 })`, answered with why it can't be or `null`, and ask what a panel shows with `look(world, "bank")`: plain data, copied, or `null` while there is nothing yet. `src/protocol/view.test.ts` lists the files that still reach into the rules, and fails when another does.
+The page and the picture are being moved off the rules' own objects, so that the rules can run on another thread. They have things done with `send(world, { type: "payOff", loan: 3 })`, answered with why it can't be or `null`, and ask what a panel shows with `look(world, "bank")`: plain data, copied, or `null` while there is nothing yet. What is large and seldom changes, as the map of who owns what, comes with `latest(world, "land")`, which copies it again only once it is another. `src/protocol/view.test.ts` lists the files that still reach into the rules, and fails when another does.
 
 | file | what |
 | --- | --- |
 | `src/sim/index.ts` | `SimPlugin`: every rule, in the order they run |
-| `src/protocol/index.ts` | `send` and `look`: how the page and the picture reach the rules |
+| `src/protocol/index.ts` | `send`, `look` and `latest`: how the page and the picture reach the rules |
 | `src/sim/commands.ts` | `COMMANDS`: all a player can have done, by name; `createSim` takes the same ones |
 | `src/sim/panels.ts` | `PANELS`: all that can be looked up, by name; each is made in a `panels.ts` beside its rules |
 | `src/sim/serve.ts` | `inProcess`: the rules' end of the protocol, on the same thread |
@@ -401,7 +401,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/countryside/land.ts`, `land-view.ts` | `Land`: who owns what, buying it, and what may be done where; the outlines |
 | `src/countryside/neighbours.ts` | `NeighboursPlugin`: who the neighbours are, their fields, and sowing and cutting them in season |
 | `src/countryside/samples.ts` | soil samples of the player's land: taking one, its results, and what is known under a field |
-| `src/countryside/panels.ts` | the data for having soil sampled |
+| `src/countryside/panels.ts` | the data for who owns what, a plot's card, having soil sampled, and auctions |
 | `src/overlays/index.ts` | `Overlay`, `OverlayPlugin`: soil types and crop yields as colors over sampled land |
 | `src/countryside/auction.ts`, `input.ts` | `AuctionPlugin`: when land comes up for sale, the bidding, and handing it over; the game hears no keys meanwhile |
 | `src/contracts/index.ts` | `ContractsPlugin`: accepting contracts, starting the work, deadlines and pay |
@@ -436,6 +436,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
 | `src/planning/jobs.ts` | turns a plan into priced jobs, and which of them stand on moved ground |
 | `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, sending a new field to be ploughed, cancelling and refunds |
+| `src/planning/panels.ts` | what the plan, what is being built and the dock's buttons show |
 | `src/planning/view.ts` | the outlines of what is planned and being built |
 | `src/removal.ts` | the second press that deleting takes |
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and where they are kept |

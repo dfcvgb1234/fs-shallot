@@ -29,8 +29,6 @@ export const Land = {
         neighbours: [] as Neighbour[],
         /** whether things can only be built on the player's own land */
         enforced: false,
-        selected: 0,
-        hovered: 0,
         /** a new game's land was just given out, and nobody has looked at it yet */
         fresh: false,
         /** bumped on any change the UI should show */
@@ -44,13 +42,6 @@ export const plotAt = (world: World, x: number, z: number): Plot | null => world
 /** Who a piece of land or a field belongs to, by name. */
 export const ownerName = (world: World, owner: number): string => (owner === PLAYER ? "You" : (world.resource(Land).neighbours.find((n) => n.id === owner)?.name ?? "A neighbour"));
 export const landArea = (plots: readonly Plot[]) => plots.reduce((sum, p) => sum + polygonArea(p.points), 0);
-
-export function selectPlot(world: World, id: number): void {
-    const state = world.resource(Land);
-    if (state.selected === id) return;
-    state.selected = id;
-    state.version++;
-}
 
 /** Meters past the edge of a piece of land that still count: two that touch leave no gap between them. */
 const SEAM = 1;

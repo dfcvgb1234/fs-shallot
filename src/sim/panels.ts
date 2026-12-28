@@ -3,10 +3,11 @@ import { barn, manure } from "../animals/panels";
 import { area } from "../areas/panels";
 import { barrier } from "../barriers/panels";
 import { contractNews, contracts } from "../contracts/panels";
-import { sample } from "../countryside/panels";
+import { auction, auctionNews, land, plot, sample } from "../countryside/panels";
 import { bank, bankNews, market, supplies, topBar } from "../economy/panels";
 import { loanOffers } from "../economy/purchases";
 import { field, fields, rotations } from "../fields/panels";
+import { dock, plan, planMap, projects } from "../planning/panels";
 import { production } from "../production/panels";
 import { road } from "../roads/panels";
 import { building, parking, shop, water } from "../structures/panels";
@@ -23,6 +24,7 @@ export const PANELS = {
     building, parking, shop, market, supplies, production, barn, manure, water, housing,
     road, area, barrier,
     fields, field, rotations, sample, contracts, contractNews, weather, weatherReport,
+    dock, land, plot, auctionNews, auction, plan, projects, planMap,
     drivers, machines, machine, paths, routes,
 };
 
