@@ -25,11 +25,11 @@ export const isIdle = (vehicle: Vehicle): boolean => vehicle.home !== null && ve
 /**
  * The parked tractor nearest a job that can pull one of the implements asked for, with the nearest such implement
  * to it that is free, or of those the one with the most `worth`. Null when no tractor or no implement is. For headers
- * it is a combine (`C`) that takes them. Null too when there is nobody of `drivers` to drive it.
+ * it is a combine (`C`) that takes them. Null too when there is nobody of `drivers` to drive it. Who looks many times
+ * over gives the `idle` machines, in the order of the list.
  */
-export function findRig<I extends Implement, C extends Carrier = Tractor>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I, worth: (implement: I) => number = () => 0, drivers = freeDrivers(world)): Rig<I, C> | null {
+export function findRig<I extends Implement, C extends Carrier = Tractor>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I, worth: (implement: I) => number = () => 0, drivers = freeDrivers(world), idle: readonly Vehicle[] = world.resource(Vehicles).list.filter(isIdle)): Rig<I, C> | null {
     if (drivers <= 0) return null;
-    const idle = world.resource(Vehicles).list.filter(isIdle);
     const implements_ = idle.filter(match);
     if (!implements_.length) return null;
     const tractors = idle.filter((v): v is C => v instanceof Carrier && implements_.some((i) => v.canTow(i)));

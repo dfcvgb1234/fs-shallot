@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import type { App } from "@dylanebert/shallot";
+import { type App, DiagnosticsStore } from "@dylanebert/shallot";
+import { ProfilePlugin } from "@dylanebert/shallot/extras";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Bench, BenchPlugin, startOnFarm, toggleBench } from "../src/bench";
+import { Bench, BenchPlugin, bottleneck, outermost, startOnFarm, toggleBench } from "../src/bench";
 import { Console } from "../src/console";
 import { DepthOfField } from "../src/depth-of-field";
 import { GamePlugin } from "../src/game";
@@ -16,7 +17,7 @@ import { Weather } from "../src/weather";
 setDefaultTimeout(TIMEOUT.node * 4);
 let app: App;
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin, BenchPlugin] });
+    app = await openGpuApp({ plugins: [GamePlugin, BenchPlugin, ProfilePlugin] });
     startOnFarm(app.world, 16);
     regenerate(app.world, app.world.resource(Terrain).settings);
     app.world.step(1 / 60);
@@ -43,7 +44,13 @@ test("it measures every view, and leaves everything as it was", () => {
     expect(state.running).toBeNull();
     expect(lines.at(-1)!.text).toStartWith("Done");
     for (const name of ["here 15 m", "crop 40 m", "meadow 260 m", "map", "crop 40 m, no grass", "meadow 40 m, rain"]) expect(lines.some((l) => l.text.startsWith(name))).toBe(true);
-    expect(lines.find((l) => l.text.startsWith("crop 40 m"))!.text).toMatch(/ 1× +\d+\.\d\d$/);
+    expect(lines.find((l) => l.text.startsWith("crop 40 m"))!.text).toMatch(/ 1× +\d+\.\d\d( |$)/);
+    // With a graphics device that can be timed it says which side is slow.
+    if (world.resource(DiagnosticsStore).get("render/timestamp_query")?.value() === 1) {
+        const [, rules, picture] = lines.at(-2)!.text.match(/^In a frame the rules take (\d+\.\d) ms, drawing (\d+\.\d) ms on the processor .* What takes longest is /)!.map(Number);
+        expect(rules).toBeGreaterThan(0);
+        expect(picture).toBeGreaterThan(0);
+    }
     expect(read()).toEqual(before);
 
     toggleBench(world);
@@ -51,4 +58,15 @@ test("it measures every view, and leaves everything as it was", () => {
     toggleBench(world);
     expect(state.running).toBeNull();
     expect(read()).toEqual(before);
+});
+
+test("it names the side that takes longest", () => {
+    expect(bottleneck({ rules: 5, picture: 3, gpu: 4 })).toContain("rules");
+    expect(bottleneck({ rules: 3, picture: 5, gpu: 4 })).toContain("drawing");
+    expect(bottleneck({ rules: 3, picture: 5, gpu: 9 })).toContain("graphics card");
+});
+
+test("what is part of something else is not counted twice", () => {
+    const paths = ["Sky/Draw", "Sky/Draw/clouds", "Sky/Draw/clouds/far", "Sky/Drawing"].map((path) => ({ path }));
+    expect(outermost(paths).map(({ path }) => path)).toEqual(["Sky/Draw", "Sky/Drawing"]);
 });
