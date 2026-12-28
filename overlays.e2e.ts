@@ -43,7 +43,7 @@ test("the soil of the player's land is unknown until it is sampled, and then sho
     await click(page, ".plot-card .take-sample", "Sample the soil of plot");
     await until(frames, () => rows(page, "Soil sample")).toEqual(["Soil sample Results in 7 days"]);
     expect(before - (await money())).toBeGreaterThan(300);
-    expect(await texts(page, ".land-list .tag")).toEqual(["At the lab"]);
+    await until(frames, () => texts(page, ".land-list .tag")).toEqual(["At the lab"]);
     await click(page, ".overlays-toggle", "Overlays");
     await until(frames, async () => (await texts(page, ".overlay-hint"))[0] ?? "").toContain("at the laboratory");
     await skip(page, frames, 0.24);

@@ -53,7 +53,8 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
     return {
         node,
         update() {
-            const now = look(world, "plan");
+            const [now, going] = [look(world, "plan"), look(world, "projects")];
+            if (now === undefined || !going) return;
             plan.hidden = !now;
             const asked = removalAsked(world, "plan");
             const key = `${JSON.stringify(now)}:${asked}`;
@@ -88,7 +89,6 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
                 undo.disabled = discard.disabled = now.empty;
                 discard.textContent = asked ? "Sure?" : "Discard";
             }
-            const going = look(world, "projects") ?? [];
             building.hidden = going.length === 0;
             const ids = going.map(({ id }) => id).join();
             if (ids !== shownProjects) {

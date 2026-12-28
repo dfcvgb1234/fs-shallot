@@ -54,6 +54,7 @@ test("the console's paths command labels each vehicle's waypoints on the map and
 
     expect(await texts(page, ".path-panel")).toEqual([]);
     await command("paths on");
+    await until(frames, async () => (await texts(page, ".path-step")).length).toBeGreaterThan(0);
     const steps = await texts(page, ".path-step");
     expect(steps[0]).toMatch(/^1 Drive out of bay 1 \d+ m$/);
     expect(steps.some((s) => s.includes("Enter Field 1"))).toBe(true);

@@ -76,11 +76,11 @@ export function draftMap(world: World, change: Partial<MapDraft>): void {
 export const createProblem = (world: World): string | null => (look(world, "dock")?.planning ? "Close the plan first: a new map would lose it" : null);
 
 /** Make the drafted map, unless it is the one there is. */
-export function applyDraft(world: World): void {
+export async function applyDraft(world: World): Promise<void> {
     const { draft } = world.resource(Settings);
     // Somewhere else: look at where it starts.
-    if (draft.seed !== look(world, "map")!.choice.seed) newWorld(world, draft);
-    else send(world, { type: "newMap", choice: draft });
+    if (draft.seed !== look(world, "map")!.choice.seed) await newWorld(world, draft);
+    else await send(world, { type: "newMap", choice: draft });
 }
 
 /** Start a new game on the drafted map. It has to be asked for twice; returns whether it was. */

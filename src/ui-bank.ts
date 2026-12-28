@@ -105,7 +105,7 @@ export function bankNote(world: World): { node: HTMLElement; update(): void } {
         node,
         update() {
             const news = look(world, "bankNews");
-            if (news === null) return;
+            if (news === null || news === undefined) return;
             if (news !== shown) {
                 shown = news;
                 since = world.time.realElapsed;

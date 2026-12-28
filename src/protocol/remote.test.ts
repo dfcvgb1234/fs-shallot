@@ -1,0 +1,114 @@
+import { createApp, type World } from "@dylanebert/shallot";
+import { afterEach, expect, test } from "bun:test";
+import { Clock } from "../economy/clock";
+import { Vehicles } from "../vehicles";
+import { differences } from "../../tests/differences";
+import { ask, connect, latest, look, send } from ".";
+import { Copy } from "./copy";
+import { Host, type HostStart } from "./host";
+import { Remote } from "./remote";
+
+/** The rules on a real thread of their own, and the page's side of it without a picture. */
+
+const START: HostStart = { countryside: false, farm: 16, choice: undefined };
+let remote: Remote | null = null;
+let page: Awaited<ReturnType<typeof createApp>> | null = null;
+let host: Host | null = null;
+afterEach(() => {
+    remote?.dispose();
+    host?.dispose();
+    page?.dispose();
+    remote = host = page = null;
+});
+
+async function start() {
+    [remote, page] = await Promise.all([Remote.start(START), createApp({ defaults: false, plugins: [] })]);
+    const { world } = page;
+    const copy = new Copy(world);
+    connect(world, remote);
+    remote.update(world, copy);
+    /** A frame of the page, with the rules done before the next. */
+    const frame = async (seconds: number) => {
+        remote!.step(seconds, false);
+        // Answered in turn, so after the step.
+        await ask(world, "topBar");
+        remote!.update(world, copy);
+    };
+    return { world, frame, copy };
+}
+
+test("a farm on another thread goes as it does on this one, and the page has a copy of it", async () => {
+    const { world, frame } = await start();
+    host = await Host.start(START);
+    const order = async (to: World | null) => {
+        const command = { type: "speed", speed: 30 } as const;
+        if (to) send(to, command);
+        else host!.world.resource(Clock).speed = 30;
+    };
+    await order(world);
+    await order(null);
+    for (let i = 0; i < 40; i++) {
+        host.world.step(0.05);
+        await frame(0.05);
+    }
+    expect(world.resource(Clock).elapsed).toBeGreaterThan(50);
+    expect(world.resource(Vehicles).list).toHaveLength(16);
+    expect(world.resource(Vehicles).list.some((v) => v.task)).toBe(true);
+    // How long a step takes is another each time.
+    host.world.resource(Clock).stepCost = world.resource(Clock).stepCost;
+    host.changes();
+    expect(differences(host.world, world)).toEqual([]);
+}, 60_000);
+
+test("what a panel shows comes a frame later, and an answer brings it along", async () => {
+    const { world, frame } = await start();
+    // What much depends on is there from the start.
+    expect(look(world, "topBar")).toMatchObject({ paused: false, speed: 1 });
+    expect(look(world, "map")!.choice.size).toBeGreaterThan(0);
+    expect(look(world, "machines")).toBeUndefined();
+    await frame(0.1);
+    const machines = look(world, "machines")!;
+    expect(machines).toHaveLength(16);
+    expect(look(world, "machine", { id: 99_999 })).toBeUndefined();
+
+    // An order is done once the page's copy has what it changed; what panels show is there before.
+    let done = false;
+    const answer = send(world, { type: "pause", on: true }).then((problem) => ((done = true), problem));
+    await ask(world, "topBar");
+    expect([look(world, "topBar")!.paused, world.resource(Clock).paused, done]).toEqual([true, false, false]);
+    await frame(0.1);
+    expect(await answer).toBeNull();
+    expect(world.resource(Clock).paused).toBe(true);
+    expect(await ask(world, "machine", { id: machines[0]!.id })).toMatchObject({ id: machines[0]!.id });
+    await frame(0.1);
+    expect(look(world, "machine", { id: 99_999 })).toBeNull();
+
+    // What is large comes once, and stays the same object until there is another.
+    latest(world, "bounds");
+    await frame(0.1);
+    const bounds = latest(world, "bounds")!;
+    expect(bounds.buildings.length).toBeGreaterThan(5);
+    await frame(0.1);
+    expect(latest(world, "bounds")).toBe(bounds);
+}, 60_000);
+
+test("time adds up while the rules are at work, and what can't be done says so", async () => {
+    const { world, copy, frame } = await start();
+    // The farm is built in the first step, and sets the date.
+    await frame(0);
+    const { elapsed, rest: before } = world.resource(Clock);
+    // The engine lets at most a fifteenth of a second count for a step.
+    for (let i = 0; i < 5; i++) remote!.step(0.01, false);
+    await ask(world, "topBar");
+    remote!.update(world, copy);
+    remote!.step(0.01, false);
+    await ask(world, "topBar");
+    remote!.update(world, copy);
+    const { elapsed: now, rest } = world.resource(Clock);
+    expect(now + rest - elapsed - before).toBeCloseTo(0.06, 5);
+    // One that fails doesn't stop the rest.
+    const wrong = send(world, { type: "nonsense" } as never).then(() => "done", () => "failed");
+    const right = send(world, { type: "speed", speed: 3 });
+    await frame(0);
+    expect([await wrong, await right]).toEqual(["failed", null]);
+}, 60_000);

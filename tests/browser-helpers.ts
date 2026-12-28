@@ -2,7 +2,6 @@ import type { holdFrames } from "@dylanebert/shallot/testing";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page } from "playwright/test";
 import type {} from "../src/light-drawing";
-import type {} from "../src/weather/state";
 
 type Frames = Awaited<ReturnType<typeof holdFrames>>;
 

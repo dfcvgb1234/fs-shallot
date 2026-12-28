@@ -47,8 +47,8 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
 
     await click(page, ".plan-confirm", "Confirm");
     await shows(".top-money", [euros(left - 40_000)]);
-    expect(await texts(page, ".build-tab")).toEqual([]);
-    expect(await text(page, ".construction .plan-row")).toBe("Vehicle barn × 2 months left");
+    await shows(".build-tab", []);
+    await shows(".construction .plan-row", ["Vehicle barn × 2 months left"]);
     const date = await text(page, ".top-date");
     await click(page, ".speed", "30×");
     await until(frames, () => text(page, ".top-date")).not.toBe(date);

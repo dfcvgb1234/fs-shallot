@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page, test } from "playwright/test";
-import { open } from "./tests/browser-helpers";
+import { open, until } from "./tests/browser-helpers";
 
 // The build menu's tabs and the cards of decorations, in the browser. What the tools build is checked in
 // tests/decorations.node.ts.
@@ -37,7 +37,7 @@ test("a shortcut opens its tab, an area gets a card, and typing its name presses
         await frames.run();
     }
     await press("Enter");
-    expect(await visible(page, ".decor-card")).toHaveLength(1);
+    await until(frames, () => visible(page, ".decor-card")).toHaveLength(1);
 
     const name = page.locator(".decor-card input");
     const value = () => name.evaluate((node: HTMLInputElement) => node.value);

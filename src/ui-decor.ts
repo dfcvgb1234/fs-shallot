@@ -6,7 +6,7 @@ import { removalAsked } from "./removal";
 import { pick, picked, pickedGate } from "./selection";
 import { SURFACES } from "./terrain";
 import { barnRows, manureRows } from "./ui-animals";
-import { deleteButton, element, formatArea, row } from "./ui-fields";
+import { deleteButton, element, formatArea, outdated, row } from "./ui-fields";
 import { marketRows } from "./ui-market";
 import { productionRows } from "./ui-production";
 import { supplyRows } from "./ui-supplies";
@@ -93,6 +93,9 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
         const gate = pickedGate(world);
         const area = ids.area ? look(world, "area", { id: ids.area }) : null;
         const barrier = ids.barrier ? look(world, "barrier", { id: ids.barrier }) : null;
+        const known = area === undefined || barrier === undefined ? undefined : true;
+        if (outdated(node, ids.area ? `area ${ids.area}` : ids.barrier ? `barrier ${ids.barrier}` : `structure ${picked(world, "structure")}`, known)) shown = "";
+        if (area === undefined || barrier === undefined) return;
         // Written in place, so the card's buttons stay put while grain or bales come in.
         const level = building?.level ? node.querySelector(".silo-level") : null;
         if (level && level.textContent !== building!.level) level.textContent = building!.level;
@@ -117,6 +120,10 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
         update() {
             const id = picked(world, "structure");
             const building = id ? look(world, "building", { id }) : null;
+            if (building === undefined) {
+                if (outdated(node, `structure ${id}`, building)) shown = "";
+                return;
+            }
             // What machines are kept in has a card of its own.
             const own = building?.use === "parking" ? null : building;
             show(own);

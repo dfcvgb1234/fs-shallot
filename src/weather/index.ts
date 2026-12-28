@@ -15,7 +15,8 @@ export const WeatherPlugin: Plugin = {
     name: "Weather",
     dependencies: [ClockPlugin, FieldsPlugin],
     initialize(world) {
-        world.resource(Weather).on = globalThis.farmWeather !== false;
+        const weather = world.resource(Weather);
+        weather.on = !weather.none;
     },
     systems: [{ name: "Weather/Step", update: weatherStep }],
 };

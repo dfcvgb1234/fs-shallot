@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { cropMonths, CROP_TYPES, CROPS } from "./fields";
 import { FALLOW_GAIN, MAX_STEPS, REPEAT_LOSS, type Step } from "./fields/rotation";
-import { look, type PanelData, send } from "./protocol";
+import { ask, look, type PanelData, send } from "./protocol";
 import { deleteButton, element, type FieldData, perHectare } from "./ui-fields";
 
 type Rotation = PanelData<"rotations">[number];
@@ -101,7 +101,7 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
     let shown = "";
     create.addEventListener("click", async () => {
         await send(world, { type: "newRotation" });
-        open = look(world, "rotations")?.at(-1)?.id ?? 0;
+        open = (await ask(world, "rotations"))?.at(-1)?.id ?? 0;
         shown = "";
         update();
         list.lastElementChild?.scrollIntoView({ block: "nearest" });
@@ -166,7 +166,8 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
     };
 
     function update(): void {
-        const rotations = look(world, "rotations") ?? [];
+        const rotations = look(world, "rotations");
+        if (!rotations) return;
         const key = JSON.stringify([open, rotations]);
         if (key === shown || inUse(list)) return;
         shown = key;

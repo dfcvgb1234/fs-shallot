@@ -40,11 +40,13 @@ export function chooseLand(world: World): void {
 }
 
 /** Start a game on the drafted land. */
-export function startGame(world: World): void {
-    applyDraft(world);
+export async function startGame(world: World): Promise<void> {
+    const applied = applyDraft(world);
     closeSettings(world);
     // The menu under Esc opens on its first page.
     world.resource(Settings).page = "graphics";
+    // The land behind the menu is finished too, until the other is asked for.
+    await applied;
     world.resource(MainMenu).starting = true;
 }
 

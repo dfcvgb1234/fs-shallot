@@ -1,4 +1,6 @@
 declare global {
+    /** Set to false by the browser checks before the page loads, to go without weather; see tests/browser-helpers.ts. */
+    var farmWeather: boolean | undefined;
     /** Set by the browser checks before the page loads; see tests/browser-helpers.ts. */
     var farmLightDrawing: boolean | undefined;
 }

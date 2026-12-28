@@ -26,7 +26,7 @@ const KEPT = new Map<string, string[]>([
 /** How something would fit where the player points can't wait for an answer: it is worked out from the copy. */
 const PREVIEWS = "protocol/fits.ts";
 /** What starts the rules and keeps the copy. */
-const KEEPERS = ["protocol/local.ts", "protocol/copy.ts"];
+const KEEPERS = ["protocol/local.ts", "protocol/host.ts", "protocol/copy.ts"];
 
 const SRC = join(import.meta.dir, "..");
 const name = (file: string) => relative(SRC, file).replaceAll("\\", "/");

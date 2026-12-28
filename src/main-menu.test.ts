@@ -11,12 +11,12 @@ import { connect } from "./protocol";
 import { inProcess } from "./sim/serve";
 
 /** The main menu open, without the rest of the game around it. */
-async function atMenu(check: (world: World, frame: () => void) => void) {
+async function atMenu(check: (world: World, frame: () => void) => unknown) {
     const app = await createApp({ defaults: false, plugins: [InputPlugin] });
     try {
         connect(app.world, inProcess(app.world));
         openMainMenu(app.world);
-        check(app.world, () => MainMenuPlugin.systems!.forEach((system) => system.update!(app.world)));
+        await check(app.world, () => MainMenuPlugin.systems!.forEach((system) => system.update!(app.world)));
     } finally {
         app.dispose();
     }
@@ -26,7 +26,7 @@ async function atMenu(check: (world: World, frame: () => void) => void) {
 const rest = (world: World) => [world.resource(Clock).paused, world.resource(Devices).enabled];
 
 test("behind the main menu no time passes and no key is heard, also after its settings close", () =>
-    atMenu((world, frame) => {
+    atMenu(async (world, frame) => {
         frame();
         expect(rest(world)).toEqual([true, false]);
         openSettings(world);
@@ -37,12 +37,12 @@ test("behind the main menu no time passes and no key is heard, also after its se
     }));
 
 test("a game on the land behind the menu starts at once, on its own date and from the usual view", () =>
-    atMenu((world, frame) => {
+    atMenu(async (world, frame) => {
         const camera = world.resource(RtsCamera);
         expect(camera.pitch).not.toBeNull();
         chooseLand(world);
         expect([world.resource(Settings).open, world.resource(Settings).page]).toEqual([true, "map"]);
-        startGame(world);
+        await startGame(world);
         frame();
         expect(world.resource(Terrain).pendingAt).toBe(-1);
         expect([world.resource(MainMenu).open, world.resource(Settings).open]).toEqual([false, false]);
@@ -53,11 +53,11 @@ test("a game on the land behind the menu starts at once, on its own date and fro
     }));
 
 test("a game on other land waits until that is made", () =>
-    atMenu((world, frame) => {
+    atMenu(async (world, frame) => {
         const terrain = world.resource(Terrain);
         chooseLand(world);
         draftMap(world, { size: 2048 });
-        startGame(world);
+        await startGame(world);
         frame();
         expect(terrain.settings.size).toBe(2048);
         expect([world.resource(MainMenu).open, world.resource(MainMenu).starting]).toEqual([true, true]);

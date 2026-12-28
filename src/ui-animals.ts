@@ -179,9 +179,9 @@ export function barnRows(world: World, id: number): { rows: HTMLElement[]; updat
 
 /** Rows of a manure store's card. */
 export function manureRows(world: World, id: number): { rows: HTMLElement[]; update(): void } | null {
-    let store: PanelData<"manure"> | null = look(world, "manure", { id });
+    let store = look(world, "manure", { id });
     if (!store) return null;
-    const { node, update } = bar("Manure", css(GOODS.manure.color), () => store && filled("manure", store.there, store.room));
+    const { node, update } = bar("Manure", css(GOODS.manure.color), () => (store ? filled("manure", store.there, store.room) : null));
     update();
     return {
         rows: [node, row("Comes from", store.from.join(", ") || `No barn within ${MANURE_REACH} m`), element("div", { className: "field-hint muted" }, "A manure spreader fetches it and spreads it on bare fields before they are sown.")],
