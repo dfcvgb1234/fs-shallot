@@ -229,6 +229,9 @@ const lookNear = tgpu.fn(
 /** Each ripe crop from afar, by its number. */
 const DISTANT = tgpu.const(d.arrayOf(d.vec3f, CROPS.length), CROPS.map((crop) => d.vec3f(...CROP_TYPES[crop].distant)));
 
+/** The number grass has among the crops. */
+const GRASS = CROPS.indexOf("grass");
+
 /** Linear base color of the water. */
 export const WATER = [0.06, 0.22, 0.34] as const;
 
@@ -488,28 +491,38 @@ export const TerrainMaterial = materialType({
         if (cover.x > 0) {
             look = lookNear(xz, mapSize);
         }
+        const weediness = std.floor(look.x / CROP_SLOTS);
+        const crop = look.x - weediness * CROP_SLOTS;
+        const grassy = std.step(GRASS - 0.5, crop) * cropped;
         // Freshly drilled ground is dark, its furrows leveled to fine rows; then the plants close over it.
         const rows = std.mix(0.5, std.smoothstep(-0.4, 0.4, std.sin(xz.x * 15.7)), 1 - std.smoothstep(0.05, 0.2, pixel));
         const drilled = std.mix(d.vec3f(0.040, 0.024, 0.012), d.vec3f(0.068, 0.043, 0.023), rows * 0.6 + clods * 0.4);
         soil = std.mix(soil, drilled, 0.85 * cropped * (1 - harvested) * (1 - std.smoothstep(0, 0.1, look.y)));
-        const closed = cropped * std.smoothstep(0.01, 0.3, look.y);
+        // Grass covers the ground however short it is.
+        const closed = cropped * std.smoothstep(0.01, std.mix(0.3, 0.12, grassy), look.y);
         const leaves = std.mix(d.vec3f(0.028, 0.075, 0.010), d.vec3f(0.050, 0.120, 0.016), ridge * clods);
-        soil = std.mix(soil, leaves, closed * (1 - harvested) * 0.75);
+        // Grass is an even green, with no furrows to be seen under it.
+        const turf = std.mix(d.vec3f(0.048, 0.112, 0.018), d.vec3f(0.078, 0.158, 0.030), clods * 0.6 + (1 - damp) * 0.4);
+        soil = std.mix(soil, std.mix(leaves, turf, grassy), closed * (1 - harvested) * std.mix(0.75, 0.95, grassy));
         // Under a tall crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
         const straw = std.mix(d.vec3f(0.060, 0.042, 0.014), d.vec3f(0.120, 0.085, 0.030), ridge * clods);
         soil = std.mix(soil, straw, cropped * std.max(look.z, harvested));
         // Harvested ground: pale cut stubble with scattered chaff.
         const chaff = std.mix(0.5, detail(xz.mul(6.3)), near);
         const stubble = std.mix(d.vec3f(0.15, 0.12, 0.065), d.vec3f(0.30, 0.25, 0.13), chaff * (0.6 + ridge * 0.4));
-        soil = std.mix(soil, stubble, cropped * harvested);
-        // Straw in rows behind the combine: a loose golden heap, lit on the side to the sun and shaded on the other.
-        if (cover.y * cover.z > 0) {
+        // Under cut grass it is a pale green.
+        const sward = std.mix(d.vec3f(0.085, 0.140, 0.032), d.vec3f(0.150, 0.200, 0.062), chaff * (0.6 + ridge * 0.4));
+        soil = std.mix(soil, std.mix(stubble, sward, grassy), cropped * harvested);
+        // Straw in rows behind the combine, or hay behind the mower, which the grass grows on under: a loose golden heap, lit on the side to the sun and shaded on the other.
+        if (cover.y * std.max(cover.z, grassy) > 0) {
             const ragged = (std.mix(0.5, detail(xz.mul(1.9)), near) - 0.5) * 0.5;
             const heap = strawAt(xz, mapSize);
             const sunward = strawAt(xz.add(d.vec2f(0.45, 0.33)), mapSize);
             const stalks = std.mix(0.5, detail(xz.mul(9.7)), near);
             const lit = std.clamp(0.78 + (heap - sunward) * 0.7, 0.35, 1.25);
-            const straws = std.mix(d.vec3f(0.36, 0.23, 0.065), d.vec3f(0.68, 0.49, 0.19), stalks).mul(lit);
+            const golds = std.mix(d.vec3f(0.36, 0.23, 0.065), d.vec3f(0.68, 0.49, 0.19), stalks);
+            const hays = std.mix(d.vec3f(0.17, 0.18, 0.055), d.vec3f(0.40, 0.38, 0.15), stalks);
+            const straws = std.mix(golds, hays, grassy).mul(lit);
             soil = std.mix(soil, straws, std.smoothstep(0.35, 0.6, heap + ragged) * std.smoothstep(0.1, 0.3, heap));
         }
         // Too far off for stalks: the ground takes on the color of the standing crop.
@@ -517,8 +530,7 @@ export const TerrainMaterial = materialType({
         // Tufts get sparser on the way there, so the ground between them starts to turn earlier.
         const sparse = 0.65 * std.smoothstep(p.cropDistance * 0.15, p.cropDistance * 0.45, away);
         const distant = std.max(sparse, std.smoothstep(p.cropDistance * 0.6, p.cropDistance * 0.9, away));
-        const weediness = std.floor(look.x / CROP_SLOTS);
-        const golden = DISTANT.$[d.i32(look.x - weediness * CROP_SLOTS)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
+        const golden = DISTANT.$[d.i32(crop)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
         const green = std.mix(d.vec3f(0.052, 0.140, 0.018), d.vec3f(0.078, 0.185, 0.026), coarse * 0.6 + fine * 0.4);
         // The same patches as its tufts have, yellow once the weeds flower.
         const patch = weedPatches(xz);

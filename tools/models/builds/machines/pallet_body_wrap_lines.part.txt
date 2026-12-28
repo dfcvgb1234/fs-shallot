@@ -1,0 +1,28 @@
+partdown 3
+part "Pallet: stretch film" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#c6c3b6"
+  made by mold
+
+  // Film wound around it
+  sketch film_wound_around_it_plan on yz(-576 mm) {
+    s0 = polygon([[350 mm, 250 mm], [-350 mm, 330 mm], [-350 mm, 360 mm], [350 mm, 280 mm]])
+    s1 = polygon([[350 mm, 450 mm], [-350 mm, 530 mm], [-350 mm, 560 mm], [350 mm, 480 mm]])
+    s2 = polygon([[350 mm, 650 mm], [-350 mm, 730 mm], [-350 mm, 760 mm], [350 mm, 680 mm]])
+    s3 = polygon([[350 mm, 850 mm], [-350 mm, 930 mm], [-350 mm, 960 mm], [350 mm, 880 mm]])
+    outline = s0 + s1 + s2 + s3
+  }
+  film_wound_around_it = extrude(film_wound_around_it_plan, 1152 mm)
+  // Film wound around it
+  sketch film_wound_around_it_2_plan on xz(-381 mm) {
+    s0 = polygon([[-500 mm, 330 mm], [500 mm, 250 mm], [500 mm, 280 mm], [-500 mm, 360 mm]])
+    s1 = polygon([[-500 mm, 530 mm], [500 mm, 450 mm], [500 mm, 480 mm], [-500 mm, 560 mm]])
+    s2 = polygon([[-500 mm, 730 mm], [500 mm, 650 mm], [500 mm, 680 mm], [-500 mm, 760 mm]])
+    s3 = polygon([[-500 mm, 930 mm], [500 mm, 850 mm], [500 mm, 880 mm], [-500 mm, 960 mm]])
+    outline = s0 + s1 + s2 + s3
+  }
+  film_wound_around_it_2 = extrude(film_wound_around_it_2_plan, 762 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

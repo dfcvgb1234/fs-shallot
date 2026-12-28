@@ -1,0 +1,15 @@
+partdown 3
+part "Grain mill: plaster walls" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#eae3d3"
+  made by cast
+
+  // Flour store
+  sketch flour_store_plan on xy {
+    s0 = rect(3200 mm, 8800 mm, center: [5200 mm, 1000 mm])
+  }
+  flour_store = extrude(flour_store_plan, 4400 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

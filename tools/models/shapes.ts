@@ -54,8 +54,8 @@ export class Part {
         return child;
     }
 
-    /** A closed solid from triangles, turned right side out, with smooth or sharp edges by their angle. */
-    solid(paint: Paint, triangles: [V3, V3, V3][]): this {
+    /** A closed solid from triangles, turned right side out, smooth over edges whose faces turn less than `crease`, a cosine. */
+    solid(paint: Paint, triangles: [V3, V3, V3][], crease = CREASE): this {
         const volume = triangles.reduce((sum, [a, b, c]) => sum + dot(a, cross(b, c)), 0);
         const faces = (volume < 0 ? triangles.map(([a, b, c]): [V3, V3, V3] => [a, c, b]) : triangles)
             .map((points) => ({ points, area: cross(sub(points[1], points[0]), sub(points[2], points[0])) }))
@@ -70,7 +70,7 @@ export class Part {
         for (const face of faces)
             for (const p of face.points) {
                 let normal: V3 = [0, 0, 0];
-                for (const other of at.get(key(p))!) if (dot(other.normal, face.normal) > CREASE) normal = add(normal, other.area);
+                for (const other of at.get(key(p))!) if (dot(other.normal, face.normal) > crease) normal = add(normal, other.area);
                 normal = unit(normal);
                 const id = `${key(p)}/${normal.map((v) => Math.round(v * 100)).join()}`;
                 let index = made.get(id);

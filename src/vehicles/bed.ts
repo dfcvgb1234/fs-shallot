@@ -1,4 +1,5 @@
-import type { Crop } from "../fields/crop-types";
+import { type Good, GOODS } from "../goods";
+import type { Cargo } from "./hold";
 import { axisAngle, type Quat } from "./rig";
 
 /** Kilograms a liter of the heaviest grain weighs. */
@@ -24,11 +25,13 @@ const TIP_SPEED = 0.14;
 /** Grain starts to slide past this angle, and runs at its full rate from full tip. */
 const SLIDE_ANGLE = 0.45;
 
-/** A hinged load bed: the grain in it, and the ram that tips it. */
-export class TippingBed {
-    /** liters of grain, and of which crop */
+/** A hinged load bed: the grain or other loose good in it, and the ram that tips it. */
+export class TippingBed implements Cargo {
+    /** liters in it, and of what: a grain or another loose good */
     load = 0;
-    crop: Crop = "wheat";
+    good: Good = "wheat";
+    /** the contract the load is for (see ../contracts/state), or 0 for the farm's own */
+    contract = 0;
     /** set to raise the bed, clear to lower it */
     raised = false;
     /** radians it is tipped now */
@@ -59,6 +62,33 @@ export class TippingBed {
 
     get room(): number {
         return Math.max(0, this.capacity - this.load);
+    }
+
+    get amount(): number {
+        return this.load;
+    }
+
+    capacityOf(good: Good): number {
+        return GOODS[good].carried === "bulk" ? this.capacity : 0;
+    }
+
+    roomFor(good: Good): number {
+        return this.load > 0 && this.good !== good ? 0 : Math.max(0, this.capacityOf(good) - this.load);
+    }
+
+    put(good: Good, amount: number): number {
+        const fits = Math.min(amount, this.roomFor(good));
+        if (fits <= 0) return 0;
+        if (this.load <= 0) this.contract = 0;
+        this.good = good;
+        this.load += fits;
+        return fits;
+    }
+
+    take(amount: number): number {
+        const there = Math.max(0, Math.min(amount, this.load));
+        this.load -= there;
+        return there;
     }
 
     /** Liters per second running out over the tailgate now, were there enough grain. */

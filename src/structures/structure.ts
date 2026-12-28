@@ -1,12 +1,13 @@
 import { Meshes, type MeshHandle, MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
+import { ModelAssets } from "../assets";
 import { boxMaterial, type Color, setMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { rayBox } from "../picking";
 import { heightAt, shownMap } from "../terrain";
-import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
-import type { Waypoint } from "../vehicles/vehicle";
+import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
+import { buildRig, type Rig, type RigNode, type Waypoint } from "../vehicles/vehicle";
 
-/** The kinds of structure; each has a class (see `./barn`, `./parking` and `./farm`). */
+/** The kinds of structure; each has a class (see `./barn`, `./parking`, `./farm` and `../production/buildings`). */
 export type StructureKind =
     | "vehicle-barn"
     | "parking-small"
@@ -22,6 +23,20 @@ export type StructureKind =
     | "silo"
     | "hay-shelter"
     | "slurry-tank"
+    | "water-tank"
+    | "water-pump"
+    | "sprinkler"
+    | "seed-silo"
+    | "fertilizer-silo"
+    | "liquid-tank"
+    | "seed-plant"
+    | "grain-mill"
+    | "dairy"
+    | "spinnery"
+    | "butcher"
+    | "sheep-barn"
+    | "pigsty"
+    | "manure-store"
     | "market";
 
 /**
@@ -53,6 +68,9 @@ export const GHOST_OPACITY = 0.45;
  * Base class for anything built on the map. Subclasses give the footprint (`width` across, `depth` front
  * to back) and the parts it is drawn with. A structure stands level at the mean ground height under its
  * footprint, on a plinth that hides small slopes.
+ *
+ * With an `asset` a finished building is drawn from that glTF model instead of its parts, which stay what it looks
+ * like while it is placed and built, what is clicked on, and what is drawn when the file is missing.
  */
 export abstract class Structure {
     abstract readonly kind: StructureKind;
@@ -62,6 +80,8 @@ export abstract class Structure {
     abstract readonly depth: number;
     /** biggest height difference under the footprint it can be built on, meters */
     readonly maxSlope: number = 1.5;
+    /** glTF model it is drawn with once it stands, a path under `public/`: meters, x to its left, y up from the floor, z out of the front; or null */
+    readonly asset: string | null = null;
     /** meters in front of the building kept clear of trees and bushes */
     readonly yard: number = 0;
 
@@ -73,6 +93,8 @@ export abstract class Structure {
     /** floor height, set by `sync` */
     floor = 0;
     entities: number[] = [];
+    private rig: Rig | null = null;
+    private nodePoses: Pose[] = [];
     /** drawn translucent green or red, for placing */
     ghost: { valid: boolean; planned?: boolean } | null = null;
     /** how much of it stands, 0 to 1, while it is being built; null once finished */
@@ -83,6 +105,11 @@ export abstract class Structure {
     loan?: number;
 
     abstract parts(): StructurePart[];
+
+    /** What is wrong with where it stands that goes for its kind alone, or null (see `placementProblem`). */
+    siteProblem(_world: World): string | null {
+        return null;
+    }
 
     /** A point in the structure's frame, in the world. */
     toWorld(x: number, z: number): Point2 {
@@ -164,8 +191,33 @@ export abstract class Structure {
         return out;
     }
 
+    /** Turn of a node of the model from rest, or null. Whatever changes it calls `sync` after. */
+    protected nodeMotion(_node: RigNode): Quat | null {
+        return null;
+    }
+
+    /** How much larger than it was made a node of the model is drawn along each axis, or null. What is on it isn't. */
+    protected nodeScale(_node: RigNode): Vec3 | null {
+        return null;
+    }
+
+    /** Where a node of the model is in the world, or null (no such node, or drawn from its parts). */
+    nodePose(name: string): Pose | null {
+        const i = this.rig?.nodes.findIndex((node) => node.name === name) ?? -1;
+        return this.nodePoses[i] ?? null;
+    }
+
     spawn(world: World): this {
-        for (const part of this.parts()) {
+        const gltf = this.asset && !this.ghost && this.construction === null ? world.resource(ModelAssets).models.get(this.asset) : undefined;
+        this.rig = gltf ? buildRig(gltf) : null;
+        for (const primitive of gltf?.primitives ?? []) {
+            const entity = world.create();
+            world.add(entity, Transform);
+            world.add(entity, MeshInstance, { mesh: primitive.mesh });
+            world.add(entity, MeshMaterial, primitive.material);
+            this.entities.push(entity);
+        }
+        if (!gltf) for (const part of this.parts()) {
             const entity = world.create();
             world.add(entity, Transform);
             world.add(entity, MeshInstance, partMesh(world, part.shape));
@@ -231,6 +283,23 @@ export abstract class Structure {
         this.floor = Math.max(0, this.floorOn(samples));
         const root = this.pose();
         const transform = world.storage(Transform);
+        if (this.rig) {
+            const poses: Pose[] = [];
+            for (const node of this.rig.nodes) {
+                const motion = this.nodeMotion(node);
+                poses.push(compose(node.parent < 0 ? root : poses[node.parent]!, { ...node, rotation: motion ? multiply(node.rotation, motion) : node.rotation }));
+            }
+            this.nodePoses = poses;
+            for (const [i, entity] of this.entities.entries()) {
+                const node = this.rig.primitiveNodes[i]!;
+                const { translation, rotation, scale } = poses[node]!;
+                const [x, y, z] = this.nodeScale(this.rig.nodes[node]!) ?? [1, 1, 1];
+                transform.translation.set(entity, ...translation);
+                transform.rotation.set(entity, ...rotation);
+                transform.scale.set(entity, scale * x, scale * y, scale * z);
+            }
+            return;
+        }
         const parts = this.parts();
         const standing = this.standing(parts);
         for (let i = 0; i < this.entities.length; i++) {
@@ -254,6 +323,8 @@ export abstract class Structure {
     despawn(world: World): void {
         for (const entity of this.entities) world.destroy(entity);
         this.entities = [];
+        this.rig = null;
+        this.nodePoses = [];
     }
 }
 

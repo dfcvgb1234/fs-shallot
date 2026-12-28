@@ -1,4 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
+import { notAllowed } from "../contracts/state";
 import { MONTH } from "../economy/clock";
 import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
@@ -130,7 +131,8 @@ export function tillProblem(world: World, id: number, category: TillageCategory)
     const field = world.resource(Fields).list.find((f) => f.id === id);
     const busy = fieldBusy(world, id);
     if (!field || busy) return busy;
-    if (field.owner) return "It isn't your field";
+    const barred = notAllowed(world, field, category === "seedbed" ? "seedbed" : category === "plough" ? "plough" : "cultivate");
+    if (barred) return barred;
     if (!suits(field, category) && field.soil === "unbroken") return "Plough the new ground first";
     if (!suits(field, category)) return category !== "seedbed" ? "Its soil is worked already" : field.soil === "fine" ? "It is a seedbed already" : "Work the stubble into the soil first";
     // The sandbox can do without machines (see startTilling).
@@ -197,7 +199,7 @@ const WORK: TractorWork<Tillage> = {
 };
 
 /** Move the work on the soil along: called after each stretch of driving. */
-export function tillStep(world: World): void {
+export function tillStep(world: World, seconds = 0): void {
     const state = world.resource(Tilling);
     const terrain = world.resource(Terrain);
     if (state.terrainVersion !== terrain.version) {
@@ -208,7 +210,7 @@ export function tillStep(world: World): void {
         state.jobs = [];
     }
     if (state.waiting.length) dispatch(world);
-    state.jobs = stepJobs(world, WORK, state.jobs);
+    state.jobs = stepJobs(world, WORK, state.jobs, seconds);
 }
 
 export const TillagePlugin: Plugin = {

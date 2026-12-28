@@ -3,7 +3,7 @@ import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, MONTH, nextMonth, today } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
-import { type Crop, createField, deleteField, type Field, Fields, setCrop } from "../src/fields";
+import { type Crop, CROPS, createField, deleteField, type Field, Fields, setCrop } from "../src/fields";
 import { attention, runRotations, skipStep } from "../src/fields/automation";
 import { countCells } from "../src/fields/cover";
 import { Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
@@ -11,10 +11,12 @@ import { addStep, assignRotation, createRotation, deleteRotation, FALLOW_GAIN, F
 import { expectedYield, Sowing, sowStatus } from "../src/fields/sowing";
 import { missingToTill, tillStatus } from "../src/fields/tillage";
 import { GamePlugin } from "../src/game";
-import { buyVehicle, type Silo, type VehicleBarn } from "../src/structures";
+import { seedOf } from "../src/goods";
+import { buyVehicle, type SeedSilo, type Silo, type VehicleBarn } from "../src/structures";
 import { CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTruck, SmallSeedDrill, SmallCultivator, TILLAGE_GAIN, UtilityTractor, Vehicles } from "../src/vehicles";
-import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
+import { withoutWeather } from "../src/weather";
+import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies } from "./structures-helpers";
 
 // Fields that follow rotations, in the full game: nothing here sows, and what is harvested by hand says so.
 // Run by path: `bun test ./tests/rotation.node.ts`.
@@ -23,9 +25,11 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 let barn: VehicleBarn;
 let combine: CombineHarvester;
 let fields: Field[];
+let seed: SeedSilo;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });
@@ -72,6 +76,12 @@ test("fields that share a rotation are sown, harvested and sown again with nobod
     expect(attention(world, fields[0]!)?.short).toBe("No seed drill");
     buyVehicle(world, barn, SmallSeedDrill);
     buyVehicle(world, barn, UtilityTractor);
+    expect(attention(world, fields[0]!)?.short).toBe("No seed silo");
+    seed = placeSupplies<SeedSilo>(world, "seed-silo", {}, [0, 0], barn, 110);
+    expect(attention(world, fields[0]!)).toEqual({ short: "No barley seed", full: "There is no barley seed on the farm: buy some at a seed silo" });
+    // Enough of everything for all there is to come.
+    for (const crop of CROPS) seed.putIn(seedOf(crop), 1000);
+    expect(attention(world, fields[0]!)).toBeNull();
     combine = buyVehicle(world, barn, CombineHarvester) as CombineHarvester;
     buyVehicle(world, barn, GrainTruck);
     const silos = [0, 1, 2].map(() => placeNear(world, "silo", [0, 0], barn, 110) as Silo);
@@ -126,22 +136,22 @@ test("a changed rotation reaches its fields, and takes back orders for what was 
     const drill = world.resource(Vehicles).list.find((v) => v instanceof SmallSeedDrill)!;
     const { home } = drill;
     drill.home = null;
-    const had = world.resource(Money).balance;
+    const [had, stored] = [world.resource(Money).balance, seed.total];
     goTo(2);
     pass(10, () => sowStatus(world, field!.id).state === "waiting");
     expect(world.resource(Sowing).waiting.map((o) => o.crop)).toEqual(["barley"]);
-    expect(world.resource(Money).balance).toBeLessThan(had);
+    expect([world.resource(Money).balance, seed.total]).toEqual([had, stored]);
     addStep(world, id, "oats");
     removeStep(world, id, 1);
     expect(nextStep(world, field!)).toBe("oats");
     pass(10);
     expect(world.resource(Sowing).waiting.map((o) => o.crop)).toEqual(["oats"]);
 
-    // A season with no machine to sow it is let go, and the seed paid back.
+    // A season with no machine to sow it is let go, with no seed used.
     goTo(4);
     pass(10);
     expect(world.resource(Sowing).waiting).toEqual([]);
-    expect(world.resource(Money).balance).toBe(had);
+    expect([world.resource(Money).balance, seed.total]).toEqual([had, stored]);
     expect(nextStep(world, field!)).toBe("rye");
     expect(field!.note).toContain("in time");
     drill.home = home;

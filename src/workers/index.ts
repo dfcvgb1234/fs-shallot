@@ -10,7 +10,7 @@ import { Harvester, Implement, type Vehicle, Vehicles } from "../vehicles";
  * Who drives the machines. Every one that is out needs somebody: the farmer, or a worker, whoever is free. Workers
  * live in the farm's houses and are paid each month. The sandbox does without.
  *
- * A combine that stands still to have its tank emptied lends its driver to what empties it. It keeps its claim to
+ * A combine that stands still to have its tank emptied, or until it is dry, lends its driver to what empties one. It keeps its claim to
  * one: nothing else is started with that driver, and it drives on once somebody is free again.
  */
 
@@ -36,8 +36,8 @@ export const workers = (world: World): FarmWorker[] => houses(world).flatMap((ho
 /** Whether a machine is out, and so needs a driver. */
 const isOut = (vehicle: Vehicle): boolean => !(vehicle instanceof Implement) && vehicle.task !== null;
 
-/** Whether a combine stands still for its tank, and can do without its driver. */
-const standsStill = (vehicle: Vehicle): boolean => vehicle instanceof Harvester && vehicle.holding && vehicle.speed === 0;
+/** Whether a combine stands still for its tank or for the rain, and can do without its driver. */
+const standsStill = (vehicle: Vehicle): boolean => vehicle instanceof Harvester && vehicle.heldUp && vehicle.speed === 0;
 
 /** Whether a worker takes on new work. */
 const willing = (worker: FarmWorker): boolean => !worker.leaving && worker.unpaidSince === null;

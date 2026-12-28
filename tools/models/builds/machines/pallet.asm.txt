@@ -1,0 +1,11 @@
+partdown 3
+assembly "Pallet" {
+  use body_timber = part("pallet_body_timber.part")
+  use body_wrap = part("pallet_body_wrap.part")
+  use body_wrap_lines = part("pallet_body_wrap_lines.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_timber_on = fixed(node_body, body_timber.base, same_way: true)
+  joint body_wrap_on = fixed(node_body, body_wrap.base, same_way: true)
+  joint body_wrap_lines_on = fixed(node_body, body_wrap_lines.base, same_way: true)
+}

@@ -18,7 +18,8 @@ import { addStructure, buyVehicle, type Housing, type Parking, type Silo, Struct
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainHeader, GrainTruck, type Harvester, Implement, MediumCombine, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { hire } from "../src/workers";
-import { placeBarnNear, placeNear, staff } from "./structures-helpers";
+import { withoutWeather } from "../src/weather";
+import { placeBarnNear, placeNear, placeSupplies, staff } from "./structures-helpers";
 
 // Several machines on one field, in the full game. How a field is divided is checked in src/fields/crew.test.ts.
 // Run by path: `bun test ./tests/crew.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -36,6 +37,7 @@ beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
+    withoutWeather(app.world);
     regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     world.step(1 / 60);
     world.resource(Money).balance = 10_000_000;
@@ -203,13 +205,14 @@ test("a combine that fetches a header first can help, and a field cleared sends 
     until(idle);
 });
 
-test("two tractors sow a field for the price of one, and it isn't ripe for cutting before both are done", async () => {
+test("two tractors sow a field with the seed for one, and it isn't ripe for cutting before both are done", async () => {
     const { world } = app;
     for (let i = 0; i < 2; i++) {
         const barn = placeBarnNear(world, [0, 0], 110);
         for (const Model of [UtilityTractor, SmallSeedDrill]) expect(buyVehicle(world, barn, Model)).not.toBeNull();
     }
     goTo(2);
+    const seed = placeSupplies(world, "seed-silo", { "barley-seed": 1000 }, [0, 0], world.resource(Structures).list.at(-1)!, 100);
     expect(startSowing(world, field.id, "barley")).toBe(true);
     const { balance } = world.resource(Money);
     const { sown } = field;
@@ -229,6 +232,9 @@ test("two tractors sow a field for the price of one, and it isn't ripe for cutti
     until(() => !beingSown(world, field.id));
     expect(share(field, CROP)).toBeGreaterThan(0.995);
     until(idle);
+    // 200 L for a hectare, whoever sows it; the rest is still in the drills.
+    const left = world.resource(Vehicles).list.reduce((sum, v) => sum + (v instanceof SmallSeedDrill ? v.hold.amount : 0), seed.stockOf("barley-seed"));
+    expect((1000 - left) / 240).toBeCloseTo(1, 1);
 });
 
 test("on rotations machines go to fields that wait first, and then help on those being worked", () => {

@@ -2,11 +2,11 @@ import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testi
 import { expect, test } from "playwright/test";
 import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 
-// Reading a silo's store and ordering at a market on their cards, and hiring on a cabin's, in the browser. The shop is in parking.e2e.ts. The hauling itself is checked in
+// Reading a silo's store, buying seed at a seed silo and ordering at a market on their cards, hiring on a cabin's, and a mill's switches, in the browser. The shop is in parking.e2e.ts. The hauling itself is checked in
 // tests/hauling.node.ts, and what workers do in src/workers/workers.test.ts.
 test.use(pipelineWarnings);
 
-test("a silo shows what it holds, and a market takes an order, and a cabin a worker", async ({ page }) => {
+test("a silo shows what it holds, a market takes an order, and a cabin a worker", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".build-bar");
@@ -26,7 +26,7 @@ test("a silo shows what it holds, and a market takes an order, and a cabin a wor
     await place(".grain-row", [[420, 380], [350, 400], [560, 380], [590, 330], [400, 200], [560, 200]]);
     // One price for every grain, and an order for the one picked.
     const grains = await texts(page, ".grain-row");
-    expect(grains.map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize", "Straw"]);
+    expect(grains.map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oats", "Maize", "Straw", "Hay"]);
     for (const row of grains) expect(row).toMatch(/^\w+ €(1,\d|\d)\d{2} [▲▼–] 0 (L|kg)$/);
     await click(page, ".grain-row", "Barley");
     await until(frames, () => texts(page, ".grain-row.active .grain-price")).toHaveLength(1);
@@ -59,4 +59,56 @@ test("a silo shows what it holds, and a market takes an order, and a cabin a wor
     await click(page, ".hire-worker", "Hire");
     await until(frames, () => texts(page, ".worker-status")).toEqual(["Free · 3 months left"]);
     expect(await page.locator(".decor-card .delete").isDisabled()).toBe(true);
+});
+
+// A seed silo sells every crop's seed, in stock at once. In the sandbox it is free.
+test("a seed silo sells seed until it is full", async ({ page }) => {
+    test.setTimeout(TIMEOUT.browser * 3);
+    await page.setViewportSize({ width: 900, height: 540 });
+    const frames = await holdFrames(page, ".build-bar");
+    await open(page, frames, "/?sandbox");
+    await click(page, ".build-tab", "Buildings");
+    await click(page, ".build-tool", "Seed silo");
+    await frames.run();
+    await clickSpots(page, frames, [[540, 220], [400, 300], [640, 330], [300, 200], [460, 330], [680, 200], [380, 160], [520, 400]], async () => (await texts(page, ".supply-row")).length > 0);
+    const seeds = await texts(page, ".supply-row");
+    expect(seeds.slice(0, 5).map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oat", "Maize"]);
+    await click(page, ".supply-row", "Rye seed");
+    await until(frames, () => texts(page, ".supply-row.active .supply-stock")).toEqual(["0 L"]);
+    await click(page, ".supply-buy", "Buy · €0");
+    await until(frames, () => texts(page, ".supply-row.active .supply-stock")).toEqual(["1,000 L"]);
+    await click(page, ".supply-most", "Fill up");
+    await click(page, ".supply-buy", "Buy · €0");
+    await until(frames, () => texts(page, ".silo-level")).toEqual(["10,000 of 10,000 L"]);
+    await until(frames, () => texts(page, ".supply-status")).toEqual(["The seed silo is full."]);
+    if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/seed-silo-card.png` });
+});
+
+test("a grain mill says what it makes and what it lacks, is switched off and on, and a seed plant is set to a grain", async ({ page }) => {
+    test.setTimeout(TIMEOUT.browser * 3);
+    await page.setViewportSize({ width: 900, height: 540 });
+    const frames = await holdFrames(page, ".build-bar");
+    await open(page, frames, "/?sandbox");
+    const place = (spots: readonly (readonly [number, number])[], card: string) => clickSpots(page, frames, spots, async () => (await texts(page, card)).length > 0);
+    await click(page, ".build-tab", "Productions");
+    await until(frames, () => texts(page, ".build-tool")).toEqual(["Seed plant", "Grain mill", "Dairy", "Spinnery", "Butcher"]);
+    await click(page, ".build-tool", "Grain mill");
+    await frames.run();
+    await place([[600, 180], [620, 300], [420, 120], [560, 120], [600, 380], [340, 120]], ".production-status");
+    expect(await texts(page, ".production-status")).toEqual(["Out of wheat, rye or oats"]);
+    expect(await texts(page, ".production-problem")).toEqual(["There is no wheat, rye or oats in store"]);
+    expect(await texts(page, ".stock-row")).toEqual(["Wheat 0 of 40,000 L", "Rye 0 of 40,000 L", "Oats 0 of 40,000 L", "Flour 0 of 20,000 kg"]);
+    expect(await texts(page, ".bring-row label")).toEqual(["Keep wheat supplied", "Keep rye supplied", "Keep oats supplied"]);
+    await click(page, ".production-switch", "Switch off");
+    await until(frames, () => texts(page, ".production-status")).toEqual(["Switched off"]);
+    await click(page, ".production-switch", "Switch on");
+    await until(frames, () => texts(page, ".production-status")).toEqual(["Out of wheat, rye or oats"]);
+    if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/production-card.png` });
+
+    await click(page, ".build-tool", "Seed plant");
+    await frames.run();
+    await place([[520, 300], [420, 380], [560, 380], [590, 330], [400, 200], [560, 200]], ".takes-row");
+    await click(page, ".takes-row .button", "maize");
+    await until(frames, () => texts(page, ".takes-row .active")).toEqual(["maize"]);
+    expect(await texts(page, ".stock-row")).toEqual(["Maize 0 of 6,000 L", "Maize seed 0 of 6,000 L"]);
 });

@@ -1,0 +1,63 @@
+partdown 3
+part "Disc mower: dark green parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#204a31"
+  made by laser then bend then weld then coat
+
+  // Hood ribs
+  sketch hood_ribs_plan on yz(-40 mm) {
+    s0 = polygon([[-720 mm, 570 mm], [-450 mm, 1010 mm], [350 mm, 1080 mm], [750 mm, 830 mm], [750 mm, 780 mm], [350 mm, 1030 mm], [-450 mm, 960 mm], [-720 mm, 520 mm]])
+  }
+  hood_ribs = extrude(hood_ribs_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_2_plan on yz(-1140 mm) {
+    s0 = polygon([[-720 mm, 570 mm], [-450 mm, 1010 mm], [350 mm, 1080 mm], [750 mm, 830 mm], [750 mm, 780 mm], [350 mm, 1030 mm], [-450 mm, 960 mm], [-720 mm, 520 mm]])
+  }
+  hood_ribs_2 = extrude(hood_ribs_2_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_3_plan on yz(1060 mm) {
+    s0 = polygon([[-720 mm, 570 mm], [-450 mm, 1010 mm], [350 mm, 1080 mm], [750 mm, 830 mm], [750 mm, 780 mm], [350 mm, 1030 mm], [-450 mm, 960 mm], [-720 mm, 520 mm]])
+  }
+  hood_ribs_3 = extrude(hood_ribs_3_plan, 80 mm)
+  // Cross beam
+  frame cross_beam_at = place(origin: [-1350 mm, 250 mm, 1220 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch cross_beam_plan on cross_beam_at { outline = rect(180 mm, 180 mm) }
+  cross_beam = extrude(cross_beam_plan, 2700 mm)
+  // Wheel arm
+  frame wheel_arm_at = place(origin: [1200 mm, 250 mm, 1200 mm], z: [0, 0.81923, -0.57346], x: [-1, 0, 0])
+  sketch wheel_arm_plan on wheel_arm_at { outline = rect(120 mm, 160 mm) }
+  wheel_arm = extrude(wheel_arm_plan, 1220.66 mm)
+  // Hanger
+  frame hanger_at = place(origin: [900 mm, 200 mm, 1200 mm], z: [0, -0.87416, -0.48564], x: [1, 0, 0])
+  sketch hanger_plan on hanger_at { outline = rect(100 mm, 60 mm) }
+  hanger = extrude(hanger_plan, 514.78 mm)
+  // Arm end
+  frame arm_end_at = place(origin: [1200 mm, 1200 mm, 500 mm], z: [0, 0.92848, -0.37139], x: [-1, 0, 0])
+  sketch arm_end_plan on arm_end_at { outline = rect(120 mm, 140 mm) }
+  arm_end = extrude(arm_end_plan, 161.55 mm)
+  // Wheel arm
+  frame wheel_arm_2_at = place(origin: [-1200 mm, 250 mm, 1200 mm], z: [0, 0.81923, -0.57346], x: [-1, 0, 0])
+  sketch wheel_arm_2_plan on wheel_arm_2_at { outline = rect(120 mm, 160 mm) }
+  wheel_arm_2 = extrude(wheel_arm_2_plan, 1220.66 mm)
+  // Hanger
+  frame hanger_2_at = place(origin: [-900 mm, 200 mm, 1200 mm], z: [0, -0.87416, -0.48564], x: [1, 0, 0])
+  sketch hanger_2_plan on hanger_2_at { outline = rect(100 mm, 60 mm) }
+  hanger_2 = extrude(hanger_2_plan, 514.78 mm)
+  // Arm end
+  frame arm_end_2_at = place(origin: [-1200 mm, 1200 mm, 500 mm], z: [0, 0.92848, -0.37139], x: [-1, 0, 0])
+  sketch arm_end_2_plan on arm_end_2_at { outline = rect(120 mm, 140 mm) }
+  arm_end_2 = extrude(arm_end_2_plan, 161.55 mm)
+  // Gearbox stand
+  frame gearbox_stand_at = place(origin: [0, -100 mm, 1000 mm], z: [0, 0, 1], x: [-1, 0, 0])
+  sketch gearbox_stand_plan on gearbox_stand_at { outline = rect(350 mm, 450 mm) }
+  gearbox_stand = extrude(gearbox_stand_plan, 350 mm)
+  // Drawbar beam
+  drawbar_beam = tube(along: [[0, 250 mm, 1300 mm], [0, -600 mm, 1380 mm], [0, -1700 mm, 1200 mm], [0, -3000 mm, 660 mm], [0, -3420 mm, 530 mm]], d: 170 mm, bend: 300 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-270 mm, -2600 mm, 820 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(70 mm, 70 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 270 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

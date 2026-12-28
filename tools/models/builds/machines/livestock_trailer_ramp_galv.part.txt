@@ -1,0 +1,22 @@
+partdown 3
+part "Livestock trailer: ramp, galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Ramp slats
+  sketch ramp_slats_plan on xz(-55 mm) {
+    s0 = rect(2360 mm, 160 mm, center: [0, 800 mm])
+    s1 = rect(2360 mm, 160 mm, center: [0, 1050 mm])
+    s2 = rect(2360 mm, 160 mm, center: [0, 1300 mm])
+    s3 = rect(2360 mm, 160 mm, center: [0, 1550 mm])
+    s4 = rect(2360 mm, 160 mm, center: [0, 1800 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  ramp_slats = extrude(ramp_slats_plan, 35 mm)
+  // Hinge
+  hinge = tube(along: [[-1150 mm, 30 mm, 0], [1150 mm, 30 mm, 0]], d: 70 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

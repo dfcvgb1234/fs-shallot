@@ -41,7 +41,7 @@ test("the console's paths command labels each vehicle's waypoints on the map and
     await press("f");
     for (const [x, y] of [[560, 220], [760, 220], [760, 320], [560, 320]] as const) await corner(x, y);
     await press("Enter");
-    await until(frames, () => texts(page, ".crop-row")).toHaveLength(5);
+    await until(frames, () => texts(page, ".crop-row")).toHaveLength(6);
     // Sown from the card: every crop is listed with its months, and the sandbox has it ripe at once.
     expect((await texts(page, ".crop-row"))[0]).toMatch(/^Winter wheat (Suits|Fair on|Poor on) this soil Sow Sep–Oct · harvest Aug–Sep [\d,]+ L\/ha$/);
     await click(page, ".crop-row", "Oats");

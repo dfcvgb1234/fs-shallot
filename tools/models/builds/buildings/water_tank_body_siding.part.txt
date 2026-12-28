@@ -1,0 +1,24 @@
+partdown 3
+part "Water tank: steel sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#c8cdd0"
+  made by form then coat
+
+  // Tank wall
+  sketch tank_wall_plan on xy {
+    s0 = circle(d: 5300 mm, center: [0, 200 mm])
+  }
+  tank_wall = extrude(tank_wall_plan, 3300 mm)
+  // Corrugations
+  sketch corrugations_plan on xy(120 mm) {
+    s0 = circle(d: 5370 mm, center: [0, 200 mm])
+    c0 = circle(d: 5200 mm, center: [0, 200 mm])
+    outline = s0 - c0
+  }
+  corrugations = extrude(corrugations_plan, 90 mm)
+  // Hoops higher up
+  corrugations_row = repeat(corrugations, count: 16, by: [0, 0, 200 mm])
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

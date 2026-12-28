@@ -1,0 +1,24 @@
+partdown 3
+part "Water pump: yellow pump" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e1bf61"
+  made by laser then bend then weld then coat
+
+  // Valve
+  sketch valve_plan on xy(950 mm) {
+    s0 = rect(240 mm, 220 mm, center: [750 mm, -970 mm])
+  }
+  valve = extrude(valve_plan, 300 mm)
+  // Hand wheel
+  frame hand_wheel_at = place(origin: [750 mm, -1100 mm, 1100 mm], z: [0, 0, -1], x: [1, 0, 0])
+  sketch hand_wheel_plan on hand_wheel_at { half = polygon([[150 mm, 0], [190 mm, 0], [190 mm, 35 mm], [150 mm, 35 mm]]) }
+  hand_wheel = revolve(hand_wheel_plan, axis: y)
+  // Wheel spokes
+  sketch wheel_spokes_plan on xy(1082.5 mm) {
+    s0 = rect(340 mm, 30 mm, center: [750 mm, -1115 mm])
+  }
+  wheel_spokes = extrude(wheel_spokes_plan, 35 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

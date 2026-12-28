@@ -186,6 +186,7 @@ const CROPS: CropNeeds[] = [
     { name: "Rapeseed", ph: [6, 7.5], moisture: [0.4, 0.7], drainage: [0.3, 0.8], sand: [10, 50], clay: [18, 45], maxSlope: 7 },
     { name: "Sugar beet", ph: [6.5, 7.8], moisture: [0.4, 0.65], drainage: [0.4, 0.9], sand: [15, 55], clay: [10, 30], maxSlope: 5 },
     { name: "Pasture", ph: [5, 8], moisture: [0.3, 0.95], drainage: [0, 1], sand: [0, 90], clay: [0, 70], maxSlope: 20 },
+    { name: "Grass", ph: [5, 8], moisture: [0.35, 0.9], drainage: [0.1, 1], sand: [0, 80], clay: [0, 60], maxSlope: 16 },
 ];
 
 /** 1 inside [lo, hi], falling linearly to 0 at `soft` beyond either end. */
@@ -221,7 +222,8 @@ export function suitabilityOf(name: string, soil: Soil, slopeDegrees: number): n
 /** Crops ranked by suitability for this soil and mean slope; the best few above 0.5. */
 export function suggestCrops(soil: Soil, slopeDegrees: number): { name: string; suitability: number }[] {
     return suitability(soil, slopeDegrees)
-        .filter((crop) => crop.suitability > 0.5)
+        // Pasture stands for grass, which would be named everywhere.
+        .filter((crop) => crop.suitability > 0.5 && crop.name !== "Grass")
         .sort((a, b) => b.suitability - a.suitability)
         .slice(0, 4);
 }

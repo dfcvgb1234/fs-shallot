@@ -1,7 +1,8 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
+import { balesText } from "./bales";
 import { deleteRoad, ROAD_TYPES, Roads } from "./roads";
-import { bedOf } from "./haul";
+import { amountText } from "./goods";
 import { misplaced } from "./relocate";
 import { openShop } from "./shop";
 import {
@@ -22,16 +23,16 @@ import {
 } from "./structures";
 import { Clock, durationText, MONTH } from "./economy/clock";
 import { deleteButton, element, row } from "./ui-fields";
-import { BaleTrailer, Harvester, Implement, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from "./vehicles";
+import { BaleTrailer, cargoOf, Harvester, Implement, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from "./vehicles";
 import { Intake } from "./planning/intake";
 import { driverOf } from "./workers";
 
-/** What a vehicle is doing, and the grain or bales on board. */
+/** What a vehicle is doing, and the goods or bales on board. */
 export function machineStatus(vehicle: Vehicle): string {
-    const grain = Math.round(vehicle instanceof Harvester ? vehicle.grain : (bedOf(vehicle)?.load ?? 0));
     const task = vehicleActivity(vehicle);
-    if (vehicle instanceof BaleTrailer && vehicle.count > 0) return `${task} · ${vehicle.count} ${vehicle.kind} bale${vehicle.count === 1 ? "" : "s"}`;
-    return grain > 0 ? `${task} · ${grain.toLocaleString("en")} L` : task;
+    if (vehicle instanceof BaleTrailer && vehicle.count > 0) return `${task} · ${balesText(vehicle.count, vehicle)}`;
+    const { good, amount } = vehicle instanceof Harvester ? { good: vehicle.crop, amount: vehicle.grain } : (cargoOf(vehicle) ?? suppliesIn(vehicle) ?? { good: "wheat", amount: 0 } as const);
+    return Math.round(amount) > 0 ? `${task} · ${amountText(good, amount)}` : task;
 }
 
 const hex = ([r, g, b]: readonly number[]) =>

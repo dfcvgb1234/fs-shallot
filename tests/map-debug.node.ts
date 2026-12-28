@@ -11,6 +11,7 @@ import { RtsCamera, snapPose } from "../src/rts-camera";
 import { addRoad } from "../src/roads";
 import { addStructure } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
+import { withoutWeather } from "../src/weather";
 
 // The console's debugging tools in the full game: what they draw on the map, and time passing.
 setDefaultTimeout(TIMEOUT.browser * 2);
@@ -31,6 +32,7 @@ beforeAll(async () => {
         ],
     });
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
+    withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });

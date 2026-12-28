@@ -34,10 +34,17 @@ It installs what is missing, uses time limits that suit this machine, and runs t
 | fields, crops, soil, harvest | `fields`, `seasons` | `overlays` for soil samples |
 | tillage, drills, headers, implements | the one of that name | `tillage` |
 | straw, balers, bales, hay shelter | `baling`, `baling-rotation` | `tillage`, `rotations`, `hauling` for the cards |
+| grass, mower, hay | `grass`, `baling`, `fields` | `overlays`, `hauling`, `paths` for the cards |
 | several machines, rotations | `crew`, `rotation` | `crew`, `rotations` |
+| weather, sky, light | `weather`, `seasons` | `weather` |
+| watering, water tanks, sprinklers | `irrigation` | `rotations` for the rotation's choice |
 | hauling, silos, markets | `hauling` | `hauling` |
+| seed, fertilizer and herbicide stores, filling up | `supplies`, `seasons` | `hauling` for the store's card |
 | prices, planning, orders | `economy` | `economy` |
+| productions: mill, dairy, seed plant and so on | `production` | `hauling` for the card |
+| animals, their barns and machines, manure | `animals`, `treatment` | `hauling` for the build menu, `rotations` |
 | land, neighbours, auctions, map roads | `countryside` | `land`, `auction` |
+| contracts, whose field or grain it is | `contracts`, `hauling` | `contracts` |
 | roads, bridges | `curved-roads`, `bridges` | `paths` |
 | buildings, vehicles, parking | `structures` (3.5 min), `parking` | `parking` |
 | areas, hedges, fences | `decorations` (2 min) | `decorations` |
@@ -65,5 +72,7 @@ Run all of them (`bash tests/run.sh renderer`, then `browser`) only when the cha
 ## Browser checks draw lightly
 
 `load` and `open` in `tests/browser-helpers.ts` have the game draw a quarter of the resolution, without shadows (`src/light-drawing.ts`). That makes a frame 3 to 4 times faster. The page, the panels and the clicks are the same. `startup.e2e.ts` loads the page without it, and so checks the full drawing, and so do the renderer checks. Don't judge how the game looks from a light frame.
+
+`load` and `open` also turn the weather off, which would stop harvests and change yields; `weather.e2e.ts` keeps it on. Renderer checks do the same with `startInSummer` or `setMonth` from `tests/dates.ts`, or `withoutWeather` from `src/weather`.
 
 For pictures, set `SHALLOT_CAPTURE_DIR` to a folder outside the repository. The browser then draws in full and is slow again, so prefer a renderer check, and take pictures from one check only.

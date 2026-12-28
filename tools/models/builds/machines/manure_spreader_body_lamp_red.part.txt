@@ -1,0 +1,28 @@
+partdown 3
+part "Manure spreader: rear lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#a3161a"
+  made by injection_mold
+
+  // Stripes on the boards
+  sketch stripes_on_the_boards_plan on xz(-3960 mm) {
+    s0 = polygon([[560 mm, 430 mm], [605 mm, 430 mm], [710 mm, 670 mm], [665 mm, 670 mm]])
+    s1 = polygon([[650 mm, 430 mm], [695 mm, 430 mm], [800 mm, 670 mm], [755 mm, 670 mm]])
+    s2 = polygon([[740 mm, 430 mm], [785 mm, 430 mm], [890 mm, 670 mm], [845 mm, 670 mm]])
+    s3 = polygon([[-890 mm, 430 mm], [-845 mm, 430 mm], [-740 mm, 670 mm], [-785 mm, 670 mm]])
+    s4 = polygon([[-800 mm, 430 mm], [-755 mm, 430 mm], [-650 mm, 670 mm], [-695 mm, 670 mm]])
+    s5 = polygon([[-710 mm, 430 mm], [-665 mm, 430 mm], [-560 mm, 670 mm], [-605 mm, 670 mm]])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  stripes_on_the_boards = extrude(stripes_on_the_boards_plan, 20 mm)
+  // Tail lights
+  sketch tail_lights_plan on xz(-3980 mm) {
+    s0 = rect(180 mm, 90 mm, center: [475 mm, 550 mm])
+    s1 = rect(180 mm, 90 mm, center: [-475 mm, 550 mm])
+    outline = s0 + s1
+  }
+  tail_lights = extrude(tail_lights_plan, 60 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

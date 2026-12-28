@@ -1,8 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { soilKnown } from "./countryside/samples";
-import { monthNames } from "./economy/clock";
-import { CROP_TYPES, CROPS, type Field, Fields } from "./fields";
-import { attention, chooseStep, plansText, skipStep } from "./fields/automation";
+import { cropMonths, CROP_TYPES, CROPS, type Field, Fields } from "./fields";
+import { attention, careProblem, chooseStep, plansText, skipStep } from "./fields/automation";
 import {
     addStep,
     assignRotation,
@@ -29,7 +28,7 @@ import { deleteButton, element, perHectare } from "./ui-fields";
 
 const stepName = (step: Step) => (step === "fallow" ? "Fallow year" : CROP_TYPES[step].name);
 const stepMonths = (step: Step) =>
-    step === "fallow" ? "The field rests" : `Sow ${monthNames(CROP_TYPES[step].sow, "–", true)} · harvest ${monthNames(CROP_TYPES[step].harvest, "–", true)}`;
+    step === "fallow" ? "The field rests" : cropMonths(step);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Whether a list or a text box in here is in use, which building it anew would take away. */
@@ -94,7 +93,7 @@ export function rotationRows(world: World, field: Field): HTMLElement[] {
                 element("span", { className: "crop-name" }, `${i + 1}. ${stepName(step)}`, ...(i === next ? [element("span", { className: "step-next" }, " · next")] : [])),
                 element("span", { className: "step-marks" }, ...effectTag(rotation.steps, i)),
                 element("span", { className: "crop-months" }, stepMonths(step)),
-                element("span", { className: "crop-yield" }, step === "fallow" || !known ? "" : `${perHectare(groundYield(world, field.id, step) * stepFactor(rotation.steps, i))} L/ha`),
+                element("span", { className: "crop-yield" }, step === "fallow" || !known ? "" : perHectare(groundYield(world, field.id, step) * stepFactor(rotation.steps, i), step)),
             );
             button.addEventListener("click", () => {
                 if (i !== next) chooseStep(world, field, i);
@@ -107,14 +106,16 @@ export function rotationRows(world: World, field: Field): HTMLElement[] {
 /** What a field with a rotation waits for, or needs from the player, and the button that leaves out what is next. */
 export function rotationStatus(world: World, field: Field, bare: boolean): HTMLElement[] {
     const need = attention(world, field);
+    const care = need ? null : careProblem(world, field);
     const next = nextStep(world, field);
     const waiting = sowStatus(world, field.id).state === "waiting";
     const rows: HTMLElement[] = [];
     if (field.note) rows.push(element("div", { className: "field-hint muted" }, `${field.note}.`));
     if (need) rows.push(element("div", { className: "field-hint harvest-hint" }, `${need.full}.`));
-    else if (bare && next) rows.push(element("div", { className: "field-hint rotation-plans" }, next === "fallow" ? `${plansText(world, field)}.` : `Next sowing: ${plansText(world, field).replace(/^./, (c) => c.toLowerCase())}.`));
+    if (care) rows.push(element("div", { className: "field-hint muted" }, `${care}.`));
+    if (!need && bare && next) rows.push(element("div", { className: "field-hint rotation-plans" }, next === "fallow" ? `${plansText(world, field)}.` : `Next sowing: ${plansText(world, field).replace(/^./, (c) => c.toLowerCase())}.`));
     if (next && (bare || waiting)) {
-        const skip = element("button", { className: "button skip-step", title: "Leave it out this time and go on with what comes after. Seed that was paid is paid back" }, next === "fallow" ? "Skip the rest" : "Skip this crop");
+        const skip = element("button", { className: "button skip-step", title: "Leave it out this time and go on with what comes after" }, next === "fallow" ? "Skip the rest" : "Skip this crop");
         skip.addEventListener("click", () => skipStep(world, field));
         rows.push(skip);
     }
@@ -157,7 +158,7 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
             button.addEventListener("click", () => addStep(world, id, step));
             return button;
         });
-        const check = (care: "fertilize" | "herbicide", label: string, title: string) => {
+        const check = (care: "fertilize" | "herbicide" | "irrigate", label: string, title: string) => {
             const box = element("input", { type: "checkbox", className: `rotation-${care}`, checked: rotation[care] });
             box.addEventListener("change", () => {
                 box.blur();
@@ -170,9 +171,9 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
         name.addEventListener("keydown", (event) => {
             if (event.key === "Enter") name.blur();
         });
-        const bale = element("input", { type: "checkbox", className: "tick rotation-bale", checked: rotation.bale });
+        const bale = element("input", { type: "checkbox", className: "rotation-bale", checked: rotation.bale });
         bale.addEventListener("change", () => setBaling(world, id, bale.checked));
-        const straw = element("label", { className: "tick-label", title: "Before the soil is worked, if there is time: with a baler, a self-loading bale trailer and a hay shelter. Maize leaves no straw to bale" }, bale, "Bale straw after each harvest");
+        const straw = element("label", { className: "tick-label", title: "Before the soil is worked, if there is time: with a baler, a self-loading bale trailer and a hay shelter. Maize leaves no straw to bale. Hay is always baled" }, bale, "Bale straw after each harvest");
         return [
             name,
             ...steps.map((step, i) =>
@@ -186,8 +187,9 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
                 ),
             ),
             element("div", { className: "add-steps" }, ...add),
-            check("fertilize", "Fertilize crops", "Once each crop has sprouted, with a sprayer if you have one and a spreader if not"),
-            check("herbicide", "Spray weeds", "Once weeds have come up, if you have a sprayer"),
+            check("fertilize", "Fertilize crops", "With manure before sowing, if you have a manure spreader and enough of it in store. Else once each crop has sprouted, with a sprayer if you have one and a spreader if not, and what is in store"),
+            check("herbicide", "Spray weeds", "Once weeds have come up, if you have a sprayer and herbicide"),
+            check("irrigate", "Water dry crops", "When the soil gets too dry, with a water tanker and a water tank or pump to fill it at. Sprinklers do their part without it"),
             straw,
             deleteButton(world, `rotation ${id}`, "Its fields are worked by hand again", () => deleteRotation(world, id), "Delete rotation"),
         ];

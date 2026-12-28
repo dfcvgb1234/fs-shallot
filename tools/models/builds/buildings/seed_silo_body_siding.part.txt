@@ -1,0 +1,21 @@
+partdown 3
+part "Seed silo: steel sheeting" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#c8cdd0"
+  made by form then coat
+
+  // Spout
+  spout = tube(along: [[-1900 mm, 1100 mm, 3000 mm], [-1900 mm, 600 mm, 3000 mm], [-1900 mm, -2750 mm, 2620 mm]], d: 260 mm, bend: 300 mm)
+  // Spout
+  spout_2 = tube(along: [[0, 1100 mm, 3000 mm], [0, 600 mm, 3000 mm], [0, -2750 mm, 2620 mm]], d: 260 mm, bend: 300 mm)
+  // Spout
+  spout_3 = tube(along: [[1900 mm, 1100 mm, 3000 mm], [1900 mm, 600 mm, 3000 mm], [1900 mm, -2750 mm, 2620 mm]], d: 260 mm, bend: 300 mm)
+  // Walkway between the hoppers
+  sketch walkway_between_the_hoppers_plan on xy(6550 mm) {
+    s0 = rect(5800 mm, 450 mm, center: [0, 2125 mm])
+  }
+  walkway_between_the_hoppers = extrude(walkway_between_the_hoppers_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

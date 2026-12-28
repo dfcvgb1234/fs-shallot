@@ -1,0 +1,14 @@
+partdown 3
+part "Sheep: white coat" {
+  material "Modelled animal" (density: 1000 kg/m3)
+  color "#e9e4d8"
+  made by print
+
+  // Light eyes
+  body = sculpt([
+    ball([66 mm, -665 mm, 880 mm], d: [22 mm, 35 mm, 30 mm], pair: true)
+  ], blend: 5 mm, detail: 6 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

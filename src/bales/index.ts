@@ -1,12 +1,13 @@
 import type { World } from "@dylanebert/shallot";
 import type { Point2 } from "../fields/geometry";
-import type { BaleKind } from "./stack";
+import type { BaleGood, BaleKind } from "./stack";
 
 export * from "./stack";
 
 /** A bale lying on a field. */
 export interface Bale {
     kind: BaleKind;
+    good: BaleGood;
     at: Point2;
     /** radians around the vertical that it lies along */
     heading: number;

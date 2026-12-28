@@ -1,5 +1,6 @@
 import { MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import type { Gltf } from "@dylanebert/shallot/gltf";
+import { ModelAssets } from "../assets";
 import { boxMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { heightAt, shownMap } from "../terrain";
@@ -7,7 +8,7 @@ import { Floors } from "./floors";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
-export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "drill" | "header" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "baler" | "bale-trailer";
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "drill" | "header" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "mower" | "baler" | "bale-trailer" | "tanker" | "livestock-trailer" | "water-tanker" | "feed-mixer" | "straw-blower" | "manure-spreader";
 
 /** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
 export interface Waypoint {
@@ -132,6 +133,8 @@ export abstract class Vehicle {
     engaged = false;
     /** brakes to a stop where it is and stays there, keeping its path, until this is cleared */
     holding = false;
+    /** the same, for the weather: it waits until it is dry, whatever else it is or isn't held up by */
+    rainedOff = false;
     /** path index to stop at: on reaching that many waypoints the vehicle starts `holding` */
     stopAt: number | null = null;
     /** meters driven in total (less reversing), which turns the wheels */
@@ -150,6 +153,11 @@ export abstract class Vehicle {
     /** Whether the vehicle has a path and has not reached its end. */
     get moving(): boolean {
         return this.target < this.path.length;
+    }
+
+    /** Whether something has it stand still where it is. */
+    get heldUp(): boolean {
+        return this.holding || this.rainedOff;
     }
 
     /** Whether the vehicle is on the move now: not standing, held up or out of fuel. */
@@ -188,7 +196,7 @@ export abstract class Vehicle {
         this.steer = 0;
         this.speed = 0;
         this.fuel = this.fuelCapacity;
-        this.holding = false;
+        this.holding = this.rainedOff = false;
         this.stopAt = null;
         return this;
     }
@@ -199,7 +207,7 @@ export abstract class Vehicle {
         this.pathStart = [this.position[0], this.position[1]];
         this.target = 0;
         this.travelled = 0;
-        this.holding = false;
+        this.holding = this.rainedOff = false;
         this.stopAt = null;
         const first = this.path[0];
         if (first && this.speed === 0)
@@ -279,8 +287,8 @@ export abstract class Vehicle {
             const step = Math.min(SUB_STEP, left);
             this.tick(step);
             if (!this.moving || this.fuel <= 0) continue;
-            const creep = this.holding ? 0 : CREEP;
-            const desired = this.holding ? 0 : Math.max(this.speedLimit(), CREEP);
+            const creep = this.heldUp ? 0 : CREEP;
+            const desired = this.heldUp ? 0 : Math.max(this.speedLimit(), CREEP);
             this.speed =
                 this.speed < desired
                     ? Math.min(desired, this.speed + this.acceleration * step)
@@ -505,18 +513,6 @@ export function buildRig(gltf: Pick<Gltf, "nodes" | "primitives">): Rig {
     return { nodes, primitiveNodes: gltf.primitives.map((p) => p.nodeIndex) };
 }
 
-/**
- * Loaded vehicle models by asset path, and where asset paths are resolved from: the page's base URL in
- * the browser, `public/` when run outside one (tests).
- */
-export const VehicleAssets = {
-    create: () => ({
-        base:
-            typeof document !== "undefined"
-                ? document.baseURI
-                : new URL(PUBLIC_DIR, import.meta.url).href,
-        models: new Map<string, Gltf>(),
-    }),
-};
-const PUBLIC_DIR = "../../public/";
+/** The loaded models, shared with the buildings. */
+export const VehicleAssets = ModelAssets;
 

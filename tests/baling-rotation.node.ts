@@ -16,6 +16,7 @@ import { buyVehicle, deleteStructure, HayShelter, type VehicleBarn } from "../sr
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTruck, MediumBaler, SelfLoadingBaleTrailer, SmallCultivator, TrackedTractor, UtilityTractor, Vehicles } from "../src/vehicles";
 import { activeSteps } from "../src/workers/seasonal";
+import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear, placeSpaceNear, staff } from "./structures-helpers";
 
 // Straw on fields that follow a rotation, and what goes wrong on the way, in the full game.
@@ -31,6 +32,7 @@ let rotation = 0;
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
     const { world } = app;
+    withoutWeather(app.world);
     regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     world.step(1 / 60);
     world.resource(Money).balance = 1_000_000;

@@ -1,0 +1,20 @@
+partdown 3
+part "Water pump: brick walls" {
+  material "Brick" (density: 1900 kg/m3)
+  color "#b1735d"
+  made by "bricklaying"
+
+  // Walls and gables
+  sketch walls_and_gables_plan on yz(-1050 mm) {
+    s0 = polygon([[1250 mm, 0], [-450 mm, 0], [-450 mm, 1950 mm], [400 mm, 2700 mm], [1250 mm, 1950 mm]])
+  }
+  walls_and_gables = extrude(walls_and_gables_plan, 2100 mm)
+  // Well ring
+  sketch well_ring_plan on xy {
+    s0 = circle(d: 840 mm, center: [-750 mm, -1000 mm])
+  }
+  well_ring = extrude(well_ring_plan, 350 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

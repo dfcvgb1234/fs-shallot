@@ -88,7 +88,7 @@ const cutDown = (field: Field) => {
     // The combine that did it is long home.
     const vehicle = find(CombineHarvester);
     const done = { field: field.id, vehicle, header: null, cutter: { workWidth: 5, reach: 5 }, berth: null!, lanes: [], joined: false, stage: "parking", workFrom: 0, workTo: 0, total: 1, worked: 1, whole: 1 } as const;
-    app.world.resource(Harvest).jobs.push({ ...done, lanes: [], done: true, cleared: true, crop: "wheat", sown: field.sown });
+    app.world.resource(Harvest).jobs.push({ ...done, lanes: [], done: true, cleared: true, crop: "wheat", contract: 0, sown: field.sown });
 };
 
 test("a harvest leaves stubble, which a plough turns under where it drives, starting while the combine goes home", async () => {

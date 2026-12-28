@@ -1,24 +1,29 @@
 import type { World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { areaAt, Areas, SURFACE_LABELS } from "../areas";
-import { BALE_KINDS } from "../bales";
+import { BALE_GOODS, BALE_KINDS, balesText } from "../bales";
 import { Barriers } from "../barriers";
+import { contractTitle, hasContracts, makeOffers } from "../contracts";
 import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
 import { Clock, dateText, MONTH, today } from "../economy/clock";
-import { type Crop, CROP_TYPES, CROPS, Fields, grainName, ownFields, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
+import { type Crop, CROP_TYPES, CROPS, Fields, GRAINS, isGrain, ownFields, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
+import { amountText, goodName, GOODS, seedOf } from "../goods";
 import { harvestStatus } from "../fields/harvest";
 import { weedCover } from "../fields/weeds";
 import { beingSown, expectedYield } from "../fields/sowing";
 import { Haul } from "../haul";
 import { BaleHaul } from "../haul/bales";
 import { MapDebug, roadNetworks } from "../map-debug";
+import { fillInputs, Production } from "../production";
 import { RtsCamera, snapPose } from "../rts-camera";
 import { ROAD_TYPES, Roads } from "../roads";
-import { HayShelter, Silo, Structures } from "../structures";
+import { contentsText, HayShelter, SeedSilo, Silo, Structures, SupplyStore } from "../structures";
+import { AnimalBarn, fillBarn, ManureStore } from "../animals";
 import { fertility, slopeAt, soilAt, soilNoise, textureClass } from "../terrain/soil";
 import { heightAt, RESOLUTION, Terrain } from "../terrain";
 import { Baler, BaleTrailer, Harvester, Implement, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
+import { setWeather, Weather, WEATHER_KINDS, weatherNow, withoutWeather } from "../weather";
 import { type Command, CommandError, toggleCommand } from ".";
 
 /** Game frames `step` counts in. */
@@ -38,15 +43,15 @@ function cropNamed(name: string): Crop {
     return crop;
 }
 
-/** What is in a vehicle that carries grain or straw, e.g. "wheat 4,200 L"; nothing for the others. */
+/** What is in a vehicle that carries grain or bales, e.g. "wheat 4,200 L"; nothing for the others. */
 function loadText(vehicle: Vehicle): string[] {
-    if (vehicle instanceof BaleTrailer) return [vehicle.count ? `${vehicle.count} ${vehicle.kind} bales` : "empty"];
-    if (vehicle instanceof Baler) return [`straw ${whole(vehicle.chamber)} kg`];
+    if (vehicle instanceof BaleTrailer) return [vehicle.count ? balesText(vehicle.count, vehicle) : "empty"];
+    if (vehicle instanceof Baler) return [`${vehicle.good} ${whole(vehicle.chamber)} kg`];
     const { liters, crop } =
         vehicle instanceof Harvester
             ? { liters: vehicle.grain, crop: vehicle.crop }
             : vehicle instanceof Truck || vehicle instanceof Trailer
-              ? { liters: vehicle.bed.load, crop: vehicle.bed.crop }
+              ? { liters: vehicle.bed.load, crop: vehicle.bed.good }
               : { liters: null, crop: null };
     return liters === null ? [] : [liters >= 1 ? `${crop} ${whole(liters)} L` : "empty"];
 }
@@ -172,6 +177,34 @@ export const DEBUG_COMMANDS: Command[] = [
         },
     },
     {
+        name: "contracts",
+        usage: "",
+        help: "Has neighbours and markets offer all the work they have now",
+        run(world, args) {
+            nothingExpected(args);
+            if (!hasContracts(world)) return "There are no contracts here";
+            const made = makeOffers(world);
+            return made.length ? `${made.length} new offer${made.length === 1 ? "" : "s"}: ${made.map(contractTitle).join(", ")}` : "Nobody has any other work now";
+        },
+    },
+    {
+        name: "weather",
+        usage: `[${WEATHER_KINDS.join("|")}|auto|off] [days]`,
+        help: "Sets the weather from today on, or for some days; auto goes back to the map's own, and off does without any",
+        run(world, [name, length, ...rest]) {
+            const kind = WEATHER_KINDS.find((k) => k === name?.toLowerCase());
+            const days = length === undefined ? Infinity : Number(length);
+            const alone = name === "auto" || name === "off";
+            if (name !== undefined && !kind && !alone) throw new CommandError(`Weather is ${WEATHER_KINDS.join(", ")}, auto or off.`);
+            if (rest.length || (alone && length !== undefined) || !(days >= 1)) throw new CommandError("Give a number of days after the weather, or nothing.");
+            if (name === "off") withoutWeather(world);
+            else if (name !== undefined) setWeather(world, kind ?? null, Number.isFinite(days) ? Math.round(days) : days);
+            if (!world.resource(Weather).on) return "Weather: off";
+            const now = weatherNow(world);
+            return `Weather: ${now.kind}, ${now.temperature}°${now.rain ? `, ${now.rain} mm` : ""}${world.resource(Weather).forced ? "" : " (the map's own)"}`;
+        },
+    },
+    {
         name: "ripen",
         usage: `[${CROPS.join("|")}]`,
         help: "Makes the selected field's crop ripe, or puts another there",
@@ -213,30 +246,55 @@ export const DEBUG_COMMANDS: Command[] = [
     },
     {
         name: "fill",
-        usage: `[${[...CROPS, ...BALE_KINDS].join("|")}]`,
-        help: "Fills the selected grain silo, or hay shelter with bales of a size, in place of what is in it",
+        usage: `[${[...GRAINS, ...BALE_KINDS].join("|")}] [hay]`,
+        help: "Fills the selected grain silo, or hay shelter with bales of a size, of straw or hay, in place of what is in it; or a seed silo, fertilizer silo or liquid tank; a mill or the like with what it takes in; a barn with animals, feed and straw; or a manure store",
         run(world, args) {
-            if (args.length > 1) throw new CommandError("Name one crop.");
             const state = world.resource(Structures);
             const silo = state.list.find((s) => s.id === state.selected);
+            if (args.length > (silo instanceof HayShelter ? 2 : 1)) throw new CommandError("Name one crop.");
             if (silo instanceof HayShelter) {
-                const kind = BALE_KINDS.find((k) => k === (args[0] ?? "medium").toLowerCase());
-                if (!kind) throw new CommandError(`Bales are ${BALE_KINDS.join(", ")}.`);
+                const words = args.map((word) => word.toLowerCase());
+                const good = BALE_GOODS.find((g) => words.includes(g)) ?? "straw";
+                const [size = "medium", more] = words.filter((word) => word !== good);
+                const kind = BALE_KINDS.find((k) => k === size);
+                if (!kind || more) throw new CommandError(`Bales are ${BALE_KINDS.join(", ")}.`);
                 if (silo.construction !== null) return "The hay shelter is still being built";
                 for (const bay of silo.bays) bay.count = 0;
-                while (silo.put(kind));
+                while (silo.put(kind, good));
                 state.version++;
-                return `${silo.name || silo.label}: ${whole(silo.holds(kind))} ${kind} bales`;
+                return `${silo.name || silo.label}: ${balesText(silo.holds(kind, good), { kind, good })}`;
+            }
+            if (silo instanceof SupplyStore) {
+                if (silo.construction !== null) return `The ${silo.label.toLowerCase()} is still being built`;
+                const good = silo instanceof SeedSilo ? seedOf(args[0] === undefined ? "wheat" : cropNamed(args[0])) : silo.goods[0]!;
+                silo.putIn(good, silo.spaceFor(good));
+                state.version++;
+                return `${silo.name || silo.label}: ${whole(silo.stockOf(good))} L of ${goodName(good)}`;
+            }
+            if (silo instanceof Production) {
+                if (silo.construction !== null) return "It is still being built";
+                const goods = fillInputs(silo, args[0]?.toLowerCase());
+                if (!goods.length) throw new CommandError(`It takes in ${silo.recipe.makes.map(({ good }) => good).join(", ")}.`);
+                state.version++;
+                return `${silo.name || silo.label}: ${goods.map((good) => `${amountText(good, silo.stockOf(good))} ${goodName(good)}`).join(", ")}`;
+            }
+            if (silo instanceof AnimalBarn || silo instanceof ManureStore) {
+                if (silo.construction !== null) return "It is still being built";
+                if (silo instanceof AnimalBarn) fillBarn(silo);
+                else silo.putIn("manure", silo.spaceFor("manure"));
+                state.version++;
+                return `${silo.name || silo.label}: ${contentsText(silo)}`;
             }
             const named = args[0] === undefined ? null : cropNamed(args[0]);
             if (!(silo instanceof Silo)) return "Select a grain silo first";
             if (silo.construction !== null) return "The silo is still being built";
             const crop = named ?? silo.holds ?? "wheat";
+            if (!isGrain(crop)) throw new CommandError(`Grains are ${GRAINS.join(", ")}.`);
             if (!silo.clearFor(crop)) return `There is still ${CROP_TYPES[silo.heapCrop].grain} on its grate`;
             silo.crop = crop;
             silo.grain = silo.capacity - silo.heap;
             state.version++;
-            return `${silo.name || silo.label}: ${whole(silo.grain)} L. ${grainName(crop)}`;
+            return `${silo.name || silo.label}: ${whole(silo.grain)} L. ${GOODS[crop].name}`;
         },
     },
     {

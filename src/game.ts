@@ -10,10 +10,13 @@ import {
 } from "@dylanebert/shallot";
 import { Sky, SkyPlugin, skyBackgroundHandle } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
+import { AnimalsPlugin } from "./animals";
+import { AnimalViewPlugin } from "./animals/view";
 import { AreasPlugin } from "./areas";
 import { BalesPlugin } from "./bales/view";
 import { BarriersPlugin } from "./barriers";
 import { BuildPlugin } from "./build";
+import { ContractsPlugin } from "./contracts";
 import { CountrysidePlugin } from "./countryside";
 import { AuctionPlugin } from "./countryside/auction";
 import { SamplesPlugin } from "./countryside/samples";
@@ -24,18 +27,23 @@ import { CropsPlugin } from "./fields/crops";
 import { RotationPlugin } from "./fields/automation";
 import { BalingPlugin } from "./fields/baling";
 import { HarvestPlugin } from "./fields/harvest";
+import { IrrigationPlugin } from "./fields/irrigation";
+import { MowingPlugin } from "./fields/mowing";
 import { SowingPlugin } from "./fields/sowing";
 import { TillagePlugin } from "./fields/tillage";
 import { TreatmentPlugin } from "./fields/treatment";
 import { HaulPlugin } from "./haul";
 import { BaleHaulPlugin } from "./haul/bales";
+import { GoodsHaulPlugin } from "./haul/goods";
 import { Clock, ClockPlugin } from "./economy/clock";
 import { FrameStatsPlugin } from "./frame-stats";
 import { LoansPlugin } from "./economy/loans";
 import { LoanDeskPlugin } from "./loan-desk";
 import { MarketPlugin } from "./economy/market";
+import { SuppliesPlugin } from "./economy/supplies";
 import { lightDrawing } from "./light-drawing";
 import { OverlayPlugin } from "./overlays";
+import { ProductionPlugin } from "./production";
 import { RelocatePlugin } from "./relocate";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { ShopPlugin } from "./shop";
@@ -43,6 +51,8 @@ import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } fro
 import { MapDebugPlugin } from "./map-debug";
 import { PathDebugPlugin } from "./path-debug";
 import { VegetationPlugin } from "./vegetation";
+import { WeatherPlugin } from "./weather";
+import { Lights, WeatherLookPlugin } from "./weather/look";
 import { WorkersPlugin } from "./workers/seasonal";
 
 /** The sun entity, and how far from the camera it casts shadows. */
@@ -61,7 +71,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [ClockPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
+    dependencies: [ClockPlugin, WeatherPlugin, WeatherLookPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, IrrigationPlugin, MowingPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, GoodsHaulPlugin, SuppliesPlugin, ProductionPlugin, AnimalsPlugin, AnimalViewPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, ContractsPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });
@@ -86,6 +96,8 @@ export const GamePlugin: Plugin = {
 
         const sky = world.create();
         world.add(sky, Sky, { cloudCoverage: 0.25, cloudDensity: 0.4, hazeDensity: 0.35 });
+        // The weather changes them from here on.
+        Object.assign(world.resource(Lights), { sun, fill, sky });
         world.add(world.resource(RtsCamera).camera, CameraBackground, {
             background: skyBackgroundHandle(world),
         });

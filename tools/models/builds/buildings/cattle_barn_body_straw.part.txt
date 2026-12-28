@@ -1,0 +1,20 @@
+partdown 3
+part "Cattle barn: straw" {
+  material "Loose material" (density: 700 kg/m3)
+  color "#ceb67c"
+  made by "heaping"
+
+  // Feed along the kerb
+  sketch feed_along_the_kerb_plan on yz(-13000 mm) {
+    s0 = polygon([[-2720 mm, 20 mm], [-3550 mm, 20 mm], [-3200 mm, 260 mm], [-2850 mm, 360 mm], [-2720 mm, 360 mm]])
+  }
+  feed_along_the_kerb = extrude(feed_along_the_kerb_plan, 26000 mm)
+  // Straw on the beds
+  sketch straw_on_the_beds_plan on xy(150 mm) {
+    s0 = rect(26200 mm, 2250 mm, center: [0, 4975 mm])
+  }
+  straw_on_the_beds = extrude(straw_on_the_beds_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,53 @@
+partdown 3
+part "Manure spreader: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Window bars
+  sketch window_bars_plan on xz(3005 mm) {
+    s0 = rect(24 mm, 650 mm, center: [-520 mm, 2025 mm])
+    s1 = rect(24 mm, 650 mm, center: [-390 mm, 2025 mm])
+    s2 = rect(24 mm, 650 mm, center: [-260 mm, 2025 mm])
+    s3 = rect(24 mm, 650 mm, center: [-130 mm, 2025 mm])
+    s4 = rect(24 mm, 650 mm, center: [0, 2025 mm])
+    s5 = rect(24 mm, 650 mm, center: [130 mm, 2025 mm])
+    s6 = rect(24 mm, 650 mm, center: [260 mm, 2025 mm])
+    s7 = rect(24 mm, 650 mm, center: [390 mm, 2025 mm])
+    s8 = rect(24 mm, 650 mm, center: [520 mm, 2025 mm])
+    s9 = rect(1100 mm, 24 mm, center: [0, 1900 mm])
+    s10 = rect(1100 mm, 24 mm, center: [0, 2100 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10
+  }
+  window_bars = extrude(window_bars_plan, 30 mm)
+  // Axle
+  axle = tube(along: [[-1000 mm, 450 mm, 820 mm], [1000 mm, 450 mm, 820 mm]], d: 140 mm)
+  // Axle seats
+  sketch axle_seats_plan on yz(-500 mm) {
+    s0 = rect(440 mm, 140 mm, center: [450 mm, 790 mm])
+  }
+  axle_seats = extrude(axle_seats_plan, 1000 mm)
+  // Mudguards
+  sketch mudguards_plan on yz(760 mm) {
+    s0 = polygon([[1182.85 mm, 1392.57 mm], [1053.3 mm, 1527.76 mm], [899.29 mm, 1634.27 mm], [727.08 mm, 1707.77 mm], [543.62 mm, 1745.28 mm], [356.38 mm, 1745.28 mm], [172.92 mm, 1707.77 mm], [0.71 mm, 1634.27 mm], [-153.3 mm, 1527.76 mm], [-282.85 mm, 1392.57 mm], [-259.21 mm, 1374.1 mm], [-133.84 mm, 1504.93 mm], [15.2 mm, 1608 mm], [181.86 mm, 1679.13 mm], [359.4 mm, 1715.43 mm], [540.6 mm, 1715.43 mm], [718.14 mm, 1679.13 mm], [884.8 mm, 1608 mm], [1033.84 mm, 1504.93 mm], [1159.21 mm, 1374.1 mm]])
+  }
+  mudguards = extrude(mudguards_plan, 480 mm)
+  // Mudguards
+  sketch mudguards_2_plan on yz(-1240 mm) {
+    s0 = polygon([[1182.85 mm, 1392.57 mm], [1053.3 mm, 1527.76 mm], [899.29 mm, 1634.27 mm], [727.08 mm, 1707.77 mm], [543.62 mm, 1745.28 mm], [356.38 mm, 1745.28 mm], [172.92 mm, 1707.77 mm], [0.71 mm, 1634.27 mm], [-153.3 mm, 1527.76 mm], [-282.85 mm, 1392.57 mm], [-259.21 mm, 1374.1 mm], [-133.84 mm, 1504.93 mm], [15.2 mm, 1608 mm], [181.86 mm, 1679.13 mm], [359.4 mm, 1715.43 mm], [540.6 mm, 1715.43 mm], [718.14 mm, 1679.13 mm], [884.8 mm, 1608 mm], [1033.84 mm, 1504.93 mm], [1159.21 mm, 1374.1 mm]])
+  }
+  mudguards_2 = extrude(mudguards_2_plan, 480 mm)
+  // Hose rack
+  sketch hose_rack_plan on xy(1300 mm) {
+    s0 = rect(500 mm, 100 mm, center: [0, -3110 mm])
+  }
+  hose_rack = extrude(hose_rack_plan, 100 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-3930 mm) {
+    s0 = rect(1750 mm, 50 mm, center: [0, 550 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

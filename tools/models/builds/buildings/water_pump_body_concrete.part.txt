@@ -1,0 +1,15 @@
+partdown 3
+part "Water pump: concrete" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#bcb8b1"
+  made by cast
+
+  // Floor and foundation, 1 m into the ground
+  sketch floor_and_foundation_1_m_into_the_ground_plan on xy(-1000 mm) {
+    s0 = rect(3000 mm, 3000 mm, center: [0, 0])
+  }
+  floor_and_foundation_1_m_into_the_ground = extrude(floor_and_foundation_1_m_into_the_ground_plan, 1000 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

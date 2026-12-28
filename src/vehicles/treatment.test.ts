@@ -3,13 +3,13 @@ import { loadGltf } from "@dylanebert/shallot/gltf";
 import { vehiclePrice } from "../economy/prices";
 import { fitsIn, LargeCarport, LargeSpace, SmallCarport, SmallSpace } from "../structures";
 import {
-    buildRig, type CareTool, CropCare, isCareTool, LargeSpreader, LargeSprayer, MediumSpreader, MediumSprayer, RowCropTractor, SHOP, SmallSpreader, SmallSprayer, TrackedTractor,
+    buildRig, type CareTool, CropCare, isCareTool, LargeSpreader, LargeSprayer, MediumSpreader, MediumSprayer, ManureSpreader, RowCropTractor, SHOP, SmallSpreader, SmallSprayer, TrackedTractor,
     UtilityTractor, vehicleStats,
 } from ".";
 import { compose, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 import type { RigNode } from "./vehicle";
 
-const tools = SHOP.map((Model) => new Model()).filter((v) => isCareTool(v)) as CareTool[];
+const tools = SHOP.map((Model) => new Model()).filter((v) => isCareTool(v) && !(v instanceof ManureSpreader)) as CareTool[];
 const load = (tool: CareTool) => loadGltf(new URL(`../../public/${tool.asset}`, import.meta.url));
 
 test("there are three spreaders and three sprayers, wider, heavier and dearer from small to large", () => {

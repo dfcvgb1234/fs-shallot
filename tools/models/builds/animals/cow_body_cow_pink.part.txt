@@ -1,0 +1,17 @@
+partdown 3
+part "Cow: muzzle and udder" {
+  material "Modelled animal" (density: 1000 kg/m3)
+  color "#d9a197"
+  made by print
+
+  // Muzzle, and udder with four teats
+  body = sculpt([
+    ball([0, -1455 mm, 1180 mm], d: [215 mm, 150 mm, 200 mm]),
+    ball([0, 620 mm, 660 mm], d: [360 mm, 420 mm, 300 mm]),
+    ball([80 mm, 720 mm, 500 mm], d: [45 mm, 45 mm, 120 mm], blend: 30 mm, pair: true),
+    ball([80 mm, 520 mm, 500 mm], d: [45 mm, 45 mm, 120 mm], blend: 30 mm, pair: true)
+  ], blend: 30 mm, detail: 15 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

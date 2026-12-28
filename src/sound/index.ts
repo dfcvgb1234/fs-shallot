@@ -3,9 +3,10 @@ import { StandardAudioPlugin } from "@dylanebert/shallot/standard/audio";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { VehiclesPlugin } from "../vehicles";
 import { loadEngineSounds, updateEngines } from "./engines";
+import { updateRain } from "./rain";
 import { startSoundtrack } from "./soundtrack";
 
-/** What is heard: the soundtrack, and the engines of the vehicles that are driving. */
+/** What is heard: the soundtrack, the engines of the vehicles that are driving, and the rain. */
 export const SoundPlugin: Plugin = {
     name: "FarmSound",
     dependencies: [StandardAudioPlugin, RtsCameraPlugin, VehiclesPlugin],
@@ -22,5 +23,8 @@ export const SoundPlugin: Plugin = {
         document.addEventListener("visibilitychange", hush);
         world.onDispose(() => document.removeEventListener("visibilitychange", hush));
     },
-    systems: [{ name: "Sound/Engines", update: updateEngines }],
+    systems: [
+        { name: "Sound/Engines", update: updateEngines },
+        { name: "Sound/Rain", update: updateRain },
+    ],
 };

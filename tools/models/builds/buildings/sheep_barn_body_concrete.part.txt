@@ -1,0 +1,30 @@
+partdown 3
+part "Sheep barn: concrete" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#bcb8b1"
+  made by cast
+
+  // Floor and foundation, 1 m into the ground
+  sketch floor_and_foundation_1_m_into_the_ground_plan on xy(-1000 mm) {
+    s0 = rect(18000 mm, 10000 mm, center: [0, 0])
+  }
+  floor_and_foundation_1_m_into_the_ground = extrude(floor_and_foundation_1_m_into_the_ground_plan, 1000 mm)
+  // Foot of the walls
+  sketch foot_of_the_walls_plan on xy {
+    s0 = rect(17520 mm, 260 mm, center: [0, 4630 mm])
+  }
+  foot_of_the_walls = extrude(foot_of_the_walls_plan, 350 mm)
+  // Foot of the end wall
+  sketch foot_of_the_end_wall_plan on xy {
+    s0 = rect(260 mm, 7100 mm, center: [8630 mm, 1150 mm])
+  }
+  foot_of_the_end_wall = extrude(foot_of_the_end_wall_plan, 350 mm)
+  // Foot of the end wall
+  sketch foot_of_the_end_wall_2_plan on xy {
+    s0 = rect(260 mm, 7100 mm, center: [-8630 mm, 1150 mm])
+  }
+  foot_of_the_end_wall_2 = extrude(foot_of_the_end_wall_2_plan, 350 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

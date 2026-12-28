@@ -1,5 +1,5 @@
 import type { Color } from "../boxes";
-import type { Crop } from "../fields/crop-types";
+import type { Grain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import type { Waypoint } from "../vehicles/vehicle";
 import { Structure, type StructurePart } from "./structure";
@@ -47,24 +47,24 @@ export abstract class GrainDock extends Dock {
 
     /** liters lying on the grate, and of which crop */
     heap = 0;
-    heapCrop: Crop = "wheat";
+    heapCrop: Grain = "wheat";
 
     /** Liters it can still take. */
     abstract get room(): number;
 
     /** Whether it takes a grain, which it doesn't mix with another. */
-    abstract accepts(crop: Crop): boolean;
+    abstract accepts(crop: Grain): boolean;
 
     /** Take in grain that ran through the grate. */
-    protected abstract take(liters: number, crop: Crop): void;
+    protected abstract take(liters: number, crop: Grain): void;
 
     /** Whether grain can be tipped now: what lies on the grate has to be the same. */
-    clearFor(crop: Crop): boolean {
+    clearFor(crop: Grain): boolean {
         return this.heap <= 0 || this.heapCrop === crop;
     }
 
     /** Tip grain onto the grate. */
-    receive(liters: number, crop: Crop): void {
+    receive(liters: number, crop: Grain): void {
         this.heap += liters;
         this.heapCrop = crop;
     }

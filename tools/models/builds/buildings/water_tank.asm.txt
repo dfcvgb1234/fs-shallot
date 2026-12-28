@@ -1,0 +1,17 @@
+partdown 3
+assembly "Water tank" {
+  use body_concrete = part("water_tank_body_concrete.part")
+  use body_siding = part("water_tank_body_siding.part")
+  use body_dsteel = part("water_tank_body_dsteel.part")
+  use body_roofgreen = part("water_tank_body_roofgreen.part")
+  use body_skyblue = part("water_tank_body_skyblue.part")
+  use body_ochre = part("water_tank_body_ochre.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_siding_on = fixed(node_body, body_siding.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_roofgreen_on = fixed(node_body, body_roofgreen.base, same_way: true)
+  joint body_skyblue_on = fixed(node_body, body_skyblue.base, same_way: true)
+  joint body_ochre_on = fixed(node_body, body_ochre.base, same_way: true)
+}

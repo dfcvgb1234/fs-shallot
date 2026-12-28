@@ -1,0 +1,34 @@
+partdown 3
+part "Spinnery: brick walls" {
+  material "Brick" (density: 1900 kg/m3)
+  color "#b1735d"
+  made by "bricklaying"
+
+  // Hall with a saw-tooth roof
+  sketch hall_with_a_saw_tooth_roof_plan on xz(-5800 mm) {
+    s0 = polygon([[-7700 mm, 0], [5900 mm, 0], [5900 mm, 4600 mm], [2850 mm, 6900 mm], [2500 mm, 4600 mm], [-550 mm, 6900 mm], [-900 mm, 4600 mm], [-3950 mm, 6900 mm], [-4300 mm, 4600 mm], [-7350 mm, 6900 mm], [-7700 mm, 4600 mm]])
+  }
+  hall_with_a_saw_tooth_roof = extrude(hall_with_a_saw_tooth_roof_plan, 10800 mm)
+  // Piers
+  sketch piers_plan on xz(4950 mm) {
+    s0 = rect(500 mm, 3550 mm, center: [-7450 mm, 2475 mm])
+    s1 = rect(500 mm, 3550 mm, center: [-4600 mm, 2475 mm])
+    s2 = rect(500 mm, 3550 mm, center: [-2900 mm, 2475 mm])
+    s3 = rect(500 mm, 3550 mm, center: [2900 mm, 2475 mm])
+    s4 = rect(500 mm, 3550 mm, center: [5650 mm, 2475 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  piers = extrude(piers_plan, 230 mm)
+  // Boiler house
+  sketch boiler_house_plan on xy {
+    s0 = rect(2000 mm, 5200 mm, center: [6800 mm, 2800 mm])
+  }
+  boiler_house = extrude(boiler_house_plan, 3400 mm)
+  // Chimney
+  frame chimney_at = place(origin: [6850 mm, -2000 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch chimney_plan on chimney_at { half = polygon([[0, 0], [1000 mm, 0], [1000 mm, 2200 mm], [720 mm, 2400 mm], [500 mm, 12300 mm], [660 mm, 12500 mm], [660 mm, 12900 mm], [380 mm, 12900 mm], [380 mm, 12400 mm], [0, 12400 mm]]) }
+  chimney = revolve(chimney_plan, axis: y)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

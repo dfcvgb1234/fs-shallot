@@ -5,6 +5,7 @@ import { Money } from "../economy/money";
 import { WAGES } from "../economy/prices";
 import { createField, type Field, Fields } from "../fields";
 import { standingRipe } from "../fields/crop-types";
+import { Mowing } from "../fields/mowing";
 import { Tilling } from "../fields/tillage";
 import { Treating } from "../fields/treatment";
 import { findRig } from "../hitching";
@@ -207,11 +208,22 @@ test("a cabin hires for the work there is, keeps who is needed after a term, and
         expect(cabin.residents).toEqual([]);
     }));
 
+test("mowing is harvest work, and ready grass alone is no reason to hire", () =>
+    withHouses((world, _, cabin) => {
+        machine(world, new CombineHarvester(), null);
+        setWanted(world, cabin, "harvesting", 1);
+        const field = ripeField(world);
+        Object.assign(field, { crop: "grass", growth: standingRipe("grass", 4) });
+        expect(activeSteps(world)).toEqual([]);
+        world.resource(Mowing).waiting.push({ field: field.id, sown: field.sown });
+        expect(activeSteps(world)).toEqual(["harvesting"]);
+    }));
+
 test("a field that waits to be fertilized or sprayed is crop care", () =>
     withHouses((world, _, cabin) => {
         setWanted(world, cabin, "treating", 1);
         expect(activeSteps(world)).toEqual([]);
-        world.resource(Treating).waiting.push({ field: 1, treatment: "herbicide", cost: 250, spare: false });
+        world.resource(Treating).waiting.push({ field: 1, treatment: "herbicide", spare: false });
         expect(activeSteps(world)).toEqual(["treating"]);
         expect(workersWanted(cabin, activeSteps(world))).toBe(1);
     }));

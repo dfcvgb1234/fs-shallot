@@ -1,4 +1,6 @@
-import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Plough, SelfPropelledSprayer, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck } from "./categories";
+import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, Implement, Mower, Plough, SelfPropelledSprayer, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck, WaterTanker } from "./categories";
+import { BarnWagon, LivestockTrailer, Tanker } from "./cargo";
+import { amountText, goodName } from "../goods";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
 /** Display names of the categories. */
@@ -16,8 +18,15 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     spreader: "Fertilizer spreader",
     sprayer: "Field sprayer",
     "self-propelled": "Self-propelled sprayer",
+    mower: "Mower",
     baler: "Baler",
     "bale-trailer": "Bale trailer",
+    tanker: "Tanker",
+    "livestock-trailer": "Livestock trailer",
+    "water-tanker": "Water tanker",
+    "feed-mixer": "Feed mixer wagon",
+    "straw-blower": "Straw blower",
+    "manure-spreader": "Manure spreader",
 };
 
 /** A titled group of a vehicle's stats, as label and value. */
@@ -32,6 +41,7 @@ const kmh = (metersPerSecond: number) => `${whole(metersPerSecond * 3.6)} km/h`;
 /** What a vehicle is doing now. */
 export function vehicleActivity(vehicle: Vehicle): string {
     const driver = vehicle instanceof Implement ? (vehicle.tractor ?? vehicle) : vehicle;
+    if (driver.rainedOff) return "Waiting for dry weather";
     return driver.task ?? "Parked";
 }
 
@@ -58,6 +68,7 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
     if (vehicle instanceof Drill)
         return [
             ["Sowing width", `${vehicle.sowingWidth} m`],
+            ["Seed it holds", `${whole(vehicle.tank)} L`],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof Header)
@@ -70,6 +81,12 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Working width", `${vehicle.workingWidth} m`],
             ["Next crop's yield", `+${whole(TILLAGE_GAIN[vehicle.category] * 100)}%`],
             [vehicle instanceof Plough ? "Furrows" : vehicle instanceof DiscHarrow ? "Discs" : "Tines", `${vehicle.tools}`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof Mower)
+        return [
+            ["Cutting width", `${vehicle.cuttingWidth} m`],
+            ["Power needed", `${whole(vehicle.powerNeeded)} hp`],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
     if (vehicle instanceof Baler) {
@@ -88,11 +105,34 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Loads", vehicle.selfLoading ? "By itself, off the field" : "At a hay shelter"],
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
+    if (vehicle instanceof Tanker)
+        return [
+            ["Tank", `${whole(vehicle.tank)} L`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof LivestockTrailer)
+        return [
+            ["Animals it holds", `${vehicle.spaces.cattle} cattle, ${vehicle.spaces.pigs} pigs or ${vehicle.spaces.sheep} sheep`],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof BarnWagon)
+        return [
+            ["Holds", vehicle.use === "feed" ? `${amountText("hay", vehicle.carries.hay ?? 0)} of hay or ${amountText("barley", vehicle.carries.barley ?? 0)} of grain` : `${amountText("straw", vehicle.carries.straw ?? 0)} of straw`],
+            ["Use", vehicle.use === "feed" ? "Feeding animals" : "Bedding animals down"],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
+    if (vehicle instanceof WaterTanker)
+        return [
+            ["Working width", `${vehicle.toolWidth} m`],
+            ["Tank", `${whole(vehicle.tank)} L`],
+            ["Use", "Watering crops"],
+            ["Weight", `${whole(vehicle.mass)} kg`],
+        ];
     if (vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer)
         return [
             ["Working width", `${vehicle.toolWidth} m`],
-            [vehicle.care === "spreader" ? "Hopper" : "Tank", `${whole(vehicle.tank)} L`],
-            ["Use", vehicle.care === "spreader" ? "Solid fertilizer" : "Liquid fertilizer, herbicide"],
+            [{ spreader: "Hopper", sprayer: "Tank", "manure-spreader": "Holds" }[vehicle.care], `${whole(vehicle.tank)} L`],
+            ["Use", { spreader: "Solid fertilizer", sprayer: "Liquid fertilizer, herbicide", "manure-spreader": "Manure" }[vehicle.care]],
             ...(vehicle instanceof SelfPropelledSprayer ? [["Power", `${whole(vehicle.power)} hp`] as [string, string]] : []),
             ["Weight", `${whole(vehicle.mass)} kg`],
         ];
@@ -104,6 +144,7 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
  * never does.
  */
 export function vehicleStats(vehicle: Vehicle): StatSection[] {
+    const hold = suppliesIn(vehicle);
     return [
         {
             title: "Now",
@@ -111,6 +152,7 @@ export function vehicleStats(vehicle: Vehicle): StatSection[] {
                 ["Status", vehicleActivity(vehicle)],
                 ["Speed", kmh(vehicle.speed)],
                 ["Fuel", `${whole(vehicle.fuel)} / ${whole(vehicle.fuelCapacity)} L`],
+                ...(hold ? [["In it", hold.amount >= 1 ? `${amountText(hold.good, hold.amount)} of ${goodName(hold.good)}` : "Empty"] as [string, string]] : []),
             ],
         },
         { title: VEHICLE_CATEGORIES[vehicle.category], rows: kindRows(vehicle) },

@@ -1,0 +1,32 @@
+partdown 3
+part "Liquid tank: concrete" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#bcb8b1"
+  made by cast
+
+  // Floor and foundation, 1 m into the ground
+  sketch floor_and_foundation_1_m_into_the_ground_plan on xy(-1000 mm) {
+    s0 = rect(5000 mm, 5000 mm, center: [0, 0])
+  }
+  floor_and_foundation_1_m_into_the_ground = extrude(floor_and_foundation_1_m_into_the_ground_plan, 1000 mm)
+  // Wall that catches spills
+  sketch wall_that_catches_spills_plan on xy {
+    s0 = rect(4900 mm, 4000 mm, center: [0, 450 mm])
+    c0 = rect(4540 mm, 3640 mm, center: [0, 450 mm])
+    outline = s0 - c0
+  }
+  wall_that_catches_spills = extrude(wall_that_catches_spills_plan, 550 mm)
+  // Plinth
+  sketch plinth_plan on xy {
+    s0 = circle(d: 3600 mm, center: [0, 450 mm])
+  }
+  plinth = extrude(plinth_plan, 250 mm)
+  // Pump plinth
+  sketch pump_plinth_plan on xy {
+    s0 = rect(1700 mm, 780 mm, center: [-450 mm, -2010 mm])
+  }
+  pump_plinth = extrude(pump_plinth_plan, 200 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

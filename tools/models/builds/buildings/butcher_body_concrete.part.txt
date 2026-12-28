@@ -1,0 +1,25 @@
+partdown 3
+part "Butcher: concrete" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#bcb8b1"
+  made by cast
+
+  // Floor and foundation, 1 m into the ground
+  sketch floor_and_foundation_1_m_into_the_ground_plan on xy(-1000 mm) {
+    s0 = rect(14000 mm, 12000 mm, center: [0, 0])
+  }
+  floor_and_foundation_1_m_into_the_ground = extrude(floor_and_foundation_1_m_into_the_ground_plan, 1000 mm)
+  // Chimney top
+  sketch chimney_top_plan on xy(7770 mm) {
+    s0 = rect(1050 mm, 1050 mm, center: [4400 mm, 3900 mm])
+  }
+  chimney_top = extrude(chimney_top_plan, 160 mm)
+  // Chimney top
+  sketch chimney_top_2_plan on xy(7770 mm) {
+    s0 = rect(1050 mm, 1050 mm, center: [5600 mm, 3900 mm])
+  }
+  chimney_top_2 = extrude(chimney_top_2_plan, 160 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

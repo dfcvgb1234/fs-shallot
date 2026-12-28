@@ -1,0 +1,19 @@
+partdown 3
+part "Sprinkler: blue roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#7ca2bc"
+  made by form then coat
+
+  // Riser
+  riser = tube(along: [[0, 0, 0], [0, 0, 1200 mm]], d: 130 mm)
+  // Supply pipe
+  supply_pipe = tube(along: [[0, 0, 280 mm], [0, 980 mm, 280 mm]], d: 120 mm)
+  // Flange
+  sketch flange_plan on xy(1160 mm) {
+    s0 = circle(d: 260 mm, center: [0, 0])
+  }
+  flange = extrude(flange_plan, 40 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

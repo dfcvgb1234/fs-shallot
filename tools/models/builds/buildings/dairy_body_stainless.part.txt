@@ -1,0 +1,47 @@
+partdown 3
+part "Dairy: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by form then weld
+
+  // Milk silo
+  frame milk_silo_at = place(origin: [6250 mm, 4050 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch milk_silo_plan on milk_silo_at { half = polygon([[0, 350 mm], [1420 mm, 350 mm], [1420 mm, 7400 mm], [1250 mm, 7750 mm], [500 mm, 8050 mm], [0, 8100 mm]]) }
+  milk_silo = revolve(milk_silo_plan, axis: y)
+  // Manhole
+  sketch manhole_plan on xz(-2750 mm) {
+    s0 = circle(d: 640 mm, center: [6250 mm, 1600 mm])
+  }
+  manhole = extrude(manhole_plan, 200 mm)
+  // Milk pipe
+  milk_pipe = tube(along: [[5000 mm, 4050 mm, 1000 mm], [4200 mm, 4050 mm, 1000 mm]], d: 160 mm)
+  // Milk silo
+  frame milk_silo_2_at = place(origin: [6250 mm, 650 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch milk_silo_2_plan on milk_silo_2_at { half = polygon([[0, 350 mm], [1420 mm, 350 mm], [1420 mm, 7400 mm], [1250 mm, 7750 mm], [500 mm, 8050 mm], [0, 8100 mm]]) }
+  milk_silo_2 = revolve(milk_silo_2_plan, axis: y)
+  // Manhole
+  sketch manhole_2_plan on xz(650 mm) {
+    s0 = circle(d: 640 mm, center: [6250 mm, 1600 mm])
+  }
+  manhole_2 = extrude(manhole_2_plan, 200 mm)
+  // Milk pipe
+  milk_pipe_2 = tube(along: [[5000 mm, 650 mm, 1000 mm], [4200 mm, 650 mm, 1000 mm]], d: 160 mm)
+  // Milk silo
+  frame milk_silo_3_at = place(origin: [6250 mm, -2750 mm, 0], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch milk_silo_3_plan on milk_silo_3_at { half = polygon([[0, 350 mm], [1420 mm, 350 mm], [1420 mm, 7400 mm], [1250 mm, 7750 mm], [500 mm, 8050 mm], [0, 8100 mm]]) }
+  milk_silo_3 = revolve(milk_silo_3_plan, axis: y)
+  // Manhole
+  sketch manhole_3_plan on xz(4050 mm) {
+    s0 = circle(d: 640 mm, center: [6250 mm, 1600 mm])
+  }
+  manhole_3 = extrude(manhole_3_plan, 200 mm)
+  // Milk pipe
+  milk_pipe_3 = tube(along: [[5000 mm, -2750 mm, 1000 mm], [4200 mm, -2750 mm, 1000 mm]], d: 160 mm)
+  // Chimney
+  chimney = tube(along: [[-6600 mm, 4600 mm, 4500 mm], [-6600 mm, 4600 mm, 9200 mm]], d: 560 mm)
+  // Chimney band
+  chimney_band = tube(along: [[-6600 mm, 4600 mm, 8900 mm], [-6600 mm, 4600 mm, 9050 mm]], d: 680 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

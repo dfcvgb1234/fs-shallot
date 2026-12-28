@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
 import { DepthOfField } from "../depth-of-field";
+import { Land } from "../countryside/land";
 import { Clock, MONTH, today } from "../economy/clock";
 import { Loans } from "../economy/loans";
 import { Money } from "../economy/money";
@@ -9,6 +10,7 @@ import { FrameStats } from "../frame-stats";
 import { MapDebug } from "../map-debug";
 import { PathDebug } from "../path-debug";
 import { Planning } from "../planning";
+import { GrainMill } from "../production";
 import { RtsCamera } from "../rts-camera";
 import { HayShelter, Silo, Structures } from "../structures";
 import { Terrain } from "../terrain";
@@ -129,6 +131,17 @@ test("skip and step hand the clock time to go through", () =>
         expect(clock.paused).toBe(true);
     }));
 
+test("contracts makes offers of what neighbours want done, and there are none in the sandbox", () =>
+    withConsole((world, run) => {
+        expect(run("contracts")).toBe("output: There are no contracts here");
+        world.resource(Land).enforced = true;
+        expect(run("contracts")).toBe("output: Nobody has any other work now");
+        const field = createField(world, [[0, 0], [200, 0], [200, 200], [0, 200]], { id: 4000, owner: 1 });
+        plant(world, field.id, "wheat", sowing("wheat", today(world) - 4, 1));
+        expect(run("contracts")).toBe("output: 1 new offer: Fertilize 4.0 ha of wheat");
+        expect(run("contracts now")).toStartWith("error:");
+    }));
+
 test("ripen works on the selected field, growing or bare", () =>
     withConsole((world, run) => {
         expect(run("ripen")).toContain("Select a field first");
@@ -191,7 +204,22 @@ test("fill stacks a hay shelter with bales of one size", () =>
         expect(run("fill large")).toBe("output: Hay shelter 1: 198 large bales");
         expect(run("fill")).toBe("output: Hay shelter 1: 225 medium bales");
         expect([shelter.holds("large"), shelter.roomFor("medium")]).toEqual([0, 0]);
+        expect(run("fill hay")).toBe("output: Hay shelter 1: 225 medium hay bales");
+        expect(run("fill small hay")).toEndWith(" small hay bales");
+        expect(shelter.straw).toBe(0);
+        expect(run("fill hay wheat")).toContain("Bales are small, medium, large.");
         expect(run("fill wheat")).toContain("Bales are small, medium, large.");
+    }));
+
+test("fill gives a mill what it takes in", () =>
+    withConsole((world, run) => {
+        const mill = Object.assign(new GrainMill(), { id: 5, name: "Grain mill 1" });
+        const state = world.resource(Structures);
+        state.list.push(mill);
+        state.selected = 5;
+        expect(run("fill rye")).toBe("output: Grain mill 1: 40,000 L rye");
+        expect([mill.stockOf("rye"), mill.stockOf("wheat")]).toEqual([40_000, 0]);
+        expect(run("fill maize")).toContain("error: It takes in wheat, rye, oats.");
     }));
 
 test("goto moves the camera within the map; vehicles and stats tell what there is", () =>

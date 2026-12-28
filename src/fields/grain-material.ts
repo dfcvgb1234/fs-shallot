@@ -4,7 +4,7 @@ import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { RESOLUTION } from "../terrain/generate";
-import { CROP, CROP_SLOTS, CUT, Ground, LOOKS, ROAD_DEEP, ROAD_FAR, WEED_STEPS } from "../terrain/ground";
+import { CROP, CROP_SLOTS, Ground, LOOKS, ROAD_DEEP, ROAD_FAR, STRAW as SWATH, WEED_STEPS } from "../terrain/ground";
 import { atlasTexel, pageOf, TerrainTexture, weedPatches } from "../terrain/material";
 import { CROP_TYPES, CROPS, type CropType } from "./crop-types";
 
@@ -14,6 +14,8 @@ const CELLS = RESOLUTION - 1;
 export const STALKS_PER_CARD = 7;
 /** Maize plants drawn across one. */
 export const MAIZE_PER_CARD = 2;
+/** Blades of grass drawn across one. */
+const BLADES_PER_CARD = 11;
 /** Weeds drawn across one. */
 const WEEDS_PER_CARD = 3;
 /** Meters weeds stand when the crop is grown. */
@@ -83,7 +85,7 @@ const EARS = perCrop((crop) => crop.ear);
 const STRAW = perCrop((crop) => crop.straw);
 const HEIGHTS = tgpu.const(d.arrayOf(d.f32, CROPS.length), CROPS.map((crop) => CROP_TYPES[crop].height));
 
-/** The id of the field whose crop stands on a cell: sown, growing, not cut, and not on a road. 0 where none does. */
+/** The id of the field whose crop stands on a cell: sown, growing, not cut, not under hay, and not on a road. 0 where none does. */
 const standingField = tgpu.fn(
     [d.vec2i],
     d.f32,
@@ -95,7 +97,7 @@ const standingField = tgpu.fn(
         return 0;
     }
     const value = d.f32(std.textureLoad(layout.$.cover, atlasTexel(entry, cell), 0).r);
-    const id = (value - CROP) * std.step(CROP, value) * (1 - std.step(CUT, value));
+    const id = (value - CROP) * std.step(CROP, value) * (1 - std.step(CROP + SWATH, value));
     const roadEntry = std.textureLoad(layout.$.roadPages, page, 0).r;
     if (roadEntry === d.u32(0)) {
         return id;
@@ -115,7 +117,7 @@ const ellipse = tgpu.fn(
 });
 
 /**
- * Wheat, rye, barley or oats at a point of a card: x whether something is there, y whether it is the ear.
+ * Wheat, rye, barley, oats or grass at a point of a card: x whether something is there, y whether it is the ear.
  * `u` runs across one stalk's strip, `t` up the card, `h` is random by stalk, `pixel` a pixel's width in strips,
  * and `grown` 0 to 1.
  */
@@ -127,15 +129,16 @@ const cereal = tgpu.fn(
     const rye = std.step(std.abs(crop - 1), 0.5);
     const barley = std.step(std.abs(crop - 2), 0.5);
     const oats = std.step(std.abs(crop - 3), 0.5);
+    const grass = std.step(4.5, crop);
     // Barley leaves room above its ear for the beard.
     const top = (0.72 + 0.28 * h.x) * (1 - 0.13 * barley);
     const x = u - (0.3 + 0.4 * h.y + (h.z - 0.5) * 0.5 * t);
-    // Young plants are all leaf: broad blades that narrow to a tip.
-    const leafy = 1 - std.smoothstep(0.35, 0.85, grown);
+    // Young plants are all leaf, and grass always is: broad blades that narrow to a tip.
+    const leafy = std.max(grass, 1 - std.smoothstep(0.35, 0.85, grown));
     const width = std.max(0.07 + leafy * 0.16 * (1 - t / top), pixel * 0.9);
     const stalk = std.step(std.abs(x), width) * std.step(t, top - 0.12 * (1 - leafy));
 
-    const eared = std.step(0.72 + h.x * 0.12, grown);
+    const eared = std.step(0.72 + h.x * 0.12, grown) * (1 - grass);
     const long = 0.2 + 0.06 * h.z - 0.02 * rye + 0.14 * oats;
     const e = (t - (top - long)) / long;
     const wide = std.max(0.2 - 0.055 * rye, pixel * 1.2);
@@ -204,7 +207,7 @@ const weed = tgpu.fn(
 });
 
 /**
- * Every grain crop, on the tuft cards built by `src/fields/crops.ts`. A card's uv.x runs across it and uv.y up it
+ * Every grain crop and grass, on the tuft cards built by `src/fields/crops.ts`. A card's uv.x runs across it and uv.y up it
  * (0 at the ground, 1 at the tip); uv1.x carries a per-tuft seed in 0–255 that varies the stalks. What grows at a
  * tuft's root, and how far it has come, is read from the field's texel in the looks texture. Tufts whose root has
  * no standing crop shrink to nothing. Where a field is weedy, some tufts are weeds instead.
@@ -269,9 +272,9 @@ export const GrainMaterial = materialType({
         const k = ctx.uv1.x;
         const crop = std.round(ctx.look.x);
         const grown = ctx.look.y;
-        const tallCrop = std.step(3.5, crop);
+        const tallCrop = std.step(std.abs(crop - 4), 0.5);
         const isWeed = std.step(0.5, ctx.weeds);
-        const across = ctx.uv.x * std.mix(std.mix(STALKS_PER_CARD, MAIZE_PER_CARD, tallCrop), WEEDS_PER_CARD, isWeed);
+        const across = ctx.uv.x * std.mix(std.mix(std.mix(STALKS_PER_CARD, BLADES_PER_CARD, std.step(4.5, crop)), MAIZE_PER_CARD, tallCrop), WEEDS_PER_CARD, isWeed);
         const pixel = std.fwidth(across);
         const slot = std.floor(across);
         const u = across - slot;

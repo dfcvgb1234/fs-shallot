@@ -1,0 +1,37 @@
+partdown 3
+part "Seed plant: grey roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#6c6f79"
+  made by form then coat
+
+  // Roof
+  sketch roof_plan on yz(-7950 mm) {
+    s0 = polygon([[6100 mm, 4905.56 mm], [400 mm, 6700 mm], [-5300 mm, 4905.56 mm], [-5300 mm, 5073.3 mm], [400 mm, 6867.74 mm], [6100 mm, 5073.3 mm]])
+  }
+  roof = extrude(roof_plan, 15900 mm)
+  // Standing seams
+  sketch standing_seams_plan on yz(-7950 mm) {
+    s0 = polygon([[6100 mm, 5043.3 mm], [400 mm, 6837.74 mm], [-5300 mm, 5043.3 mm], [-5300 mm, 5123.3 mm], [400 mm, 6917.74 mm], [6100 mm, 5123.3 mm]])
+  }
+  standing_seams = extrude(standing_seams_plan, 70 mm)
+  // The other seams
+  standing_seams_row = repeat(standing_seams, count: 13, by: [1319.17 mm, 0, 0])
+  // Ridge cap
+  sketch ridge_cap_plan on yz(-7970 mm) {
+    s0 = polygon([[700 mm, 6763.3 mm], [400 mm, 6887.74 mm], [100 mm, 6763.3 mm], [100 mm, 6833.3 mm], [400 mm, 6957.74 mm], [700 mm, 6833.3 mm]])
+  }
+  ridge_cap = extrude(ridge_cap_plan, 15940 mm)
+  // Tower roof
+  sketch tower_roof_plan on yz(-7300 mm) {
+    s0 = polygon([[5500 mm, 10500 mm], [500 mm, 10900 mm], [500 mm, 11100 mm], [5500 mm, 10700 mm]])
+  }
+  tower_roof = extrude(tower_roof_plan, 5000 mm)
+  // Canopy over the door
+  sketch canopy_over_the_door_plan on yz(-3100 mm) {
+    s0 = polygon([[-4950 mm, 4800 mm], [-4950 mm, 4920 mm], [-6250 mm, 4550 mm], [-6250 mm, 4430 mm]])
+  }
+  canopy_over_the_door = extrude(canopy_over_the_door_plan, 6200 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

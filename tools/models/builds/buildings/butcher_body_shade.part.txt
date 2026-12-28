@@ -1,0 +1,20 @@
+partdown 3
+part "Butcher: dark openings" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#59504b"
+  made by mold
+
+  // Flue
+  sketch flue_plan on xy(7910 mm) {
+    s0 = rect(500 mm, 500 mm, center: [4400 mm, 3900 mm])
+  }
+  flue = extrude(flue_plan, 100 mm)
+  // Flue
+  sketch flue_2_plan on xy(7910 mm) {
+    s0 = rect(500 mm, 500 mm, center: [5600 mm, 3900 mm])
+  }
+  flue_2 = extrude(flue_2_plan, 100 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

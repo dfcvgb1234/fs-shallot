@@ -1,0 +1,43 @@
+partdown 3
+part "Seed plant: window panes" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#869baa"
+  made by cut
+
+  // Tower windows
+  sketch tower_windows_plan on xz(-800 mm) {
+    s0 = rect(800 mm, 960 mm, center: [-6000 mm, 9200 mm])
+    s1 = rect(800 mm, 960 mm, center: [-4800 mm, 9200 mm])
+    s2 = rect(800 mm, 960 mm, center: [-3600 mm, 9200 mm])
+    outline = s0 + s1 + s2
+  }
+  tower_windows = extrude(tower_windows_plan, 100 mm)
+  // Window panes
+  sketch window_panes_plan on xz(5000 mm) {
+    s0 = rect(1200 mm, 1200 mm, center: [-6200 mm, 2400 mm])
+    s1 = rect(1200 mm, 1200 mm, center: [-4400 mm, 2400 mm])
+    s2 = rect(1200 mm, 1200 mm, center: [4400 mm, 2400 mm])
+    s3 = rect(1200 mm, 1200 mm, center: [6200 mm, 2400 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  window_panes = extrude(window_panes_plan, 75 mm)
+  // Window panes
+  sketch window_panes_2_plan on yz(-7875 mm) {
+    s0 = rect(1400 mm, 1100 mm, center: [3000 mm, 2600 mm])
+    s1 = rect(1400 mm, 1100 mm, center: [0, 2600 mm])
+    s2 = rect(1400 mm, 1100 mm, center: [-3000 mm, 2600 mm])
+    outline = s0 + s1 + s2
+  }
+  window_panes_2 = extrude(window_panes_2_plan, 75 mm)
+  // Window panes
+  sketch window_panes_3_plan on yz(7800 mm) {
+    s0 = rect(1400 mm, 1100 mm, center: [3000 mm, 2600 mm])
+    s1 = rect(1400 mm, 1100 mm, center: [0, 2600 mm])
+    s2 = rect(1400 mm, 1100 mm, center: [-3000 mm, 2600 mm])
+    outline = s0 + s1 + s2
+  }
+  window_panes_3 = extrude(window_panes_3_plan, 75 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

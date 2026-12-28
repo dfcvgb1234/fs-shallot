@@ -1,0 +1,59 @@
+partdown 3
+part "Milk tanker: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by form then weld
+
+  // Insulated tank
+  sketch insulated_tank_plan on xz(-2800 mm) {
+    s0 = ellipse(2400 mm, 1720 mm, center: [0, 1780 mm])
+  }
+  insulated_tank = extrude(insulated_tank_plan, 6050 mm)
+  // Dished front
+  insulated_tank_nose = fillet(edges(insulated_tank.end, insulated_tank.sides), 200 mm)
+  // Cabinet at the back
+  sketch cabinet_at_the_back_plan on xz(-3250 mm) {
+    s0 = rect(2360 mm, 1550 mm, center: [0, 1725 mm], corner: 60 mm)
+  }
+  cabinet_at_the_back = extrude(cabinet_at_the_back_plan, 500 mm)
+  // Door panels
+  sketch door_panels_plan on xz(-3280 mm) {
+    s0 = rect(940 mm, 1270 mm, center: [560 mm, 1715 mm])
+    s1 = rect(940 mm, 1270 mm, center: [-560 mm, 1715 mm])
+    outline = s0 + s1
+  }
+  door_panels = extrude(door_panels_plan, 30 mm)
+  // Manhole
+  sketch manhole_plan on xy(2580 mm) {
+    s0 = circle(d: 580 mm, center: [0, 1000 mm])
+  }
+  manhole = extrude(manhole_plan, 200 mm)
+  // Manhole
+  sketch manhole_2_plan on xy(2580 mm) {
+    s0 = circle(d: 580 mm, center: [0, -1200 mm])
+  }
+  manhole_2 = extrude(manhole_2_plan, 200 mm)
+  // Mudguard over both wheels
+  sketch mudguard_over_both_wheels_plan on yz(820 mm) {
+    s0 = polygon([[2240.88 mm, 624.19 mm], [2189.28 mm, 783.02 mm], [2095.89 mm, 921.48 mm], [1967.95 mm, 1028.83 mm], [1815.38 mm, 1096.76 mm], [1650 mm, 1120 mm], [350 mm, 1120 mm], [184.62 mm, 1096.76 mm], [32.05 mm, 1028.83 mm], [-95.89 mm, 921.48 mm], [-189.28 mm, 783.02 mm], [-240.88 mm, 624.19 mm], [-211.34 mm, 618.98 mm], [-162.31 mm, 769.87 mm], [-73.59 mm, 901.4 mm], [47.95 mm, 1003.39 mm], [192.89 mm, 1067.92 mm], [350 mm, 1090 mm], [1650 mm, 1090 mm], [1807.11 mm, 1067.92 mm], [1952.05 mm, 1003.39 mm], [2073.59 mm, 901.4 mm], [2162.31 mm, 769.87 mm], [2211.34 mm, 618.98 mm]])
+  }
+  mudguard_over_both_wheels = extrude(mudguard_over_both_wheels_plan, 420 mm)
+  // Tool box
+  sketch tool_box_plan on xy(510 mm) {
+    s0 = rect(400 mm, 1000 mm, center: [980 mm, -950 mm], corner: 30 mm)
+  }
+  tool_box = extrude(tool_box_plan, 420 mm)
+  // Mudguard over both wheels
+  sketch mudguard_over_both_wheels_2_plan on yz(-1240 mm) {
+    s0 = polygon([[2240.88 mm, 624.19 mm], [2189.28 mm, 783.02 mm], [2095.89 mm, 921.48 mm], [1967.95 mm, 1028.83 mm], [1815.38 mm, 1096.76 mm], [1650 mm, 1120 mm], [350 mm, 1120 mm], [184.62 mm, 1096.76 mm], [32.05 mm, 1028.83 mm], [-95.89 mm, 921.48 mm], [-189.28 mm, 783.02 mm], [-240.88 mm, 624.19 mm], [-211.34 mm, 618.98 mm], [-162.31 mm, 769.87 mm], [-73.59 mm, 901.4 mm], [47.95 mm, 1003.39 mm], [192.89 mm, 1067.92 mm], [350 mm, 1090 mm], [1650 mm, 1090 mm], [1807.11 mm, 1067.92 mm], [1952.05 mm, 1003.39 mm], [2073.59 mm, 901.4 mm], [2162.31 mm, 769.87 mm], [2211.34 mm, 618.98 mm]])
+  }
+  mudguard_over_both_wheels_2 = extrude(mudguard_over_both_wheels_2_plan, 420 mm)
+  // Tool box
+  sketch tool_box_2_plan on xy(510 mm) {
+    s0 = rect(400 mm, 1000 mm, center: [-980 mm, -950 mm], corner: 30 mm)
+  }
+  tool_box_2 = extrude(tool_box_2_plan, 420 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

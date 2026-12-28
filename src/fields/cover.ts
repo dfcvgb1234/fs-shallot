@@ -126,6 +126,19 @@ export function pagesOf(cover: Cover, points: readonly Point2[]): NonNullable<Re
     return out;
 }
 
+/** Give each cell of a field a new value, in the pages where that changes any. */
+export function changeCells(cover: Cover, { id, points }: Pick<Field, "id" | "points">, change: (value: number) => number): void {
+    for (const page of pagesOf(cover, points)) {
+        let changed = false;
+        for (const [k, value] of page.data.entries()) {
+            if ((value & FIELD_ID) !== id || change(value) === value) continue;
+            page.data[k] = change(value);
+            changed = true;
+        }
+        if (changed) cover.touch(page);
+    }
+}
+
 /** Take a field off the grid, dropping pages nothing is left on. */
 export function uncoverField(cover: Cover, id: number, points: readonly Point2[]): void {
     for (const page of pagesOf(cover, points)) {

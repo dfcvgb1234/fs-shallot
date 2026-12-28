@@ -1,8 +1,10 @@
 import type { World } from "@dylanebert/shallot";
 import { Clock, MONTH } from "../src/economy/clock";
+import { withoutWeather } from "../src/weather";
 
-/** Set the date to a month of the year (0 = January) at once. */
+/** Set the date to a month of the year (0 = January) at once, and go without weather: rain would stop the combines, and clouds change the pictures. */
 export function setMonth(world: World, month: number): void {
+    withoutWeather(world);
     // The game starts in February.
     world.resource(Clock).elapsed = ((month + 11) % 12) * MONTH + 1;
 }

@@ -1,0 +1,50 @@
+partdown 3
+part "Pallet: wooden pallet" {
+  material "Timber" (density: 500 kg/m3)
+  color "#b08a58"
+  made by saw
+
+  // Bottom boards
+  sketch bottom_boards_plan on xy {
+    s0 = rect(1200 mm, 100 mm, center: [0, 350 mm])
+    s1 = rect(1200 mm, 100 mm, center: [0, 0])
+    s2 = rect(1200 mm, 100 mm, center: [0, -350 mm])
+    outline = s0 + s1 + s2
+  }
+  bottom_boards = extrude(bottom_boards_plan, 22 mm)
+  // Blocks
+  sketch blocks_plan on xy(20 mm) {
+    s0 = rect(140 mm, 100 mm, center: [-530 mm, 350 mm])
+    s1 = rect(140 mm, 100 mm, center: [-530 mm, 0])
+    s2 = rect(140 mm, 100 mm, center: [-530 mm, -350 mm])
+    s3 = rect(140 mm, 100 mm, center: [0, 350 mm])
+    s4 = rect(140 mm, 100 mm, center: [0, 0])
+    s5 = rect(140 mm, 100 mm, center: [0, -350 mm])
+    s6 = rect(140 mm, 100 mm, center: [530 mm, 350 mm])
+    s7 = rect(140 mm, 100 mm, center: [530 mm, 0])
+    s8 = rect(140 mm, 100 mm, center: [530 mm, -350 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8
+  }
+  blocks = extrude(blocks_plan, 80 mm)
+  // Cross boards
+  sketch cross_boards_plan on xy(100 mm) {
+    s0 = rect(140 mm, 800 mm, center: [-530 mm, 0])
+    s1 = rect(140 mm, 800 mm, center: [0, 0])
+    s2 = rect(140 mm, 800 mm, center: [530 mm, 0])
+    outline = s0 + s1 + s2
+  }
+  cross_boards = extrude(cross_boards_plan, 22 mm)
+  // Top boards
+  sketch top_boards_plan on xy(120 mm) {
+    s0 = rect(1200 mm, 90 mm, center: [0, 355 mm])
+    s1 = rect(1200 mm, 90 mm, center: [0, 178 mm])
+    s2 = rect(1200 mm, 90 mm, center: [0, 0])
+    s3 = rect(1200 mm, 90 mm, center: [0, -178 mm])
+    s4 = rect(1200 mm, 90 mm, center: [0, -355 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  top_boards = extrude(top_boards_plan, 24 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

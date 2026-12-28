@@ -1,8 +1,10 @@
 import type { Color } from "../boxes";
 import { axisAngle } from "../vehicles/rig";
-import type { Crop } from "../fields/crop-types";
-import { BALE_KINDS, BALE_SIZES, type BaleKind, type Deck, deckCapacity } from "../bales/stack";
+import { type Grain, GRAINS } from "../fields/crop-types";
+import { type Good, GOODS } from "../goods";
+import { BALE_GOODS, BALE_KINDS, BALE_SIZES, type BaleGood, type BaleKind, type Deck, deckCapacity, isBaleGood } from "../bales/stack";
 import { Dock, GrainDock } from "./dock";
+import type { Store } from "./store";
 import { Housing, type SeasonalStep } from "./housing";
 import { gableRoof, Structure, type StructurePart } from "./structure";
 
@@ -110,44 +112,6 @@ export class WorkersCabin extends Housing {
     }
 }
 
-/** Long brick-and-timber barn for animals, with big doors at the front and a ridge vent. */
-export class LivestockBarn extends Structure {
-    readonly kind = "livestock-barn" as const;
-    readonly label = "Livestock barn";
-    readonly width = 28;
-    readonly depth = 13;
-
-    parts(): StructurePart[] {
-        const { width: w, depth: d } = this;
-        const h = 4;
-        const rise = 3.4;
-        const front = d / 2;
-        const parts: StructurePart[] = [
-            slab(w, d, 0.8),
-            { offset: [0, 0.75, 0], size: [w + 0.1, 1.5, d + 0.1], color: BRICK },
-            { offset: [0, h / 2 + 0.7, 0], size: [w, h - 1.4, d], color: TIMBER },
-            ...gableRoof({ width: w, depth: d, y: h, rise, wall: TIMBER, roof: SLATE }),
-            { offset: [0, h + rise + 0.35, 0], size: [w * 0.8, 0.5, 1], color: DARK_STEEL },
-        ];
-        // Sliding doors in the middle, on their rail.
-        parts.push({ offset: [0, 1.75, front], size: [4.4, 3.5, 0.2], color: SHADE });
-        for (const side of [-1, 1])
-            parts.push(
-                { offset: [side * 2.3, 1.75, front + 0.16], size: [2.3, 3.5, 0.12], color: [0.5, 0.14, 0.1] },
-                { offset: [side * 2.3, 1.75, front + 0.23], size: [2.6, 0.14, 0.06], color: TRIM, rotation: axisAngle([0, 0, 1], side * 0.95) },
-            );
-        parts.push({ offset: [0, 3.62, front + 0.18], size: [9.6, 0.14, 0.16], color: DARK_STEEL });
-        // A row of low stable windows.
-        for (let i = 0; i < 4; i++)
-            for (const side of [-1, 1]) {
-                const x = side * (5.4 + i * 2.35);
-                parts.push(...window(x, 2.35, front, "z", 1.3, 0.8), ...window(x, 2.35, -front, "z", 1.3, 0.8));
-            }
-        for (const side of [-1, 1]) parts.push(...window((side * w) / 2, h + 1.1, 0, "x", 1.2, 1.1));
-        return parts;
-    }
-}
-
 /** Small timber shed. */
 export class Shed extends Structure {
     readonly kind = "shed" as const;
@@ -233,12 +197,15 @@ export class Greenhouse extends Structure {
 
 /** Liters left that count as none. */
 export const DREGS = 1;
+/** How much of a good left counts as none: animals are counted, and the last one matters. */
+export const dregsOf = (good: Good): number => (GOODS[good].unit === "head" ? 1e-6 : DREGS);
 
 /**
  * Corrugated steel grain silo with a cone roof, a ladder and a filling pipe. Grain is tipped onto the grate in
  * front of it, and drains into the store; a spout over the same place loads vehicles from it.
  */
-export class Silo extends GrainDock {
+export class Silo extends GrainDock implements Store {
+    readonly goods: readonly Good[] = GRAINS;
     readonly kind = "silo" as const;
     readonly label = "Grain silo";
     readonly width = 7;
@@ -250,24 +217,48 @@ export class Silo extends GrainDock {
 
     /** liters in store, and of which crop: it keeps to one until it is empty */
     grain = 0;
-    crop: Crop = "wheat";
+    crop: Grain = "wheat";
 
     get room(): number {
         return Math.max(0, this.capacity - this.grain - this.heap);
     }
 
     /** The crop it holds, or null while it is empty. */
-    get holds(): Crop | null {
+    get holds(): Grain | null {
         return this.grain > DREGS ? this.crop : this.heap > 0 ? this.heapCrop : null;
     }
 
-    accepts(crop: Crop): boolean {
+    accepts(crop: Grain): boolean {
         return this.holds === null || this.holds === crop;
     }
 
-    protected take(liters: number, crop: Crop): void {
+    protected take(liters: number, crop: Grain): void {
         this.grain += liters;
         this.crop = crop;
+    }
+
+    stockOf(good: Good): number {
+        return this.crop === good ? this.grain : 0;
+    }
+
+    capacityOf(good: Good): number {
+        return this.accepts(good as Grain) ? this.capacity : 0;
+    }
+
+    spaceFor(good: Good): number {
+        return this.accepts(good as Grain) ? this.room : 0;
+    }
+
+    putIn(good: Good, amount: number): number {
+        const fits = Math.min(amount, this.spaceFor(good));
+        if (fits > 0) this.take(fits, good as Grain);
+        return fits;
+    }
+
+    takeOut(good: Good, amount: number): number {
+        const there = Math.min(amount, this.stockOf(good));
+        this.grain -= there;
+        return there;
     }
 
     /** The mouth of the spout, in the silo's frame: over the bed of a vehicle backed up to the grate. */
@@ -317,14 +308,16 @@ export interface BaleBay {
     /** x of its middle */
     readonly x: number;
     kind: BaleKind;
+    good: BaleGood;
     count: number;
 }
 
-/** kg of straw that goes in one bay, at most. */
+/** kg of straw or hay that goes in one bay, at most. */
 const BAY_CAPACITY = 20_000;
 
-/** Open-sided shelter that bales are stacked in: each of its bays takes one size. */
-export class HayShelter extends Dock {
+/** Open-sided shelter that bales are stacked in: each of its bays takes one size, of straw or of hay. */
+export class HayShelter extends Dock implements Store {
+    readonly goods: readonly Good[] = BALE_GOODS;
     readonly kind = "hay-shelter" as const;
     readonly label = "Hay shelter";
     readonly width = 15;
@@ -334,6 +327,7 @@ export class HayShelter extends Dock {
         deck: { width: 4.3, length: 7.4, height: 4.3, floor: 0.03, middle: 0 },
         x: i * 4.9,
         kind: "medium" as const,
+        good: "straw" as const,
         count: 0,
     }));
 
@@ -346,13 +340,18 @@ export class HayShelter extends Dock {
     }
 
     /** How many bales of a size are in it. */
-    holds(kind: BaleKind): number {
-        return this.bays.reduce((sum, bay) => sum + (bay.kind === kind ? bay.count : 0), 0);
+    holds(kind: BaleKind, good: BaleGood = "straw"): number {
+        return this.bays.reduce((sum, bay) => sum + (bay.kind === kind && bay.good === good ? bay.count : 0), 0);
     }
 
     /** kg of straw in it. */
     get straw(): number {
-        return BALE_KINDS.reduce((sum, kind) => sum + this.holds(kind) * BALE_SIZES[kind].mass, 0);
+        return this.stockOf("straw");
+    }
+
+    /** kg of hay in it. */
+    get hay(): number {
+        return this.stockOf("hay");
     }
 
     /** kg it could hold of a size, were it all for that. */
@@ -360,27 +359,55 @@ export class HayShelter extends Dock {
         return this.bays.reduce((sum, { deck }) => sum + deckCapacity(deck, kind, BAY_CAPACITY) * BALE_SIZES[kind].mass, 0);
     }
 
-    /** How many more bales of a size go in: beside others of that size, or in an empty bay. */
-    roomFor(kind: BaleKind): number {
-        return this.bays.reduce((sum, bay) => sum + (bay.count === 0 || bay.kind === kind ? deckCapacity(bay.deck, kind, BAY_CAPACITY) - bay.count : 0), 0);
+    /** How many more bales of a size go in: beside others of that size and good, or in an empty bay. */
+    roomFor(kind: BaleKind, good: BaleGood = "straw"): number {
+        return this.bays.reduce((sum, bay) => sum + (bay.count === 0 || (bay.kind === kind && bay.good === good) ? deckCapacity(bay.deck, kind, BAY_CAPACITY) - bay.count : 0), 0);
     }
 
     /** Stack a bale in it. Returns whether there was room. */
-    put(kind: BaleKind): boolean {
+    put(kind: BaleKind, good: BaleGood = "straw"): boolean {
         const fits = (bay: BaleBay) => bay.count < deckCapacity(bay.deck, kind, BAY_CAPACITY);
-        const bay = this.bays.find((b) => b.count > 0 && b.kind === kind && fits(b)) ?? this.bays.find((b) => b.count === 0);
+        const bay = this.bays.find((b) => b.count > 0 && b.kind === kind && b.good === good && fits(b)) ?? this.bays.find((b) => b.count === 0);
         if (!bay) return false;
         bay.kind = kind;
+        bay.good = good;
         bay.count++;
         return true;
     }
 
     /** Take a bale out of it: from the bay with the fewest of that size, so one is soon free. Returns whether there was one. */
-    take(kind: BaleKind): boolean {
-        const [bay] = this.bays.filter((b) => b.count > 0 && b.kind === kind).sort((a, b) => a.count - b.count);
+    take(kind: BaleKind, good: BaleGood = "straw"): boolean {
+        const [bay] = this.bays.filter((b) => b.count > 0 && b.kind === kind && b.good === good).sort((a, b) => a.count - b.count);
         if (!bay) return false;
         bay.count--;
         return true;
+    }
+
+    stockOf(good: Good): number {
+        return isBaleGood(good) ? BALE_KINDS.reduce((sum, kind) => sum + this.holds(kind, good) * BALE_SIZES[kind].mass, 0) : 0;
+    }
+
+    capacityOf(good: Good): number {
+        return isBaleGood(good) ? this.capacity("medium") : 0;
+    }
+
+    spaceFor(good: Good): number {
+        return isBaleGood(good) ? this.roomFor("medium", good) * BALE_SIZES.medium.mass : 0;
+    }
+
+    /** As many medium bales as that makes. */
+    putIn(good: Good, amount: number): number {
+        const { mass } = BALE_SIZES.medium;
+        let kg = 0;
+        while (isBaleGood(good) && kg + mass <= amount && this.put("medium", good)) kg += mass;
+        return kg;
+    }
+
+    /** Whole bales, the smallest first, until that much is out, but none that makes it more than `most`. */
+    takeOut(good: Good, amount: number, most = Infinity): number {
+        let kg = 0;
+        if (isBaleGood(good)) for (const kind of BALE_KINDS) while (kg < amount && kg + BALE_SIZES[kind].mass <= most && this.take(kind, good)) kg += BALE_SIZES[kind].mass;
+        return kg;
     }
 
     parts(): StructurePart[] {
@@ -432,4 +459,4 @@ export class SlurryTank extends Structure {
 }
 
 /** Buildings and storage. Workers live in the farmhouse and the cabin, the silo stores grain and the hay shelter bales; the rest make a farm. */
-export const FARM_BUILDINGS = [Farmhouse, WorkersCabin, LivestockBarn, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;
+export const FARM_BUILDINGS = [Farmhouse, WorkersCabin, Shed, Greenhouse, Silo, HayShelter, SlurryTank] as const;

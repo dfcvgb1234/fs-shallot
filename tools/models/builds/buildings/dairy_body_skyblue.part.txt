@@ -1,0 +1,32 @@
+partdown 3
+part "Dairy: blue roof" {
+  material "Coated sheet steel" (density: 7850 kg/m3)
+  color "#7ca2bc"
+  made by form then coat
+
+  // Curved roof
+  sketch curved_roof_plan on yz(-8100 mm) {
+    s0 = polygon([[6100 mm, 4480 mm], [5285.71 mm, 4902.79 mm], [4471.43 mm, 5304.38 mm], [3657.14 mm, 5664.63 mm], [2842.86 mm, 5965.48 mm], [2028.57 mm, 6191.84 mm], [1214.29 mm, 6332.36 mm], [400 mm, 6380 mm], [-414.29 mm, 6332.36 mm], [-1228.57 mm, 6191.84 mm], [-2042.86 mm, 5965.48 mm], [-2857.14 mm, 5664.63 mm], [-3671.43 mm, 5304.38 mm], [-4485.71 mm, 4902.79 mm], [-5300 mm, 4480 mm], [-5300 mm, 4660 mm], [-4485.71 mm, 5082.79 mm], [-3671.43 mm, 5484.38 mm], [-2857.14 mm, 5844.63 mm], [-2042.86 mm, 6145.48 mm], [-1228.57 mm, 6371.84 mm], [-414.29 mm, 6512.36 mm], [400 mm, 6560 mm], [1214.29 mm, 6512.36 mm], [2028.57 mm, 6371.84 mm], [2842.86 mm, 6145.48 mm], [3657.14 mm, 5844.63 mm], [4471.43 mm, 5484.38 mm], [5285.71 mm, 5082.79 mm], [6100 mm, 4660 mm]])
+  }
+  curved_roof = extrude(curved_roof_plan, 12700 mm)
+  // Roof seams
+  sketch roof_seams_plan on yz(-8100 mm) {
+    s0 = polygon([[6100 mm, 4630 mm], [5285.71 mm, 5052.79 mm], [4471.43 mm, 5454.38 mm], [3657.14 mm, 5814.63 mm], [2842.86 mm, 6115.48 mm], [2028.57 mm, 6341.84 mm], [1214.29 mm, 6482.36 mm], [400 mm, 6530 mm], [-414.29 mm, 6482.36 mm], [-1228.57 mm, 6341.84 mm], [-2042.86 mm, 6115.48 mm], [-2857.14 mm, 5814.63 mm], [-3671.43 mm, 5454.38 mm], [-4485.71 mm, 5052.79 mm], [-5300 mm, 4630 mm], [-5300 mm, 4720 mm], [-4485.71 mm, 5142.79 mm], [-3671.43 mm, 5544.38 mm], [-2857.14 mm, 5904.63 mm], [-2042.86 mm, 6205.48 mm], [-1228.57 mm, 6431.84 mm], [-414.29 mm, 6572.36 mm], [400 mm, 6620 mm], [1214.29 mm, 6572.36 mm], [2028.57 mm, 6431.84 mm], [2842.86 mm, 6205.48 mm], [3657.14 mm, 5904.63 mm], [4471.43 mm, 5544.38 mm], [5285.71 mm, 5142.79 mm], [6100 mm, 4720 mm]])
+  }
+  roof_seams = extrude(roof_seams_plan, 80 mm)
+  // The other seams
+  roof_seams_row = repeat(roof_seams, count: 10, by: [1402.22 mm, 0, 0])
+  // Blue foot of the walls
+  sketch blue_foot_of_the_walls_plan on xy {
+    s0 = rect(12200 mm, 10900 mm, center: [-1750 mm, 400 mm])
+  }
+  blue_foot_of_the_walls = extrude(blue_foot_of_the_walls_plan, 900 mm)
+  // Canopy over the door
+  sketch canopy_over_the_door_plan on yz(-3000 mm) {
+    s0 = polygon([[-4950 mm, 4550 mm], [-4950 mm, 4670 mm], [-6250 mm, 4300 mm], [-6250 mm, 4180 mm]])
+  }
+  canopy_over_the_door = extrude(canopy_over_the_door_plan, 6000 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

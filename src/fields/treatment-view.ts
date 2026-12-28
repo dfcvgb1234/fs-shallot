@@ -3,7 +3,7 @@ import { boxMaterial, type Color } from "../boxes";
 import { Clock } from "../economy/clock";
 import { partMesh } from "../structures";
 import { FIELD_ID, Ground } from "../terrain";
-import { type CareTool, Spreader, type Treatment } from "../vehicles";
+import { type CareTool, ManureSpreader, Spreader, type Treatment } from "../vehicles";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "../vehicles/rig";
 
 /** Draws what comes out of spreaders and sprayers at work: granules thrown wide, and mist under the boom. */
@@ -19,6 +19,7 @@ const LOOKS: Record<Treatment, { color: Color; opacity: number; shape: "box" | "
     solid: { color: [0.95, 0.94, 0.88], opacity: 1, shape: "box" },
     liquid: { color: [0.93, 0.9, 0.72], opacity: 0.17, shape: "cone" },
     herbicide: { color: [0.88, 0.94, 1], opacity: 0.17, shape: "cone" },
+    manure: { color: [0.2, 0.13, 0.07], opacity: 1, shape: "box" },
 };
 
 /** Entities to draw them with, reused from frame to frame. */
@@ -37,8 +38,11 @@ const chance = (i: number, salt: number) => {
     return v - Math.floor(v);
 };
 
-/** Granules on their way from the discs to the ground, in a fan across the width that is spread. */
-function granules(tool: Spreader, root: Pose, time: number): Bit[] {
+/** How much larger the clods of manure are than granules. */
+const CLODS = 3;
+
+/** Granules or clods on their way from the discs to the ground, in a fan across the width that is spread. */
+function granules(tool: Spreader | ManureSpreader, root: Pose, time: number): Bit[] {
     const [, high, back] = tool.discs;
     const half = tool.toolWidth / 2;
     return Array.from({ length: GRANULES * tool.toolWidth }, (_, i) => {
@@ -48,7 +52,7 @@ function granules(tool: Spreader, root: Pose, time: number): Bit[] {
         const far = half * (0.35 + 0.65 * chance(i, 3)) * flown;
         const y = high + 0.06 + 1.5 * flown - (high + 1.5) * flown * flown;
         const at = compose(root, { translation: [Math.sin(aim) * far, Math.max(0.02, y), back - Math.cos(aim) * far * 0.6 - 0.2], rotation: IDENTITY, scale: 1 });
-        const size = 0.035 + 0.025 * chance(i, 4);
+        const size = (0.035 + 0.025 * chance(i, 4)) * (tool instanceof ManureSpreader ? CLODS : 1);
         return { at: at.translation, size: [size, size, size], rotation: root.rotation };
     });
 }
@@ -102,13 +106,13 @@ function draw(world: World, bits: Record<Treatment, Bit[]>): void {
 export function syncTreatments(world: World, jobs: readonly { field: number; tool: CareTool }[]): void {
     const view = world.resource(TreatmentView);
     const time = world.resource(Clock).elapsed;
-    const bits: Record<Treatment, Bit[]> = { solid: [], liquid: [], herbicide: [] };
+    const bits: Record<Treatment, Bit[]> = { solid: [], liquid: [], herbicide: [], manure: [] };
     const { cover } = world.resource(Ground);
     for (const { field, tool } of jobs) {
         if (!tool.applying || !tool.load) continue;
         const root = tool.groundPose(world);
         const inside = ({ at }: Bit) => (cover.get(cover.cell(at[0]), cover.cell(at[2])) & FIELD_ID) === field;
-        bits[tool.load].push(...(tool instanceof Spreader ? granules(tool, root, time) : mist(tool, root, time)).filter(inside));
+        bits[tool.load].push(...(tool instanceof Spreader || tool instanceof ManureSpreader ? granules(tool, root, time) : mist(tool, root, time)).filter(inside));
     }
     const any = Object.values(bits).some((list) => list.length > 0);
     if (any || view.shown || !view.pools.size) draw(world, bits);

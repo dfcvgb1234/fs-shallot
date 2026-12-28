@@ -1,0 +1,18 @@
+{
+ "v": 1,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-27T17:00:00Z"
+ },
+ "title": "Farm animals",
+ "units": "metric",
+ "couldInjure": false,
+ "risks": [],
+ "hideNote": true,
+ "suggest": [
+  {
+   "title": "Try it",
+   "about": "See the parts move"
+  }
+ ]
+}

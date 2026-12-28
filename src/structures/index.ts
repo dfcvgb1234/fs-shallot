@@ -1,5 +1,6 @@
 import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
+import { loadModels } from "../assets";
 import { boxMaterial } from "../boxes";
 import { Clock, ClockPlugin, MONTH, today } from "../economy/clock";
 import { canAfford, formatMoney, refund, spend } from "../economy/money";
@@ -9,6 +10,8 @@ import { type Point2, pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { landProblem } from "../countryside/land";
 import { confirmRemoval } from "../removal";
+import { ANIMAL_BUILDINGS } from "../animals/buildings";
+import { PRODUCTIONS } from "../production/buildings";
 import { planGraph, RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
@@ -20,6 +23,8 @@ import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
 import { Housing } from "./housing";
 import { Market } from "./market";
 import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
+import { WATER_BUILDINGS } from "./water";
+import { SUPPLY_STORES } from "./supplies";
 import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
 
 export * from "./avoid";
@@ -30,10 +35,14 @@ export * from "./filter";
 export * from "./housing";
 export * from "./market";
 export * from "./parking";
+export * from "./store";
+export * from "./storehouse";
 export * from "./structure";
+export * from "./water";
+export * from "./supplies";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, Market];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, ...SUPPLY_STORES, ...WATER_BUILDINGS, ...PRODUCTIONS, ...ANIMAL_BUILDINGS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
@@ -121,6 +130,8 @@ export function placementProblem(world: World, structure: Structure): string | n
     const heights = structure.groundSamples(world);
     if (Math.min(...heights) < 0.1) return "Can't build in water";
     if (Math.max(...heights) - Math.min(...heights) > structure.maxSlope) return "The ground is too steep";
+    const site = structure.siteProblem(world);
+    if (site) return site;
     const roads = planGraph(world);
     const plan = world.resource(Intake);
     const others = [...world.resource(Structures).list, ...plan.structures].filter((s) => s !== structure);
@@ -195,7 +206,11 @@ export function addStructure(world: World, kind: StructureKind, position: Point2
 /** Show how far a building site has come; null finishes it. */
 export function setConstruction(world: World, structure: Structure, construction: number | null): void {
     structure.construction = construction;
-    structure.sync(world);
+    if (construction === null && structure.asset) {
+        // From the parts it was built of to its model.
+        structure.despawn(world);
+        structure.spawn(world);
+    } else structure.sync(world);
     if (construction === null) changed(world);
 }
 
@@ -487,6 +502,7 @@ export const StructuresPlugin: Plugin = {
                 world.add(warm, MeshMaterial, material);
             }
         }
+        return loadModels(world, STRUCTURE_TYPES.map((Type) => new Type().asset), "building");
     },
     systems: [
         { name: "Structures/Deliver", update: deliverVehicles },

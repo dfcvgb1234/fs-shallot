@@ -1,0 +1,174 @@
+partdown 3
+part "Sheep barn: timber" {
+  material "Timber" (density: 500 kg/m3)
+  color "#9b7e61"
+  made by saw
+
+  // Back wall
+  sketch back_wall_plan on xz(-4700 mm) {
+    s0 = rect(17400 mm, 2700 mm, center: [0, 1350 mm])
+  }
+  back_wall = extrude(back_wall_plan, 150 mm)
+  // End wall
+  sketch end_wall_plan on yz(8550 mm) {
+    s0 = polygon([[4700 mm, 0], [-2400 mm, 0], [-2400 mm, 1300 mm], [-4600 mm, 1300 mm], [-4600 mm, 3425.71 mm], [-1200 mm, 4980 mm], [4700 mm, 2680 mm]])
+  }
+  end_wall = extrude(end_wall_plan, 150 mm)
+  // End wall
+  sketch end_wall_2_plan on yz(-8700 mm) {
+    s0 = polygon([[4700 mm, 0], [-2400 mm, 0], [-2400 mm, 1300 mm], [-4600 mm, 1300 mm], [-4600 mm, 3425.71 mm], [-1200 mm, 4980 mm], [4700 mm, 2680 mm]])
+  }
+  end_wall_2 = extrude(end_wall_2_plan, 150 mm)
+  // Battens on the back wall
+  sketch battens_on_the_back_wall_plan on xz(-4750 mm) {
+    s0 = rect(70 mm, 2500 mm, center: [-8665 mm, 1350 mm])
+    s1 = rect(70 mm, 2500 mm, center: [-8065 mm, 1350 mm])
+    s2 = rect(70 mm, 2500 mm, center: [-7465 mm, 1350 mm])
+    s3 = rect(70 mm, 2500 mm, center: [-6865 mm, 1350 mm])
+    s4 = rect(70 mm, 2500 mm, center: [-6265 mm, 1350 mm])
+    s5 = rect(70 mm, 2500 mm, center: [-5665 mm, 1350 mm])
+    s6 = rect(70 mm, 2500 mm, center: [-5065 mm, 1350 mm])
+    s7 = rect(70 mm, 2500 mm, center: [-4465 mm, 1350 mm])
+    s8 = rect(70 mm, 2500 mm, center: [-3865 mm, 1350 mm])
+    s9 = rect(70 mm, 2500 mm, center: [-3265 mm, 1350 mm])
+    s10 = rect(70 mm, 2500 mm, center: [-2665 mm, 1350 mm])
+    s11 = rect(70 mm, 2500 mm, center: [-2065 mm, 1350 mm])
+    s12 = rect(70 mm, 2500 mm, center: [-1465 mm, 1350 mm])
+    s13 = rect(70 mm, 2500 mm, center: [-865 mm, 1350 mm])
+    s14 = rect(70 mm, 2500 mm, center: [-265 mm, 1350 mm])
+    s15 = rect(70 mm, 2500 mm, center: [335 mm, 1350 mm])
+    s16 = rect(70 mm, 2500 mm, center: [935 mm, 1350 mm])
+    s17 = rect(70 mm, 2500 mm, center: [1535 mm, 1350 mm])
+    s18 = rect(70 mm, 2500 mm, center: [2135 mm, 1350 mm])
+    s19 = rect(70 mm, 2500 mm, center: [2735 mm, 1350 mm])
+    s20 = rect(70 mm, 2500 mm, center: [3335 mm, 1350 mm])
+    s21 = rect(70 mm, 2500 mm, center: [3935 mm, 1350 mm])
+    s22 = rect(70 mm, 2500 mm, center: [4535 mm, 1350 mm])
+    s23 = rect(70 mm, 2500 mm, center: [5135 mm, 1350 mm])
+    s24 = rect(70 mm, 2500 mm, center: [5735 mm, 1350 mm])
+    s25 = rect(70 mm, 2500 mm, center: [6335 mm, 1350 mm])
+    s26 = rect(70 mm, 2500 mm, center: [6935 mm, 1350 mm])
+    s27 = rect(70 mm, 2500 mm, center: [7535 mm, 1350 mm])
+    s28 = rect(70 mm, 2500 mm, center: [8135 mm, 1350 mm])
+    s29 = rect(70 mm, 2500 mm, center: [8735 mm, 1350 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11 + s12 + s13 + s14 + s15 + s16 + s17 + s18 + s19 + s20 + s21 + s22 + s23 + s24 + s25 + s26 + s27 + s28 + s29
+  }
+  battens_on_the_back_wall = extrude(battens_on_the_back_wall_plan, 70 mm)
+  // Battens on the end
+  sketch battens_on_the_end_plan on yz(8650 mm) {
+    s0 = rect(70 mm, 2577.97 mm, center: [4465 mm, 1388.98 mm])
+    s1 = rect(70 mm, 2811.86 mm, center: [3865 mm, 1505.93 mm])
+    s2 = rect(70 mm, 3045.76 mm, center: [3265 mm, 1622.88 mm])
+    s3 = rect(70 mm, 3279.66 mm, center: [2665 mm, 1739.83 mm])
+    s4 = rect(70 mm, 3513.56 mm, center: [2065 mm, 1856.78 mm])
+    s5 = rect(70 mm, 3747.46 mm, center: [1465 mm, 1973.73 mm])
+    s6 = rect(70 mm, 3981.36 mm, center: [865 mm, 2090.68 mm])
+    s7 = rect(70 mm, 4215.25 mm, center: [265 mm, 2207.63 mm])
+    s8 = rect(70 mm, 4449.15 mm, center: [-335 mm, 2324.58 mm])
+    s9 = rect(70 mm, 4683.05 mm, center: [-935 mm, 2441.53 mm])
+    s10 = rect(70 mm, 4662.86 mm, center: [-1535 mm, 2431.43 mm])
+    s11 = rect(70 mm, 4388.57 mm, center: [-2135 mm, 2294.29 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11
+  }
+  battens_on_the_end = extrude(battens_on_the_end_plan, 100 mm)
+  // Battens on the end
+  sketch battens_on_the_end_2_plan on yz(-8750 mm) {
+    s0 = rect(70 mm, 2577.97 mm, center: [4465 mm, 1388.98 mm])
+    s1 = rect(70 mm, 2811.86 mm, center: [3865 mm, 1505.93 mm])
+    s2 = rect(70 mm, 3045.76 mm, center: [3265 mm, 1622.88 mm])
+    s3 = rect(70 mm, 3279.66 mm, center: [2665 mm, 1739.83 mm])
+    s4 = rect(70 mm, 3513.56 mm, center: [2065 mm, 1856.78 mm])
+    s5 = rect(70 mm, 3747.46 mm, center: [1465 mm, 1973.73 mm])
+    s6 = rect(70 mm, 3981.36 mm, center: [865 mm, 2090.68 mm])
+    s7 = rect(70 mm, 4215.25 mm, center: [265 mm, 2207.63 mm])
+    s8 = rect(70 mm, 4449.15 mm, center: [-335 mm, 2324.58 mm])
+    s9 = rect(70 mm, 4683.05 mm, center: [-935 mm, 2441.53 mm])
+    s10 = rect(70 mm, 4662.86 mm, center: [-1535 mm, 2431.43 mm])
+    s11 = rect(70 mm, 4388.57 mm, center: [-2135 mm, 2294.29 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11
+  }
+  battens_on_the_end_2 = extrude(battens_on_the_end_2_plan, 100 mm)
+  // Front posts
+  sketch front_posts_plan on xy {
+    s0 = rect(240 mm, 240 mm, center: [-8550 mm, -4520 mm])
+    s1 = rect(240 mm, 240 mm, center: [-4275 mm, -4520 mm])
+    s2 = rect(240 mm, 240 mm, center: [0, -4520 mm])
+    s3 = rect(240 mm, 240 mm, center: [4275 mm, -4520 mm])
+    s4 = rect(240 mm, 240 mm, center: [8550 mm, -4520 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  front_posts = extrude(front_posts_plan, 3400 mm)
+  // Middle posts
+  sketch middle_posts_plan on xy {
+    s0 = rect(200 mm, 200 mm, center: [-8550 mm, -1200 mm])
+    s1 = rect(200 mm, 200 mm, center: [-4275 mm, -1200 mm])
+    s2 = rect(200 mm, 200 mm, center: [0, -1200 mm])
+    s3 = rect(200 mm, 200 mm, center: [4275 mm, -1200 mm])
+    s4 = rect(200 mm, 200 mm, center: [8550 mm, -1200 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  middle_posts = extrude(middle_posts_plan, 4800 mm)
+  // Front beam
+  sketch front_beam_plan on yz(-8700 mm) {
+    s0 = rect(200 mm, 300 mm, center: [-4520 mm, 3270 mm])
+  }
+  front_beam = extrude(front_beam_plan, 17400 mm)
+  // Ridge beam
+  sketch ridge_beam_plan on yz(-8700 mm) {
+    s0 = rect(180 mm, 320 mm, center: [-1200 mm, 4760 mm])
+  }
+  ridge_beam = extrude(ridge_beam_plan, 17400 mm)
+  // Hay rack ends
+  sketch hay_rack_ends_plan on yz(-6150 mm) {
+    s0 = polygon([[2400 mm, 50 mm], [2200 mm, 50 mm], [1900 mm, 600 mm], [1600 mm, 50 mm], [1400 mm, 50 mm], [1300 mm, 1250 mm], [2500 mm, 1250 mm]])
+  }
+  hay_rack_ends = extrude(hay_rack_ends_plan, 70 mm)
+  // Hay rack ends
+  sketch hay_rack_ends_2_plan on yz(-2720 mm) {
+    s0 = polygon([[2400 mm, 50 mm], [2200 mm, 50 mm], [1900 mm, 600 mm], [1600 mm, 50 mm], [1400 mm, 50 mm], [1300 mm, 1250 mm], [2500 mm, 1250 mm]])
+  }
+  hay_rack_ends_2 = extrude(hay_rack_ends_2_plan, 70 mm)
+  // Rack bars
+  sketch rack_bars_plan on yz(-6100 mm) {
+    s0 = rect(60 mm, 60 mm, center: [2420 mm, 1200 mm])
+  }
+  rack_bars = extrude(rack_bars_plan, 3400 mm)
+  // Rack bars
+  sketch rack_bars_2_plan on yz(-6100 mm) {
+    s0 = rect(60 mm, 60 mm, center: [1380 mm, 1200 mm])
+  }
+  rack_bars_2 = extrude(rack_bars_2_plan, 3400 mm)
+  // Rack bars
+  sketch rack_bars_3_plan on yz(-6100 mm) {
+    s0 = rect(60 mm, 60 mm, center: [1900 mm, 600 mm])
+  }
+  rack_bars_3 = extrude(rack_bars_3_plan, 3400 mm)
+  // Hay rack ends
+  sketch hay_rack_ends_3_plan on yz(2650 mm) {
+    s0 = polygon([[2400 mm, 50 mm], [2200 mm, 50 mm], [1900 mm, 600 mm], [1600 mm, 50 mm], [1400 mm, 50 mm], [1300 mm, 1250 mm], [2500 mm, 1250 mm]])
+  }
+  hay_rack_ends_3 = extrude(hay_rack_ends_3_plan, 70 mm)
+  // Hay rack ends
+  sketch hay_rack_ends_4_plan on yz(6080 mm) {
+    s0 = polygon([[2400 mm, 50 mm], [2200 mm, 50 mm], [1900 mm, 600 mm], [1600 mm, 50 mm], [1400 mm, 50 mm], [1300 mm, 1250 mm], [2500 mm, 1250 mm]])
+  }
+  hay_rack_ends_4 = extrude(hay_rack_ends_4_plan, 70 mm)
+  // Rack bars
+  sketch rack_bars_4_plan on yz(2700 mm) {
+    s0 = rect(60 mm, 60 mm, center: [2420 mm, 1200 mm])
+  }
+  rack_bars_4 = extrude(rack_bars_4_plan, 3400 mm)
+  // Rack bars
+  sketch rack_bars_5_plan on yz(2700 mm) {
+    s0 = rect(60 mm, 60 mm, center: [1380 mm, 1200 mm])
+  }
+  rack_bars_5 = extrude(rack_bars_5_plan, 3400 mm)
+  // Rack bars
+  sketch rack_bars_6_plan on yz(2700 mm) {
+    s0 = rect(60 mm, 60 mm, center: [1900 mm, 600 mm])
+  }
+  rack_bars_6 = extrude(rack_bars_6_plan, 3400 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

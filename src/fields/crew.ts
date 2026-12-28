@@ -24,8 +24,10 @@ export interface Share {
     lanes: Lane[];
     /** whether it joined others, rather than beginning the field */
     joined: boolean;
-    /** "fetching" what it works with, "working" is the trip to the field, over it and back; then it parks */
-    stage: "fetching" | "working" | "parking";
+    /** "fetching" what it works with, "working" is the trip to the field, over it and back; then it parks. "refilling" is a trip to fill its tool up, before the field or in between */
+    stage: "fetching" | "refilling" | "working" | "parking";
+    /** whether it has worked some of the field and left it to fill up */
+    begun?: boolean;
     /** path index of the first waypoint on the field, and the one after its last lane; both 0 before it sets out */
     workFrom: number;
     workTo: number;
@@ -49,15 +51,16 @@ export interface Machine {
 export type ShareState = "fetching" | "travelling" | "working" | "waiting" | "returning";
 
 /** What a machine is doing, by how far along it is. Whether it stands "waiting" for others is for its own kind of work to say. */
-export function shareState({ stage, vehicle, workFrom, workTo }: Share): ShareState {
+export function shareState({ stage, begun, vehicle, workFrom, workTo }: Share): ShareState {
     if (stage === "fetching") return "fetching";
+    if (stage === "refilling") return begun ? "working" : "travelling";
     if (stage === "parking") return "returning";
     if (vehicle.target >= workTo) return "returning";
     return vehicle.target < workFrom ? "travelling" : "working";
 }
 
 /** Whether a share has lanes that are not finished. */
-export const unfinished = (share: Share): boolean => share.stage === "fetching" || (share.stage === "working" && share.vehicle.target < share.workTo);
+export const unfinished = (share: Share): boolean => share.stage === "fetching" || share.stage === "refilling" || (share.stage === "working" && share.vehicle.target < share.workTo);
 
 /** What a crew is doing, by what is furthest on in the work, and how much of the field is done. Null without a crew. */
 export function crewStatus<S extends Share>(crew: readonly S[], stateOf: (share: S) => ShareState = shareState): { state: ShareState; progress: number } | null {
@@ -74,8 +77,10 @@ const apart = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** Seconds until a machine that has work left gets to it, at a guess. */
 function arrival({ stage, vehicle, berth, lanes, workFrom }: Share): number {
-    const ahead = pathLength(vehicle.position, vehicle.path.slice(vehicle.target, stage === "fetching" ? undefined : Math.max(vehicle.target, workFrom)));
-    const after = stage === "fetching" ? apart(berth.parking.bayPose(berth.bay).at, lanes[0]!.start) : 0;
+    const ahead = pathLength(vehicle.position, vehicle.path.slice(vehicle.target, stage === "working" ? Math.max(vehicle.target, workFrom) : undefined));
+    const end = vehicle.path[vehicle.path.length - 1];
+    const from = stage === "fetching" ? berth.parking.bayPose(berth.bay).at : ([end?.x ?? vehicle.position[0], end?.z ?? vehicle.position[1]] as Point2);
+    const after = stage === "working" ? 0 : apart(from, lanes[0]!.start);
     return (ahead + after) / vehicle.topSpeed;
 }
 
@@ -172,7 +177,7 @@ function giveUp(world: World, share: Share, keep: number): void {
 
 /** Send a machine that has all it needs over its share of the field and back to its berth. `verb` says what it does in a lane. */
 export function setOutOn(world: World, field: Field, share: Share, verb: string, departure: Departure): void {
-    const { path, workFrom, workTo, total } = planFieldTrip(world, field, share.vehicle, share.lanes, share.berth, verb, departure, share.joined);
+    const { path, workFrom, workTo, total } = planFieldTrip(world, field, share.vehicle, share.lanes, share.berth, verb, departure, share.joined || share.begun);
     Object.assign(share, { stage: "working", workFrom, workTo, total });
     share.vehicle.drive(path);
 }

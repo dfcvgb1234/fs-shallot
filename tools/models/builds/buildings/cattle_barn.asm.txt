@@ -1,0 +1,27 @@
+partdown 3
+assembly "Cattle barn" {
+  use body_concrete = part("cattle_barn_body_concrete.part")
+  use body_galv = part("cattle_barn_body_galv.part")
+  use body_roofgreen = part("cattle_barn_body_roofgreen.part")
+  use body_skylight = part("cattle_barn_body_skylight.part")
+  use body_timber2 = part("cattle_barn_body_timber2.part")
+  use body_dsteel = part("cattle_barn_body_dsteel.part")
+  use body_pale = part("cattle_barn_body_pale.part")
+  use body_floor = part("cattle_barn_body_floor.part")
+  use body_straw = part("cattle_barn_body_straw.part")
+  use body_stainless = part("cattle_barn_body_stainless.part")
+  use body_ochre = part("cattle_barn_body_ochre.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_galv_on = fixed(node_body, body_galv.base, same_way: true)
+  joint body_roofgreen_on = fixed(node_body, body_roofgreen.base, same_way: true)
+  joint body_skylight_on = fixed(node_body, body_skylight.base, same_way: true)
+  joint body_timber2_on = fixed(node_body, body_timber2.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_pale_on = fixed(node_body, body_pale.base, same_way: true)
+  joint body_floor_on = fixed(node_body, body_floor.base, same_way: true)
+  joint body_straw_on = fixed(node_body, body_straw.base, same_way: true)
+  joint body_stainless_on = fixed(node_body, body_stainless.base, same_way: true)
+  joint body_ochre_on = fixed(node_body, body_ochre.base, same_way: true)
+}

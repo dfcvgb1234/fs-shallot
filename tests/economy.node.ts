@@ -48,6 +48,7 @@ import {
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, shownMap, Terrain } from "../src/terrain";
 import { CombineHarvester, FourFurrowPlough, GrainTrailer, GrainTruck, removeVehicle, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { clearPlants, Planted, plantAt, Vegetation } from "../src/vegetation";
+import { withoutWeather } from "../src/weather";
 import { buyVehicle, placeSpaceNear } from "./structures-helpers";
 
 // Planning, paying, waiting and selling, in the full game with its own clock.
@@ -57,6 +58,7 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });

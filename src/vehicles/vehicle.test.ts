@@ -16,6 +16,7 @@ import {
     Sprayer,
     Spreader,
     GrainTruck,
+    Mower,
     Harvester,
     Header,
     Tractor,
@@ -23,13 +24,19 @@ import {
     Truck,
     UtilityTractor,
     Vehicle,
+    WaterTanker,
+    FeedMixer,
+    LivestockTrailer,
+    ManureSpreader,
+    StrawBlower,
+    Tanker,
     VEHICLE_MODELS,
     type Waypoint,
     buildRig,
 } from ".";
 
 test("every model is a Vehicle of its category, with the category's standard values", () => {
-    const categories = { harvester: Harvester, tractor: Tractor, truck: Truck, trailer: Trailer, drill: Drill, header: Header, plough: Plough, cultivator: Cultivator, "disc-harrow": DiscHarrow, seedbed: SeedbedCultivator, spreader: Spreader, sprayer: Sprayer, "self-propelled": SelfPropelledSprayer, baler: Baler, "bale-trailer": BaleTrailer };
+    const categories = { harvester: Harvester, tractor: Tractor, truck: Truck, trailer: Trailer, drill: Drill, header: Header, plough: Plough, cultivator: Cultivator, "disc-harrow": DiscHarrow, seedbed: SeedbedCultivator, spreader: Spreader, sprayer: Sprayer, "self-propelled": SelfPropelledSprayer, mower: Mower, baler: Baler, "bale-trailer": BaleTrailer, "water-tanker": WaterTanker, "feed-mixer": FeedMixer, "straw-blower": StrawBlower, tanker: Tanker, "livestock-trailer": LivestockTrailer, "manure-spreader": ManureSpreader };
     const names = new Set<string>();
     for (const Model of VEHICLE_MODELS) {
         const vehicle = new Model();

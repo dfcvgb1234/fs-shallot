@@ -1,15 +1,22 @@
 import type { World } from "@dylanebert/shallot";
+import { AnimalBarn, ManureStore } from "./animals";
 import { type Area, Areas, deleteArea, renameArea, SURFACE_LABELS } from "./areas";
-import { BALE_KINDS } from "./bales";
+import { BALE_GOODS, BALE_KINDS, balesText } from "./bales";
 import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, deleteGate } from "./barriers";
 import { select } from "./build";
-import { grainName } from "./fields/crop-types";
+import { GOODS } from "./goods";
 import { perimeter, polygonArea } from "./fields/geometry";
-import { deleteProblem, deleteStructure, HayShelter, Housing, Market, Parking, renameStructure, Silo, type Structure, Structures } from "./structures";
+import { contentsText, deleteProblem, deleteStructure, HayShelter, Housing, isStore, Market, Parking, renameStructure, Silo, type Structure, Structures, SupplyStore } from "./structures";
 import { SURFACES } from "./terrain";
 import { Planning, planSurface, plannedSurface } from "./planning";
 import { deleteButton, element, formatArea, row, tonnes } from "./ui-fields";
+import { Production } from "./production";
+import { removalAsked } from "./removal";
+import { barnRows, manureRows } from "./ui-animals";
 import { marketRows } from "./ui-market";
+import { isWaterBuilding, waterRows } from "./ui-water";
+import { productionRows } from "./ui-production";
+import { supplyRows } from "./ui-supplies";
 import { housingRows } from "./ui-workers";
 import { Workers } from "./workers";
 
@@ -58,13 +65,16 @@ function barrierRows(world: World, barrier: Barrier, gate: number): HTMLElement[
 
 function siloLevel(silo: Silo): string {
     const amount = `${Math.round(silo.grain + silo.heap).toLocaleString("en")} of ${silo.capacity.toLocaleString("en")} L`;
-    return silo.holds ? `${grainName(silo.holds)} · ${amount}` : amount;
+    return silo.holds ? `${GOODS[silo.holds].name} · ${amount}` : amount;
 }
 
-/** What is in a hay shelter: how many bales of each size, and how full it is. */
+/** What is in a hay shelter: how many bales of each size and good, and how full it is. */
 function shelterLevel(shelter: HayShelter): string {
-    const bales = BALE_KINDS.filter((kind) => shelter.holds(kind) > 0).map((kind) => `${shelter.holds(kind)} ${kind} bales`);
-    return bales.length ? `${bales.join(", ")} · ${tonnes(shelter.straw)}` : "Empty";
+    const goods = BALE_GOODS.flatMap((good) => {
+        const bales = BALE_KINDS.filter((kind) => shelter.holds(kind, good) > 0).map((kind) => balesText(shelter.holds(kind, good), { kind, good }));
+        return bales.length ? [`${bales.join(", ")} · ${tonnes(shelter.stockOf(good))}`] : [];
+    });
+    return goods.join(" · ") || "Empty";
 }
 
 const levelOf = (structure: Structure | undefined) => (structure instanceof Silo ? siloLevel(structure) : structure instanceof HayShelter ? shelterLevel(structure) : null);
@@ -96,34 +106,68 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
     const staff = world.resource(Workers);
     let shown = "";
     let live: (() => void) | null = null;
+    // Said when Delete has been pressed once: what is in a store goes with it.
+    const loss = element("div", { className: "field-hint problem removal-loss" });
+    const warn = () => {
+        const selected = structures.list.find((s) => s.id === structures.selected);
+        const lost = selected && isStore(selected) && removalAsked(world, `structure ${selected.id}`) ? contentsText(selected) : null;
+        if (!lost || node.hidden) return loss.remove();
+        const text = `What is in it is lost too: ${lost}`;
+        if (loss.textContent !== text) loss.textContent = text;
+        if (loss.parentNode !== node) node.firstElementChild?.after(loss);
+    };
+    const show = () => {
+        const selected = structures.list.find((s) => s.id === structures.selected);
+        const text = levelOf(selected);
+        const level = text === null ? null : node.querySelector(".silo-level");
+        // Written in place, so the card's buttons stay put while grain or bales come in.
+        if (level && level.textContent !== text) level.textContent = text;
+        const key = `${areas.version}:${barriers.version}:${structures.version}:${planning.version}:${staff.version}`;
+        if (key === shown) return live?.();
+        shown = key;
+        const area = areas.list.find((a) => a.id === areas.selected);
+        const barrier = barriers.list.find((b) => b.id === barriers.selected);
+        // What machines are kept in has a card of its own.
+        const structure = selected instanceof Parking ? undefined : selected;
+        node.hidden = !area && !barrier && !structure;
+        live = null;
+        if (area) node.replaceChildren(...areaRows(world, area));
+        else if (barrier) node.replaceChildren(...barrierRows(world, barrier, barriers.selectedGate));
+        else if (structure instanceof Market && structure.construction === null) {
+            const { rows, update } = marketRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (structure instanceof SupplyStore && structure.construction === null) {
+            const { rows, update } = supplyRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (structure instanceof Production && structure.construction === null) {
+            const { rows, update } = productionRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (structure instanceof AnimalBarn && structure.construction === null) {
+            const { rows, update } = barnRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (structure instanceof ManureStore && structure.construction === null) {
+            const { rows, update } = manureRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (structure instanceof Housing && structure.construction === null) {
+            const { rows, update } = housingRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (isWaterBuilding(structure) && structure.construction === null) {
+            const { rows, update } = waterRows(world, structure);
+            live = update;
+            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+        } else if (structure) node.replaceChildren(...structureRows(world, structure));
+    };
     return {
         node,
         update() {
-            const selected = structures.list.find((s) => s.id === structures.selected);
-            const text = levelOf(selected);
-            const level = text === null ? null : node.querySelector(".silo-level");
-            // Written in place, so the card's buttons stay put while grain or bales come in.
-            if (level && level.textContent !== text) level.textContent = text;
-            const key = `${areas.version}:${barriers.version}:${structures.version}:${planning.version}:${staff.version}`;
-            if (key === shown) return live?.();
-            shown = key;
-            const area = areas.list.find((a) => a.id === areas.selected);
-            const barrier = barriers.list.find((b) => b.id === barriers.selected);
-            // What machines are kept in has a card of its own.
-            const structure = selected instanceof Parking ? undefined : selected;
-            node.hidden = !area && !barrier && !structure;
-            live = null;
-            if (area) node.replaceChildren(...areaRows(world, area));
-            else if (barrier) node.replaceChildren(...barrierRows(world, barrier, barriers.selectedGate));
-            else if (structure instanceof Market && structure.construction === null) {
-                const { rows, update } = marketRows(world, structure);
-                live = update;
-                node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
-            } else if (structure instanceof Housing && structure.construction === null) {
-                const { rows, update } = housingRows(world, structure);
-                live = update;
-                node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
-            } else if (structure) node.replaceChildren(...structureRows(world, structure));
+            show();
+            warn();
         },
     };
 }

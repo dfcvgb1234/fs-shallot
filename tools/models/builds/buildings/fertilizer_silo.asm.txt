@@ -1,0 +1,15 @@
+partdown 3
+assembly "Fertilizer silo" {
+  use body_concrete = part("fertilizer_silo_body_concrete.part")
+  use body_fibre = part("fertilizer_silo_body_fibre.part")
+  use body_dsteel = part("fertilizer_silo_body_dsteel.part")
+  use body_siding = part("fertilizer_silo_body_siding.part")
+  use body_ochre = part("fertilizer_silo_body_ochre.part")
+
+  frame node_body = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  joint body_concrete_on = fixed(node_body, body_concrete.base, same_way: true)
+  joint body_fibre_on = fixed(node_body, body_fibre.base, same_way: true)
+  joint body_dsteel_on = fixed(node_body, body_dsteel.base, same_way: true)
+  joint body_siding_on = fixed(node_body, body_siding.base, same_way: true)
+  joint body_ochre_on = fixed(node_body, body_ochre.base, same_way: true)
+}

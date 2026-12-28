@@ -4,7 +4,7 @@ import { Land } from "./countryside/land";
 import { Planning, setPlanning } from "./planning";
 
 /** What the dock's buttons open above it, one at a time. */
-export type DockPanel = "build" | "fields" | "machines" | "land" | "overlays" | "bank";
+export type DockPanel = "build" | "fields" | "machines" | "land" | "overlays" | "contracts" | "bank" | "weather";
 
 export const Dock = {
     create: () => ({

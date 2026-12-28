@@ -1,8 +1,10 @@
 import type { World } from "@dylanebert/shallot";
-import { type BaleKind, type BaleSize, BALE_SIZES, type Deck, deckCapacity, deckSlot } from "../bales/stack";
-import type { Crop } from "../fields/crop-types";
+import { type BaleGood, type BaleKind, type BaleSize, BALE_SIZES, type Deck, deckCapacity, deckSlot, isBaleGood } from "../bales/stack";
+import type { Grain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
+import { GOODS } from "../goods";
 import { type BedSpace, TippingBed } from "./bed";
+import { Hold } from "./hold";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 import { type RigNode, standingHeight, Vehicle, type VehiclePart } from "./vehicle";
 
@@ -137,7 +139,9 @@ export abstract class Harvester extends Carrier {
 
     /** liters of grain in the tank, and of which crop */
     grain = 0;
-    crop: Crop = "wheat";
+    crop: Grain = "wheat";
+    /** the contract it was cut for (see ../contracts/state), or 0 when it is the farm's */
+    contract = 0;
     /** set while emptying the tank: the unloading auger swings out to the left */
     unloading = false;
     /** 0 folded along the body, 1 swung out */
@@ -192,7 +196,7 @@ export abstract class Harvester extends Carrier {
     protected override tick(step: number): void {
         super.tick(step);
         // The header spins up and down over about a second.
-        const spin = Math.min(1, Math.max(0, this.headerSpin + (this.working && !this.holding ? step : -step)));
+        const spin = Math.min(1, Math.max(0, this.headerSpin + (this.working && !this.heldUp ? step : -step)));
         this.headerSpin = spin;
         this.reelAngle += this.reelSpeed * spin * step;
         this.headerAugerAngle += this.headerAugerSpeed * spin * step;
@@ -272,7 +276,7 @@ export abstract class Tractor extends Carrier {
     override cruise(i: number): number {
         const speed = super.cruise(i);
         const tool = this.implement;
-        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare || tool instanceof Baler) ? Math.min(speed, tool.workingSpeed) : speed;
+        return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare || tool instanceof WaterTanker || tool instanceof Baler || tool instanceof Mower) ? Math.min(speed, tool.workingSpeed) : speed;
     }
 }
 
@@ -508,6 +512,10 @@ export abstract class Drill extends FieldTool {
     readonly mass: number = 2800;
     /** meters sown in one pass */
     readonly sowingWidth: number = 4;
+    /** liters of seed it holds */
+    readonly tank: number = 600;
+    /** the seed in it */
+    readonly hold: Hold = new Hold("wheat-seed", (good) => (good.endsWith("-seed") ? this.tank : 0));
     /** z of the coulters, where the seed goes in */
     readonly coulters: number = 0;
     readonly folds: boolean = false;
@@ -682,11 +690,11 @@ function boomDrop(name: string, open: number, crop: number): Vec3 | null {
     return [0, -Math.max(0, Math.min(BOOM_DROP, BOOM_DROP + BOOM_CLEARANCE - crop)) * unfolded(open, 0.4, 0.95), 0];
 }
 
-/** Whether a machine spreads fertilizer or sprays. */
-export type CareCategory = "spreader" | "sprayer";
+/** Whether a machine spreads fertilizer, sprays or spreads manure. */
+export type CareCategory = "spreader" | "sprayer" | "manure-spreader";
 
-/** What can be put on a field: granules or liquid fertilizer, or something against its weeds (see `src/fields/treatment.ts`). */
-export type Treatment = "solid" | "liquid" | "herbicide";
+/** What can be put on a field: granules or liquid fertilizer, manure, or something against its weeds (see `src/fields/treatment.ts`). */
+export type Treatment = "solid" | "liquid" | "herbicide" | "manure";
 
 /**
  * Spreads fertilizer or sprays behind a tractor (see `src/fields/treatment.ts`). It never touches the ground, so it is
@@ -698,7 +706,9 @@ export abstract class CropCare extends FieldTool {
     readonly axle: number = 0;
     /** liters it holds */
     abstract readonly tank: number;
-    /** what is in it, set by the job */
+    /** what is in it now, or was last */
+    readonly hold: Hold = new Hold("solid-fertilizer", () => this.tank);
+    /** what it is out to put on a field, set by the job */
     load: Treatment | null = null;
     /** meters the crop under it stands, which a boom is carried over */
     cropHeight = 0;
@@ -758,6 +768,37 @@ export abstract class Spreader extends CropCare {
     }
 }
 
+/** Throws manure out behind it with two upright beaters, off a floor that moves it back. */
+export abstract class ManureSpreader extends CropCare {
+    readonly category = "manure-spreader" as const;
+    readonly folds = false;
+    override readonly color: [number, number, number] = [0.2, 0.36, 0.2];
+    /** meters it spreads in one pass */
+    abstract readonly spreadingWidth: number;
+    /** the middle between the beaters, in the vehicle's frame */
+    abstract readonly discs: Vec3;
+    override readonly hold: Hold = new Hold("manure", (good) => (good === "manure" ? this.tank : 0));
+    private beaterAngle = 0;
+
+    override get toolWidth(): number {
+        return this.spreadingWidth;
+    }
+
+    override get toolAt(): number {
+        return this.discs[2];
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        if (this.applying) this.beaterAngle += 25 * step;
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        const beater = /^Beater_([LR])$/.exec(node.name);
+        return beater ? axisAngle([0, 1, 0], beater[1] === "L" ? this.beaterAngle : -this.beaterAngle) : super.nodeMotion(node);
+    }
+}
+
 /** Sprays liquid fertilizer or herbicide from a boom that folds up for the road. */
 export abstract class Sprayer extends CropCare {
     readonly category = "sprayer" as const;
@@ -774,6 +815,57 @@ export abstract class Sprayer extends CropCare {
 
     override get toolAt(): number {
         return this.boom;
+    }
+
+    protected override nodeMotion(node: RigNode): Quat | null {
+        return boomTurn(node.name, this.open) ?? super.nodeMotion(node);
+    }
+
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return boomDrop(node.name, this.open, this.cropHeight) ?? super.nodeShift(node);
+    }
+}
+
+/** Waters a crop from a boom that folds up for the road, behind a tractor (see `src/fields/irrigation.ts`). */
+export abstract class WaterTanker extends FieldTool {
+    readonly category = "water-tanker" as const;
+    override readonly workingSpeed: number = 6;
+    override readonly color: [number, number, number] = [0.16, 0.38, 0.6];
+    readonly folds = true;
+    readonly axle: number = 0;
+    /** liters it holds, and how many are in it */
+    abstract readonly tank: number;
+    water = 0;
+    /** meters its boom opens to, and z of it */
+    abstract readonly boomWidth: number;
+    abstract readonly boom: number;
+    /** meters the crop under it stands, which the boom is carried over */
+    cropHeight = 0;
+
+    /** whether it is watering now */
+    get applying(): boolean {
+        return !!this.tractor?.working && !this.tractor.holding;
+    }
+
+    /** kg fully loaded */
+    override get grossMass(): number {
+        return this.mass + this.tank;
+    }
+
+    override get span(): number {
+        return this.width;
+    }
+
+    override get toolWidth(): number {
+        return this.boomWidth;
+    }
+
+    override get toolAt(): number {
+        return this.boom;
+    }
+
+    protected override get carried(): boolean {
+        return this.tractor !== null;
     }
 
     protected override nodeMotion(node: RigNode): Quat | null {
@@ -802,6 +894,7 @@ export abstract class SelfPropelledSprayer extends Vehicle {
     abstract readonly power: number;
     abstract readonly mass: number;
     abstract readonly tank: number;
+    readonly hold: Hold = new Hold("liquid-fertilizer", () => this.tank);
     /** meters its boom opens to */
     abstract readonly boomWidth: number;
     /** z of the boom */
@@ -853,11 +946,14 @@ export abstract class SelfPropelledSprayer extends Vehicle {
 export type CareTool = CropCare | SelfPropelledSprayer;
 export const isCareTool = (vehicle: Vehicle): vehicle is CareTool => vehicle instanceof CropCare || vehicle instanceof SelfPropelledSprayer;
 
+/** What a tool has in it of what it puts on fields; null for one that puts nothing out. */
+export const suppliesIn = (vehicle: Vehicle): Hold | null => (vehicle instanceof Drill || isCareTool(vehicle) ? vehicle.hold : null);
+
 /** Meters a baler's pickup is raised to turn and on the road. */
 const PICKUP_LIFT = 0.08;
 
 /**
- * Presses the straw a combine left in rows into bales (see `src/fields/baling.ts`). Its pickup runs down the middle
+ * Presses the straw a combine left in rows, or the hay a mower did, into bales (see `src/fields/baling.ts`). Its pickup runs down the middle
  * behind the tractor, so it follows the rows however wide they were cut.
  */
 export abstract class Baler extends FieldTool {
@@ -879,8 +975,9 @@ export abstract class Baler extends FieldTool {
     /** x and z of where a bale comes to lie as it leaves the chute */
     abstract readonly chute: Point2;
 
-    /** kg of straw in the chamber: a bale drops out when there is enough for one */
+    /** kg in the chamber, and of what: a bale drops out when there is enough for one */
     chamber = 0;
+    good: BaleGood = "straw";
     private pickupAngle = 0;
     private flywheelAngle = 0;
     private spin = 0;
@@ -918,7 +1015,49 @@ export abstract class Baler extends FieldTool {
     }
 }
 
-/** Carries bales behind a tractor, all of one size, in layers on its deck. */
+/** Meters a mower's cutting bar is raised to turn and on the road. */
+const BAR_LIFT = 0.3;
+
+/** Cuts grass and leaves it in rows to be baled (see `src/fields/mowing.ts`). */
+export abstract class Mower extends FieldTool {
+    readonly category = "mower" as const;
+    override readonly workingSpeed: number = 7;
+    override readonly color: [number, number, number] = [0.72, 0.13, 0.11];
+    readonly folds: boolean = false;
+
+    /** meters it cuts in one pass */
+    abstract readonly cuttingWidth: number;
+    /** z of the cutting bar */
+    abstract readonly bar: number;
+    private reelAngle = 0;
+
+    override get toolWidth(): number {
+        return this.cuttingWidth;
+    }
+
+    override get toolAt(): number {
+        return this.bar;
+    }
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        if (this.tractor?.working && !this.tractor.heldUp) this.reelAngle += 14 * step;
+    }
+
+    /** The reel's fingers sweep the grass back over the bar. */
+    protected override nodeMotion(node: RigNode): Quat | null {
+        return node.name === "Reel" ? axisAngle([1, 0, 0], -this.reelAngle) : super.nodeMotion(node);
+    }
+
+    protected override nodeShift(node: RigNode): Vec3 | null {
+        return node.name === "Reel" ? [0, BAR_LIFT * this.lift, 0] : super.nodeShift(node);
+    }
+}
+
+/** Meters across, up and along of a loaded pallet. */
+export const PALLET: Vec3 = [1.2, 1.1, 1];
+
+/** Carries bales behind a tractor, all of one size and good, in layers on its deck. */
 export abstract class BaleTrailer extends Implement {
     readonly category = "bale-trailer" as const;
     override readonly width: number = 2.55;
@@ -935,12 +1074,15 @@ export abstract class BaleTrailer extends Implement {
     /** how many bales are on it, and which */
     count = 0;
     kind: BaleKind = "medium";
+    good: BaleGood = "straw";
+    /** other goods on it, when there are no bales it picked up or takes to market: on pallets, or bales by their weight */
+    readonly freight: Hold = new Hold("flour", (good) => (this.count === 0 && !this.selfLoading && ["pallet", "bale"].includes(GOODS[good].carried) ? this.cargoCapacity : 0));
 
     override get grossMass(): number {
         return this.mass + this.cargoCapacity;
     }
 
-    /** kg of straw on it */
+    /** kg of straw or hay on it */
     get load(): number {
         return this.count * BALE_SIZES[this.kind].mass;
     }
@@ -950,14 +1092,36 @@ export abstract class BaleTrailer extends Implement {
         return deckCapacity(this.deck, kind, this.cargoCapacity);
     }
 
-    /** How many more of a kind go on: none beside those of another. */
-    roomFor(kind: BaleKind): number {
-        return this.count > 0 && this.kind !== kind ? 0 : Math.max(0, this.capacity(kind) - this.count);
+    /** How many more of a kind and good go on: none beside those of another. */
+    roomFor(kind: BaleKind, good: BaleGood = "straw"): number {
+        return this.freight.amount > 0 || (this.count > 0 && (this.kind !== kind || this.good !== good)) ? 0 : Math.max(0, this.capacity(kind) - this.count);
+    }
+
+    /** The bales to be seen on it: its own, or its freight as so many medium ones. */
+    get bales(): { kind: BaleKind; good: BaleGood; count: number } {
+        const { good, amount } = this.freight;
+        if (amount <= 0 || !isBaleGood(good)) return { kind: this.kind, good: this.good, count: this.count };
+        return { kind: "medium", good, count: Math.min(this.capacity("medium"), Math.ceil(amount / BALE_SIZES.medium.mass)) };
     }
 
     /** Where its bales are, in the trailer's frame. */
     balePoses(): Pose[] {
-        return Array.from({ length: this.count }, (_, i): Pose => ({ translation: deckSlot(this.deck, this.kind, i), rotation: IDENTITY, scale: 1 }));
+        const { kind, count } = this.bales;
+        return Array.from({ length: count }, (_, i): Pose => ({ translation: deckSlot(this.deck, kind, i), rotation: IDENTITY, scale: 1 }));
+    }
+
+    /** Where the pallets on it are, in the trailer's frame: the more it carries, the more there are. */
+    palletPoses(): Pose[] {
+        const { good, amount } = this.freight;
+        if (amount <= 0 || GOODS[good].carried !== "pallet") return [];
+        const { floor, middle, length } = this.deck;
+        const rows = Math.max(1, Math.floor(length / (PALLET[2] + 0.1)));
+        const count = Math.min(2 * rows, Math.ceil((amount / this.cargoCapacity) * 2 * rows - 1e-6));
+        return Array.from({ length: count }, (_, i): Pose => ({
+            translation: [(i % 2 ? -0.5 : 0.5) * (PALLET[0] + 0.05), floor + PALLET[1] / 2, middle + ((rows - 1) / 2 - Math.floor(i / 2)) * (PALLET[2] + 0.1)],
+            rotation: IDENTITY,
+            scale: 1,
+        }));
     }
 }
 

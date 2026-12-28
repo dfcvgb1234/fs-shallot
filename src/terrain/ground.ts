@@ -196,7 +196,7 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
 
 /**
  * Bits of a cover cell: the id of the field on it (0 = none), whether a row of straw lies there, whether a crop was sown there, and
- * whether it is cut. CUT alone is a seedbed. Straw lies on cut ground only.
+ * whether it is cut. CUT alone is a seedbed. Straw lies on cut ground only, but hay also on the grass that grows again under it.
  */
 export const FIELD_ID = 0x1fff;
 export const STRAW = 0x2000;

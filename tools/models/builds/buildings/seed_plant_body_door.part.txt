@@ -1,0 +1,17 @@
+partdown 3
+part "Seed plant: green doors" {
+  material "Timber" (density: 500 kg/m3)
+  color "#6f9986"
+  made by saw
+
+  // Door leaves
+  sketch door_leaves_plan on xz(5000 mm) {
+    s0 = rect(2270 mm, 3850 mm, center: [-1165 mm, 1975 mm])
+    s1 = rect(2270 mm, 3850 mm, center: [1165 mm, 1975 mm])
+    outline = s0 + s1
+  }
+  door_leaves = extrude(door_leaves_plan, 130 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

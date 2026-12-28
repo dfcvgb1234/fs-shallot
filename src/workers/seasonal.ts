@@ -5,6 +5,8 @@ import { ownFields, shareLeft } from "../fields";
 import { unfinished } from "../fields/crew";
 import { Baling } from "../fields/baling";
 import { Harvest, harvestStatus, missingToHarvest } from "../fields/harvest";
+import { Irrigating } from "../fields/irrigation";
+import { Mowing } from "../fields/mowing";
 import { Sowing } from "../fields/sowing";
 import { Tilling } from "../fields/tillage";
 import { Treating } from "../fields/treatment";
@@ -23,7 +25,7 @@ function harvestDue(world: World): boolean {
     if (world.resource(Harvest).jobs.some((job) => !job.done && unfinished(job))) return true;
     if (missingToHarvest(world)) return false;
     const now = today(world);
-    return ownFields(world).some(({ id, growth }) => growth && growth.ripe <= now && shareLeft(growth, now) > 0 && harvestStatus(world, id).state === "none");
+    return ownFields(world).some(({ id, growth }) => growth && !growth.sward && growth.ripe <= now && shareLeft(growth, now) > 0 && harvestStatus(world, id).state === "none");
 }
 
 /** The kinds of work that wait to be done or are being done. */
@@ -32,9 +34,9 @@ export function activeSteps(world: World): SeasonalStep[] {
     const due: Record<SeasonalStep, () => boolean> = {
         cultivating: () => under(world.resource(Tilling)),
         sowing: () => under(world.resource(Sowing)),
-        treating: () => under(world.resource(Treating)),
-        // Bringing in the straw is part of the harvest.
-        harvesting: () => harvestDue(world) || under(world.resource(Baling)) || collecting(world),
+        treating: () => under(world.resource(Treating)) || under(world.resource(Irrigating)),
+        // Making hay and bringing in the straw is part of the harvest.
+        harvesting: () => harvestDue(world) || under(world.resource(Mowing)) || under(world.resource(Baling)) || collecting(world),
     };
     return SEASONAL_STEPS.filter((step) => due[step]());
 }

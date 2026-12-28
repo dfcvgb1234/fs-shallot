@@ -1,8 +1,9 @@
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "./rig";
-import type { RigNode } from "./vehicle";
-import type { BaleKind, Deck } from "../bales/stack";
+import type { RigNode, VehiclePart } from "./vehicle";
+import type { BaleGood, BaleKind, Deck } from "../bales/stack";
 import type { Point2 } from "../fields/geometry";
-import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck } from "./categories";
+import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower, TrailedManureSpreader } from "./livestock";
+import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Mower, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -200,6 +201,7 @@ export class MediumSeedDrill extends Drill {
     override readonly axle = 0.95;
     override readonly mass = 11200;
     override readonly sowingWidth = 8;
+    override readonly tank = 1800;
     override readonly coulters = -1;
     override readonly folds = true;
     override readonly clearance = 0.18;
@@ -217,6 +219,7 @@ export class LargeSeedDrill extends Drill {
     override readonly axle = -1;
     override readonly mass = 10500;
     override readonly sowingWidth = 15;
+    override readonly tank = 4000;
     override readonly coulters = -3.17;
     override readonly folds = true;
     override readonly clearance = 0.18;
@@ -469,6 +472,21 @@ export class MediumSprayer extends Sprayer {
     readonly boom = -2.72;
 }
 
+/** A long tank on two axles, with a boom that folds along its sides in three sections. Full, it takes one of the larger tractors. */
+export class TandemWaterTanker extends WaterTanker {
+    readonly model = "Water tanker";
+    override readonly asset = "models/water-tanker.glb";
+    override readonly width = 3.27;
+    override readonly length = 8;
+    override readonly height = 3.01;
+    override readonly drawbar: Vec3 = [0, 0.49, 4.6];
+    override readonly axle = -0.72;
+    override readonly mass = 7000;
+    readonly tank = 16_000;
+    readonly boomWidth = 24;
+    readonly boom = -3.25;
+}
+
 /** The cab sits ahead of the tank and the engine behind it, high above the crop. */
 export class LargeSprayer extends SelfPropelledSprayer {
     readonly model = "Self-propelled sprayer 36 m";
@@ -483,8 +501,32 @@ export class LargeSprayer extends SelfPropelledSprayer {
     readonly boom = -3.72;
 }
 
-// Balers in three sizes and the trailers for what they make (`public/models/`, in meters, with a `Hitch` node at the
+// A mower for grass, balers in three sizes and the trailers for what they make (`public/models/`, in meters, with a `Hitch` node at the
 // drawbar). A baler's `Pickup` and `Flywheel` nodes turn as it works.
+
+/** Rides behind the tractor on two wheels: a bar of discs under a hood, with a reel over it (`mower.glb`, with a `Reel` node). */
+export class DiscMower extends Mower {
+    readonly model = "Disc mower";
+    override readonly asset = "models/mower.glb";
+    override readonly width = 3.4;
+    override readonly length = 5.44;
+    override readonly height = 1.53;
+    readonly drawbar: Vec3 = [0, 0.49, 3.6];
+    readonly axle = -1.3;
+    readonly mass = 2200;
+    override readonly powerNeeded = 60;
+    readonly cuttingWidth = 3.1;
+    readonly bar = -0.22;
+
+    override parts(): VehiclePart[] {
+        return [
+            { offset: [0, 0.75, -0.3], size: [3.2, 0.7, 1.5], color: this.color },
+            { offset: [0, 0.3, 0.55], size: [3.1, 0.2, 0.3], color: [0.2, 0.2, 0.2] },
+            { offset: [0, 0.55, 2.1], size: [0.2, 0.2, 3.1], color: this.color },
+            ...[-1, 1].map((side): VehiclePart => ({ offset: [side * 1.42, 0.44, -1.3], size: [0.3, 0.88, 0.88], color: [0.08, 0.08, 0.08] })),
+        ];
+    }
+}
 
 /** Makes small bales a person can lift. Its chamber runs along the left, fed from the pickup beside it. */
 export class SmallBaler extends Baler {
@@ -591,8 +633,9 @@ export class SelfLoadingBaleTrailer extends BaleTrailer {
     }
 
     /** Take a bale off the ground beside it. */
-    pickUp(kind: BaleKind): void {
+    pickUp(kind: BaleKind, good: BaleGood = "straw"): void {
         this.kind = kind;
+        this.good = good;
         this.count++;
         this.swing = 0;
     }
@@ -688,11 +731,18 @@ export const VEHICLE_MODELS = [
     SmallSprayer,
     MediumSprayer,
     LargeSprayer,
+    DiscMower,
+    TandemWaterTanker,
     SmallBaler,
     MediumBaler,
     LargeBaler,
     SelfLoadingBaleTrailer,
     FlatBaleTrailer,
+    FeedMixer,
+    StrawBlower,
+    MilkTanker,
+    LivestockHauler,
+    TrailedManureSpreader,
     GrainHeader,
     DraperHeader,
 ] as const;
@@ -730,9 +780,16 @@ export const SHOP = [
     SmallSprayer,
     MediumSprayer,
     LargeSprayer,
+    DiscMower,
+    TandemWaterTanker,
     SmallBaler,
     MediumBaler,
     LargeBaler,
     SelfLoadingBaleTrailer,
     FlatBaleTrailer,
+    FeedMixer,
+    StrawBlower,
+    MilkTanker,
+    LivestockHauler,
+    TrailedManureSpreader,
 ] as const;

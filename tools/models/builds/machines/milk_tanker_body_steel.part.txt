@@ -1,0 +1,84 @@
+partdown 3
+part "Milk tanker: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Seams
+  sketch seams_plan on xz(-1630 mm) {
+    s0 = ellipse(2430 mm, 1750 mm, center: [0, 1780 mm])
+  }
+  seams = extrude(seams_plan, 60 mm)
+  // Seams
+  sketch seams_2_plan on xz(70 mm) {
+    s0 = ellipse(2430 mm, 1750 mm, center: [0, 1780 mm])
+  }
+  seams_2 = extrude(seams_2_plan, 60 mm)
+  // Seams
+  sketch seams_3_plan on xz(1770 mm) {
+    s0 = ellipse(2430 mm, 1750 mm, center: [0, 1780 mm])
+  }
+  seams_3 = extrude(seams_3_plan, 60 mm)
+  // Walkway
+  sketch walkway_plan on xy(2610 mm) {
+    s0 = rect(600 mm, 5150 mm, center: [0, -125 mm])
+  }
+  walkway = extrude(walkway_plan, 70 mm)
+  // Walkway edges
+  sketch walkway_edges_plan on xy(2640 mm) {
+    s0 = rect(40 mm, 5150 mm, center: [300 mm, -125 mm])
+    s1 = rect(40 mm, 5150 mm, center: [-300 mm, -125 mm])
+    outline = s0 + s1
+  }
+  walkway_edges = extrude(walkway_edges_plan, 80 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -5000 mm])
+    c0 = circle(d: 90 mm, center: [0, -5000 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -4860 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-390 mm, -3955 mm, 100 mm], [-390 mm, -3955 mm, 1000 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-390 mm, -3955 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+  // Ladder rail
+  ladder_rail = tube(along: [[950 mm, -3370 mm, 980 mm], [750 mm, -3200 mm, 2600 mm]], d: 36 mm)
+  // Ladder rail
+  ladder_rail_2 = tube(along: [[550 mm, -3370 mm, 980 mm], [350 mm, -3200 mm, 2600 mm]], d: 36 mm)
+  // Ladder rung
+  frame ladder_rung_at = place(origin: [523.33 mm, -3355.83 mm, 1115 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_plan on ladder_rung_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung = extrude(ladder_rung_plan, 420 mm)
+  // Ladder rung
+  frame ladder_rung_2_at = place(origin: [490 mm, -3327.5 mm, 1385 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_2_plan on ladder_rung_2_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_2 = extrude(ladder_rung_2_plan, 420 mm)
+  // Ladder rung
+  frame ladder_rung_3_at = place(origin: [456.67 mm, -3299.17 mm, 1655 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_3_plan on ladder_rung_3_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_3 = extrude(ladder_rung_3_plan, 420 mm)
+  // Ladder rung
+  frame ladder_rung_4_at = place(origin: [423.33 mm, -3270.83 mm, 1925 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_4_plan on ladder_rung_4_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_4 = extrude(ladder_rung_4_plan, 420 mm)
+  // Ladder rung
+  frame ladder_rung_5_at = place(origin: [390 mm, -3242.5 mm, 2195 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_5_plan on ladder_rung_5_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_5 = extrude(ladder_rung_5_plan, 420 mm)
+  // Ladder rung
+  frame ladder_rung_6_at = place(origin: [356.67 mm, -3214.17 mm, 2465 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_6_plan on ladder_rung_6_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_6 = extrude(ladder_rung_6_plan, 420 mm)
+
+  // Where the machine or building takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,12 +1,16 @@
 import type { World } from "@dylanebert/shallot";
+import { Contracts, hasContracts } from "./contracts";
 import { Dock } from "./dock";
 import { calendarAt, Clock, dateText, DAYS_PER_MONTH, MONTH, today } from "./economy/clock";
 import { BEST_SCORE, EVERY, nextInstallment, overdraftRate, scoreText, WORST_SCORE } from "./economy/credit";
 import { borrowable, creditLimit, type Loan, loanDebt, Loans, MOST_MISSES, payOff, payOffProblem } from "./economy/loans";
 import { formatMoney, Money } from "./economy/money";
 import { assets, netWorth } from "./economy/net-worth";
+import { sprinklerBill } from "./fields/sprinkling";
+import { productionBill } from "./production";
 import { element, row } from "./ui-fields";
 import { rateText } from "./ui-loan";
+import { wageBill } from "./workers";
 
 /** Seconds that news from the bank stays up. */
 const NEWS_FOR = 12;
@@ -42,6 +46,7 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
     const dock = world.resource(Dock);
     const loans = world.resource(Loans);
     const money = world.resource(Money);
+    const contracts = world.resource(Contracts);
     const clock = world.resource(Clock);
     const total = element("span", { className: "field-size bank-worth", title: "Net worth: all you have, less what you owe" });
     const figures = element("div", { className: "bank-figures" });
@@ -56,7 +61,10 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
             const own = assets(world);
             const debt = loanDebt(world);
             const worth = netWorth(world, debt);
-            const key = [loans.version, Math.round(money.balance), Math.round(worth), Math.floor((clock.elapsed / MONTH) * DAYS_PER_MONTH)].join("|");
+            const [wages, productions, watering] = [wageBill(world), productionBill(world), sprinklerBill(world)];
+            const { year, amount } = contracts.earned;
+            const earned = year === Math.floor(today(world) / 12) ? amount : 0;
+            const key = [earned, wages, productions, watering, loans.version, Math.round(money.balance), Math.round(worth), Math.floor((clock.elapsed / MONTH) * DAYS_PER_MONTH)].join("|");
             if (key === shown) return;
             shown = key;
             total.textContent = `Worth ${formatMoney(worth)}`;
@@ -69,8 +77,10 @@ export function bankPanel(world: World): { node: HTMLElement; update(): void } {
                     row("Land", formatMoney(own.land)),
                     row("Machines", formatMoney(own.machines), "They lose value with the years"),
                     row("Buildings", formatMoney(own.buildings)),
-                    row("Grain and straw in store", formatMoney(own.grain)),
+                    row("Goods and animals", formatMoney(own.goods), "What is in store, and your animals"),
                     row("Loans", formatMoney(-debt)),
+                    ...(hasContracts(world) ? [row("From contracts", element("span", { className: "bank-contracts" }, formatMoney(earned)), "What neighbours and markets paid you for contracts this year")] : []),
+                    row("Running costs", element("span", { className: "bank-running" }, `${formatMoney(wages + productions + watering)} a month`), `Wages ${formatMoney(wages)}, ${formatMoney(productions)} for the productions that work now, and ${formatMoney(watering)} for the sprinklers that run now`),
                 ),
                 element(
                     "div",

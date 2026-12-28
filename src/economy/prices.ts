@@ -1,4 +1,5 @@
 import type { BarrierType } from "../barriers/pieces";
+import type { ContractWork } from "../contracts/state";
 import type { RoadType } from "../roads/graph";
 import type { WorkerKind } from "../structures/housing";
 import type { StructureKind } from "../structures/structure";
@@ -24,12 +25,28 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     "carport-large": { cost: 11_000, months: 1 },
     farmhouse: { cost: 80_000, months: 5 },
     "workers-cabin": { cost: 18_000, months: 1.5 },
-    "livestock-barn": { cost: 60_000, months: 4 },
     shed: { cost: 12_000, months: 1 },
     greenhouse: { cost: 18_000, months: 1.5 },
     silo: { cost: 25_000, months: 2 },
     "hay-shelter": { cost: 10_000, months: 1 },
     "slurry-tank": { cost: 20_000, months: 2 },
+    "water-tank": { cost: 12_000, months: 1 },
+    "water-pump": { cost: 22_000, months: 1.5 },
+    sprinkler: { cost: 9_000, months: 0.5 },
+    "seed-silo": { cost: 12_000, months: 1 },
+    "fertilizer-silo": { cost: 9_000, months: 1 },
+    "liquid-tank": { cost: 8_000, months: 1 },
+    // What these earn, and how soon that pays for them, is reckoned in ../production/recipes.
+    "seed-plant": { cost: 45_000, months: 2 },
+    "grain-mill": { cost: 160_000, months: 4 },
+    dairy: { cost: 180_000, months: 4 },
+    spinnery: { cost: 90_000, months: 3 },
+    butcher: { cost: 120_000, months: 3 },
+    // And these, with the animals in them, in ../animals/herds.
+    "livestock-barn": { cost: 90_000, months: 4 },
+    "sheep-barn": { cost: 35_000, months: 3 },
+    pigsty: { cost: 70_000, months: 4 },
+    "manure-store": { cost: 12_000, months: 1 },
     // Not the player's own building: it only has to be put somewhere.
     market: { cost: 0, months: 0 },
 };
@@ -49,8 +66,15 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     spreader: { cost: 9_000, months: 1 },
     sprayer: { cost: 14_000, months: 1 },
     "self-propelled": { cost: 290_000, months: 3 },
+    mower: { cost: 14_000, months: 1 },
     baler: { cost: 22_000, months: 1 },
     "bale-trailer": { cost: 16_000, months: 1 },
+    tanker: { cost: 18_000, months: 1 },
+    "water-tanker": { cost: 48_000, months: 1 },
+    "feed-mixer": { cost: 24_000, months: 1 },
+    "straw-blower": { cost: 14_000, months: 1 },
+    "manure-spreader": { cost: 26_000, months: 1 },
+    "livestock-trailer": { cost: 14_000, months: 1 },
 };
 
 /** Models that are not priced as their kind is: the larger ones. */
@@ -77,6 +101,10 @@ const MODEL_PRICES: Record<string, Price> = {
     "Large baler": { cost: 160_000, months: 2 },
     "Self-loading bale trailer": { cost: 48_000, months: 1 },
 };
+
+/** Euros 1,000 L of water from the mains cost, and a sprinkler for a day that it runs. A pump's water is free. */
+export const WATER_PRICE = 20;
+export const SPRINKLER_DAY = 40;
 
 /** What a vehicle or implement costs, and how long until it is delivered. */
 export const vehiclePrice = ({ model, category }: { model: string; category: VehicleCategory }): Price => MODEL_PRICES[model] ?? VEHICLE_PRICES[category];
@@ -128,3 +156,17 @@ export const GATE_PRICE: Price = { cost: 300, months: 0.5 };
 export const plantCost = (species: Species) => (species === "bush" || species === "flowering-bush" ? 30 : 80);
 export const CLEAR_COST = 20;
 export const PLANT_MONTHS = 0.25;
+
+/** Euros a neighbour pays for a hectare of work on their field, done with small machines. Seed, fertilizer and herbicide are theirs. */
+export const CONTRACT_RATES: Record<ContractWork, number> = { harvest: 1_800, sow: 2_000, plough: 3_200, cultivate: 2_000, fertilize: 700, spray: 700 };
+/** What that is multiplied by for work that takes small, medium or large machines. */
+export const CONTRACT_SIZES = [1, 1.15, 1.3] as const;
+/** Euros for each meter from the farm to the field, one way. */
+const CONTRACT_WAY = 0.4;
+/** Share of the pay that is kept back when a contract isn't finished in time. */
+export const CONTRACT_PENALTY = 0.1;
+/** Least and most that a market pays over its price of the day for a crop contract, as a share of that. */
+export const CROP_CONTRACT_EXTRA = [0.1, 0.25] as const;
+/** Euros for work on `area` m² of a field `distance` meters away that takes machines of a size (0 to 2). */
+export const contractPay = (work: ContractWork, area: number, size: number, distance: number): number =>
+    Math.round(((area / 10_000) * CONTRACT_RATES[work] * CONTRACT_SIZES[size]! + distance * CONTRACT_WAY) / 10) * 10;

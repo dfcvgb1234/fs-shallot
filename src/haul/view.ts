@@ -1,14 +1,16 @@
 import { MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial } from "../boxes";
-import { type Crop, CROP_TYPES, CROPS } from "../fields/crop-types";
+import { GRAINS } from "../fields/crop-types";
+import { type Good, GOODS } from "../goods";
 import { GrainDock, type PartShape, partMesh, Silo, Structures } from "../structures";
-import { Harvester, Trailer, Truck, Vehicles } from "../vehicles";
+import { BaleTrailer, Harvester, PALLET, TippingBed, Trailer, Truck, Vehicles } from "../vehicles";
 import { Haul } from ".";
+import { GoodsHaul } from "./goods-jobs";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, rotate, type Vec3 } from "../vehicles/rig";
 
-/** One piece of grain to draw this frame, in world space. */
+/** One piece of grain, or of another loose good, to draw this frame, in world space. */
 interface Piece {
-    crop: Crop;
+    good: Good;
     shape: PartShape;
     at: Vec3;
     size: Vec3;
@@ -18,7 +20,7 @@ interface Piece {
 /** Entities that draw the grain in beds, on grates and falling between them, reused from frame to frame. */
 export const GrainView = {
     create: () => ({
-        pools: new Map<string, number[]>(),
+        pools: new Map<string, { good: Good; shape: PartShape; pool: number[] }>(),
         /** Make one of each shape and color now, so its pipeline compiles at start rather than at the first harvest. */
         warm(world: World) {
             draw(world, []);
@@ -26,22 +28,21 @@ export const GrainView = {
     }),
 };
 
-const HIDDEN: Piece = { crop: "wheat", shape: "box", at: [0, -1000, 0], size: [0.01, 0.01, 0.01], rotation: IDENTITY };
+const HIDDEN: Piece = { good: "wheat", shape: "box", at: [0, -1000, 0], size: [0.01, 0.01, 0.01], rotation: IDENTITY };
 
 function draw(world: World, pieces: readonly Piece[]): void {
     const { pools } = world.resource(GrainView);
     const transform = world.storage(Transform);
-    const kinds = CROPS.flatMap((crop) => (["box", "dome", "cylinder"] as const).map((shape) => ({ crop, shape })));
-    for (const { crop, shape } of kinds) {
-        const wanted = pieces.filter((piece) => piece.shape === shape && piece.crop === crop);
-        const key = `${crop} ${shape}`;
-        let pool = pools.get(key);
-        if (!pool) pools.set(key, (pool = []));
+    // One of each for the grains to begin with, and for other goods once there are any to draw.
+    const kinds = pools.size ? pieces : GRAINS.flatMap((good) => (["box", "dome", "cylinder"] as const).map((shape) => ({ good, shape })));
+    for (const { good, shape } of kinds) if (!pools.has(`${good} ${shape}`)) pools.set(`${good} ${shape}`, { good, shape, pool: [] });
+    for (const { good, shape, pool } of pools.values()) {
+        const wanted = pieces.filter((piece) => piece.shape === shape && piece.good === good);
         while (pool.length < Math.max(1, wanted.length)) {
             const entity = world.create();
             world.add(entity, Transform);
             world.add(entity, MeshInstance, partMesh(world, shape));
-            world.add(entity, MeshMaterial, boxMaterial(world, CROP_TYPES[crop].kernels, 1, 0.95));
+            world.add(entity, MeshMaterial, boxMaterial(world, GOODS[good].color, 1, 0.95));
             pool.push(entity);
         }
         pool.forEach((entity, i) => {
@@ -54,7 +55,7 @@ function draw(world: World, pieces: readonly Piece[]): void {
 }
 
 /** A stream of grain from one point down to another, `across` × `thick` meters. */
-function stream(crop: Crop, from: Vec3, to: Vec3, across: number, thick: number, heading: number): Piece {
+function stream(good: Good, from: Vec3, to: Vec3, across: number, thick: number, heading: number): Piece {
     const d: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
     const height = Math.max(0.05, Math.hypot(...d));
     // Lean the upright cylinder along the fall.
@@ -62,7 +63,7 @@ function stream(crop: Crop, from: Vec3, to: Vec3, across: number, thick: number,
     const flat = Math.hypot(d[0], d[2]);
     const tilt: Quat = flat < 1e-6 ? IDENTITY : axisAngle([-d[2] / flat, 0, d[0] / flat], lean);
     return {
-        crop,
+        good,
         shape: "cylinder",
         at: [from[0] + d[0] / 2, from[1] + d[1] / 2, from[2] + d[2] / 2],
         size: [across, height, thick],
@@ -94,14 +95,14 @@ export function syncGrain(world: World): void {
         const place = (y: number): Pose => compose(pose, { translation: [0, y, middle], rotation: IDENTITY, scale: 1 });
         tops.push(place(surface + crown).translation);
         if (bed.load <= 1) continue;
-        pieces.push({ crop: bed.crop, shape: "box", at: place(surface - 0.02).translation, size: [width, 0.04, length], rotation: pose.rotation });
-        pieces.push({ crop: bed.crop, shape: "dome", at: place(surface).translation, size: [width * 0.98, crown, length * 0.98], rotation: pose.rotation });
+        pieces.push({ good: bed.good, shape: "box", at: place(surface - 0.02).translation, size: [width, 0.04, length], rotation: pose.rotation });
+        pieces.push({ good: bed.good, shape: "dome", at: place(surface).translation, size: [width * 0.98, crown, length * 0.98], rotation: pose.rotation });
         if (bed.flow <= 0) continue;
         // Over the tail of the bed, down to the ground behind it.
         const lip = compose(pose, { translation: [0, floor + 0.08, -0.15], rotation: IDENTITY, scale: 1 }).translation;
         const [bx, , bz] = rotate(vehicle.groundPose(world).rotation, [0, 0, -0.35]);
         const foot: Vec3 = [lip[0] + bx, vehicle.groundPose(world).translation[1], lip[2] + bz];
-        pieces.push(stream(bed.crop, lip, foot, bottom * 0.8, 0.22, vehicle.shownHeading));
+        pieces.push(stream(bed.good, lip, foot, bottom * 0.8, 0.22, vehicle.shownHeading));
     }
     for (const vehicle of vehicles) {
         if (!(vehicle instanceof Harvester) || !vehicle.unloading || vehicle.augerOut < 1 || vehicle.grain <= 0) continue;
@@ -110,19 +111,33 @@ export function syncGrain(world: World): void {
         const under = tops.find((t) => Math.hypot(t[0] - from[0], t[2] - from[2]) < 2.5);
         pieces.push(stream(vehicle.crop, from, [from[0], under ? under[1] : root.translation[1], from[2]], 0.3, 0.3, 0));
     }
-    for (const { stage, dock, bed, amount } of jobs) {
-        if (stage !== "filling" || !(dock instanceof Silo) || bed.load >= amount) continue;
+    const filling = [
+        ...jobs.filter((job) => job.stage === "filling"),
+        ...world.resource(GoodsHaul).jobs.flatMap(({ stage, dock, cargo, amount }) => (stage === "loading" && cargo instanceof TippingBed ? [{ dock, bed: cargo, amount }] : [])),
+    ];
+    for (const { dock, bed, amount } of filling) {
+        if (!(dock instanceof Silo) || bed.load >= amount) continue;
         const [x, z] = dock.toWorld(dock.spout[0], dock.spout[2]);
         const mouth = dock.floor + dock.spout[1] - 0.3;
         const under = tops.find((t) => Math.hypot(t[0] - x, t[2] - z) < 4);
-        pieces.push(stream(bed.crop, [x, mouth, z], [x, under ? under[1] : dock.floor, z], 0.32, 0.32, 0));
+        pieces.push(stream(bed.good, [x, mouth, z], [x, under ? under[1] : dock.floor, z], 0.32, 0.32, 0));
     }
     for (const silo of docks) {
         if (silo.heap < 1) continue;
         // A low cone of loose grain: as wide as it takes to hold the heap.
         const tall = Math.min(0.9, Math.cbrt(silo.heap / 1000) * 0.55);
         const [x, z] = silo.toWorld(0, silo.grateZ);
-        pieces.push({ crop: silo.heapCrop, shape: "dome", at: [x, silo.floor - 0.05, z], size: [tall * 3.6, tall, tall * 2.4], rotation: axisAngle([0, 1, 0], silo.heading) });
+        pieces.push({ good: silo.heapCrop, shape: "dome", at: [x, silo.floor - 0.05, z], size: [tall * 3.6, tall, tall * 2.4], rotation: axisAngle([0, 1, 0], silo.heading) });
+    }
+    // Goods on pallets.
+    for (const vehicle of vehicles) {
+        if (!(vehicle instanceof BaleTrailer)) continue;
+        const poses = vehicle.palletPoses();
+        const root = poses.length ? vehicle.groundPose(world) : null;
+        for (const pose of poses) {
+            const { translation, rotation } = compose(root!, pose);
+            pieces.push({ good: vehicle.freight.good, shape: "box", at: translation, size: PALLET, rotation });
+        }
     }
     draw(world, pieces);
 }
