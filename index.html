@@ -14,12 +14,16 @@
         <script src="/startup.js"></script>
         <script type="module">
             import { runApp, shallotDark } from "@dylanebert/shallot";
+            import { DiagnosticsOverlayPlugin, ProfilePlugin } from "@dylanebert/shallot/extras";
             import { AppPlugin } from "./src/app";
             import { pixelRatio } from "./src/light-drawing";
             import { hud } from "./src/ui";
 
             const bootstrap = document.querySelector("[data-shallot-bootstrap]");
-            await runApp({ plugins: [AppPlugin], ui: hud, pixelRatio: pixelRatio(), loading: shallotDark({ bootstrap }) });
+            const plugins = [AppPlugin];
+            // `?profile` in the address: F3 shows how long each part of a frame takes, and `bench` in the console says more.
+            if (new URLSearchParams(location.search).has("profile")) plugins.push(ProfilePlugin, DiagnosticsOverlayPlugin);
+            await runApp({ plugins, ui: hud, pixelRatio: pixelRatio(), loading: shallotDark({ bootstrap }) });
         </script>
     </body>
 </html>

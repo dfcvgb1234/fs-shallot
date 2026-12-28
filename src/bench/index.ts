@@ -1,0 +1,173 @@
+import { DiagnosticsStore, DirectionalLight, type Plugin, type World } from "@dylanebert/shallot";
+import { print } from "../console";
+import { DepthOfField } from "../depth-of-field";
+import { Clock, MONTH } from "../economy/clock";
+import { center, Fields, pointInPolygon } from "../fields";
+import type { Point2 } from "../fields/geometry";
+import { Sun } from "../game";
+import { RtsCamera, snapPose } from "../rts-camera";
+import { heightAt, Terrain } from "../terrain";
+import { densestForest, setVegetation, Vegetation } from "../vegetation";
+import { Vehicles } from "../vehicles";
+import { setWeather, Weather } from "../weather";
+import { bareMap, buildFarms, STRESS_LAND } from "./farms";
+
+/**
+ * Measures how fast the game draws, on the player's own machine: `bench` in the console goes through a set of views,
+ * with parts of the picture switched off in turn, and prints a table to copy.
+ */
+
+export const Bench = {
+    create: () => ({
+        /** what is being measured; each frame takes it one step on */
+        running: null as Generator<void> | null,
+        /** machines of the farm that is to be built once there is a map, or 0 */
+        farm: 0,
+        /** frames that pass before counting, for a view to settle in, and frames that are counted */
+        settle: 40,
+        count: 120,
+    }),
+};
+
+interface View {
+    name: string;
+    at: Point2;
+    distance: number;
+    without?: "blur" | "grass" | "shadows" | "blur, grass and shadows";
+    rain?: boolean;
+}
+
+/** Open ground with neither fields nor many trees near the middle of the map. */
+function meadow(world: World): Point2 {
+    const { map } = world.resource(Terrain);
+    const fields = world.resource(Fields).list;
+    const plants = [...world.resource(Vegetation).plants.values()];
+    let best: { at: Point2; trees: number } | null = null;
+    for (let i = 1; i < 400; i++) {
+        const [a, r] = [i * 2.4, 40 * Math.sqrt(i)];
+        const at: Point2 = [Math.sin(a) * r, Math.cos(a) * r];
+        if (!map || heightAt(map, ...at) < 2 || fields.some((f) => Math.hypot(at[0] - center(f.points)[0], at[1] - center(f.points)[1]) < 150 || pointInPolygon(...at, f.points))) continue;
+        const trees = plants.filter((p) => Math.hypot(p.x - at[0], p.z - at[1]) < 60).length;
+        if (!best || trees < best.trees) best = { at, trees };
+        if (!trees) break;
+    }
+    return best?.at ?? [0, 0];
+}
+
+function views(world: World): View[] {
+    const { focusX, focusZ } = world.resource(RtsCamera);
+    const near = (p: Point2) => Math.hypot(p[0] - focusX, p[1] - focusZ);
+    const middles = world.resource(Fields).list.filter((f) => f.crop && f.bareSince === null).map((f) => center(f.points));
+    const field = middles.reduce<Point2 | null>((a, b) => (a && near(a) <= near(b) ? a : b), null);
+    const places: [string, Point2 | null][] = [["here", [focusX, focusZ]], ["crop", field], ["meadow", meadow(world)], ["forest", densestForest(world)]];
+    const list: View[] = [];
+    for (const [name, at] of places) if (at) for (const distance of [15, 40, 100, 260]) list.push({ name, at, distance });
+    list.push({ name: "map", at: [0, 0], distance: world.resource(RtsCamera).maxDistance });
+    for (const [name, at] of places.slice(1)) if (at) for (const without of ["blur", "grass", "shadows", "blur, grass and shadows"] as const) list.push({ name, at, distance: 40, without });
+    list.push({ name: "meadow", at: places[2]![1]!, distance: 40, rain: true });
+    return list;
+}
+
+const ms = (value: number) => value.toFixed(1).padStart(6);
+
+/** Go through the views, one frame at a time. */
+function* measure(world: World): Generator<void> {
+    const { settle, count } = world.resource(Bench);
+    const camera = world.resource(RtsCamera);
+    const blur = world.resource(DepthOfField);
+    const vegetation = world.resource(Vegetation).settings;
+    const lights = world.storage(DirectionalLight);
+    const weather = world.resource(Weather);
+    const { entity: sun } = world.resource(Sun);
+    const store = world.resource(DiagnosticsStore);
+    const timed = store.get("render/timestamp_query")?.value() === 1;
+    const before = { focusX: camera.focusX, focusZ: camera.focusZ, distance: camera.distance, blur: blur.enabled, grass: vegetation.grass, shadows: lights.shadowMapsEnabled.get(sun), on: weather.on, forced: weather.forced };
+    const switches = (without: View["without"] = undefined, rain = false) => {
+        const off = (what: string) => without?.includes(what) ?? false;
+        blur.enabled = before.blur && !off("blur");
+        setVegetation(world, { grass: off("grass") ? 0 : before.grass });
+        lights.shadowMapsEnabled.set(sun, off("shadows") ? 0 : before.shadows);
+        if (rain) setWeather(world, "rain");
+        else Object.assign(weather, { on: before.on, forced: before.forced });
+    };
+    const passes = new Map<string, number>();
+    try {
+        const { width, height } = typeof document === "undefined" ? { width: 0, height: 0 } : (document.querySelector("canvas") ?? { width: 0, height: 0 });
+        const day = Math.floor((world.resource(Clock).elapsed / MONTH) * 10) / 10;
+        print(world, "output", `${width}x${height}, ${world.resource(Vehicles).list.length} machines, ${world.resource(Fields).list.length} fields, map ${world.resource(Terrain).map?.settings.size} m, month ${day}, speed ${world.resource(Clock).speed}`);
+        print(world, "output", `${"view".padEnd(38)}   fps   mean   1%${timed ? "    gpu" : ""}    ms`);
+        for (const view of views(world)) {
+            switches(view.without, view.rain);
+            Object.assign(camera, { focusX: view.at[0], focusZ: view.at[1], distance: view.distance });
+            snapPose(world);
+            for (let i = 0; i < settle; i++) yield;
+            const times: number[] = [];
+            let gpu = 0;
+            passes.clear();
+            for (let i = 0; i < count; i++) {
+                yield;
+                times.push(world.time.rawDeltaTime * 1000);
+                if (!timed) continue;
+                gpu += store.get("frame/elapsed_gpu")?.value() ?? 0;
+                for (const { path, value } of timings(store, "/elapsed_gpu")) passes.set(path, (passes.get(path) ?? 0) + value);
+            }
+            times.sort((a, b) => a - b);
+            const mean = times.reduce((sum, t) => sum + t, 0) / count;
+            const name = `${view.name} ${Math.round(view.distance)} m${view.rain ? ", rain" : ""}${view.without ? `, no ${view.without}` : ""}`;
+            const most = [...passes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([path, sum]) => `${path} ${(sum / count).toFixed(1)}`);
+            print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)}${timed ? ` ${ms(gpu / count)}  ${most.join(", ")}` : ""}`);
+        }
+        const slow = [...timings(store, "/elapsed_cpu")].sort((a, b) => b.value - a.value).slice(0, 8);
+        if (slow.length) print(world, "output", `On the processor: ${slow.map(({ path, value }) => `${path} ${value.toFixed(2)}`).join(", ")}`);
+        print(world, "output", timed ? "Done: select the lines above and copy them." : "Done. For times on the graphics card, load the page with ?profile in the address.");
+    } finally {
+        switches();
+        Object.assign(camera, { focusX: before.focusX, focusZ: before.focusZ, distance: before.distance });
+    }
+}
+
+/** What the profiler has of one kind, each by its short name, smoothed. */
+function* timings(store: DiagnosticsStore, kind: "/elapsed_gpu" | "/elapsed_cpu"): Generator<{ path: string; value: number }> {
+    for (const diagnostic of store.iter()) {
+        const { path } = diagnostic.path;
+        if (path.startsWith("render/") && path.endsWith(kind)) yield { path: path.slice(7, -kind.length).replaceAll("%2F", "/"), value: diagnostic.smoothed() ?? 0 };
+    }
+}
+
+/** Start measuring, or stop. */
+export function toggleBench(world: World): string {
+    const state = world.resource(Bench);
+    if (state.running) {
+        state.running.return(undefined);
+        state.running = null;
+        return "Stopped";
+    }
+    state.running = measure(world);
+    return "Measuring for about a minute: leave the game alone. Type bench again to stop.";
+}
+
+/** Start on a large farm with so many machines, in place of a new game. For before the map is made. */
+export function startOnFarm(world: World, machines: number): void {
+    bareMap(world);
+    Object.assign(world.resource(Terrain).settings, STRESS_LAND);
+    world.resource(Bench).farm = machines;
+}
+
+export const BenchPlugin: Plugin = {
+    name: "Bench",
+    systems: [
+        {
+            name: "Bench/Run",
+            update(world) {
+                const state = world.resource(Bench);
+                const terrain = world.resource(Terrain);
+                if (state.farm && terrain.map?.settings.size === STRESS_LAND.size) {
+                    const { machines, fields } = buildFarms(world, state.farm);
+                    state.farm = 0;
+                    print(world, "output", `${machines} machines, ${fields} fields`);
+                }
+                if (state.running?.next().done) state.running = null;
+            },
+        },
+    ],
+};

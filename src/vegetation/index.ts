@@ -212,6 +212,18 @@ function resetCleared(world: World, map: Heightmap): void {
     state.cleared.clear();
 }
 
+/** The middle of the tile with the most trees and bushes for how many of them are drawn, or null without any. */
+export function densestForest(world: World): Point2 | null {
+    const { tiles } = world.resource(Vegetation);
+    const across = Math.sqrt(tiles.length);
+    let [best, most] = [-1, 0];
+    for (const [k, { level, standing }] of tiles.entries()) {
+        const grown = level < 0 ? 0 : standing.length / LEVELS[level]!.tree;
+        if (grown > most) [best, most] = [k, grown];
+    }
+    return best < 0 ? null : [((best % across) + 0.5 - across / 2) * TILE, (Math.floor(best / across) + 0.5 - across / 2) * TILE];
+}
+
 function eyeOf(world: World): [number, number, number] {
     const { camera } = world.resource(RtsCamera);
     const { x, y, z } = world.storage(Transform).translation;
