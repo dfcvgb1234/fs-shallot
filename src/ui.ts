@@ -53,6 +53,11 @@ function fpsCounter(world: World): { node: HTMLElement; frame(now: number): void
     };
 }
 
+/** Milliseconds between refreshes of the panels, and how long after the player did something they are refreshed on every frame. */
+const REFRESH = 100;
+const TOUCHED = 300;
+const INPUTS = ["pointerdown", "pointerup", "click", "keydown", "keyup", "input", "change"] as const;
+
 /** Everything over the map: the top bar, the dock and its panels, the cards, and the menu. Mounted through runApp's `ui`. */
 export function hud(container: HTMLElement, world: World): () => void {
     const terrain = world.resource(Terrain);
@@ -75,7 +80,8 @@ export function hud(container: HTMLElement, world: World): () => void {
     const settings = settingsWindow(world);
     const economy = economyBar(world);
     const title = mainMenu(world, container);
-    const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlaysPanel(world), contractsPanel(world), bankPanel(world), weatherPanel(world), dockBar(world)];
+    const overlays = overlaysPanel(world);
+    const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlays, contractsPanel(world), bankPanel(world), weatherPanel(world), dockBar(world)];
     const menu = element("button", { className: "button menu-button", title: "Menu: graphics, controls and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
     menu.addEventListener("click", () => openSettings(world));
 
@@ -115,16 +121,26 @@ export function hud(container: HTMLElement, world: World): () => void {
         });
     container.append(...nodes);
 
-    const parts = [barnCard, vehicle, road, decor, plot, note, auction, bank, deals, loan, economy, plan, ...foot, shop, paths, commands, title, settings];
+    /** What follows the map or the pointer, on every frame. */
+    const following = [paths, overlays];
+    const parts = [barnCard, vehicle, road, decor, plot, note, auction, bank, deals, loan, economy, plan, ...foot.filter((part) => part !== overlays), shop, commands, title, settings];
+    let updated = 0;
+    let touched = 0;
     const update = () => {
+        updated = performance.now();
         card.update(terrain.version);
         for (const part of parts) part.update();
         refreshDeleteButtons(world, cards);
     };
     let frame = 0;
+    // What a click or key does may only show a few frames later.
+    const touch = () => (touched = performance.now());
+    for (const type of INPUTS) window.addEventListener(type, touch, { capture: true, passive: true });
     const tick = (now: number) => {
         fps.frame(now);
-        update();
+        for (const part of following) part.update();
+        const time = performance.now();
+        if (time - updated >= REFRESH || time - touched < TOUCHED) update();
         frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -132,6 +148,7 @@ export function hud(container: HTMLElement, world: World): () => void {
 
     return () => {
         cancelAnimationFrame(frame);
+        for (const type of INPUTS) window.removeEventListener(type, touch, { capture: true });
         settings.dispose();
         commands.dispose();
         for (const node of nodes) node.remove();
