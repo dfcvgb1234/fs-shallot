@@ -9,6 +9,7 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
+import { Countryside } from "./countryside";
 import { heightAt, shownMap, startPoint, Terrain } from "./terrain";
 import { TerrainMaterial } from "./terrain/material";
 import { TerrainView, updateChunks } from "./terrain/view";
@@ -26,8 +27,6 @@ export const RtsCamera = {
         /** focus point on the ground (target) */
         focusX: 0,
         focusZ: 0,
-        /** where a new game starts looking, or null for the first gentle ground from the middle */
-        start: null as [number, number] | null,
         yaw: Math.PI / 4,
         distance: START_DISTANCE,
         /** eased (shown) values */
@@ -56,6 +55,8 @@ export const RtsCamera = {
         wheelClaims: [] as ((world: World) => boolean)[],
         /** the Terrain version fitToMap last saw */
         mapVersion: -1,
+        /** which choice of a place to start from (see Countryside) it last went to */
+        starts: 0,
     }),
 };
 
@@ -178,7 +179,7 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
 export function lookAtStart(world: World): void {
     const state = world.resource(RtsCamera);
     const map = shownMap(world);
-    [state.focusX, state.focusZ] = state.start ?? (map ? startPoint(map) : [0, 0]);
+    [state.focusX, state.focusZ] = world.resource(Countryside).start ?? (map ? startPoint(map) : [0, 0]);
     state.distance = START_DISTANCE;
     snapPose(world);
 }
@@ -248,6 +249,11 @@ export const RtsCameraPlugin: Plugin = {
                 if (version !== state.mapVersion) {
                     state.mapVersion = version;
                     fitToMap(world);
+                }
+                const { starts } = world.resource(Countryside);
+                if (starts !== state.starts) {
+                    state.starts = starts;
+                    lookAtStart(world);
                 }
                 applyInput(world, state, dt);
                 updatePose(world, state, dt);

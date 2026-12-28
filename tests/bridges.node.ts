@@ -10,16 +10,16 @@ import { Money } from "../src/economy/money";
 import { bridgePrice } from "../src/economy/prices";
 import type { Point2 } from "../src/fields/geometry";
 import { GamePlugin } from "../src/game";
-import { projectToScreen } from "../src/picking";
 import { confirmPlan, lineLength, planCost, planJobs, Planning, undoPlan } from "../src/planning";
 import { deckHeight, deleteRoad, draftPieces, finishRoad, type Road, route, Roads, splitAtWater } from "../src/roads";
-import { Bridges } from "../src/roads/bridges";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
 import { standingHeight } from "../src/vehicles/vehicle";
 import { startInSummer } from "./dates";
 import { poseVehicle } from "../src/view/vehicles";
+import { Bridges } from "../src/roads/bridge-view";
+import { projectToScreen } from "../src/view/screen";
 
 // The player draws a road over a river, pays for the bridge, waits for it and drives over it, in the full game.
 // Run by path: `bun test ./tests/bridges.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.

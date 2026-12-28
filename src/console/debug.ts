@@ -1,4 +1,3 @@
-import type { World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { areaAt, Areas, SURFACE_LABELS } from "../areas";
 import { BALE_GOODS, BALE_KINDS, balesText } from "../bales";
@@ -7,7 +6,7 @@ import { contractTitle, hasContracts, makeOffers } from "../contracts";
 import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
 import { Clock, dateText, MONTH, today } from "../economy/clock";
-import { type Crop, CROP_TYPES, CROPS, Fields, GRAINS, isGrain, ownFields, pickAt, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
+import { type Crop, CROP_TYPES, CROPS, Fields, GRAINS, isGrain, ownFields, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
 import { amountText, goodName, GOODS, seedOf } from "../goods";
 import { harvestStatus } from "../fields/harvest";
 import { weedCover } from "../fields/weeds";
@@ -25,6 +24,7 @@ import { heightAt, RESOLUTION, Terrain } from "../terrain";
 import { Baler, BaleTrailer, Harvester, Implement, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
 import { setWeather, Weather, WEATHER_KINDS, weatherNow, withoutWeather } from "../weather";
 import { type Command, CommandError, toggleCommand } from ".";
+import { pickAt } from "../view/ground";
 
 /** Game frames `step` counts in. */
 const FRAME = 1 / 60;

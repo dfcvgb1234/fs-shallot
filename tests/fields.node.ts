@@ -12,7 +12,6 @@ import { advanceHarvest, Harvest, harvestProblem, harvestStatus, startHarvest } 
 import { setTool } from "../src/build";
 import { buyVehicle, deleteStructure, placeBarnNear } from "./structures-helpers";
 import { CombineHarvester, Vehicles } from "../src/vehicles";
-import { projectToScreen } from "../src/picking";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { RtsCamera } from "../src/rts-camera";
@@ -21,6 +20,7 @@ import { CROP, CUT, Ground } from "../src/terrain/ground";
 import { startInSummer } from "./dates";
 import { poseVehicle, vehicleView } from "../src/view/vehicles";
 import { ModelAssets } from "../src/assets";
+import { projectToScreen } from "../src/view/screen";
 
 // Draws a field through real pointer input on the rendered terrain, then checks the tint, the selection
 // and the stats. Run by path: `bun test ./tests/fields.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -160,7 +160,7 @@ test("the selected field reports size, terrain and soil statistics", () => {
     const state = app.world.resource(Fields);
     const stats = statsFor(app.world, state.selected)!;
     console.info("field stats", JSON.stringify({ ...stats, soil: stats.soil && { ...stats.soil } }));
-    expect(stats.area).toBeGreaterThan(2500);
+    expect(Math.abs(stats.area - polygonArea(CORNERS))).toBeLessThan(10);
     expect(stats.surfaceArea).toBeGreaterThanOrEqual(stats.area);
     expect(stats.perimeter).toBeGreaterThan(200);
     expect(stats.soil).not.toBeNull();
@@ -368,6 +368,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     for (const entity of entities) expect(world.exists(entity)).toBe(true);
     expect(world.resource(Vehicles).list).toContain(harvester);
     expect(deleteStructure(world, barn.id)).toBe(true);
+    step();
     for (const entity of entities) expect(world.exists(entity)).toBe(false);
     expect(world.resource(Vehicles).list).not.toContain(harvester);
 }, TIMEOUT.node * 3);

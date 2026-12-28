@@ -1,14 +1,8 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { LinesPlugin } from "@dylanebert/shallot/extras";
-import { Devices } from "@dylanebert/shallot/input";
 import type { Vec3 } from "../picking";
 import { planned } from "../planning/intake";
-import { landProblem, ontoLand } from "../countryside/land";
-import { confirmRemoval } from "../removal";
-import { RtsCamera } from "../rts-camera";
-import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../terrain";
-import { TerrainMaterial } from "../terrain/material";
-import { TerrainView } from "../terrain/view";
+import { landProblem } from "../countryside/land";
+import { Ground, type Heightmap, Terrain, TerrainPlugin } from "../terrain";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
 import type { TillageCategory, Treatment } from "../vehicles/categories";
@@ -16,17 +10,7 @@ import { type Calendar, ClockPlugin, today } from "../economy/clock";
 import { type Crop, CROP_TYPES, CROPS, type Growth, lookAt, nextCut, seasonEnd, shareLeft, standingRipe } from "./crop-types";
 import { coverField, regrowField, uncoverField } from "./cover";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "./geometry";
-import {
-    addOutlineCorner,
-    drapedLine,
-    drawDraft,
-    outlineArea,
-    outlineClick,
-    outlineProblem,
-    pickAt,
-    post,
-    postSize,
-} from "./outline";
+import { addOutlineCorner, outlineArea, outlineProblem } from "./outline";
 import type { Lane } from "./field-work";
 import { goToStep, nextStep } from "./rotation";
 import { type FieldStats, fieldStats } from "./stats";
@@ -118,8 +102,6 @@ export const Fields = {
         stages: new Map<number, string>(),
         noise: null as Perlin | null,
         noiseSeed: -1,
-        /** selectedField value last sent to the shader */
-        shaderSelected: -1,
     }),
 };
 
@@ -364,22 +346,6 @@ export function statsFor(world: World, id: number): FieldStats | null {
     return stats;
 }
 
-/**
- * Handle one left click at a canvas position: while drawing, place a corner or close the outline; else
- * select the field under it. The interaction plugin sends clicks here while the field tool is active.
- */
-export function click(world: World, x: number, y: number): void {
-    const state = world.resource(Fields);
-    if (state.mode === "drawing") {
-        const act = outlineClick(world, state, x, y);
-        if (act === "close") finishField(world);
-        else if (act) addCorner(world, ...ontoLand(world, ...act));
-        return;
-    }
-    const hit = pickAt(world, x, y);
-    selectField(world, hit ? (fieldAt(world, hit[0], hit[2])?.id ?? 0) : 0);
-}
-
 /** Bring the ground's cover grid up to date with the fields, touching only those that changed. */
 export function syncCover(world: World, map: Heightmap): void {
     const state = world.resource(Fields);
@@ -414,35 +380,8 @@ export function syncCover(world: World, map: Heightmap): void {
 
 export const FieldsPlugin: Plugin = {
     name: "Fields",
-    dependencies: [ClockPlugin, TerrainPlugin, LinesPlugin],
+    dependencies: [ClockPlugin, TerrainPlugin],
     systems: [
-        {
-            name: "Fields/Input",
-            update(world) {
-                const state = world.resource(Fields);
-                const { keys, pointer } = world.resource(Devices);
-
-                // F and clicks come through the build menu's input (src/interaction.ts).
-                if (state.mode === "drawing") {
-                    if (keys.pressed.has("Escape")) cancelDrawing(world);
-                    if (keys.pressed.has("Backspace")) undoCorner(world);
-                    if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishField(world);
-                } else if (state.selected && (keys.pressed.has("Delete") || keys.pressed.has("Escape"))) {
-                    if (keys.pressed.has("Delete") && !state.list.find((f) => f.id === state.selected)?.owner) {
-                        if (confirmRemoval(world, `field ${state.selected}`)) deleteField(world, state.selected);
-                    }
-                    if (keys.pressed.has("Escape")) selectField(world, 0);
-                }
-
-                // What is under the cursor, for the preview line and hover outline.
-                state.cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
-                const hovered =
-                    state.mode === "idle" && state.cursor
-                        ? (fieldAt(world, state.cursor[0], state.cursor[2])?.id ?? 0)
-                        : 0;
-                if (hovered !== state.hovered) state.hovered = hovered;
-            },
-        },
         {
             name: "Fields/Sync",
             update(world) {
@@ -477,36 +416,9 @@ export const FieldsPlugin: Plugin = {
                     state.version++;
                 }
                 if (state.rasterDirty) syncCover(world, map);
-                const { material } = world.resource(TerrainView);
-                if (material && state.shaderSelected !== state.selected) {
-                    world.resource(TerrainMaterial).update(material, { selectedField: state.selected });
-                    state.shaderSelected = state.selected;
-                }
             },
         },
         { name: "Fields/Grow", update: growCrops },
-        {
-            name: "Fields/Draw",
-            update(world) {
-                const state = world.resource(Fields);
-                const map = shownMap(world);
-                if (!map) return;
-                const postHeight = postSize(world);
-                // From high up, thick outlines would hide small fields.
-                const idleWidth = world.resource(RtsCamera).shownDistance > 1200 ? 1 : 2;
-                for (const field of state.list) {
-                    const active = field.id === state.selected || field.id === state.hovered;
-                    // A neighbour's shows by its crop alone.
-                    if (field.owner && !active) continue;
-                    const width = field.id === state.selected ? 4 : active ? 3 : idleWidth;
-                    const color = active ? field.color : 0xf0e6d6;
-                    for (let i = 0; i < field.points.length; i++)
-                        drapedLine(world, map, field.points[i]!, field.points[(i + 1) % field.points.length]!, color, width);
-                    if (active) for (const p of field.points) post(world, map, p, field.color, postHeight, 2);
-                }
-                if (state.mode === "drawing") drawDraft(world, map, state.draft, state.cursor);
-            },
-        },
     ],
 };
 

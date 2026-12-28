@@ -1,9 +1,9 @@
 import type { World } from "@dylanebert/shallot";
 import { drivers, PathDebug, pathColor, type PathStep, pathSteps, postTop } from "./path-debug";
-import { projectToScreen } from "./picking";
 import { RtsCamera } from "./rts-camera";
 import { element } from "./ui-fields";
 import type { Vehicle } from "./vehicles";
+import { projectToScreen } from "./view/screen";
 
 /** Most labels on the map at once. */
 const MOST_LABELS = 60;

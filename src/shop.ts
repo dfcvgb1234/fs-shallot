@@ -1,12 +1,12 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
-import { drapedLine } from "./fields/outline";
 import { LoanDesk } from "./loan-desk";
 import { closePreview, turnPreview } from "./shop-preview";
 import { accepts, type BayRef, fitsIn, type Model, parkings, StructuresPlugin } from "./structures";
 import { shownMap } from "./terrain";
 import { SHOP } from "./vehicles";
+import { drapedLine } from "./view/ground";
 
 /** The shop: which machine is looked at, and the bay it is to be kept in. */
 export const Shop = {

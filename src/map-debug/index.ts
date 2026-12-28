@@ -1,10 +1,10 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
-import { drapedLine, post, postSize } from "../fields/outline";
 import type { Point2 } from "../fields/geometry";
 import { type RoadGraph, Roads, RoadsPlugin } from "../roads";
 import { CLEARANCE, CORNER, Structures, StructuresPlugin } from "../structures";
 import { type Heightmap, Terrain } from "../terrain";
+import { drapedLine, post, postSize } from "../view/ground";
 
 /** What route finding works with, drawn on the map. The console's `roads` and `bounds` turn these on. */
 export const MapDebug = {

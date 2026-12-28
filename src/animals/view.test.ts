@@ -1,13 +1,13 @@
-import { expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
 import { loadGltf } from "@dylanebert/shallot/gltf";
+import { expect, test } from "bun:test";
 import { createArea } from "../areas";
 import { addBarrier } from "../barriers";
 import { createField } from "../fields";
 import { addRoad } from "../roads";
 import { Silo, Structures } from "../structures";
 import { DEFAULT_SETTINGS, type Heightmap, RESOLUTION, Terrain } from "../terrain";
-import { Vegetation } from "../vegetation";
+import { VegetationView } from "../vegetation/view";
 import type { Animal } from "../vehicles/cargo";
 import { buildRig, type RigNode } from "../vehicles/vehicle";
 import { setWeather } from "../weather";
@@ -180,7 +180,7 @@ test("gravel, fences and trees keep them away too", () =>
     onGrass((world, barn) => {
         const all = placesOutside(barn).length;
         const free = () => freeOutside(world, barn).length;
-        const { plants } = world.resource(Vegetation);
+        const { plants } = world.resource(VegetationView);
         const [first] = placesOutside(barn);
         plants.set(1, { x: first!.x + 0.5, z: first!.z } as never);
         expect(free()).toBe(all - 1);

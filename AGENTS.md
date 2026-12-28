@@ -3,6 +3,7 @@
 Explore this project's entry, plugins and checks first; reuse its setup.
 
 - Learn the API from the installed package, not memory. `bunx shallot create --help` lists the examples in `node_modules/@dylanebert/shallot/examples/`; start from the nearest one, its implementation and its checks, then the JSDoc in `node_modules/@dylanebert/shallot/src/` for the APIs it uses.
+- Rules and drawing are apart (README, "layout"): a rule keeps plain data and never imports what draws, listens or needs the page; drawing goes in a `view.ts` and keys and clicks in an `input.ts` beside it. A new rule plugin goes in `src/sim/index.ts`, one that draws in `src/view/index.ts`. `src/sim/imports.test.ts` checks it.
 - Check your work as that example's checks do, with the cheapest evidence that answers: state, then a captured frame, then the browser.
 - Before you run any test or check, read `.claude/skills/testing/SKILL.md`: which ones a change needs, and how to run them on a machine without a GPU. While you iterate, run only the check that answers your change. Before you finish, run `bun check` and `bun test` once, and the few renderer and browser checks that fit the change, with `bash tests/run.sh <files>`. CI, `.github/workflows/test.yml`, runs every tier on a pull request.
 - `bun test` runs `*.test.ts` and `*.gpu.test.ts` only; run a `*.node.ts` check by path with `bun test ./<file>`. A full renderer or physics composition is a `tests/<goal>.node.ts` check, not a `*.gpu.test.ts`.

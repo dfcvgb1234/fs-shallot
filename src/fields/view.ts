@@ -1,0 +1,50 @@
+import type { Plugin } from "@dylanebert/shallot";
+import { LinesPlugin } from "@dylanebert/shallot/extras";
+import { RtsCamera } from "../rts-camera";
+import { shownMap } from "../terrain";
+import { TerrainMaterial } from "../terrain/material";
+import { TerrainView, TerrainViewPlugin } from "../terrain/view";
+import { Fields, FieldsPlugin } from ".";
+import { drapedLine, drawDraft, post, postSize } from "../view/ground";
+
+export const FieldsView = {
+    create: () => ({
+        /** the selected field as last sent to the ground's shader */
+        selected: -1,
+    }),
+};
+
+export const FieldsViewPlugin: Plugin = {
+    name: "FieldsView",
+    dependencies: [FieldsPlugin, TerrainViewPlugin, LinesPlugin],
+    systems: [
+        {
+            name: "Fields/Draw",
+            update(world) {
+                const state = world.resource(Fields);
+                const view = world.resource(FieldsView);
+                const { material } = world.resource(TerrainView);
+                if (material && view.selected !== state.selected) {
+                    world.resource(TerrainMaterial).update(material, { selectedField: state.selected });
+                    view.selected = state.selected;
+                }
+                const map = shownMap(world);
+                if (!map) return;
+                const postHeight = postSize(world);
+                // From high up, thick outlines would hide small fields.
+                const idleWidth = world.resource(RtsCamera).shownDistance > 1200 ? 1 : 2;
+                for (const field of state.list) {
+                    const active = field.id === state.selected || field.id === state.hovered;
+                    // A neighbour's shows by its crop alone.
+                    if (field.owner && !active) continue;
+                    const width = field.id === state.selected ? 4 : active ? 3 : idleWidth;
+                    const color = active ? field.color : 0xf0e6d6;
+                    for (let i = 0; i < field.points.length; i++)
+                        drapedLine(world, map, field.points[i]!, field.points[(i + 1) % field.points.length]!, color, width);
+                    if (active) for (const p of field.points) post(world, map, p, field.color, postHeight, 2);
+                }
+                if (state.mode === "drawing") drawDraft(world, map, state.draft, state.cursor);
+            },
+        },
+    ],
+};

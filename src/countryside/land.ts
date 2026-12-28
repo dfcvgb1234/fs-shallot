@@ -2,7 +2,6 @@ import type { World } from "@dylanebert/shallot";
 import { shortage, spend } from "../economy/money";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "../fields/geometry";
 import { closestOnPolygon, closestOnSegment, type RoadGraph } from "../roads/graph";
-import { RtsCamera } from "../rts-camera";
 import type { Calendar } from "../economy/clock";
 import type { Parcel } from "./parcels";
 
@@ -132,13 +131,12 @@ export function crossingProblem(world: World, a: Point2, b: Point2, roads: RoadG
     return others ? refusal(world, ...others) : "";
 }
 
-/** Where a corner placed at a ground point lands: just outside the player's land, on its edge, so that all of it can be used. */
-export function ontoLand(world: World, x: number, z: number): Point2 {
+/** Where a corner placed at a ground point lands: just outside the player's land, within `reach` meters, on its edge, so that all of it can be used. */
+export function ontoLand(world: World, x: number, z: number, reach = 2): Point2 {
     if (!world.resource(Land).enforced) return [x, z];
     const own = ownPlots(world);
     if (own.some((p) => pointInPolygon(x, z, p.points))) return [x, z];
     let best: Point2 = [x, z];
-    let reach = Math.max(2, world.resource(RtsCamera).shownDistance / 40);
     for (const { points } of own) {
         const { at, distance } = closestOnPolygon(x, z, points);
         if (distance >= reach) continue;

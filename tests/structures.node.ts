@@ -10,7 +10,6 @@ import type { Point2 } from "../src/fields/geometry";
 import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
-import { projectToScreen } from "../src/picking";
 import { closestOnPolygon, crossesWater, deleteRoad, ROAD_TYPE_LIST, ROAD_TYPES, type RoadType, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
@@ -18,6 +17,7 @@ import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src
 import { CombineHarvester, GrainTruck, RowCropTractor, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
 import { startInSummer } from "./dates";
 import { vehicleView } from "../src/view/vehicles";
+import { projectToScreen } from "../src/view/screen";
 
 // Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle for
 // each bay, draws every road type, and sends the combine along a road to harvest a field.

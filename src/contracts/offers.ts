@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { Countryside } from "../countryside";
 import { Auctions } from "../countryside/auction";
 import { Land, ownPlots, plotAt } from "../countryside/land";
 import { cutAt, planOf } from "../countryside/neighbours";
@@ -10,7 +11,6 @@ import { center, type Point2, polygonArea } from "../fields/geometry";
 import { untimely } from "../fields/treatment";
 import { weedCover } from "../fields/weeds";
 import { distance, nearest } from "../hitching";
-import { RtsCamera } from "../rts-camera";
 import { stockOf } from "../structures";
 import { Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
@@ -44,7 +44,7 @@ function chance(world: World, now: Calendar, what: number): number {
 /** Where the player farms, or will: the middles of their pieces of land. */
 function farmAt(world: World): Point2[] {
     const own = ownPlots(world).map((plot) => center(plot.points));
-    return own.length ? own : [world.resource(RtsCamera).start ?? [0, 0]];
+    return own.length ? own : [world.resource(Countryside).start ?? [0, 0]];
 }
 const fromFarm = (world: World, at: Point2) => Math.min(...farmAt(world).map((own) => distance(own, at)));
 

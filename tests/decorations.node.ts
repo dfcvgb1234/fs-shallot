@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { DirectionalLight, resizeViewport, Transform } from "@dylanebert/shallot";
+import { resizeViewport, Transform } from "@dylanebert/shallot";
 import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
 import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
@@ -12,13 +12,16 @@ import type { Point2 } from "../src/fields/geometry";
 import { GamePlugin } from "../src/game";
 import { Picture } from "../src/picture";
 import { Intake } from "../src/planning/intake";
-import { projectToScreen } from "../src/picking";
 import { addRoadPoint, deleteRoad, finishRoad, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
 import { deleteStructure, moveGhost, placeStructure, type StructureKind, Structures } from "../src/structures";
 import { DEFAULT_SETTINGS, Ground, heightAt, PRESETS, regenerate, type Surface, Terrain } from "../src/terrain";
-import { Planted, restorePlants, setVegetation, Vegetation } from "../src/vegetation";
+import { Planted, type PlantedPlant, restorePlants, setVegetation, Vegetation } from "../src/vegetation";
 import { startInSummer } from "./dates";
+import { projectToScreen } from "../src/view/screen";
+import { BarrierViews } from "../src/barriers/view";
+import { PlantedView } from "../src/vegetation/planted-view";
+import { VegetationView } from "../src/vegetation/view";
 
 // Builds a farmyard as a player would, with clicks and keys: ground areas, farm buildings, a hedge, fences, a
 // gate, trees and bushes; then clears plants and takes everything away again.
@@ -88,7 +91,7 @@ function look(x: number, z: number, distance: number, yaw = 0.5) {
     camera.yaw = camera.shownYaw = yaw;
     step();
     // Plants further off come and go over the next frames.
-    const vegetation = app.world.resource(Vegetation);
+    const vegetation = app.world.resource(VegetationView);
     for (let i = 0; vegetation.recheck; i++) {
         if (i > 1000) throw new Error("the plants never settle");
         step();
@@ -228,7 +231,7 @@ test("mown grass has no blades and no trees; clicking an area selects it, and it
     setVegetation(app.world, { grass: 0.7 });
     expect(difference(mown, none, 0.4)).toBeLessThan(0.01);
     const [x0, z0] = at(-52, -50);
-    const inside = [...app.world.resource(Vegetation).plants.values()].filter((p) => p.x > x0 && p.x < x0 + 44 && p.z > z0 && p.z < z0 + 40);
+    const inside = [...app.world.resource(VegetationView).plants.values()].filter((p) => p.x > x0 && p.x < x0 + 44 && p.z > z0 && p.z < z0 + 40);
     expect(inside).toHaveLength(0);
 
     look(0, 0, 130);
@@ -291,7 +294,7 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
     key("Enter");
     expect(barriers.list.map((b) => b.type)).toEqual(["hedge", "wood-fence", "wire-fence"]);
 
-    const panels = () => barriers.pieces.get(hedge!.id)!.filter((p) => p.kind === "panel").length;
+    const panels = () => app.world.resource(BarrierViews).pieces.get(hedge!.id)!.filter((p) => p.kind === "panel").length;
     const whole = panels();
     setTool(app.world, "gate");
     click(-24, -10);
@@ -312,7 +315,7 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
 
     // A road through the wire fence leaves it open while it is there.
     const wire = barriers.list[2]!;
-    const wirePieces = () => barriers.pieces.get(wire.id)!.length;
+    const wirePieces = () => app.world.resource(BarrierViews).pieces.get(wire.id)!.length;
     const closed = wirePieces();
     setTool(app.world, "dirt-road");
     addRoadPoint(app.world, ...at(-20, 26));
@@ -329,7 +332,7 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
 
     // Every piece stands on the ground.
     const { translation } = app.world.storage(Transform);
-    for (const pieces of barriers.pieces.values())
+    for (const pieces of app.world.resource(BarrierViews).pieces.values())
         for (const { entity, from, to } of pieces)
             expect(Math.abs(translation.y.get(entity) - (heightAt(map(), ...from) + heightAt(map(), ...to)) / 2)).toBeLessThan(1e-3);
 });
@@ -358,18 +361,19 @@ test("N plants a tree per click and Backspace takes it back; nothing is planted 
     expect(tool()).toBeNull();
     expect(planted.list.map((p) => p.species)).toEqual(["oak", "oak", "birch", "flowering-bush", "flowering-bush", "bush", "spruce"]);
     const { translation } = app.world.storage(Transform);
-    for (const p of planted.list) expect(translation.y.get(p.entity)).toBeCloseTo(heightAt(map(), p.x, p.z), 3);
+    const entityOf = (p: PlantedPlant) => app.world.resource(PlantedView).entities.get(p)!;
+    for (const p of planted.list) expect(translation.y.get(entityOf(p))).toBeCloseTo(heightAt(map(), p.x, p.z), 3);
 
     // A shed built over a bush hides it until it is gone.
     const bush = planted.list[5]!;
     const shed = build("shed", -20, -45.5);
     step();
     expect(bush.covered).toBe(true);
-    expect(translation.y.get(bush.entity)).toBeLessThan(-1e3);
+    expect(translation.y.get(entityOf(bush))).toBeLessThan(-1e3);
     deleteStructure(app.world, shed.id);
     step();
     expect(bush.covered).toBe(false);
-    expect(translation.y.get(bush.entity)).toBeCloseTo(heightAt(map(), bush.x, bush.z), 3);
+    expect(translation.y.get(entityOf(bush))).toBeCloseTo(heightAt(map(), bush.x, bush.z), 3);
 
     // The farm, for a look.
     if (!process.env.SHALLOT_CAPTURE_DIR) return;
@@ -389,7 +393,7 @@ test("N plants a tree per click and Backspace takes it back; nothing is planted 
 });
 
 test("the clear brush removes natural and planted plants, which stay gone until restored", async () => {
-    const vegetation = app.world.resource(Vegetation);
+    const vegetation = app.world.resource(VegetationView);
     setVegetation(app.world, { trees: 0.5 });
     step();
     // The thickest wood near the yard.
@@ -449,7 +453,7 @@ test("everything survives a new map and comes off again", async () => {
     for (const { id } of [...barriers.list]) deleteBarrier(app.world, id);
     for (const { id } of [...app.world.resource(Areas).list]) deleteArea(app.world, id);
     step(2);
-    expect(barriers.pieces.size).toBe(0);
+    expect(app.world.resource(BarrierViews).pieces.size).toBe(0);
     expect(app.world.resource(Ground).areas.pages.size).toBe(0);
     expect(app.world.resource(Fields).list).toHaveLength(0);
 });

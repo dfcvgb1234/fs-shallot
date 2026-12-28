@@ -9,7 +9,6 @@ import { addCorner, Fields, finishField, setCrop } from "../src/fields";
 import { CROP, Ground } from "../src/terrain/ground";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
-import { projectToScreen } from "../src/picking";
 import { RtsCamera } from "../src/rts-camera";
 import {
     BRUSH_CORE,
@@ -23,6 +22,7 @@ import {
 } from "../src/terrain";
 import { placeBarnNear } from "./structures-helpers";
 import { startInSummer } from "./dates";
+import { projectToScreen } from "../src/view/screen";
 
 // Shapes the ground through the build menu as a player would: T for the terrain tools, the left button
 // held over the ground, Shift to lower. Checks the edits land in the deformation layer, keep soft edges,

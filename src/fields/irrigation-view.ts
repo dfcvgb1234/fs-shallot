@@ -11,7 +11,7 @@ import { structureView, StructureViewPlugin } from "../view/structures";
 import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
 import { Irrigating, IrrigationPlugin } from "./irrigation";
 import type { Point2 } from "./geometry";
-import { drapedLine } from "./outline";
+import { drapedLine } from "../view/ground";
 
 /** Draws water: under a tanker's boom, out of a sprinkler's gun, and the circle a sprinkler reaches. */
 

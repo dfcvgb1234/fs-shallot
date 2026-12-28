@@ -6,7 +6,7 @@ import { coverField } from "../fields/cover";
 import type { Field } from "../fields";
 import { encodeRoad, FIELD_ID, Ground, decodeRoad } from "../terrain/ground";
 import { shadowReach } from "../picture";
-import { mayGrow } from ".";
+import { mayGrow } from "./view";
 import { grassShare } from "./materials";
 import { BLADES_PER_TUFT, grassPatch, PATCH_SIZE, plantMesh, TUFTS_PER_PATCH } from "./meshes";
 import { Obstacles } from "./obstacles";
