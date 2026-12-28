@@ -147,6 +147,10 @@ export abstract class Vehicle {
     rig: Rig | null = null;
     /** where each rig node was last drawn */
     private nodePoses: Pose[] = [];
+    /** seconds it has been parked with nothing to do */
+    rested = 0;
+    /** where it was when its entities were last posed */
+    posed: { x: number; z: number; heading: number } | null = null;
     /** called for each stretch the vehicle moves over */
     onMove: ((from: Point2, to: Point2, heading: number) => void) | null = null;
 
@@ -348,12 +352,12 @@ export abstract class Vehicle {
      * and those on the steered axle (`Front` or `Rear` in the name, per `steering`) also steer.
      */
     protected nodeMotion(node: RigNode): Quat | null {
-        if (!/^wheel/i.test(node.name)) return null;
+        const wheel = wheelOf(node.name);
+        if (!wheel) return null;
         // A track's drive wheel stands clear of the ground: the belt turns it.
-        const radius = /_drive$/i.test(node.name) ? this.sprocketRadius : node.radius;
+        const radius = wheel.drive ? this.sprocketRadius : node.radius;
         const spin = axisAngle([1, 0, 0], this.odometer / Math.max(radius, 0.05));
-        const steered = this.steering === "rear" ? /rear/i : /front/i;
-        if (!steered.test(node.name)) return spin;
+        if (!wheel[this.steering]) return spin;
         // A rear-steered vehicle turns its rear wheels away from the turn.
         const angle = this.steering === "rear" ? -this.steer : this.steer;
         return multiply(axisAngle([0, 1, 0], angle), spin);
@@ -417,6 +421,7 @@ export abstract class Vehicle {
 
     /** Write the vehicle's pose, and its parts' poses, to its entities: on the ground, or at a given place. */
     sync(world: World, root = this.groundPose(world)): void {
+        this.posed = { x: this.position[0], z: this.position[1], heading: this.shownHeading };
         const transform = world.storage(Transform);
         const write = (entity: number, pose: Pose, scale: Vec3) => {
             transform.translation.set(entity, ...pose.translation);
@@ -469,6 +474,14 @@ export abstract class Vehicle {
         this.entities = [];
         this.rig = null;
     }
+}
+
+/** What the name of a node says about a wheel, or null for anything else. Kept, as every machine asks for every node in every frame. */
+const wheelNames = new Map<string, { drive: boolean; front: boolean; rear: boolean } | null>();
+function wheelOf(name: string) {
+    let wheel = wheelNames.get(name);
+    if (wheel === undefined) wheelNames.set(name, (wheel = /^wheel/i.test(name) ? { drive: /_drive$/i.test(name), front: /front/i.test(name), rear: /rear/i.test(name) } : null));
+    return wheel;
 }
 
 /** Height vehicles stand at: the ground, the water surface or a built floor, whichever is highest. */

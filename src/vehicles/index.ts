@@ -1,8 +1,10 @@
-import type { Plugin, World } from "@dylanebert/shallot";
+import { type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { ClockPlugin, gameDelta } from "../economy/clock";
-import { TerrainPlugin } from "../terrain";
+import { RtsCamera } from "../rts-camera";
+import { Terrain, TerrainPlugin } from "../terrain";
 import { loadModels } from "../assets";
 import { rayBox } from "../picking";
+import { Carrier, Implement } from "./categories";
 import { VEHICLE_MODELS } from "./models";
 import { compose, IDENTITY, type Vec3 } from "./rig";
 import type { Vehicle } from "./vehicle";
@@ -72,13 +74,61 @@ export const VehicleJobs = {
     create: () => [] as ((world: World, seconds: number) => void)[],
 };
 
-/** Drive every vehicle forward by `seconds`, update its entities, and let the jobs decide what comes next. */
-export function advanceVehicles(world: World, seconds: number): void {
+/** Seconds after parking until every moving part of a machine has come to rest. */
+const SETTLED = 12;
+
+/** Whether a machine stands in its bay with nothing on it that moves. */
+const atRest = (vehicle: Vehicle): boolean => vehicle.rested > SETTLED;
+
+/** Drive every vehicle forward by `seconds`, and let the jobs decide what comes next. */
+function driveVehicles(world: World, seconds: number): void {
     for (const vehicle of world.resource(Vehicles).list) {
-        vehicle.advance(seconds);
-        vehicle.sync(world);
+        const parked = vehicle.home !== null && vehicle.task === null && !vehicle.engaged && !vehicle.moving && !(vehicle instanceof Implement && vehicle.tractor) && !(vehicle instanceof Carrier && vehicle.implement);
+        vehicle.rested = parked ? vehicle.rested + seconds : 0;
+        if (!atRest(vehicle)) vehicle.advance(seconds);
     }
     for (const job of world.resource(VehicleJobs)) job(world, seconds);
+}
+
+/** Drive every vehicle forward by `seconds`, let the jobs decide what comes next, and update the entities. */
+export function advanceVehicles(world: World, seconds: number): void {
+    driveVehicles(world, seconds);
+    for (const vehicle of world.resource(Vehicles).list) vehicle.sync(world);
+}
+
+/** Meters from the camera within which every machine is posed in every frame. */
+const POSED_WITHIN = 250;
+/** How far a machine further away may move before it is posed again, as a share of its distance: less than a pixel. */
+const UNSEEN_MOVE = 0.0005;
+/** Frames in which every machine is posed at least once: those further away, and those at rest, whose ground may have changed. */
+const POSED_EVERY = 16;
+const RESTING_EVERY = 64;
+
+const Posing = { create: () => ({ frame: 0, ground: "" }) };
+
+/** Update the entities of the machines that moved, as far as that can be seen. */
+function poseVehicles(world: World): void {
+    const state = world.resource(Posing);
+    const terrain = world.resource(Terrain);
+    const { camera } = world.resource(RtsCamera);
+    const { translation } = world.storage(Transform);
+    const [cx, cy, cz] = camera ? [translation.x.get(camera), translation.y.get(camera), translation.z.get(camera)] : [0, 0, 0];
+    const ground = `${terrain.version} ${terrain.shape}`;
+    const everything = ground !== state.ground || !camera;
+    state.ground = ground;
+    state.frame++;
+    for (const [i, vehicle] of world.resource(Vehicles).list.entries()) {
+        // What is in tow is posed with what tows it.
+        if (vehicle instanceof Implement && vehicle.tractor) continue;
+        const { posed, position } = vehicle;
+        if (posed && !everything) {
+            const turn = (state.frame + i) % (atRest(vehicle) ? RESTING_EVERY : POSED_EVERY) === 0;
+            const moved = Math.hypot(position[0] - posed.x, position[1] - posed.z) + Math.abs(vehicle.shownHeading - posed.heading) * vehicle.length;
+            const distance = Math.hypot(position[0] - cx, cy, position[1] - cz);
+            if (!turn && moved <= (atRest(vehicle) ? 1e-6 : distance < POSED_WITHIN ? -1 : distance * UNSEEN_MOVE)) continue;
+        }
+        vehicle.sync(world);
+    }
 }
 
 export const VehiclesPlugin: Plugin = {
@@ -90,7 +140,8 @@ export const VehiclesPlugin: Plugin = {
             name: "Vehicles/Drive",
             update(world) {
                 // On game time, in short steps so that a fast clock drives as well as a slow one.
-                for (let left = gameDelta(world); left > 1e-9; left -= 0.1) advanceVehicles(world, Math.min(left, 0.1));
+                for (let left = gameDelta(world); left > 1e-9; left -= 0.1) driveVehicles(world, Math.min(left, 0.1));
+                poseVehicles(world);
             },
         },
     ],

@@ -10,8 +10,11 @@ export abstract class Storehouse extends Dock implements Store {
     readonly stock: Partial<Record<Good, number>> = {};
 
     get goods(): readonly Good[] {
-        return Object.keys(this.capacity) as Good[];
+        if (this.listed?.of !== this.capacity) this.listed = { of: this.capacity, goods: Object.keys(this.capacity) as Good[] };
+        return this.listed.goods;
     }
+    /** its goods, listed once: every search for work asks every store */
+    private listed: { of: Partial<Record<Good, number>>; goods: Good[] } | null = null;
 
     protected get stopZ(): number {
         return this.depth / 2 + 0.6;

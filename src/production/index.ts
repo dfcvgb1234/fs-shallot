@@ -5,6 +5,7 @@ import { spend, spendable } from "../economy/money";
 import { type Grain, isGrain } from "../fields/crop-types";
 import { type Good, goodName, GOODS, type MarketGood } from "../goods";
 import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, keptOf, requestProblem, sellProblem } from "../haul/goods";
+import { summed } from "../haul/goods-jobs";
 import { nearest } from "../hitching";
 import { Intake } from "../planning/intake";
 import { Market, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
@@ -94,7 +95,7 @@ function unclaimed(world: World, good: Good): number {
 }
 
 /** How much of a good in store may be taken for the farm's own use: nobody is coming for it, and no market is to buy that amount. */
-export const freeStock = (world: World, good: Good): number => Math.max(0, unclaimed(world, good) - ordered(world, good));
+export const freeStock = (world: World, good: Good): number => summed(world, `free ${good}`, () => Math.max(0, unclaimed(world, good) - ordered(world, good)));
 
 /** How much of an input a production wants now, what is on its way included. */
 function wanted(world: World, production: Production, good: Good): number {
@@ -105,7 +106,7 @@ function wanted(world: World, production: Production, good: Good): number {
     if (!production.on || production.unsupplied.has(good)) return 0;
     const all = production.capacityOf(good);
     // What was sold already stays for the market, and what the animals need for them.
-    const more = room - coming < all * REFILL_AT ? 0 : Math.min(room - coming, unclaimed(world, good) - ordered(world, good) - keptOf(world, good));
+    const more = room - coming < all * REFILL_AT ? 0 : Math.min(room - coming, summed(world, `unsold ${good}`, () => unclaimed(world, good) - ordered(world, good)) - keptOf(world, good));
     return coming + (more >= all * LEAST_IN ? more : 0);
 }
 

@@ -11,7 +11,7 @@ import { BaleTrailer, type BarnUse, BarnWagon, type Cargo, cargoOf, type Impleme
 import { driverStays, freeDrivers } from "../workers";
 import { grainClaimed, HaulPlugin, onTheWay, saleProblem } from ".";
 import { BaleHaulPlugin, baleSaleProblem, balesOnTheWay, baleWeightClaimed } from "./bales";
-import { type Destination, goodsClaimed, GoodsHaul, type GoodsJob } from "./goods-jobs";
+import { counting, type Destination, goodsClaimed, GoodsHaul, type GoodsJob } from "./goods-jobs";
 import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
 
 export { type Destination, GoodsHaul, KeptGoods, keptOf } from "./goods-jobs";
@@ -51,6 +51,8 @@ const SALE_WORTH = 3000;
 const HANDLING: Record<Carried, number> = { bulk: 350, liquid: 100, pallet: 110, bale: 110, livestock: 0.35 };
 /** How many times as fast the wagons that serve barns are filled and emptied. */
 const WAGON_SPEED = 2.5;
+/** Seconds between two looks at what there is to haul. */
+const LOOK_EVERY = 0.5;
 /** Meters straight ahead from a dock before turning off. */
 const LEAVE = 9;
 /** Goods that aren't measured out: an amount to wait for before some goes on or off. */
@@ -68,19 +70,51 @@ export function comingTo(world: World, to: Destination, good: Good): number {
 
 /** Every request there is, the most pressing first. */
 const requests = (world: World): GoodsRequest[] =>
-    world
-        .resource(GoodsRequests)
-        .flatMap((list) => list(world))
+    counting(world, () => world.resource(GoodsRequests).flatMap((list) => list(world)))
         .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
 
 const standsYet = (world: World, dock: Destination) => dock.construction === null && world.resource(Structures).list.includes(dock);
 
-/** The stores a request can be filled from. */
-const sources = (world: World, { good, to, from }: GoodsRequest): StoreDock[] => storesWith(world, good).filter((store) => store !== to && (!from || from.includes(store)));
-
 /** How much of a good in a store nobody is coming for. */
 const spare = (world: World, store: StoreDock, good: Good): number =>
     store.stockOf(good) - goodsClaimed(world, store, good) - (isBaleGood(good) ? baleWeightClaimed(world, store, good) : isGrain(good) ? grainClaimed(world, store) : 0);
+
+/**
+ * What there is to fetch and what is asked for, looked up once for all the machines that are considered for it.
+ * It holds until a job starts, ends or moves goods.
+ */
+class Search {
+    private readonly stocked = new Map<Good, { store: StoreDock; spare: number }[]>();
+    private readonly needs = new Map<GoodsRequest, { need: number; sources: { store: StoreDock; spare: number }[] }>();
+
+    private readonly world: World;
+
+    constructor(world: World) {
+        this.world = world;
+    }
+
+    /** The stores a good may be fetched from, with how much of it nobody is coming for. */
+    stores(good: Good): { store: StoreDock; spare: number }[] {
+        let known = this.stocked.get(good);
+        if (!known) this.stocked.set(good, (known = storesWith(this.world, good).map((store) => ({ store, spare: spare(this.world, store, good) }))));
+        return known;
+    }
+
+    /** How much is still to be brought for a request, 0 when who asked is gone, and the stores it can be filled from. */
+    of(request: GoodsRequest): { need: number; sources: { store: StoreDock; spare: number }[] } {
+        let known = this.needs.get(request);
+        if (!known) {
+            const { good, to, from, amount } = request;
+            const need = standsYet(this.world, to) ? amount - comingTo(this.world, to, good) : 0;
+            const sources = need > 0 ? this.stores(good).filter(({ store }) => store !== to && (!from || from.includes(store))) : [];
+            this.needs.set(request, (known = { need, sources }));
+        }
+        return known;
+    }
+}
+
+/** The stores a request can be filled from. */
+const sources = (world: World, { good, to, from }: GoodsRequest): StoreDock[] => storesWith(world, good).filter((store) => store !== to && (!from || from.includes(store)));
 
 /** A load to haul: from where to where. */
 interface Load {
@@ -102,20 +136,23 @@ const serves = (cargo: Cargo, to: Destination, good: Good) => (cargo.use ?? null
 const wagonFor = (to: Destination, good: Good): BarnUse | null => (isStore(to) && to.broughtBy?.(good)) || null;
 
 /** The load to fetch with a vehicle from where it is, of those asked for, or null. */
-function findLoad(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, at: Point2): Load | null {
+function findLoad(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, at: Point2, search = new Search(world)): Load | null {
+    if (!isEmpty(cargo)) return null;
     for (const request of wanted) {
         const { good, to } = request;
-        if (!isEmpty(cargo) || !takes(cargo, good) || !serves(cargo, to, good) || !standsYet(world, to)) continue;
+        if (!takes(cargo, good) || !serves(cargo, to, good)) continue;
         const whole = GOODS[good].unit === "head" ? (amount: number) => Math.floor(amount + 1e-6) : (amount: number) => amount;
         const capacity = cargo.capacityOf(good);
-        const need = whole(request.amount - comingTo(world, to, good));
+        const found = search.of(request);
+        const need = whole(found.need);
         if (need < (GOODS[good].unit === "head" ? 1 : DREGS)) continue;
         // What asks for no more than is left on board has just been brought that.
         if (cargo.good === good && cargo.amount > dregsOf(good) && need <= cargo.amount + dregsOf(good)) continue;
         // The end of what it wants is worth any trip.
         const least = Math.min(need, to instanceof Market ? capacity / 2 : capacity, request.least ?? Math.min(capacity / 10, 500));
-        const from = nearest(sources(world, request).filter((store) => whole(spare(world, store, good)) >= Math.max(least, PIECE[GOODS[good].carried] === 1 ? 1 : DREGS)), at);
-        if (from) return { good, to, from, amount: whole(Math.min(need, capacity, spare(world, from, good))) };
+        const enough = Math.max(least, PIECE[GOODS[good].carried] === 1 ? 1 : DREGS);
+        const from = nearest(found.sources.filter((source) => whole(source.spare) >= enough).map(({ store }) => store), at);
+        if (from) return { good, to, from, amount: whole(Math.min(need, capacity, found.sources.find(({ store }) => store === from)!.spare)) };
     }
     return null;
 }
@@ -195,7 +232,8 @@ export function requestProblem(world: World, request: GoodsRequest): string | nu
     if (freeDrivers(world) <= 0) return "Waiting for a free worker";
     if (!findCarrier(world, to.position, (cargo) => takes(cargo, good) && serves(cargo, to, good))) return "Waiting for a free vehicle";
     const there = Math.max(...stores.map((store) => store.stockOf(good)));
-    return findCarrier(world, to.position, (cargo, at) => findLoad(world, [request], cargo, at) !== null) ? null : `Waiting for more ${goodName(good)}: there is only ${amountText(good, there)}`;
+    const search = new Search(world);
+    return findCarrier(world, to.position, (cargo, at) => findLoad(world, [request], cargo, at, search) !== null) ? null : `Waiting for more ${goodName(good)}: there is only ${amountText(good, there)}`;
 }
 
 /** What keeps a market's order for a good from being filled, for the player, or null. */
@@ -261,7 +299,8 @@ function goHome(world: World, job: GoodsJob): void {
 }
 
 /** What a hauler does once it is free: its load to where it goes, else the next load, else home. */
-function next(world: World, job: GoodsJob, wanted: readonly GoodsRequest[]): void {
+function next(world: World, job: GoodsJob, requested: () => readonly GoodsRequest[]): void {
+    const wanted = requested();
     if (deliver(world, job, wanted)) return;
     job.to = job.from = null;
     const stays = driverStays(world, job.vehicle) && freeDrivers(world) >= 0;
@@ -270,7 +309,7 @@ function next(world: World, job: GoodsJob, wanted: readonly GoodsRequest[]): voi
     else goHome(world, job);
 }
 
-function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: readonly GoodsRequest[]): void {
+function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: () => readonly GoodsRequest[], looking: boolean): void {
     const { vehicle, trailer, cargo, good, from, to } = job;
     const { carried } = GOODS[good];
     const handling = HANDLING[carried] * (cargo.use ? WAGON_SPEED : 1);
@@ -308,7 +347,7 @@ function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: readon
             if (cargo.good !== good) cargo.take(cargo.amount);
             const left = Math.min(job.amount - cargo.amount, cargo.roomFor(good));
             // Nobody may want it any more: what is loaded by then still goes there.
-            const open = from && standsYet(world, from) && wanted.some((request) => request.to === to && request.good === good);
+            const open = from && standsYet(world, from) && (!looking || wanted().some((request) => request.to === to && request.good === good));
             if (!open || left <= 1e-6) return next(world, job, wanted);
             job.ready += handling * seconds;
             const ask = portion(left);
@@ -371,7 +410,23 @@ export function haulGoods(world: World, seconds: number): void {
         }
         state.jobs = [];
     }
-    const wanted = requests(world);
+    // Looking for work is dear on a large farm, and nobody sees it start half a second later. Whoever is out goes on in every step.
+    state.sinceLook += seconds;
+    const looking = state.sinceLook >= LOOK_EVERY - 1e-6;
+    let known: GoodsRequest[] | null = null;
+    /** What is asked for now. */
+    const wanted = () => (known ??= requests(world));
+    if (looking) {
+        state.sinceLook = 0;
+        findWork(world, wanted());
+    }
+    for (const job of state.jobs) advanceJob(world, job, seconds, wanted, looking);
+    state.jobs = state.jobs.filter((job) => job.vehicle.task !== null);
+}
+
+/** Give those on their way home and those parked something to haul. */
+function findWork(world: World, wanted: readonly GoodsRequest[]): void {
+    const state = world.resource(GoodsHaul);
     /** Give a parked hauler a job. */
     const start = ({ vehicle, trailer }: Candidate): GoodsJob => {
         const cargo = cargoOf(trailer ?? vehicle)!;
@@ -400,17 +455,23 @@ export function haulGoods(world: World, seconds: number): void {
         const job = start(found);
         if (job.stage !== "hitching") deliver(world, job, wanted);
     }
+    const { list } = world.resource(Vehicles);
+    /** Whether anyone could set out at all: with nobody to drive or nothing parked that carries goods there is no need to look any further. */
+    const anyone = () => freeDrivers(world) > 0 && list.some((v) => isIdle(v) && cargoOf(v) !== null && !(v instanceof Tractor));
+    if (!anyone()) return;
+    let search = new Search(world);
     for (const request of wanted)
         for (;;) {
-            const found = findCarrier(world, request.to.position, (cargo, at) => findLoad(world, [request], cargo, at) !== null);
+            if (search.of(request).sources.length === 0) break;
+            const found = findCarrier(world, request.to.position, (cargo, at) => findLoad(world, [request], cargo, at, search) !== null);
             if (!found) break;
             const job = start(found);
             const load = findLoad(world, [request], job.cargo, (found.trailer ?? found.vehicle).position)!;
             if (job.stage === "hitching") Object.assign(job, load);
             else fetchLoad(world, job, load);
+            if (!anyone()) return;
+            search = new Search(world);
         }
-    for (const job of state.jobs) advanceJob(world, job, seconds, wanted);
-    state.jobs = state.jobs.filter((job) => job.vehicle.task !== null);
 }
 
 export const GoodsHaulPlugin: Plugin = {
