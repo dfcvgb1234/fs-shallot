@@ -9,8 +9,9 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { heightAt, shownMap, startPoint, Terrain, updateChunks } from "./terrain";
+import { heightAt, shownMap, startPoint, Terrain } from "./terrain";
 import { TerrainMaterial } from "./terrain/material";
+import { TerrainView, updateChunks } from "./terrain/view";
 
 /** Meters from the ground a new game starts at: a couple of fields across. */
 export const START_DISTANCE = 260;
@@ -168,7 +169,7 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     const [qx, qy, qz, qw] = lookAtRotation(ex, ey, ez, state.shownX, state.shownY, state.shownZ);
     transform.rotation.set(state.camera, qx, qy, qz, qw);
     updateChunks(world, [ex, ey, ez]);
-    const ground = world.resource(Terrain).material;
+    const ground = world.resource(TerrainView).material;
     const { snow, dull, fresh } = seasonShown(world);
     if (ground) world.resource(TerrainMaterial).update(ground, { eyeX: ex, eyeY: ey, eyeZ: ez, snow, dull, fresh });
 }

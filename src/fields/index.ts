@@ -8,6 +8,7 @@ import { confirmRemoval } from "../removal";
 import { RtsCamera } from "../rts-camera";
 import { Ground, type Heightmap, shownMap, Terrain, TerrainPlugin } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
+import { TerrainView } from "../terrain/view";
 import type { Perlin } from "../terrain/noise";
 import { soilNoise } from "../terrain/soil";
 import type { TillageCategory, Treatment } from "../vehicles/categories";
@@ -476,7 +477,7 @@ export const FieldsPlugin: Plugin = {
                     state.version++;
                 }
                 if (state.rasterDirty) syncCover(world, map);
-                const material = terrain.material;
+                const { material } = world.resource(TerrainView);
                 if (material && state.shaderSelected !== state.selected) {
                     world.resource(TerrainMaterial).update(material, { selectedField: state.selected });
                     state.shaderSelected = state.selected;

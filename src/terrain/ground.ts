@@ -1,4 +1,3 @@
-import type { World } from "@dylanebert/shallot";
 import { RESOLUTION } from "./generate";
 
 /**
@@ -13,8 +12,6 @@ export const PAGE = 64;
 export const TABLE = 128;
 /** Pages side by side in the atlas; its width is the WebGPU default limit of 8192 texels. */
 export const ATLAS_PAGES = 128;
-/** Atlas rows of pages to start with; the atlas doubles as pages fill it. */
-const INITIAL_ROWS = 4;
 
 export interface Page<A> {
     /** page coordinates from the map's low corner */
@@ -33,22 +30,20 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
     readonly pages = new Map<number, Page<A>>();
     /** map side in meters */
     size = 0;
-    table: GPUTexture | null = null;
-    atlas: GPUTexture | null = null;
     /** bumped when any cell changes */
     version = 0;
     private free: number[] = [];
-    private slots = 0;
-    private tableDirty = true;
-    private rows = INITIAL_ROWS;
-    /** version last sent to the GPU */
-    private uploaded = -1;
+    /** slots given out so far, with those free again */
+    slots = 0;
+    /** whether pages came or went since the last upload */
+    tableDirty = true;
 
     readonly label: string;
     /** values per cell */
     readonly channels: number;
-    private readonly Cells: { new (length: number): A; readonly BYTES_PER_ELEMENT: number };
-    private readonly format: GPUTextureFormat;
+    readonly Cells: { new (length: number): A; readonly BYTES_PER_ELEMENT: number };
+    /** how a cell is stored on the GPU */
+    readonly format: GPUTextureFormat;
     /** value of every cell of a new page */
     private readonly empty: number;
 
@@ -130,69 +125,6 @@ export class PagedGrid<A extends Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuff
             : [x0, z0, x1, z1];
         page.version = ++this.version;
     }
-
-    /** Create the GPU textures. Without this (cheap tests) the grid works on the CPU alone. */
-    initialize(world: World): void {
-        const device = world.gpu.device;
-        this.table = device.createTexture({
-            label: `${this.label} pages`,
-            size: [TABLE, TABLE],
-            format: "r32uint",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-        this.atlas = this.createAtlas(device);
-        world.own({
-            destroy: () => {
-                this.table?.destroy();
-                this.atlas?.destroy();
-            },
-        });
-    }
-
-    private createAtlas(device: GPUDevice): GPUTexture {
-        return device.createTexture({
-            label: `${this.label} atlas`,
-            size: [ATLAS_PAGES * PAGE, this.rows * PAGE],
-            format: this.format,
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-    }
-
-    /** Send changed cells to the GPU; call once a frame, before drawing. */
-    upload(world: World): void {
-        if (!this.table || !this.atlas || this.uploaded === this.version) return;
-        this.uploaded = this.version;
-        const { device } = world.gpu;
-        const needed = Math.ceil(this.slots / ATLAS_PAGES);
-        if (needed > this.rows) {
-            // Materials look their textures up at every draw, so a bigger atlas can take this one's place.
-            while (this.rows < needed) this.rows *= 2;
-            world.retireGpuResource(this.atlas);
-            this.atlas = this.createAtlas(device);
-            for (const page of this.pages.values()) page.dirty = [0, 0, PAGE - 1, PAGE - 1];
-        }
-        const stride = this.channels * this.Cells.BYTES_PER_ELEMENT;
-        for (const page of this.pages.values()) {
-            const d = page.dirty;
-            if (!d) continue;
-            const [x0, z0, x1, z1] = d;
-            const ox = (page.slot % ATLAS_PAGES) * PAGE;
-            const oz = Math.floor(page.slot / ATLAS_PAGES) * PAGE;
-            device.queue.writeTexture(
-                { texture: this.atlas, origin: [ox + x0, oz + z0] },
-                page.data,
-                { offset: (z0 * PAGE + x0) * stride, bytesPerRow: PAGE * stride },
-                [x1 - x0 + 1, z1 - z0 + 1],
-            );
-            page.dirty = null;
-        }
-        if (this.tableDirty) {
-            const table = new Uint32Array(TABLE * TABLE);
-            for (const [key, page] of this.pages) table[key] = page.slot + 1;
-            device.queue.writeTexture({ texture: this.table }, table, { bytesPerRow: TABLE * 4 }, [TABLE, TABLE]);
-            this.tableDirty = false;
-        }
-    }
 }
 
 /**
@@ -234,9 +166,9 @@ export const LOOKS = 128;
 
 /** What grows on each field, for the shaders: the crop's number, its height, how golden it is and how far gone. */
 export class FieldLooks {
-    texture: GPUTexture | null = null;
     readonly data = new Uint8Array(LOOKS * LOOKS * 4);
-    private dirty = new Set<number>();
+    /** ids changed since the last upload */
+    readonly dirty = new Set<number>();
 
     /** `weeds` is the share of the ground they cover. It goes in the crop's byte, in steps of `WEED_STEPS`. */
     set(id: number, look: readonly [crop: number, height: number, ripeness: number, spoiled: number], weeds = 0): void {
@@ -247,36 +179,13 @@ export class FieldLooks {
         this.data.set(bytes, at);
         this.dirty.add(id);
     }
-
-    initialize(world: World): void {
-        const texture = world.gpu.device.createTexture({
-            label: "field looks",
-            size: [LOOKS, LOOKS],
-            format: "rgba8unorm",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-        world.own(texture);
-        this.texture = texture;
-    }
-
-    upload(world: World): void {
-        if (!this.texture || !this.dirty.size) return;
-        for (const id of this.dirty)
-            world.gpu.device.queue.writeTexture(
-                { texture: this.texture, origin: [id % LOOKS, Math.floor(id / LOOKS)] },
-                this.data,
-                { offset: id * 4, bytesPerRow: LOOKS * 4 },
-                [1, 1],
-            );
-        this.dirty.clear();
-    }
 }
 
 /** Colors laid over the ground, one for each sample of the heightmap: sRGB, with alpha 255 where there is one and all 0 where not. */
 export class OverlayColors {
-    texture: GPUTexture | null = null;
     readonly data = new Uint8Array(RESOLUTION * RESOLUTION * 4);
-    private dirty = false;
+    /** whether any changed since the last upload */
+    dirty = false;
 
     clear(): void {
         this.data.fill(0);
@@ -290,22 +199,6 @@ export class OverlayColors {
         this.data[k * 4 + 2] = color & 255;
         this.data[k * 4 + 3] = 255;
         this.dirty = true;
-    }
-
-    initialize(world: World): void {
-        this.texture = world.gpu.device.createTexture({
-            label: "ground overlay",
-            size: [RESOLUTION, RESOLUTION],
-            format: "rgba8unorm-srgb",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-        world.own(this.texture);
-    }
-
-    upload(world: World): void {
-        if (!this.texture || !this.dirty) return;
-        this.dirty = false;
-        world.gpu.device.queue.writeTexture({ texture: this.texture }, this.data, { bytesPerRow: RESOLUTION * 4 }, [RESOLUTION, RESOLUTION]);
     }
 }
 

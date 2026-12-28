@@ -1,46 +1,19 @@
+import type { Plugin, World } from "@dylanebert/shallot";
 import {
-    Materials,
-    Meshes,
-    type MeshHandle,
-    MeshInstance,
-    MeshMaterial,
-    type Plugin,
-    StandardMaterial,
-    Transform,
-    type World,
-} from "@dylanebert/shallot";
-import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
-import {
-    CHUNK_CELLS,
-    CHUNK_LODS,
-    chunkGrid,
-    chunkRanges,
-    CHUNKS,
     DEFAULT_SETTINGS,
     generateHeightmap,
     type Heightmap,
     RESOLUTION,
-    SEA_LEVEL,
     type TerrainSettings,
     waterDistanceField,
 } from "./generate";
 import { applyBrush, type Brush, DEFORM_RANGE, heightRange, type SampleRect, type Stroke } from "./deform";
 import { Ground } from "./ground";
-import {
-    TERRAIN_DEFAULTS,
-    TerrainMaterial,
-    TerrainMaterialPlugin,
-    SKIRT_CELLS,
-    TerrainTexture,
-    terrainParameters,
-    WATER,
-} from "./material";
-
 export * from "./deform";
 export * from "./generate";
 export * from "./ground";
 
-/** The current world: its settings, heightmap (for CPU queries) and the entities that draw it. */
+/** The current world: its settings and heightmap. `./view` draws it. */
 export const Terrain = {
     create: () => ({
         /** what the controls edit; `requestRegenerate` applies it */
@@ -52,14 +25,10 @@ export const Terrain = {
         version: 0,
         /** milliseconds the last heightmap took to generate */
         generateMs: 0,
-        /** the ground: one entity per chunk, row by row, and the mesh of each level of detail */
-        chunks: [] as number[],
-        lods: [] as MeshHandle[],
-        /** level each chunk is drawn at, and its lowest and highest ground (see chunkRanges) */
-        chunkLod: new Int8Array(CHUNKS * CHUNKS).fill(-1),
-        chunkRange: new Float32Array(CHUNKS * CHUNKS * 2),
-        water: 0,
-        material: null as MaterialHandle | null,
+        /** samples of the ground on show changed since `./view` last drew it, or null */
+        touched: null as SampleRect | null,
+        /** bumped when the size, the surface lines or the range of heights may have changed as a whole */
+        laid: 0,
         /** background generator; null where workers are unavailable (tests), which build inline */
         worker: null as Worker | null,
         /** id of the request in flight, or 0 */
@@ -111,9 +80,8 @@ export function previewTerrain(world: World, planned: Float32Array | null): void
         state.planned = planned.slice();
         state.shown = raised(state.map, state.planned);
     }
-    const map = shownMap(world)!;
-    uploadHeights(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
-    applySize(world, map);
+    touch(state, WHOLE);
+    state.laid++;
     state.shape++;
 }
 
@@ -156,8 +124,8 @@ export function moveEarth(world: World, { index, change }: Earthwork, share: num
     state.edited = true;
     state.unsettled = true;
     if (shown) return;
-    widenBounds(world, map, rect);
-    uploadHeights(world, map, rect);
+    widenRange(map, rect);
+    touch(state, rect);
     state.shape++;
 }
 
@@ -177,7 +145,7 @@ export function regenerate(world: World, settings?: Partial<TerrainSettings>): H
 }
 
 /**
- * Install a finished heightmap: CPU copy, GPU texture, scale and shader parameters. The terrain edits
+ * Install a finished heightmap: what `./view` draws follows. The terrain edits
  * (the deformation layer) are added on top, unless the map has a new seed or size, which clears them.
  */
 function applyMap(world: World, generated: Heightmap, ms: number): void {
@@ -205,33 +173,21 @@ function applyMap(world: World, generated: Heightmap, ms: number): void {
     state.reshaped = null;
     state.version++;
     if (state.shown) state.shown = raised(map, state.planned);
-    uploadHeights(world, state.shown ?? map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
-    applySize(world, state.shown ?? map);
+    touch(state, WHOLE);
+    state.laid++;
 }
 
-/** Copy a rectangle of the heightmap to the GPU texture. */
-function uploadHeights(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRect): void {
-    const texture = world.resource(TerrainTexture).heights;
-    if (!texture) return;
-    const width = i1 - i0 + 1;
-    const rows = j1 - j0 + 1;
-    let data = map.heights.subarray(j0 * RESOLUTION, (j1 + 1) * RESOLUTION);
-    if (width !== RESOLUTION) {
-        data = new Float32Array(width * rows);
-        for (let j = j0; j <= j1; j++)
-            data.set(map.heights.subarray(j * RESOLUTION + i0, j * RESOLUTION + i1 + 1), (j - j0) * width);
-    }
-    world.gpu.device.queue.writeTexture(
-        { texture, origin: [i0, j0] },
-        data,
-        { bytesPerRow: width * 4 },
-        [width, rows],
-    );
+const WHOLE: SampleRect = [0, 0, RESOLUTION - 1, RESOLUTION - 1];
+
+/** Note that samples of the ground on show changed, for it to be drawn. */
+function touch(state: ReturnType<typeof Terrain.create>, [i0, j0, i1, j1]: SampleRect): void {
+    const was = state.touched;
+    state.touched = was ? [Math.min(was[0], i0), Math.min(was[1], j0), Math.max(was[2], i1), Math.max(was[3], j1)] : [i0, j0, i1, j1];
 }
 
 /**
  * Apply a terrain tool at ground point `at` for `dt` seconds: edit the heights, record the change in the
- * deformation layer, and update the GPU texture. While the planned ground shows, that is shaped instead.
+ * deformation layer. While the planned ground shows, that is shaped instead.
  * `share` holds the brush back at some points, from 1 (not at all) to 0. Returns whether anything changed.
  */
 export function deformTerrain(world: World, at: readonly [number, number], brush: Brush, stroke: Stroke, dt: number, share?: (x: number, z: number) => number): boolean {
@@ -242,15 +198,15 @@ export function deformTerrain(world: World, at: readonly [number, number], brush
         const { shown } = state;
         const rect = applyBrush(shown.heights, map.heights, state.planned, map.settings.size, at, brush, stroke, dt, share);
         if (!rect) return false;
-        widenBounds(world, shown, rect);
-        uploadHeights(world, shown, rect);
+        widenRange(shown, rect);
+        touch(state, rect);
         state.shape++;
         return true;
     }
     const rect = applyBrush(map.heights, state.base, state.offsets, map.settings.size, at, brush, stroke, dt, share);
     if (!rect) return false;
-    widenBounds(world, map, rect);
-    uploadHeights(world, map, rect);
+    widenRange(map, rect);
+    touch(state, rect);
     noteReshaped(world, map, rect);
     state.edited = true;
     state.unsettled = true;
@@ -272,34 +228,18 @@ function noteReshaped(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRect
     ];
 }
 
-/**
- * While a stroke runs, widen the height ranges of the map and of the chunks the brush touches, so that raised or
- * lowered ground isn't culled. `settleTerrain` tightens them again.
- */
-function widenBounds(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRect): void {
-    const state = world.resource(Terrain);
-    const range = state.chunkRange;
-    // Neighbouring chunks share the samples along their border.
-    const first = (i: number) => Math.max(0, Math.floor((i - 1) / CHUNK_CELLS));
-    const last = (i: number) => Math.min(CHUNKS - 1, Math.floor(i / CHUNK_CELLS));
-    for (let cj = first(j0); cj <= last(j1); cj++)
-        for (let ci = first(i0); ci <= last(i1); ci++) {
-            const k = cj * CHUNKS + ci;
-            for (let j = Math.max(j0, cj * CHUNK_CELLS); j <= Math.min(j1, (cj + 1) * CHUNK_CELLS); j++)
-                for (let i = Math.max(i0, ci * CHUNK_CELLS); i <= Math.min(i1, (ci + 1) * CHUNK_CELLS); i++) {
-                    const h = map.heights[j * RESOLUTION + i]!;
-                    if (h < range[k * 2]!) range[k * 2] = h;
-                    if (h > range[k * 2 + 1]!) range[k * 2 + 1] = h;
-                }
-            map.min = Math.min(map.min, range[k * 2]!);
-            map.max = Math.max(map.max, range[k * 2 + 1]!);
-            placeChunk(world, map, k);
+/** While a stroke runs, widen the map's range of heights to what the brush made. `settleTerrain` tightens it again. */
+function widenRange(map: Heightmap, [i0, j0, i1, j1]: SampleRect): void {
+    for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+            const h = map.heights[j * RESOLUTION + i]!;
+            if (h < map.min) map.min = h;
+            if (h > map.max) map.max = h;
         }
 }
 
 /**
- * After a stroke: recompute what depends on the whole map (distance to water, height range, culling
- * bounds), and bump `settled` so crops and statistics catch up.
+ * After a stroke: recompute what depends on the whole map (distance to water, height range), and bump `settled` so crops and statistics catch up.
  */
 export function settleTerrain(world: World): void {
     const state = world.resource(Terrain);
@@ -308,7 +248,7 @@ export function settleTerrain(world: World): void {
     state.unsettled = false;
     map.waterDistance = waterDistanceField(map.heights, map.settings.size);
     [map.min, map.max] = heightRange(map.heights);
-    applySize(world, state.shown ?? map);
+    state.laid++;
     state.settled++;
 }
 
@@ -320,8 +260,8 @@ export function resetTerrainEdits(world: World): void {
     map.heights.set(state.base);
     state.offsets.fill(0);
     state.edited = false;
-    uploadHeights(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
-    noteReshaped(world, map, [0, 0, RESOLUTION - 1, RESOLUTION - 1]);
+    touch(state, WHOLE);
+    noteReshaped(world, map, WHOLE);
     state.unsettled = true;
     state.shape++;
     settleTerrain(world);
@@ -357,62 +297,11 @@ function startWorker(world: World): Worker | null {
     return worker;
 }
 
-/** Lay one ground chunk over the map. Its height only places the culling bounds (see chunkGrid); the shader sets the ground's. */
-function placeChunk(world: World, map: Heightmap, k: number): void {
-    const state = world.resource(Terrain);
-    const chunk = state.chunks[k];
-    if (chunk === undefined) return;
-    const { size } = map.settings;
-    const transform = world.storage(Transform);
-    const side = size / CHUNKS;
-    const low = state.chunkRange[k * 2]! - (size / (RESOLUTION - 1)) * SKIRT_CELLS;
-    const high = state.chunkRange[k * 2 + 1]!;
-    transform.translation.set(chunk, ((k % CHUNKS) + 0.5) * side - size / 2, (low + high) / 2, (Math.floor(k / CHUNKS) + 0.5) * side - size / 2);
-    transform.scale.set(chunk, side, (high - low) / 2 + 1, side);
-}
-
-/** Lay the ground chunks and water over the map, and pass the surface lines to the shader. */
-function applySize(world: World, map: Heightmap): void {
-    const state = world.resource(Terrain);
-    const { size } = map.settings;
-    const transform = world.storage(Transform);
-    state.chunkRange = chunkRanges(map);
-    for (let k = 0; k < state.chunks.length; k++) placeChunk(world, map, k);
-    if (state.water) transform.scale.set(state.water, size * 6, 0.1, size * 6);
-    if (state.material)
-        world.resource(TerrainMaterial).update(state.material, terrainParameters(map.settings));
-}
-
-/** Chunks this many of their own widths away are drawn in full; each doubling halves the detail. */
-const LOD_DISTANCE = 3;
-
-/** Pick each chunk's level of detail for a camera at `eye`. */
-export function updateChunks(world: World, eye: readonly [number, number, number]): void {
-    const state = world.resource(Terrain);
-    if (!state.map) return;
-    const size = state.map.settings.size;
-    const side = size / CHUNKS;
-    const mesh = world.storage(MeshInstance).mesh;
-    for (const [k, chunk] of state.chunks.entries()) {
-        const x = ((k % CHUNKS) + 0.5) * side - size / 2;
-        const z = (Math.floor(k / CHUNKS) + 0.5) * side - size / 2;
-        const dx = Math.max(0, Math.abs(eye[0] - x) - side / 2);
-        const dy = Math.max(0, state.chunkRange[k * 2]! - eye[1], eye[1] - state.chunkRange[k * 2 + 1]!);
-        const dz = Math.max(0, Math.abs(eye[2] - z) - side / 2);
-        const distance = Math.hypot(dx, dy, dz) / (side * LOD_DISTANCE);
-        const lod = distance < 1 ? 0 : Math.min(CHUNK_LODS - 1, 1 + Math.floor(Math.log2(distance)));
-        if (state.chunkLod[k] === lod) continue;
-        state.chunkLod[k] = lod;
-        mesh.set(chunk, state.lods[lod]!);
-    }
-}
-
-/** Only the surface lines changed: update the shader without regenerating. */
+/** Only the surface lines changed: no need to regenerate. */
 export function applySurfaces(world: World): void {
     const state = world.resource(Terrain);
     if (state.map) Object.assign(state.map.settings, pickSurfaces(state.settings));
-    if (state.material)
-        world.resource(TerrainMaterial).update(state.material, terrainParameters(state.settings));
+    state.laid++;
     state.version++;
 }
 
@@ -422,69 +311,12 @@ function pickSurfaces(s: TerrainSettings) {
 
 export const TerrainPlugin: Plugin = {
     name: "Terrain",
-    dependencies: [TerrainMaterialPlugin],
     initialize(world) {
         const state = world.resource(Terrain);
-
-        const texture = world.gpu.device.createTexture({
-            label: "terrain heights",
-            size: [RESOLUTION, RESOLUTION],
-            format: "r32float",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-        });
-        world.own(texture);
-        world.resource(TerrainTexture).heights = texture;
-        const ground = world.resource(Ground);
-        ground.cover.initialize(world);
-        ground.looks.initialize(world);
-        ground.roads.initialize(world);
-        ground.areas.initialize(world);
-        ground.overlay.initialize(world);
-
-        state.material = world.resource(TerrainMaterial).add(TERRAIN_DEFAULTS);
-        for (let lod = 0; lod < CHUNK_LODS; lod++)
-            state.lods.push(world.resource(Meshes).add({ name: `ground ${lod}`, ...chunkGrid(lod) }));
-        for (let k = 0; k < CHUNKS * CHUNKS; k++) {
-            const chunk = world.create();
-            world.add(chunk, Transform);
-            world.add(chunk, MeshInstance, { mesh: state.lods[CHUNK_LODS - 1]! });
-            world.add(chunk, MeshMaterial, state.material);
-            state.chunks.push(chunk);
-        }
-
-        const water = world.create();
-        world.add(water, Transform, { translation: [0, SEA_LEVEL - 0.05, 0] });
-        // MeshInstance's default mesh is a unit cube; flattened, it is the water surface.
-        world.add(water, MeshInstance);
-        world.add(
-            water,
-            MeshMaterial,
-            world.resource(Materials).add(
-                StandardMaterial({
-                    baseColor: [...WATER, 1],
-                    perceptualRoughness: 0.15,
-                }),
-            ),
-        );
-        state.water = water;
-
         regenerate(world);
         state.worker = startWorker(world);
     },
     systems: [
-        {
-            // Runs in the draw group, after everything that changes the ground this frame.
-            name: "Terrain/Upload",
-            group: "draw",
-            update(world) {
-                const ground = world.resource(Ground);
-                ground.cover.upload(world);
-                ground.looks.upload(world);
-                ground.roads.upload(world);
-                ground.areas.upload(world);
-                ground.overlay.upload(world);
-            },
-        },
         {
             name: "Terrain/Regenerate",
             update(world) {
