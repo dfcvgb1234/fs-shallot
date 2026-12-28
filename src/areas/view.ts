@@ -1,0 +1,30 @@
+import type { Plugin } from "@dylanebert/shallot";
+import { LinesPlugin } from "@dylanebert/shallot/extras";
+import { shownMap } from "../terrain";
+import { Areas, AreasPlugin } from ".";
+import { drapedLine, drawDraft, post, postSize } from "../view/ground";
+
+export const AreasViewPlugin: Plugin = {
+    name: "AreasView",
+    dependencies: [AreasPlugin, LinesPlugin],
+    systems: [
+        {
+            name: "Areas/Draw",
+            update(world) {
+                const state = world.resource(Areas);
+                const map = shownMap(world);
+                if (!map) return;
+                // An area shows as what it is; only the selected or hovered one is outlined.
+                for (const area of state.list) {
+                    const selected = area.id === state.selected;
+                    if (!selected && area.id !== state.hovered) continue;
+                    for (const [i, p] of area.points.entries()) {
+                        drapedLine(world, map, p, area.points[(i + 1) % area.points.length]!, 0xf2c14e, selected ? 3 : 2);
+                        if (selected) post(world, map, p, 0xf2c14e, postSize(world), 2);
+                    }
+                }
+                if (state.drawing) drawDraft(world, map, state.draft, state.cursor);
+            },
+        },
+    ],
+};

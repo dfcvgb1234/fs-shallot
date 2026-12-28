@@ -1,4 +1,4 @@
-import { DiagnosticsStore, DirectionalLight, type Plugin, type World } from "@dylanebert/shallot";
+import { DiagnosticsStore, type Plugin, type World } from "@dylanebert/shallot";
 import { print } from "../console";
 import { DepthOfField } from "../depth-of-field";
 import { Clock, MONTH } from "../economy/clock";
@@ -8,7 +8,8 @@ import type { Point2 } from "../fields/geometry";
 import { Picture, type Shadows } from "../picture";
 import { RtsCamera, snapPose } from "../rts-camera";
 import { heightAt, Terrain } from "../terrain";
-import { densestForest, setVegetation, Vegetation } from "../vegetation";
+import { setVegetation, Vegetation } from "../vegetation";
+import { densestForest, VegetationView } from "../vegetation/view";
 import { Vehicles } from "../vehicles";
 import { setWeather, Weather } from "../weather";
 import { bareMap, buildFarms, STRESS_LAND } from "./farms";
@@ -43,7 +44,7 @@ interface View {
 function meadow(world: World): Point2 {
     const { map } = world.resource(Terrain);
     const fields = world.resource(Fields).list;
-    const plants = [...world.resource(Vegetation).plants.values()];
+    const plants = [...world.resource(VegetationView).plants.values()];
     let best: { at: Point2; trees: number } | null = null;
     for (let i = 1; i < 400; i++) {
         const [a, r] = [i * 2.4, 40 * Math.sqrt(i)];

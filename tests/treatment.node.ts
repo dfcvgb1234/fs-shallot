@@ -21,6 +21,7 @@ import {
     UtilityTractor, Vehicles,
 } from "../src/vehicles";
 import { setMonth } from "./dates";
+import { vehicleView } from "../src/view/vehicles";
 
 // Fertilizing and spraying with all six machines in the full game, by hand and by a rotation.
 // Run by path: `bun test ./tests/treatment.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -95,7 +96,6 @@ beforeAll(async () => {
             const clear = (kind: StructureKind, x: number, z: number) => {
                 const probe = addStructure(world, kind, [at[0] + x, at[1] + z], 0);
                 const problem = placementProblem(world, probe);
-                probe.despawn(world);
                 state.list = state.list.filter((s) => s !== probe);
                 return !problem;
             };
@@ -115,8 +115,9 @@ beforeAll(async () => {
 afterAll(() => app?.dispose());
 
 test("the six machines stand folded in their spaces, drawn from their models", async () => {
+    const { world } = app;
     for (const tool of tools) {
-        expect(tool.rig).not.toBeNull();
+        expect(vehicleView(world, tool).rig).not.toBeNull();
         expect(tool.open).toBe(0);
     }
     await frame("spreaders", [middle[0] - 18.5, middle[1] + 1], 27, 0.45);

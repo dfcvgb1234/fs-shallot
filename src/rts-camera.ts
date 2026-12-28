@@ -9,8 +9,10 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { heightAt, shownMap, startPoint, Terrain, updateChunks } from "./terrain";
+import { Countryside } from "./countryside";
+import { heightAt, shownMap, startPoint, Terrain } from "./terrain";
 import { TerrainMaterial } from "./terrain/material";
+import { TerrainView, updateChunks } from "./terrain/view";
 
 /** Meters from the ground a new game starts at: a couple of fields across. */
 export const START_DISTANCE = 260;
@@ -25,8 +27,6 @@ export const RtsCamera = {
         /** focus point on the ground (target) */
         focusX: 0,
         focusZ: 0,
-        /** where a new game starts looking, or null for the first gentle ground from the middle */
-        start: null as [number, number] | null,
         yaw: Math.PI / 4,
         distance: START_DISTANCE,
         /** eased (shown) values */
@@ -55,6 +55,8 @@ export const RtsCamera = {
         wheelClaims: [] as ((world: World) => boolean)[],
         /** the Terrain version fitToMap last saw */
         mapVersion: -1,
+        /** which choice of a place to start from (see Countryside) it last went to */
+        starts: 0,
     }),
 };
 
@@ -168,7 +170,7 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
     const [qx, qy, qz, qw] = lookAtRotation(ex, ey, ez, state.shownX, state.shownY, state.shownZ);
     transform.rotation.set(state.camera, qx, qy, qz, qw);
     updateChunks(world, [ex, ey, ez]);
-    const ground = world.resource(Terrain).material;
+    const ground = world.resource(TerrainView).material;
     const { snow, dull, fresh } = seasonShown(world);
     if (ground) world.resource(TerrainMaterial).update(ground, { eyeX: ex, eyeY: ey, eyeZ: ez, snow, dull, fresh });
 }
@@ -177,7 +179,7 @@ export function updatePose(world: World, state: RtsCameraState, dt: number): voi
 export function lookAtStart(world: World): void {
     const state = world.resource(RtsCamera);
     const map = shownMap(world);
-    [state.focusX, state.focusZ] = state.start ?? (map ? startPoint(map) : [0, 0]);
+    [state.focusX, state.focusZ] = world.resource(Countryside).start ?? (map ? startPoint(map) : [0, 0]);
     state.distance = START_DISTANCE;
     snapPose(world);
 }
@@ -247,6 +249,11 @@ export const RtsCameraPlugin: Plugin = {
                 if (version !== state.mapVersion) {
                     state.mapVersion = version;
                     fitToMap(world);
+                }
+                const { starts } = world.resource(Countryside);
+                if (starts !== state.starts) {
+                    state.starts = starts;
+                    lookAtStart(world);
                 }
                 applyInput(world, state, dt);
                 updatePose(world, state, dt);

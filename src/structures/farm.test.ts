@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { rotate } from "../vehicles/rig";
 import { Silo, STRUCTURE_LIST, STRUCTURE_TYPES } from ".";
-import { turned } from "./structure";
+import { turned } from "../view/shapes";
 
 test("every building has its own kind and label, and stands within its footprint", () => {
     expect(new Set(STRUCTURE_LIST.map((s) => s.kind)).size).toBe(STRUCTURE_TYPES.length);

@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { createApp, resizeViewport } from "@dylanebert/shallot";
 import { Devices, pointerWheel, pressKey, releaseKey } from "@dylanebert/shallot/input";
 import { applyInput, pitchFor, RtsCamera } from "./rts-camera";
-import { Structures, turnWithWheel, VehicleBarn, wheelTurnsStructure } from "./structures";
+import { Structures, VehicleBarn } from "./structures";
+import { turnWithWheel, wheelTurnsStructure } from "./structures/input";
 
 async function world() {
     const app = await createApp({ defaults: false, plugins: [] });

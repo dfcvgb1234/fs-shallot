@@ -49,7 +49,7 @@ export abstract class LivestockTrailer extends Implement {
         this.ramp = Math.min(1, Math.max(0, this.ramp + (down ? step : -step) / RAMP_TIME));
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return node.name === "Ramp" ? axisAngle([1, 0, 0], RAMP_DOWN * this.ramp) : super.nodeMotion(node);
     }
 }

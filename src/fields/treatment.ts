@@ -18,7 +18,6 @@ import { beingSown, fieldBusy, Sowing, sowingWaits, workedOn } from "./sowing";
 import { type Lack, storeSupply, suppliedByFarm, supplyNeed, supplyProblem } from "./supplies";
 import { Tilling } from "./tillage";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
-import { syncTreatments } from "./treatment-view";
 import { weedCover } from "./weeds";
 
 /**
@@ -302,7 +301,5 @@ export const TreatmentPlugin: Plugin = {
     dependencies: [FieldsPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(treatStep);
-        syncTreatments(world, []);
     },
-    systems: [{ name: "Treatment/Draw", update: (world) => syncTreatments(world, world.resource(Treating).jobs) }],
 };

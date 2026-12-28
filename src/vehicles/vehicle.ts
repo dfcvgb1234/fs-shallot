@@ -1,7 +1,5 @@
-import { MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
+import type { World } from "@dylanebert/shallot";
 import type { Gltf } from "@dylanebert/shallot/gltf";
-import { ModelAssets } from "../assets";
-import { boxMaterial } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { heightAt, shownMap } from "../terrain";
 import { Floors } from "./floors";
@@ -54,8 +52,8 @@ const MAX_STEER = 0.6;
  * working speed on working segments), brakes ahead of corners and the end of the path, and reports each
  * stretch it moves over to `onMove`, which jobs such as harvesting use to act on the ground.
  *
- * Movement (`advance`) is plain state, so it can run and be tested without a world; `spawn`, `sync` and
- * `despawn` connect it to entities.
+ * Movement (`advance`) is plain state, so it can run and be tested without a world. `src/view/vehicles` draws it,
+ * and asks `parts`, `nodeMotion` and `nodeShift` how.
  */
 export abstract class Vehicle {
     abstract readonly category: VehicleCategory;
@@ -108,7 +106,6 @@ export abstract class Vehicle {
     // State.
     /** set when the vehicle joins the world; 0 before */
     id = 0;
-    entities: number[] = [];
     position: Point2 = [0, 0];
     /** radians around the vertical; 0 faces +z */
     heading = 0;
@@ -143,14 +140,8 @@ export abstract class Vehicle {
     shownHeading = 0;
     /** steered wheels' angle, radians; positive turns left */
     steer = 0;
-    /** the loaded model's node tree, when the vehicle is drawn from its asset */
-    rig: Rig | null = null;
-    /** where each rig node was last drawn */
-    private nodePoses: Pose[] = [];
     /** seconds it has been parked with nothing to do */
     rested = 0;
-    /** where it was when its entities were last posed */
-    posed: { x: number; z: number; heading: number } | null = null;
     /** called for each stretch the vehicle moves over */
     onMove: ((from: Point2, to: Point2, heading: number) => void) | null = null;
 
@@ -351,7 +342,7 @@ export abstract class Vehicle {
      * rotation, or null to leave it at rest. By default, nodes named `Wheel…` roll with the distance driven,
      * and those on the steered axle (`Front` or `Rear` in the name, per `steering`) also steer.
      */
-    protected nodeMotion(node: RigNode): Quat | null {
+    nodeMotion(node: RigNode): Quat | null {
         const wheel = wheelOf(node.name);
         if (!wheel) return null;
         // A track's drive wheel stands clear of the ground: the belt turns it.
@@ -364,35 +355,8 @@ export abstract class Vehicle {
     }
 
     /** How far one node of the model is moved from its place in its parent's frame, or null to leave it there. */
-    protected nodeShift(_node: RigNode): Vec3 | null {
+    nodeShift(_node: RigNode): Vec3 | null {
         return null;
-    }
-
-    /** Create the vehicle's entities: the glTF model's parts if its asset is loaded, else one box per part. */
-    spawn(world: World): this {
-        const gltf = this.asset ? world.resource(VehicleAssets).models.get(this.asset) : undefined;
-        if (gltf) {
-            this.rig = buildRig(gltf);
-            for (const primitive of gltf.primitives) {
-                const entity = world.create();
-                world.add(entity, Transform);
-                world.add(entity, MeshInstance, { mesh: primitive.mesh });
-                world.add(entity, MeshMaterial, primitive.material);
-                this.entities.push(entity);
-            }
-        } else {
-            this.rig = null;
-            for (const part of this.parts()) {
-                const material = boxMaterial(world, part.color, 1, 0.55);
-                const entity = world.create();
-                world.add(entity, Transform, { scale: part.size });
-                world.add(entity, MeshInstance);
-                world.add(entity, MeshMaterial, material);
-                this.entities.push(entity);
-            }
-        }
-        this.sync(world);
-        return this;
     }
 
     /**
@@ -419,60 +383,11 @@ export abstract class Vehicle {
         return { translation: [x, (front + rear + left + right) / 4, z], rotation, scale: 1 };
     }
 
-    /** Write the vehicle's pose, and its parts' poses, to its entities: on the ground, or at a given place. */
-    sync(world: World, root = this.groundPose(world)): void {
-        this.posed = { x: this.position[0], z: this.position[1], heading: this.shownHeading };
-        const transform = world.storage(Transform);
-        const write = (entity: number, pose: Pose, scale: Vec3) => {
-            transform.translation.set(entity, ...pose.translation);
-            transform.rotation.set(entity, ...pose.rotation);
-            transform.scale.set(entity, ...scale);
-        };
-        if (this.rig) {
-            const model: Pose = { ...root, scale: this.modelScale };
-            const globals: Pose[] = [];
-            for (const node of this.rig.nodes) {
-                const motion = this.nodeMotion(node);
-                const shift = this.nodeShift(node);
-                const local: Pose = {
-                    translation: shift ? [node.translation[0] + shift[0], node.translation[1] + shift[1], node.translation[2] + shift[2]] : node.translation,
-                    rotation: motion ? multiply(node.rotation, motion) : node.rotation,
-                    scale: node.scale,
-                };
-                globals.push(compose(node.parent < 0 ? model : globals[node.parent]!, local));
-            }
-            this.nodePoses = globals;
-            for (let i = 0; i < this.entities.length; i++) {
-                const pose = globals[this.rig.primitiveNodes[i]!]!;
-                write(this.entities[i]!, pose, [pose.scale, pose.scale, pose.scale]);
-            }
-            return;
-        }
-        const parts = this.parts();
-        for (let i = 0; i < this.entities.length; i++) {
-            const part = parts[i]!;
-            write(this.entities[i]!, compose(root, { translation: part.offset, rotation: IDENTITY, scale: 1 }), part.size);
-        }
-    }
-
-    /** Where a node of the model was last drawn, or null (no such node, or drawn as boxes). */
-    nodePose(name: string): Pose | null {
-        const i = this.rig?.nodes.findIndex((node) => node.name === name) ?? -1;
-        return this.nodePoses[i] ?? null;
-    }
-
     /** A point of the vehicle's frame (x left, z forward) on the ground plane, by its drawn heading. */
     toWorld(x: number, z: number): Point2 {
         const sin = Math.sin(this.shownHeading);
         const cos = Math.cos(this.shownHeading);
         return [this.position[0] + x * cos + z * sin, this.position[1] - x * sin + z * cos];
-    }
-
-    /** Remove the vehicle's entities. */
-    despawn(world: World): void {
-        for (const entity of this.entities) world.destroy(entity);
-        this.entities = [];
-        this.rig = null;
     }
 }
 
@@ -525,7 +440,4 @@ export function buildRig(gltf: Pick<Gltf, "nodes" | "primitives">): Rig {
     });
     return { nodes, primitiveNodes: gltf.primitives.map((p) => p.nodeIndex) };
 }
-
-/** The loaded models, shared with the buildings. */
-export const VehicleAssets = ModelAssets;
 

@@ -8,7 +8,6 @@ import { Roads, RoadsPlugin } from "../roads";
 import { addStructure, Market, Structures, StructuresPlugin } from "../structures";
 import { type Heightmap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
-import { lookAtStart, RtsCamera } from "../rts-camera";
 import { Intake } from "../planning/intake";
 import { type Layout, layOut } from "./layout";
 import { dropContracts } from "../contracts/state";
@@ -32,6 +31,9 @@ export const Countryside = {
         ready: null as { key: string; layout: Layout } | null,
         /** bumped when a layout is put on the map */
         version: 0,
+        /** where a new game starts, or null for the first gentle ground from the middle, and how often that was chosen */
+        start: null as Point2 | null,
+        starts: 0,
     }),
 };
 
@@ -59,7 +61,6 @@ function clear(world: World): void {
     const { graph } = world.resource(Roads);
     for (const [id, road] of [...graph.roads]) if (road.public) graph.deleteRoad(id);
     const structures = world.resource(Structures);
-    for (const structure of structures.list) if (structure.public) structure.despawn(world);
     structures.list = structures.list.filter((s) => !s.public);
     dropNeighbours(world);
     dropContracts(world);
@@ -67,6 +68,13 @@ function clear(world: World): void {
     Object.assign(land, { plots: [], neighbours: [], selected: 0, hovered: 0 });
     land.version++;
     Object.assign(world.resource(Auctions), { ...Auctions.create(), version: world.resource(Auctions).version + 1 });
+}
+
+/** Choose where the game starts: the camera goes there. */
+export function startFrom(world: World, start: Point2 | null): void {
+    const state = world.resource(Countryside);
+    state.start = start;
+    state.starts++;
 }
 
 /** Put a layout on the map in place of the last one. */
@@ -106,8 +114,7 @@ function apply(world: World, key: string, layout: Layout): void {
     const from = first ? center(first.points) : start;
     plantNeighbours(world, from);
     if (world.resource(Intake).sandbox) return;
-    world.resource(RtsCamera).start = layout.markets.length > 0 ? from : null;
-    lookAtStart(world);
+    startFrom(world, layout.markets.length > 0 ? from : null);
 }
 
 function startWorker(world: World): Worker | null {

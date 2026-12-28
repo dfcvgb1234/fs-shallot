@@ -50,6 +50,7 @@ import { CombineHarvester, FourFurrowPlough, GrainTrailer, GrainTruck, removeVeh
 import { clearPlants, Planted, plantAt, Vegetation } from "../src/vegetation";
 import { withoutWeather } from "../src/weather";
 import { buyVehicle, placeSpaceNear } from "./structures-helpers";
+import { structureView } from "../src/view/structures";
 
 // Planning, paying, waiting and selling, in the full game with its own clock.
 // Run by path: `bun test ./tests/economy.node.ts`.
@@ -196,14 +197,14 @@ test("a plan of things that build on each other is paid at once and built in ord
     expect(barn.construction).toBeCloseTo(0.5, 1);
     // Half of it stands; the rest waits out of sight.
     const { y } = world.storage(Transform).translation;
-    const hidden = barn.entities.filter((e) => y.get(e) < -1000).length;
+    const hidden = structureView(world, barn).entities.filter((e) => y.get(e) < -1000).length;
     expect(hidden).toBeGreaterThan(2);
-    expect(hidden).toBeLessThan(barn.entities.length - 2);
+    expect(hidden).toBeLessThan(structureView(world, barn).entities.length - 2);
     pass(8, () => planning().projects.length === 0);
     const months = (world.resource(Clock).elapsed - start) / MONTH;
     expect(months).toBeCloseTo(earth!.price.months + STRUCTURE_PRICES["vehicle-barn"].months, 1);
     expect(barn.construction).toBeNull();
-    expect(barn.entities.every((e) => y.get(e) > -1000)).toBe(true);
+    expect(structureView(world, barn).entities.every((e) => y.get(e) > -1000)).toBe(true);
     // The side road joined the one it was drawn to: a node with three edges.
     const { graph } = world.resource(Roads);
     expect(graph.roads.size).toBe(2);

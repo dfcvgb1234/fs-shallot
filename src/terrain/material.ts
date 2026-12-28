@@ -10,12 +10,8 @@ import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { DEFAULT_SETTINGS, RESOLUTION, SEA_LEVEL, type TerrainSettings } from "./generate";
 import { CROP_TYPES, CROPS } from "../fields/crop-types";
-import { ATLAS_PAGES, CROP, CROP_DISTANCE, CROP_SLOTS, CUT, FIELD_ID, Ground, LOOKS, PAGE, ROAD_DEEP, ROAD_FAR, STRAW, TABLE, WEED_STEPS } from "./ground";
-
-/** GPU-side copy of the heightmap; written by the Terrain plugin. */
-export const TerrainTexture = {
-    create: () => ({ heights: null as GPUTexture | null }),
-};
+import { ATLAS_PAGES, CROP, CROP_DISTANCE, CROP_SLOTS, CUT, FIELD_ID, LOOKS, PAGE, ROAD_DEEP, ROAD_FAR, STRAW, TABLE, WEED_STEPS } from "./ground";
+import { groundTextures } from "./textures";
 
 const layout = materialLayout(
     d.struct({
@@ -366,17 +362,17 @@ export const TerrainMaterial = materialType({
     layout,
     defaults: TERRAIN_DEFAULTS,
     bindings: (world: World) => {
-        const { cover, looks, roads, areas, overlay } = world.resource(Ground);
+        const { heights, cover, looks, roads, areas, overlay } = groundTextures(world);
         return {
-            heights: world.resource(TerrainTexture).heights!,
-            coverPages: cover.table!,
-            cover: cover.atlas!,
-            looks: looks.texture!,
-            roadPages: roads.table!,
-            roads: roads.atlas!,
-            areaPages: areas.table!,
-            areas: areas.atlas!,
-            overlayColors: overlay.texture!,
+            heights,
+            coverPages: cover.table,
+            cover: cover.atlas,
+            looks,
+            roadPages: roads.table,
+            roads: roads.atlas,
+            areaPages: areas.table,
+            areas: areas.atlas,
+            overlayColors: overlay,
         };
     },
     vertex: (input) => {

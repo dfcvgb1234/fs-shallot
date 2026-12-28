@@ -8,11 +8,11 @@ import { Build, setTool } from "../src/build";
 import type { Point2 } from "../src/fields/geometry";
 import { Intake } from "../src/planning/intake";
 import { GamePlugin } from "../src/game";
-import { projectToScreen } from "../src/picking";
 import { Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { startInSummer } from "./dates";
+import { projectToScreen } from "../src/view/screen";
 
 // Draws curved roads through the build menu's input as a player would, and checks them in the frame.
 // Run by path: `bun test ./tests/curved-roads.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.

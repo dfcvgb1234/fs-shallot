@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { fillBarn, AnimalBarn } from "../animals";
-import { Countryside } from "../countryside";
+import { Countryside, startFrom } from "../countryside";
 import { Land } from "../countryside/land";
 import { Clock, MONTH } from "../economy/clock";
 import { setSellOrder } from "../economy/market";
@@ -9,7 +9,6 @@ import { type Crop, createField, setCrop } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import { assignRotation, createRotation } from "../fields/rotation";
 import { fillInputs, Production } from "../production";
-import { lookAtStart, RtsCamera } from "../rts-camera";
 import { Roads } from "../roads";
 import { addStructure, buyVehicle, HayShelter, type Housing, Market, type Model, type Parking, Silo, type StructureKind, SupplyStore } from "../structures";
 import { PRESETS, type TerrainSettings } from "../terrain";
@@ -119,8 +118,7 @@ export function buildFarms(world: World, machines: number): { machines: number; 
     }
     world.resource(Workers).version++;
     assignRotation(world, fields, rotation);
-    world.resource(RtsCamera).start = [left + ACROSS / 2 + Math.floor(columns / 2) * ACROSS, top + DOWN / 2 + Math.floor(rows / 2) * DOWN];
-    lookAtStart(world);
+    startFrom(world, [left + ACROSS / 2 + Math.floor(columns / 2) * ACROSS, top + DOWN / 2 + Math.floor(rows / 2) * DOWN]);
     return { machines: bought, fields: fields.length };
 }
 

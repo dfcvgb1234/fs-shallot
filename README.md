@@ -356,20 +356,30 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 
 ## layout
 
+The rules and the drawing are apart. `SimPlugin` (`src/sim/`) is the game's rules and all they keep, as plain data, and runs without a graphics device. `ViewPlugin` (`src/view/`) reads that data and draws it, and has the keys and mouse. `GamePlugin` is the two together. In each folder, `index.ts` and most files are rules, `view.ts` (or `…-view.ts`) draws them, and `input.ts` has their keys and clicks. `src/sim/imports.test.ts` fails when a rule imports what draws.
+
 | file | what |
 | --- | --- |
+| `src/sim/index.ts` | `SimPlugin`: every rule, in the order they run |
+| `src/view/index.ts` | `ViewPlugin`: everything that draws or listens, in the order it runs, and the lights and sky |
+| `src/view/vehicles.ts` | the model (or box) entities of each vehicle, posed from its state |
+| `src/view/structures.ts`, `shapes.ts` | the entities of each building, the ghost being placed and the planned ones; the meshes of their parts |
+| `src/view/ground.ts` | what the tools share: the ground under the cursor, clicks on an outline, draped lines and posts |
+| `src/view/screen.ts` | screen-to-world rays and world-to-screen projection |
 | `src/terrain/noise.ts` | seeded Perlin noise + fBm |
 | `src/terrain/generate.ts` | `TerrainSettings`, presets, the layered generator, `heightAt`, farmable/water stats, a good starting point, the chunk mesh |
 | `src/terrain/worker.ts` | builds heightmaps off the main thread |
 | `src/terrain/material.ts` | terrain shader (TypeGPU): lifts the chunks from the heightmap texture, blends the four surfaces, draws fields, roads and distant crops |
-| `src/terrain/index.ts` | `TerrainPlugin`: heightmap texture, terrain chunks and their level of detail, water, `regenerate` / `requestRegenerate`, and the deformation layer (`deformTerrain`, `settleTerrain`, `resetTerrainEdits`) |
+| `src/terrain/view.ts`, `textures.ts` | `TerrainViewPlugin`: terrain chunks and their level of detail, and water; the textures of the heights and of what covers the ground |
+| `src/terrain/index.ts` | `TerrainPlugin`: the heightmap, `regenerate` / `requestRegenerate`, and the deformation layer (`deformTerrain`, `settleTerrain`, `resetTerrainEdits`) |
 | `src/terrain/ground.ts` | what covers the ground at 1 m per cell: `PagedGrid`, and the `Ground` resource with field cover and the distances to road and area edges |
 | `src/terrain/deform.ts` | the terrain tools' brush: falloff, flatten, raise/lower, smooth and rim smoothing on a heightmap and its deformation layer |
 | `src/terrain/soil.ts` | simulated soil per heightmap sample, texture class, fertility, how well crops suit it |
 | `src/fields/geometry.ts` | polygon area, perimeter, point-in-polygon, self-intersection, cells inside |
 | `src/fields/stats.ts` | `fieldStats`: size, terrain and soil statistics for one field |
-| `src/fields/outline.ts` | drawing an outline by its corners, shared by fields and ground areas: closing, undo, snapping, the draped lines |
-| `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields; outlines |
+| `src/fields/outline.ts` | an outline drawn by its corners, shared by fields and ground areas: adding one, and why it can't be closed |
+| `src/fields/index.ts` | `FieldsPlugin`: drawing, selecting, renaming and deleting fields, and their crops growing |
+| `src/fields/input.ts`, `view.ts` | the field tool's keys and clicks; the outlines |
 | `src/fields/cover.ts` | writes fields and their crops into the ground cover, and counts cells sown or cut |
 | `src/fields/crop-types.ts` | the grain crops and grass: months, yields, prices, colours, and how they grow, ripen and are lost by date |
 | `src/fields/crops.ts` | `CropsPlugin`: keeps shared tiles of crop tufts laid out around the camera |
@@ -382,13 +392,14 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/countryside/neighbours.ts` | `NeighboursPlugin`: who the neighbours are, their fields, and sowing and cutting them in season |
 | `src/countryside/samples.ts` | soil samples of the player's land: taking one, its results, and what is known under a field |
 | `src/overlays/index.ts` | `Overlay`, `OverlayPlugin`: soil types and crop yields as colors over sampled land |
-| `src/countryside/auction.ts` | `AuctionPlugin`: when land comes up for sale, the bidding, and handing it over |
+| `src/countryside/auction.ts`, `input.ts` | `AuctionPlugin`: when land comes up for sale, the bidding, and handing it over; the game hears no keys meanwhile |
 | `src/contracts/index.ts` | `ContractsPlugin`: accepting contracts, starting the work, deadlines and pay |
 | `src/contracts/offers.ts` | which neighbours and markets offer what, and when |
 | `src/contracts/machines.ts` | the machines and the time a contract takes, and what the farm lacks |
 | `src/contracts/state.ts` | `Contracts`: the list, and `mayWork`, whether the player may do some work on a field |
 | `src/roads/crossing.ts` | where a drawn road needs a bridge, where its ends go, and why it can't have one |
-| `src/roads/bridges.ts`, `src/vehicles/floors.ts` | bridges: how high the deck is, their models, and driving on them |
+| `src/roads/bridges.ts`, `src/vehicles/floors.ts` | how high a bridge's deck is, and driving on it |
+| `src/roads/bridge-view.ts` | what bridges are built of |
 | `src/economy/clock.ts` | `Clock`: game time, its speed and pausing, dates and durations |
 | `src/economy/money.ts` | `Money`: spending, earning and paying back |
 | `src/economy/credit.ts` | the bank's rules: credit score, how much it lends, interest rates and installments |
@@ -409,7 +420,8 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/vehicles/livestock.ts` | feed mixer, straw blower, milk tanker, livestock trailer and manure spreader |
 | `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
 | `src/planning/jobs.ts` | turns a plan into priced jobs, and which of them stand on moved ground |
-| `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, sending a new field to be ploughed, cancelling and refunds, planned outlines |
+| `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, sending a new field to be ploughed, cancelling and refunds |
+| `src/planning/view.ts` | the outlines of what is planned and being built |
 | `src/removal.ts` | the second press that deleting takes |
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and where they are kept |
 | `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map, and what is left of each path |
@@ -454,20 +466,22 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/ui-weather.ts` | the report, the top bar's weather, and the weather on a field's card |
 | `src/sound/rain.ts` | the sound of rain |
 | `src/areas/index.ts` | `AreasPlugin`: drawing, selecting, resurfacing and deleting ground areas |
+| `src/areas/input.ts`, `view.ts` | the area tool's keys, clicks and snapping; the outlines |
 | `src/areas/surface.ts` | writes the areas' edge distances into the ground, one per surface |
-| `src/vehicles/vehicle.ts` | `Vehicle`: the base class, with standard values, path driving, fuel, terrain tilt, and its model (or box) entities |
+| `src/vehicles/vehicle.ts` | `Vehicle`: the base class, with standard values, path driving, fuel, terrain tilt, and how the parts of its model are turned and moved |
 | `src/vehicles/rig.ts` | quaternion and pose helpers for posing a model's nodes |
 | `src/vehicles/categories.ts` | `Carrier` (`Harvester`, `Tractor`), `Implement` (`Trailer`, `Drill`, `Tillage`, `Header`), `Truck`: category classes with their standard values, and how a towed one follows |
 | `src/vehicles/bed.ts` | `TippingBed`: the grain in a truck's or trailer's bed, and tipping it |
 | `src/vehicles/models.ts` | concrete models (`CombineHarvester`, `CompactCombine`, `MediumCombine`, `LargeCombine`, `UtilityTractor`, `RowCropTractor`, `TrackedTractor`, `GrainTruck`, `GrainTrailer`, `SmallSeedDrill`, `MediumSeedDrill`, `LargeSeedDrill`, the twelve soil tools, `GrainHeader`, `DraperHeader`) and `VEHICLE_MODELS` |
 | `src/vehicles/stats.ts` | what a vehicle's card says about it |
-| `src/vehicles/index.ts` | `VehiclesPlugin`: loads the vehicle models, the vehicle list, `addVehicle` / `removeVehicle`, and the system that drives them |
+| `src/vehicles/index.ts` | `VehiclesPlugin`: the vehicle list, `addVehicle` / `removeVehicle`, and the system that drives them |
 | `src/build.ts` | `BuildPlugin`: the build tool, its keys and clicks, the terrain and clearing brushes, and the selection |
 | `src/boxes.ts` | cached box materials for box-drawn vehicles, buildings and ghosts |
 | `src/roads/graph.ts` | `RoadGraph`: road types, joining and splitting, junctions at crossings, deletion, the road distances the terrain draws, and road outlines |
 | `src/roads/curve.ts` | road shapes: bends and arcs, as centerline points close enough to look smooth, with their tightest radius |
 | `src/roads/route.ts` | `route`: a path over roads plus off-road links, to a point or a field's edge, quickest or keeping to the roads, as waypoints with speed limits |
 | `src/roads/index.ts` | `RoadsPlugin`: drawing, selecting and deleting roads, and keeping the road distances up to date |
+| `src/roads/input.ts`, `view.ts` | the road tool's keys and clicks; the outlines of the road being drawn |
 | `src/structures/structure.ts` | `Structure`: the building base class, with footprint, floor height, parts and ghost colours |
 | `src/structures/parking.ts` | `Parking`: bays, aprons, and the paths out of and back into a bay; the open and covered parking spaces |
 | `src/structures/filter.ts` | what a bay is for: filters by model, the tree they are chosen from, and what fits where |
@@ -488,16 +502,19 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 | `src/structures/dock.ts` | `Dock`: what vehicles back up to; `GrainDock`: the grate in front of a silo or market, and tipping at it |
 | `src/structures/market.ts` | `Market`: its building, and its price and sell order for each grain, straw and hay |
 | `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, ordering, delivering and parking vehicles |
+| `src/structures/input.ts` | the keys that turn, delete and leave a building, and Ctrl+wheel |
 | `src/barriers/pieces.ts` | splits a hedge or fence line into pieces, with its gates and the gaps at roads and buildings |
 | `src/barriers/meshes.ts` | the hedge, fence and gate meshes |
-| `src/barriers/index.ts` | `BarriersPlugin`: drawing, selecting and deleting hedges, fences and gates, and seating them on the ground |
+| `src/barriers/index.ts` | `BarriersPlugin`: drawing, selecting and deleting hedges, fences and gates |
+| `src/barriers/input.ts`, `view.ts` | their tools' keys, clicks and snapping; their pieces, seated on the ground, and the outlines |
 | `src/vegetation/placement.ts` | `placePlants`: where each tree and bush grows, decided per grid cell from the seed |
 | `src/vegetation/meshes.ts` | the low-poly tree and bush meshes, and the grass patch |
 | `src/vegetation/materials.ts` | shaders (TypeGPU): plants with wind and a tint each; grass that reads the ground, fields and roads from the terrain's textures |
 | `src/vegetation/obstacles.ts` | `Obstacles`: which ground everything built keeps clear of trees and bushes |
-| `src/vegetation/planted.ts` | `Planted`: trees and bushes planted by hand |
-| `src/vegetation/index.ts` | `VegetationPlugin`: keeps plants in step with the terrain, fields, roads and buildings, and lays the grass around the camera |
-| `src/picking.ts` | screen-to-terrain rays and terrain-to-screen projection |
+| `src/vegetation/planted.ts`, `planted-view.ts` | `Planted`: trees and bushes planted by hand; drawing them |
+| `src/vegetation/index.ts` | `VegetationPlugin`: how much grows, what is cleared, and what is built that keeps plants away |
+| `src/vegetation/view.ts` | `VegetationViewPlugin`: draws plants in step with the terrain, fields, roads and buildings, and lays the grass around the camera |
+| `src/picking.ts` | where a ray meets the terrain or a box |
 | `src/rts-camera.ts` | `RtsCameraPlugin`: focus point, yaw and zoom, eased toward input; limits follow the map size |
 | `src/depth-of-field/focus.ts` | how blurred a depth is (shared by the shaders and tests), and the fade with zoom |
 | `src/depth-of-field/shaders.ts` | the three passes (TypeGPU): half-resolution prefilter, disc blur, composite |

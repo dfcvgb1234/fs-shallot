@@ -1,10 +1,13 @@
-import { MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
+import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial } from "../boxes";
 import { GRAINS } from "../fields/crop-types";
 import { type Good, GOODS } from "../goods";
-import { GrainDock, type PartShape, partMesh, Silo, Structures } from "../structures";
+import { GrainDock, type PartShape, Silo, Structures } from "../structures";
 import { BaleTrailer, Harvester, PALLET, TippingBed, Trailer, Truck, Vehicles } from "../vehicles";
-import { Haul } from ".";
+import { partMesh } from "../view/shapes";
+import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
+import { StructureViewPlugin } from "../view/structures";
+import { Haul, HaulPlugin } from ".";
 import { GoodsHaul } from "./goods-jobs";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, rotate, type Vec3 } from "../vehicles/rig";
 
@@ -83,7 +86,7 @@ export function syncGrain(world: World): void {
     for (const vehicle of beds) {
         const { bed } = vehicle;
         const { bottom, top, height, from, to, floor } = bed.space;
-        const pose = vehicle.nodePose("Bed");
+        const pose = vehicleNode(world, vehicle, "Bed");
         if (!pose) continue;
         const length = (to - from) * bed.spread;
         const level = Math.min(1, bed.load / bed.capacity / bed.spread);
@@ -141,3 +144,12 @@ export function syncGrain(world: World): void {
     }
     draw(world, pieces);
 }
+
+export const GrainViewPlugin: Plugin = {
+    name: "GrainView",
+    dependencies: [HaulPlugin, VehicleViewPlugin, StructureViewPlugin],
+    initialize(world) {
+        world.resource(GrainView).warm(world);
+    },
+    systems: [{ name: "Haul/Grain", update: syncGrain }],
+};

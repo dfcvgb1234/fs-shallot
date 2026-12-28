@@ -6,6 +6,7 @@ import { cellsInside } from "../fields/geometry";
 import { type Heightmap, RESOLUTION, SEA_LEVEL, Terrain } from "../terrain";
 import { Ground } from "../terrain/ground";
 import { TerrainMaterial } from "../terrain/material";
+import { TerrainView } from "../terrain/view";
 import { fertility, slopeAt, SOIL_TYPES, type SoilType, soilAt, soilNoise, suitabilityOf, textureClass } from "../terrain/soil";
 
 /** What can be laid over the land: its soil types, or how well a crop would do. */
@@ -123,7 +124,8 @@ export const OverlayPlugin: Plugin = {
             name: "Overlay/Draw",
             update(world) {
                 const state = world.resource(Overlay);
-                const { map, material, version, settled } = world.resource(Terrain);
+                const { map, version, settled } = world.resource(Terrain);
+                const { material } = world.resource(TerrainView);
                 const { shown } = state;
                 if (!map || (!shown && !state.drawn)) return;
                 const plots = shown ? sampledPlots(world) : [];

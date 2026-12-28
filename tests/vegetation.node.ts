@@ -18,9 +18,10 @@ import {
     startStroke,
     Terrain,
 } from "../src/terrain";
-import { DEFAULT_VEGETATION, setVegetation, Vegetation } from "../src/vegetation";
+import { DEFAULT_VEGETATION, setVegetation } from "../src/vegetation";
 import { placeBarnNear } from "./structures-helpers";
 import { setMonth, startInSummer } from "./dates";
+import { VegetationView } from "../src/vegetation/view";
 
 // Trees, bushes and grass in the full renderer: that they show, make way for fields, roads and buildings,
 // and follow terrain edits. Run by path: `bun test ./tests/vegetation.node.ts`.
@@ -85,7 +86,7 @@ function difference(a: Uint8ClampedArray, b: Uint8ClampedArray, part = 1): numbe
     return changed / total;
 }
 
-const state = () => app.world.resource(Vegetation);
+const state = () => app.world.resource(VegetationView);
 const map = () => app.world.resource(Terrain).map!;
 const near = (x: number, z: number, r: number) =>
     [...state().plants.values()].filter((p) => Math.hypot(p.x - x, p.z - z) < r);

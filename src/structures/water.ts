@@ -124,7 +124,11 @@ export class Sprinkler extends Structure {
         return share;
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override get look(): number {
+        return this.turned;
+    }
+
+    override nodeMotion(node: RigNode): Quat | null {
         return node.name === "Gun" ? axisAngle([0, 1, 0], this.turned) : null;
     }
 

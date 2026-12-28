@@ -1,19 +1,14 @@
-import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "@dylanebert/shallot";
-import { Devices } from "@dylanebert/shallot/input";
-import { loadModels } from "../assets";
-import { boxMaterial } from "../boxes";
+import type { Plugin, World } from "@dylanebert/shallot";
 import { Clock, ClockPlugin, MONTH, today } from "../economy/clock";
 import { canAfford, formatMoney, refund, spend } from "../economy/money";
 import { vehiclePrice } from "../economy/prices";
-import { fieldAt, FieldsPlugin, pickAt } from "../fields";
+import { fieldAt, FieldsPlugin } from "../fields";
 import { type Point2, pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { landProblem } from "../countryside/land";
-import { confirmRemoval } from "../removal";
 import { ANIMAL_BUILDINGS } from "../animals/buildings";
 import { PRODUCTIONS } from "../production/buildings";
 import { planGraph, RoadsPlugin } from "../roads";
-import { RtsCamera } from "../rts-camera";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, Implement, removeVehicle, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/floors";
@@ -25,7 +20,7 @@ import { Market } from "./market";
 import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
 import { WATER_BUILDINGS } from "./water";
 import { SUPPLY_STORES } from "./supplies";
-import { GHOST_COLORS, GHOST_OPACITY, type PartShape, partMesh, type Structure, type StructureKind } from "./structure";
+import type { Structure, StructureKind } from "./structure";
 
 export * from "./avoid";
 export * from "./barn";
@@ -56,11 +51,6 @@ export const PARKING_KINDS: readonly StructureKind[] = [VehicleBarn, ...PARKING_
 
 /** Radians a press of R turns the structure being placed. */
 export const ROTATE_STEP = Math.PI / 12;
-
-/** Radians a pixel of Ctrl+wheel turns the structure being placed: about 5° a notch. */
-const WHEEL_TURN = Math.PI / 36 / 100;
-/** Share of the wheel's remaining turn made each frame at 60 fps. */
-const TURN_SMOOTHING = 0.25;
 
 export const Structures = {
     create: () => ({
@@ -103,7 +93,7 @@ export function startPlacing(world: World, kind: StructureKind): void {
     ghost.ghost = { valid: true };
     ghost.heading = state.heading;
     ghost.position = [0, -1e4];
-    ghost.spawn(world);
+    ghost.settle(world);
     state.ghost = ghost;
     state.selected = 0;
     changed(world);
@@ -112,7 +102,6 @@ export function startPlacing(world: World, kind: StructureKind): void {
 export function cancelPlacing(world: World): void {
     const state = world.resource(Structures);
     if (!state.ghost) return;
-    state.ghost.despawn(world);
     state.ghost = null;
     state.turning = 0;
     state.problem = "";
@@ -181,8 +170,8 @@ export function moveGhost(world: World, at: Point2 | null): void {
     ghost.heading = row?.heading ?? state.heading;
     ghost.position = row?.position ?? at ?? [0, -1e4];
     const problem = at ? placementProblem(world, ghost) : "Point at the ground";
-    ghost.setGhostValid(world, problem === null);
-    ghost.sync(world);
+    ghost.ghost!.valid = problem === null;
+    ghost.settle(world);
     if ((problem ?? "") !== state.problem) {
         state.problem = problem ?? "";
         changed(world);
@@ -198,7 +187,7 @@ export function addStructure(world: World, kind: StructureKind, position: Point2
     structure.position = [...position];
     structure.heading = heading;
     structure.construction = construction;
-    structure.spawn(world);
+    structure.settle(world);
     state.list.push(structure);
     changed(world);
     return structure;
@@ -207,11 +196,7 @@ export function addStructure(world: World, kind: StructureKind, position: Point2
 /** Show how far a building site has come; null finishes it. */
 export function setConstruction(world: World, structure: Structure, construction: number | null): void {
     structure.construction = construction;
-    if (construction === null && structure.asset) {
-        // From the parts it was built of to its model.
-        structure.despawn(world);
-        structure.spawn(world);
-    } else structure.sync(world);
+    structure.settle(world);
     if (construction === null) changed(world);
 }
 
@@ -242,23 +227,6 @@ export function rotatePlacing(world: World, steps = 1): void {
     const state = world.resource(Structures);
     state.heading = (state.heading + steps * ROTATE_STEP) % (Math.PI * 2);
     if (state.ghost) moveGhost(world, state.ghost.position[1] < -1e3 ? null : state.ghost.position);
-}
-
-/** Whether the wheel turns the structure being placed (Ctrl held) rather than zooming the camera. */
-export function wheelTurnsStructure(world: World): boolean {
-    const { held } = world.resource(Devices).keys;
-    return world.resource(Structures).ghost !== null && (held.has("ControlLeft") || held.has("ControlRight"));
-}
-
-/** Take this frame's Ctrl+wheel and ease the heading by it. Scrolling up turns the way R does. */
-export function turnWithWheel(world: World, dt: number): void {
-    const state = world.resource(Structures);
-    if (wheelTurnsStructure(world)) state.turning -= world.resource(Devices).pointer.scroll * WHEEL_TURN;
-    if (state.turning === 0) return;
-    const left = state.turning * (1 - TURN_SMOOTHING) ** (dt * 60);
-    const rest = Math.abs(left) < 1e-4 ? 0 : left;
-    state.heading = (state.heading + state.turning - rest) % (Math.PI * 2);
-    state.turning = rest;
 }
 
 export function structureAt(world: World, x: number, z: number): Structure | null {
@@ -300,7 +268,6 @@ export function deleteStructure(world: World, id: number): boolean {
         // What was on its way is sent back.
         for (const order of structure.orders) if (order) refund(world, order.cost, order.loan);
     }
-    structure.despawn(world);
     state.list = state.list.filter((s) => s !== structure);
     if (state.selected === id) state.selected = 0;
     changed(world);
@@ -322,7 +289,6 @@ export function parkVehicle(world: World, vehicle: Vehicle): void {
     vehicle.task = null;
     vehicle.engaged = false;
     vehicle.onMove = null;
-    vehicle.sync(world);
     changed(world);
 }
 
@@ -510,43 +476,9 @@ export const StructuresPlugin: Plugin = {
     initialize(world) {
         // Vehicles stand on structure floors.
         world.resource(Floors).push((x, z) => floorAt(world, x, z));
-        world.resource(RtsCamera).wheelClaims.push(wheelTurnsStructure);
-        // Register the materials and meshes now, so their pipelines compile at warm-up rather than when the
-        // first building or ghost appears.
-        const shapes = new Set<PartShape>(["box"]);
-        for (const Type of STRUCTURE_TYPES)
-            for (const part of new Type().parts()) {
-                boxMaterial(world, part.color, part.opacity);
-                shapes.add(part.shape ?? "box");
-            }
-        for (const color of GHOST_COLORS) {
-            const material = boxMaterial(world, color, GHOST_OPACITY);
-            for (const shape of shapes) {
-                const warm = world.create();
-                world.add(warm, Transform, { translation: [0, -1000, 0], scale: [0.01, 0.01, 0.01] });
-                world.add(warm, MeshInstance, partMesh(world, shape));
-                world.add(warm, MeshMaterial, material);
-            }
-        }
-        return loadModels(world, STRUCTURE_TYPES.map((Type) => new Type().asset), "building");
     },
     systems: [
         { name: "Structures/Deliver", update: deliverVehicles },
-        {
-            name: "Structures/Input",
-            update(world) {
-                const state = world.resource(Structures);
-                const { keys, pointer } = world.resource(Devices);
-                if (state.ghost) {
-                    if (keys.pressed.has("KeyR")) rotatePlacing(world, keys.held.has("ShiftLeft") || keys.held.has("ShiftRight") ? -1 : 1);
-                    turnWithWheel(world, Math.min(world.time.deltaTime, 0.1));
-                    const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
-                    moveGhost(world, cursor ? [cursor[0], cursor[2]] : null);
-                } else if (state.selected && keys.pressed.has("Delete")) {
-                    if (confirmRemoval(world, `structure ${state.selected}`)) deleteStructure(world, state.selected);
-                } else if (state.selected && keys.pressed.has("Escape")) selectStructure(world, 0);
-            },
-        },
         {
             name: "Structures/Sync",
             update(world) {
@@ -558,14 +490,14 @@ export const StructuresPlugin: Plugin = {
                 if (state.terrainShape !== terrain.shape) {
                     // Edited ground: buildings settle onto it, and parked vehicles with them.
                     state.terrainShape = terrain.shape;
-                    for (const structure of state.list) structure.sync(world);
+                    for (const structure of state.list) structure.settle(world);
                     for (const vehicle of world.resource(Vehicles).list)
                         if (!vehicle.task && vehicle.home) parkVehicle(world, vehicle);
                 }
                 if (state.terrainVersion === terrain.version) return;
                 state.terrainVersion = terrain.version;
                 // New ground: stand everything on it again, and bring parked vehicles back to their bays.
-                for (const structure of state.list) structure.sync(world);
+                for (const structure of state.list) structure.settle(world);
                 for (const vehicle of world.resource(Vehicles).list) if (!vehicle.task && vehicle.home) parkVehicle(world, vehicle);
             },
         },

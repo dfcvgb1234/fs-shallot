@@ -4,8 +4,9 @@ import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { RESOLUTION } from "../terrain/generate";
-import { FIELD_ID, Ground, ROAD_DEEP, ROAD_FAR } from "../terrain/ground";
-import { atlasTexel, hash2, pageOf, TerrainTexture, valueNoise } from "../terrain/material";
+import { FIELD_ID, ROAD_DEEP, ROAD_FAR } from "../terrain/ground";
+import { atlasTexel, hash2, pageOf, valueNoise } from "../terrain/material";
+import { groundTextures } from "../terrain/textures";
 
 const CELLS = RESOLUTION - 1;
 
@@ -165,15 +166,15 @@ export const GrassMaterial = materialType({
     layout,
     defaults: GRASS_DEFAULTS,
     bindings: (world: World) => {
-        const { cover, roads, areas } = world.resource(Ground);
+        const { heights, cover, roads, areas } = groundTextures(world);
         return {
-            heights: world.resource(TerrainTexture).heights!,
-            coverPages: cover.table!,
-            cover: cover.atlas!,
-            roadPages: roads.table!,
-            roads: roads.atlas!,
-            areaPages: areas.table!,
-            areas: areas.atlas!,
+            heights,
+            coverPages: cover.table,
+            cover: cover.atlas,
+            roadPages: roads.table,
+            roads: roads.atlas,
+            areaPages: areas.table,
+            areas: areas.atlas,
             cleared: world.resource(ClearedTexture).texture!,
         };
     },

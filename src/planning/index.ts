@@ -4,27 +4,15 @@ import { addBarrier, addGate, type Barrier, Barriers, BarriersPlugin } from "../
 import { Land, landProblem, PLAYER } from "../countryside/land";
 import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
 import { refund, shortage, spend } from "../economy/money";
-import { createField, drapedLine, Fields, FieldsPlugin, post, postSize } from "../fields";
-import type { Point2 } from "../fields/geometry";
+import { createField, Fields, FieldsPlugin } from "../fields";
 import { ploughProblem, startTilling, TillagePlugin } from "../fields/tillage";
-import { addRoad, bridgeBetween, drawDeck, Roads, RoadsPlugin, spanProblem } from "../roads";
+import { addRoad, bridgeBetween, Roads, RoadsPlugin, spanProblem } from "../roads";
 import { addStructure, makeStructure, placementProblem, setConstruction, STRUCTURE_LIST, type Structure, Structures, StructuresPlugin } from "../structures";
-import {
-    type Earthwork,
-    type Heightmap,
-    moveEarth,
-    previewTerrain,
-    RESOLUTION,
-    settleTerrain,
-    shownMap,
-    type Surface,
-    Terrain,
-    TerrainPlugin,
-} from "../terrain";
+import { type Earthwork, moveEarth, previewTerrain, RESOLUTION, settleTerrain, shownMap, type Surface, Terrain, TerrainPlugin } from "../terrain";
 import { addPlant, clearPlanned, showPlannedPlants, VegetationPlugin } from "../vegetation";
 import { Vehicles } from "../vehicles";
 import { Intake, type Spec } from "./intake";
-import { earthVolume, type Job, jobsOf, joinsRoad, type Labels, linesOf, type PlanItem, sparse, standsOn, type Work } from "./jobs";
+import { earthVolume, type Job, jobsOf, joinsRoad, type Labels, type PlanItem, sparse, standsOn, type Work } from "./jobs";
 
 export * from "./intake";
 export * from "./jobs";
@@ -82,10 +70,7 @@ export function setPlanning(world: World, active: boolean): void {
     if (state.active === active || (active && world.resource(Intake).sandbox)) return;
     state.active = active;
     world.resource(Intake).take = active ? (spec) => take(world, spec) : null;
-    for (const { structure } of state.items) {
-        if (active) structure?.spawn(world);
-        else structure?.despawn(world);
-    }
+    if (active) for (const { structure } of state.items) structure?.settle(world);
     changed(world);
     refreshGround(world);
 }
@@ -114,7 +99,7 @@ function take(world: World, spec: Spec): void {
         structure.position = [...spec.position];
         structure.heading = spec.heading;
         structure.ghost = { valid: true, planned: true };
-        structure.spawn(world);
+        structure.settle(world);
     }
     state.gesture = world.resource(Intake).gesture;
     state.items.push({ id: state.nextId++, spec, structure, problem: "" });
@@ -190,7 +175,6 @@ export function removeItems(world: World, items: readonly PlanItem[]): void {
     const barriers = new Set(items.map(({ spec }) => (spec.kind === "barrier" ? spec.barrier.id : 0)));
     for (const item of state.items) if (item.spec.kind === "gate" && barriers.has(item.spec.barrier)) gone.add(item);
     if (gone.size === 0) return;
-    for (const { structure } of gone) if (state.active) structure?.despawn(world);
     state.items = state.items.filter((item) => !gone.has(item));
     if ([...gone].some(({ spec }) => spec.kind === "stroke")) recountEarth(world);
     changed(world);
@@ -254,12 +238,12 @@ function checkItems(world: World, now = false): void {
     state.checkedFor = checkedFor;
     for (const item of state.items) {
         item.problem = itemProblem(world, item);
-        item.structure?.setGhostValid(world, item.problem === "");
+        if (item.structure?.ghost) item.structure.ghost.valid = item.problem === "";
     }
 }
 
 /** A hedge or fence that stands, is being put up, or is planned. */
-function barrierOf(world: World, id: number): Barrier | null {
+export function barrierOf(world: World, id: number): Barrier | null {
     const { items, projects } = world.resource(Planning);
     const real = world.resource(Barriers).list.find((b) => b.id === id);
     if (real) return real;
@@ -318,7 +302,6 @@ export function confirmPlan(world: World, loan?: number): boolean {
         const plan = items[0]!.structure;
         const after = state.projects.filter((p) => mustWait(world, work, plan, p, size)).map((p) => p.id);
         // The building site stands where the plan showed it.
-        plan?.despawn(world);
         const structure = work.kind === "structure" ? addStructure(world, work.structure, work.position, work.heading, 0) : null;
         if (structure) structure.loan = loan;
         state.projects.push({ ...job, id: state.nextId++, progress: 0, after, structure, moved: 0, loan });
@@ -367,7 +350,6 @@ export function cancelProject(world: World, id: number): void {
 function removeSite(world: World, structure: Structure): void {
     const structures = world.resource(Structures);
     if (!structures.list.includes(structure)) return;
-    structure.despawn(world);
     structures.list = structures.list.filter((s) => s !== structure);
     if (structures.selected === structure.id) structures.selected = 0;
     structures.version++;
@@ -454,42 +436,6 @@ function checkMap(world: World): void {
     for (const { id, work } of [...state.projects]) if (work.kind === "earthworks" || work.kind === "clear") cancelProject(world, id);
 }
 
-const PLANNED = 0x5fb0ff;
-const PROBLEM = 0xff6a5a;
-const BUILDING = 0xf2a541;
-const CLEARING = 0xe5533d;
-
-/** Outline what is planned, and what is being built. */
-function draw(world: World, map: Heightmap): void {
-    const { active, items, projects } = world.resource(Planning);
-    const height = postSize(world) * 0.6;
-    const show = (work: Work, color: number) => {
-        for (const { points, closed } of linesOf(work, (id) => barrierOf(world, id))) {
-            for (let i = 0; i + 1 < points.length; i++) drapedLine(world, map, points[i]!, points[i + 1]!, color, 2);
-            if (closed && points.length > 2) drapedLine(world, map, points.at(-1)!, points[0]!, color, 2);
-            if (work.kind !== "road") for (const p of points) post(world, map, p, color, height, 2);
-        }
-        if (work.kind === "road" && work.bridge) drawDeck(world, map, work.points, work.type, color, 2);
-        const stakes: Iterable<Point2> = work.kind === "clear" ? work.plants.values() : [];
-        for (const p of stakes) post(world, map, p, CLEARING, height, 3);
-    };
-    for (const { work, structure } of projects) {
-        show(work, BUILDING);
-        if (structure) loop(world, map, structure.footprint(), BUILDING);
-        if (work.kind === "planting") for (const { x, z } of work.plants) post(world, map, [x, z], BUILDING, height, 2);
-    }
-    if (!active) return;
-    for (const { spec, problem, structure } of items) {
-        if (spec.kind === "stroke" || spec.kind === "plant") continue;
-        show(spec, problem ? PROBLEM : PLANNED);
-        if (structure) loop(world, map, structure.footprint(), problem ? PROBLEM : PLANNED);
-    }
-}
-
-function loop(world: World, map: Heightmap, points: readonly Point2[], color: number): void {
-    for (const [i, p] of points.entries()) drapedLine(world, map, p, points[(i + 1) % points.length]!, color, 2);
-}
-
 export const PlanningPlugin: Plugin = {
     name: "Planning",
     dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, TillagePlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin],
@@ -503,7 +449,7 @@ export const PlanningPlugin: Plugin = {
             },
         },
         {
-            name: "Planning/Show",
+            name: "Planning/Check",
             update(world) {
                 const state = world.resource(Planning);
                 const { shape } = world.resource(Terrain);
@@ -513,10 +459,9 @@ export const PlanningPlugin: Plugin = {
                 if (world.resource(Intake).roads && state.roadsFor !== String(world.resource(Roads).graph.version)) syncIntake(world);
                 if (state.active && state.shape !== shape) {
                     state.shape = shape;
-                    for (const { structure } of state.items) structure?.sync(world);
+                    for (const { structure } of state.items) structure?.settle(world);
                 }
                 checkItems(world);
-                draw(world, map);
             },
         },
     ],

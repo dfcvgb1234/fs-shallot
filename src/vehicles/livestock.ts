@@ -36,7 +36,7 @@ export class FeedMixer extends BarnWagon {
         if (this.handling) this.augerAngle += 3 * step;
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return node.name === "Auger" ? axisAngle([0, 1, 0], this.augerAngle) : super.nodeMotion(node);
     }
 
@@ -67,7 +67,7 @@ export class StrawBlower extends BarnWagon {
         this.turned = Math.min(1, Math.max(0, this.turned + (this.handling < 0 ? step : -step) / 4));
     }
 
-    protected override nodeMotion(node: RigNode): Quat | null {
+    override nodeMotion(node: RigNode): Quat | null {
         return node.name === "Chute" ? axisAngle([0, 1, 0], Math.PI * this.turned) : super.nodeMotion(node);
     }
 

@@ -23,6 +23,7 @@ import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
 import { standingHeight } from "../src/vehicles/vehicle";
 import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear } from "./structures-helpers";
+import { poseVehicle } from "../src/view/vehicles";
 
 // The roads, bridges and markets a map comes with, in the full game.
 // Run by path: `bun test ./tests/countryside.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -119,7 +120,7 @@ test("a truck drives over a bridge on its deck", async () => {
         expect(standingHeight(world, ...truck.position)).toBeCloseTo(Math.max(heightAt(map!, ...truck.position), deckHeight(bridge.bridge!, t)), 1);
         if (t > 0.45 && !shot) {
             shot = true;
-            truck.sync(world);
+            poseVehicle(world, truck);
             await frame("countryside-crossing", truck.position, 45, Math.atan2(ux, uz) + 1.3);
         }
     }

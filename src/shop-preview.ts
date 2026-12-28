@@ -3,6 +3,7 @@ import { attachCanvas, RenderLayers } from "@dylanebert/shallot/rendering";
 import { boxMaterial } from "./boxes";
 import type { Model } from "./structures";
 import type { Vehicle } from "./vehicles";
+import { destroyVehicleView, makeVehicleView, type VehicleView, writeVehiclePose } from "./view/vehicles";
 import type { Quat } from "./vehicles/rig";
 
 /** The machine looked at in the shop, turning in a picture of its own: it stands far below the map, seen only by a second camera. */
@@ -22,6 +23,7 @@ export const Preview = {
         canvas: null as HTMLCanvasElement | null,
         Model: null as Model | null,
         vehicle: null as Vehicle | null,
+        view: null as VehicleView | null,
         camera: 0,
         /** a dark patch under the machine: only the map's sun can cast shadows */
         shade: 0,
@@ -70,11 +72,11 @@ function openPreview(world: World, canvas: HTMLCanvasElement): void {
 /** Show a machine on the stage, in place of the one there. */
 function present(world: World, Model: Model): void {
     const preview = world.resource(Preview);
-    preview.vehicle?.despawn(world);
+    if (preview.view) destroyVehicleView(world, preview.view);
     preview.Model = Model;
     const vehicle = (preview.vehicle = new Model());
-    vehicle.spawn(world);
-    for (const entity of vehicle.entities) world.add(entity, RenderLayers, { mask: LAYER });
+    preview.view = makeVehicleView(world, vehicle);
+    for (const entity of preview.view.entities) world.add(entity, RenderLayers, { mask: LAYER });
 
     world.storage(Transform).translation.set(preview.shade, 0, STAGE + 0.01, 0);
     world.storage(Transform).scale.set(preview.shade, vehicle.width * 0.95, 0.02, vehicle.length * 0.95);
@@ -96,7 +98,7 @@ export function turnPreview(world: World, Model: Model): void {
     if (preview.Model !== Model) present(world, Model);
     preview.angle += world.time.realDeltaTime * TURN;
     const rotation: Quat = [0, Math.sin(preview.angle / 2), 0, Math.cos(preview.angle / 2)];
-    preview.vehicle!.sync(world, { translation: [0, STAGE, 0], rotation, scale: 1 });
+    writeVehiclePose(world, preview.vehicle!, preview.view!, { translation: [0, STAGE, 0], rotation, scale: 1 });
     world.storage(Transform).rotation.set(preview.shade, ...rotation);
 }
 
@@ -104,8 +106,8 @@ export function turnPreview(world: World, Model: Model): void {
 export function closePreview(world: World): void {
     const preview = world.resource(Preview);
     if (!preview.entities.length) return;
-    preview.vehicle?.despawn(world);
+    if (preview.view) destroyVehicleView(world, preview.view);
     // Its view goes with the camera.
     for (const entity of preview.entities) world.destroy(entity);
-    Object.assign(preview, { Model: null, vehicle: null, camera: 0, shade: 0, entities: [] });
+    Object.assign(preview, { Model: null, vehicle: null, view: null, camera: 0, shade: 0, entities: [] });
 }

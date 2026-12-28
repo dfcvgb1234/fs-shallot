@@ -1,104 +1,26 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { Devices } from "@dylanebert/shallot/input";
 import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
-import {
-    areaAt,
-    areaClick,
-    Areas,
-    AreasPlugin,
-    cancelArea,
-    selectArea,
-    startArea,
-} from "./areas";
-import {
-    BARRIER_TYPE_LIST,
-    BARRIER_TYPES,
-    barrierAt,
-    barrierClick,
-    Barriers,
-    BarriersPlugin,
-    type BarrierType,
-    cancelBarrier,
-    clearBarrierDraft,
-    placeGate,
-    selectBarrier,
-    setGating,
-    startBarrier,
-} from "./barriers";
+import { Devices } from "@dylanebert/shallot/input";
+import { areaAt, Areas, cancelArea, selectArea, startArea } from "./areas";
+import { areaClick, AreasInputPlugin } from "./areas/input";
+import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierAt, Barriers, type BarrierType, cancelBarrier, clearBarrierDraft, placeGate, selectBarrier, setGating, startBarrier } from "./barriers";
+import { barrierClick, barrierReach, BarriersInputPlugin } from "./barriers/input";
 import { buildsMarkets } from "./countryside";
 import { earthReach, Land, plotAt, selectPlot } from "./countryside/land";
-import {
-    cancelDrawing,
-    drapedLine,
-    click as fieldClick,
-    fieldAt,
-    Fields,
-    FieldsPlugin,
-    pickAt,
-    selectField,
-    startDrawing,
-} from "./fields";
-import { screenRay } from "./picking";
-import {
-    cancelRoad,
-    choosingBend,
-    clearDraft,
-    ROAD_SHAPE_LIST,
-    ROAD_TYPE_LIST,
-    ROAD_TYPES,
-    type RoadType,
-    roadAt,
-    roadClick,
-    Roads,
-    RoadsPlugin,
-    selectRoad,
-    setRoadShape,
-    startRoad,
-} from "./roads";
-import { RtsCamera } from "./rts-camera";
-import {
-    cancelPlacing,
-    PARKING_KINDS,
-    placeStructure,
-    selectStructure,
-    startPlacing,
-    STRUCTURE_LIST,
-    structureAt,
-    type StructureKind,
-    Structures,
-    StructuresPlugin,
-} from "./structures";
-import {
-    BRUSH_CORE,
-    brushRadii,
-    DEFAULT_BRUSH,
-    deformTerrain,
-    heightAt,
-    settleTerrain,
-    shownMap,
-    type Stroke,
-    startStroke,
-    SURFACES,
-    type Surface,
-    TERRAIN_TOOLS,
-    Terrain,
-    type TerrainTool,
-} from "./terrain";
+import { cancelDrawing, fieldAt, Fields, selectField, startDrawing } from "./fields";
+import { click as fieldClick, FieldsInputPlugin } from "./fields/input";
 import { Intake, keepStroke, Planning, PlanningPlugin, setPlanning, undoPlan } from "./planning";
-import {
-    aimPlant,
-    clearPlants,
-    plantAt,
-    setPlanting,
-    SPECIES,
-    SPECIES_LIST,
-    type Species,
-    undoPlant,
-    VegetationPlugin,
-} from "./vegetation";
+import { cancelRoad, choosingBend, clearDraft, ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType, selectRoad, setRoadShape, startRoad } from "./roads";
+import { roadClick, RoadsInputPlugin } from "./roads/input";
+import { RtsCamera } from "./rts-camera";
+import { cancelPlacing, PARKING_KINDS, placeStructure, selectStructure, startPlacing, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
+import { StructuresInputPlugin } from "./structures/input";
+import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, deformTerrain, heightAt, settleTerrain, shownMap, startStroke, type Stroke, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
+import { aimPlant, clearPlants, plantAt, setPlanting, SPECIES, type Species, SPECIES_LIST, undoPlant, VegetationPlugin } from "./vegetation";
 import { selectVehicle, type Vehicle, vehicleOnRay, Vehicles } from "./vehicles";
 import { compose, IDENTITY, type Vec3 } from "./vehicles/rig";
-
+import { drapedLine, pickAt } from "./view/ground";
+import { screenRay } from "./view/screen";
 
 /**
  * What the build menu has active: drawing a field, an area of a surface, a road of a type, a hedge or a fence;
@@ -270,7 +192,7 @@ export function select(world: World, target: Target | null): void {
 export function targetAt(world: World, x: number, z: number): Target | null {
     const structure = structureAt(world, x, z);
     if (structure) return { kind: "structure", id: structure.id };
-    const barrier = barrierAt(world, x, z);
+    const barrier = barrierAt(world, x, z, barrierReach(world));
     if (barrier) return { kind: "barrier", id: barrier.barrier.id, gate: barrier.gate?.id ?? 0 };
     const road = roadAt(world, x, z);
     if (road) return { kind: "road", id: road };
@@ -357,7 +279,7 @@ export function buildClick(world: World, x: number, y: number): void {
         return;
     }
     if (tool === "gate") {
-        if (hit) placeGate(world, hit[0], hit[2]);
+        if (hit) placeGate(world, hit[0], hit[2], barrierReach(world));
         return;
     }
     if (isPlantTool(tool)) {
@@ -369,7 +291,7 @@ export function buildClick(world: World, x: number, y: number): void {
 
 export const BuildPlugin: Plugin = {
     name: "Build",
-    dependencies: [FieldsPlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin, PlanningPlugin, LinesPlugin],
+    dependencies: [FieldsInputPlugin, AreasInputPlugin, RoadsInputPlugin, StructuresInputPlugin, BarriersInputPlugin, VegetationPlugin, PlanningPlugin, LinesPlugin],
     systems: [
         {
             name: "Build/Input",

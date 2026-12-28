@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { Camera, createApp, lookAtRotation, resizeViewport, Transform } from "@dylanebert/shallot";
-import { pickTerrain, projectToScreen, rayBox, screenRay } from "./picking";
+import { pickTerrain, rayBox } from "./picking";
 import { DEFAULT_SETTINGS, generateHeightmap, heightAt } from "./terrain/generate";
+import { projectToScreen, screenRay } from "./view/screen";
 
 // Gentle terrain, so no hill blocks the line of sight in these poses.
 const map = generateHeightmap({ ...DEFAULT_SETTINGS, coast: 0, mountainCoverage: 0, seed: 21 });

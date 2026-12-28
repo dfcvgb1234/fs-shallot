@@ -1,12 +1,11 @@
-import { eulerToQuat, type MeshHandle, MeshInstance, MeshMaterial, Transform, type World } from "@dylanebert/shallot";
-import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
+import type { World } from "@dylanebert/shallot";
 import { fieldAt } from "../fields";
 import { landProblem } from "../countryside/land";
 import { pointInPolygon } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { planGraph, Roads } from "../roads";
 import { Structures } from "../structures";
-import { heightAt, type Heightmap, shownMap, Terrain } from "../terrain";
+import { heightAt, shownMap, Terrain } from "../terrain";
 import type { Species } from "./placement";
 
 /** Trees and bushes planted by hand, one per click. Unlike those that grow by themselves, all are always drawn. */
@@ -20,9 +19,6 @@ export const SPECIES: Record<Species, { label: string; tree: boolean }> = {
 };
 export const SPECIES_LIST = Object.keys(SPECIES) as Species[];
 
-/** Meters from the camera past which the simpler mesh is used. */
-const FAR = 350;
-
 export interface PlantedPlant {
     id: number;
     species: Species;
@@ -31,7 +27,6 @@ export interface PlantedPlant {
     /** radians around the vertical */
     angle: number;
     scale: number;
-    entity: number;
     /** something was built over it: hidden until that goes */
     covered: boolean;
 }
@@ -52,26 +47,11 @@ export const Planted = {
         problem: "",
         /** bumped on any change the UI should show */
         version: 0,
-        /** draws the plant under the cursor */
-        ghost: 0,
-        meshes: new Map<Species, MeshHandle[]>(),
-        material: null as MaterialHandle | null,
+        /** bumped when a plant comes, goes, or is covered or uncovered */
+        placed: 0,
         coveredFor: "",
-        stoodFor: "",
-        eye: [Infinity, 0, 0] as [number, number, number],
     }),
 };
-
-/** Share the meshes and material of the plants that grow by themselves; the last mesh of each species is the simple one. */
-export function addPlantedMeshes(world: World, meshes: Map<Species, MeshHandle[]>, material: MaterialHandle): void {
-    const state = world.resource(Planted);
-    state.meshes = meshes;
-    state.material = material;
-    state.ghost = world.create();
-    world.add(state.ghost, Transform, { translation: [0, -1e4, 0] });
-    world.add(state.ghost, MeshInstance, { mesh: meshes.get("oak")![0]! });
-    world.add(state.ghost, MeshMaterial, material);
-}
 
 function shuffle(world: World): void {
     const state = world.resource(Planted);
@@ -133,13 +113,9 @@ type PlantSpot = Pick<PlantedPlant, "species" | "x" | "z" | "angle" | "scale">;
 
 function rooted(world: World, spot: PlantSpot): PlantedPlant {
     const state = world.resource(Planted);
-    const entity = world.create();
-    world.add(entity, Transform, { translation: [0, -1e4, 0] });
-    world.add(entity, MeshInstance, { mesh: state.meshes.get(spot.species)![0]! });
-    world.add(entity, MeshMaterial, state.material!);
-    state.stoodFor = "";
+    state.placed++;
     state.version++;
-    return { species: spot.species, x: spot.x, z: spot.z, angle: spot.angle, scale: spot.scale, id: state.nextId++, entity, covered: false };
+    return { species: spot.species, x: spot.x, z: spot.z, angle: spot.angle, scale: spot.scale, id: state.nextId++, covered: false };
 }
 
 /** Put a tree or bush in the ground. */
@@ -153,20 +129,17 @@ export function addPlant(world: World, spot: PlantSpot): PlantedPlant {
 export function showPlannedPlants(world: World, spots: readonly PlantSpot[]): void {
     const state = world.resource(Planted);
     if (spots.length === 0 && state.planned.length === 0) return;
-    for (const { entity } of state.planned) world.destroy(entity);
+    state.placed++;
     state.planned = spots.map((spot) => rooted(world, spot));
 }
 
 /** Remove the planted plants that match. */
 export function uprootPlanted(world: World, gone: (plant: PlantedPlant) => boolean): void {
     const state = world.resource(Planted);
-    const kept: PlantedPlant[] = [];
-    for (const plant of state.list) {
-        if (gone(plant)) world.destroy(plant.entity);
-        else kept.push(plant);
-    }
+    const kept = state.list.filter((plant) => !gone(plant));
     if (kept.length === state.list.length) return;
     state.list = kept;
+    state.placed++;
     state.version++;
 }
 
@@ -176,40 +149,13 @@ export function undoPlant(world: World): void {
     if (last) uprootPlanted(world, (p) => p === last);
 }
 
-
-/** Stand the plants on the ground, hide those something was built over, and show the one under the cursor. */
-export function syncPlanted(world: World, map: Heightmap, builtFor: string, eye: [number, number, number]): void {
+/** Hide the plants something was built over, and show those it was taken away from again. `builtFor` tells what is built. */
+export function coverPlanted(world: World, builtFor: string): void {
     const state = world.resource(Planted);
     const terrain = world.resource(Terrain);
-    const transform = world.storage(Transform);
-    const instance = world.storage(MeshInstance);
     const coveredFor = [builtFor, terrain.version, terrain.settled].join("|");
-    if (coveredFor !== state.coveredFor) {
-        state.coveredFor = coveredFor;
-        state.stoodFor = "";
-        for (const plant of state.list) plant.covered = plantProblem(world, plant.x, plant.z, false) !== "";
-    }
-    const moved = Math.hypot(eye[0] - state.eye[0], eye[1] - state.eye[1], eye[2] - state.eye[2]) > 20;
-    const stoodFor = `${terrain.version}.${terrain.shape}`;
-    if (moved || stoodFor !== state.stoodFor) {
-        state.stoodFor = stoodFor;
-        state.eye = eye;
-        for (const { species, x, z, angle, scale, entity, covered, id } of [...state.list, ...state.planned]) {
-            const y = heightAt(map, x, z);
-            transform.translation.set(entity, x, covered ? -1e4 : y, z);
-            transform.rotation.set(entity, ...eulerToQuat(0, angle, 0));
-            transform.scale.set(entity, scale, scale, scale);
-            const meshes = state.meshes.get(species)!;
-            const far = Math.hypot(x - eye[0], y - eye[1], z - eye[2]) > FAR;
-            instance.mesh.set(entity, meshes[far ? meshes.length - 1 : id % (meshes.length - 1)]!);
-        }
-    }
-    const { planting, at, next, ghost } = state;
-    const shown = planting && at && !state.problem;
-    transform.translation.set(ghost, at?.[0] ?? 0, shown ? heightAt(map, at[0], at[1]) : -1e4, at?.[1] ?? 0);
-    if (!shown) return;
-    transform.rotation.set(ghost, ...eulerToQuat(0, next.angle, 0));
-    transform.scale.set(ghost, next.scale, next.scale, next.scale);
-    const meshes = state.meshes.get(planting)!;
-    instance.mesh.set(ghost, meshes[state.nextId % (meshes.length - 1)]!);
+    if (coveredFor === state.coveredFor) return;
+    state.coveredFor = coveredFor;
+    state.placed++;
+    for (const plant of state.list) plant.covered = plantProblem(world, plant.x, plant.z, false) !== "";
 }

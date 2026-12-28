@@ -4,8 +4,9 @@ import tgpu from "typegpu";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
 import { RESOLUTION } from "../terrain/generate";
-import { CROP, CROP_SLOTS, Ground, LOOKS, ROAD_DEEP, ROAD_FAR, STRAW as SWATH, WEED_STEPS } from "../terrain/ground";
-import { atlasTexel, pageOf, TerrainTexture, weedPatches } from "../terrain/material";
+import { CROP, CROP_SLOTS, LOOKS, ROAD_DEEP, ROAD_FAR, STRAW as SWATH, WEED_STEPS } from "../terrain/ground";
+import { atlasTexel, pageOf, weedPatches } from "../terrain/material";
+import { groundTextures } from "../terrain/textures";
 import { CROP_TYPES, CROPS, type CropType } from "./crop-types";
 
 const CELLS = RESOLUTION - 1;
@@ -217,14 +218,14 @@ export const GrainMaterial = materialType({
     layout,
     defaults: { time: 0, wind: CROP_WIND, mapSize: 4096 },
     bindings: (world: World) => {
-        const { cover, roads, looks } = world.resource(Ground);
+        const { heights, cover, roads, looks } = groundTextures(world);
         return {
-            heights: world.resource(TerrainTexture).heights!,
-            coverPages: cover.table!,
-            cover: cover.atlas!,
-            roadPages: roads.table!,
-            roads: roads.atlas!,
-            looks: looks.texture!,
+            heights,
+            coverPages: cover.table,
+            cover: cover.atlas,
+            roadPages: roads.table,
+            roads: roads.atlas,
+            looks,
         };
     },
     fragmentInputs: { uv: true, uv1: true },

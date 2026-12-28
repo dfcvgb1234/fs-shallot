@@ -8,6 +8,7 @@ import { Structures } from "../structures";
 import { heightAt, type Heightmap, shownMap, Terrain } from "../terrain";
 import { Planted, Vegetation } from "../vegetation";
 import { Obstacles } from "../vegetation/obstacles";
+import { VegetationView } from "../vegetation/view";
 import type { Animal } from "../vehicles/cargo";
 import { weatherNow } from "../weather";
 import type { AnimalBarn } from "./barn";
@@ -69,7 +70,7 @@ export function freeOutside(world: World, barn: AnimalBarn): Spot[] {
     const map = shownMap(world);
     if (!map) return [];
     const near = <T extends { x: number; z: number }>(all: Iterable<T>) => [...all].filter(({ x, z }) => Math.hypot(x - barn.position[0], z - barn.position[1]) < 60);
-    const plants = [...near(world.resource(Vegetation).plants.values()), ...near(world.resource(Planted).list)];
+    const plants = [...near(world.resource(VegetationView).plants.values()), ...near(world.resource(Planted).list)];
     const built = new Obstacles(
         world.resource(Fields).list,
         world.resource(Roads).graph,
@@ -91,7 +92,8 @@ export function outsideNow(world: World, barn: AnimalBarn): readonly Spot[] {
     const { kind } = weatherNow(world);
     if (kind !== "clear" && kind !== "cloudy") return [];
     const state = world.resource(Outside);
-    const { obstaclesFor, plants } = world.resource(Vegetation);
+    const { obstaclesFor } = world.resource(Vegetation);
+    const { plants } = world.resource(VegetationView);
     const now = [obstaclesFor, plants.size, world.resource(Planted).list.length, world.resource(Areas).version, world.resource(Terrain).version].join("|");
     if (now !== state.for) Object.assign(state, { for: now, free: new Map() });
     let free = state.free.get(barn.id);

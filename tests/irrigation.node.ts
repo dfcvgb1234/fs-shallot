@@ -16,6 +16,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { RowCropTractor, TandemWaterTanker, Vehicles, type WaterTanker } from "../src/vehicles";
 import { Moisture, moistureOf, setWeather } from "../src/weather";
 import { setMonth } from "./dates";
+import { vehicleView } from "../src/view/vehicles";
 
 // Watering a dry field in the full game, outside the sandbox: a tanker that fills up at a water tank, and a sprinkler.
 // The rules are checked in src/fields/irrigation.test.ts. Run by path: `bun test ./tests/irrigation.node.ts`.
@@ -82,7 +83,6 @@ beforeAll(async () => {
         world.resource(Intake).sandbox = true;
         const problem = placementProblem(world, probe);
         world.resource(Intake).sandbox = false;
-        probe.despawn(world);
         state.list = state.list.filter((s) => s !== probe);
         return !problem || /land|own/i.test(problem);
     };
@@ -110,7 +110,7 @@ afterAll(() => app?.dispose());
 
 test("the tanker fills up at the water tank, opens its boom and waters the field", async () => {
     const { world } = app;
-    expect(tanker.rig).not.toBeNull();
+    expect(vehicleView(world, tanker).rig).not.toBeNull();
     expect(startIrrigation(world, field.id)).toBe(true);
     expect(tanker.water).toBe(0);
     until(() => tanker.water > 8000);

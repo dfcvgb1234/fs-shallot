@@ -1,25 +1,11 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { LinesPlugin } from "@dylanebert/shallot/extras";
-import { Devices } from "@dylanebert/shallot/input";
-import { Fields, FieldsPlugin } from "../fields";
+import { FieldsPlugin } from "../fields";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "../fields/geometry";
-import {
-    addOutlineCorner,
-    drapedLine,
-    drawDraft,
-    nearestCorner,
-    outlineArea,
-    outlineClick,
-    outlineProblem,
-    pickAt,
-    post,
-    postSize,
-} from "../fields/outline";
+import { addOutlineCorner, outlineArea, outlineProblem } from "../fields/outline";
 import type { Vec3 } from "../picking";
-import { Intake, planned } from "../planning/intake";
-import { landProblem, ontoLand } from "../countryside/land";
-import { confirmRemoval } from "../removal";
-import { Ground, shownMap, type Surface, Terrain, TerrainPlugin } from "../terrain";
+import { planned } from "../planning/intake";
+import { landProblem } from "../countryside/land";
+import { Ground, type Surface, Terrain, TerrainPlugin } from "../terrain";
 import { type Box, drawAreas } from "./surface";
 
 export * from "./surface";
@@ -90,14 +76,6 @@ export function cancelArea(world: World): void {
     changed(world);
 }
 
-/** Where a corner placed at (x, z) lands: on a nearby corner of a field or another area. */
-export function snapAreaCorner(world: World, x: number, z: number): Point2 {
-    const { areas, fields } = world.resource(Intake);
-    const corners = [...world.resource(Areas).list, ...world.resource(Fields).list, ...areas, ...fields].flatMap((a) => a.points);
-    const snapped = nearestCorner(world, x, z, corners);
-    return snapped ? [snapped[0], snapped[1]] : ontoLand(world, x, z);
-}
-
 export function addAreaCorner(world: World, x: number, z: number): boolean {
     const state = world.resource(Areas);
     if (!state.drawing) return false;
@@ -142,14 +120,6 @@ export function finishArea(world: World): Area | null {
     const area = createArea(world, surface, points, id);
     state.selected = id;
     return area;
-}
-
-/** Handle one left click at a canvas position while drawing: place a corner or close the outline. */
-export function areaClick(world: World, x: number, y: number): void {
-    const state = world.resource(Areas);
-    const act = outlineClick(world, state, x, y);
-    if (act === "close") finishArea(world);
-    else if (act) addAreaCorner(world, ...snapAreaCorner(world, ...act));
 }
 
 export function selectArea(world: World, id: number): void {
@@ -201,29 +171,8 @@ export function draftSurface(world: World): number {
 
 export const AreasPlugin: Plugin = {
     name: "Areas",
-    dependencies: [TerrainPlugin, FieldsPlugin, LinesPlugin],
+    dependencies: [TerrainPlugin, FieldsPlugin],
     systems: [
-        {
-            name: "Areas/Input",
-            update(world) {
-                const state = world.resource(Areas);
-                const { keys, pointer } = world.resource(Devices);
-                if (state.drawing) {
-                    if (keys.pressed.has("Escape")) cancelArea(world);
-                    if (keys.pressed.has("Backspace")) undoAreaCorner(world);
-                    if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishArea(world);
-                } else if (state.selected && keys.pressed.has("Delete")) {
-                    if (confirmRemoval(world, `area ${state.selected}`)) deleteArea(world, state.selected);
-                }
-                else if (state.selected && keys.pressed.has("Escape")) selectArea(world, 0);
-                state.cursor = null;
-                const hit = state.drawing && pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
-                if (hit) {
-                    const [x, z] = snapAreaCorner(world, hit[0], hit[2]);
-                    state.cursor = [x, hit[1], z];
-                }
-            },
-        },
         {
             name: "Areas/Sync",
             update(world) {
@@ -240,24 +189,6 @@ export const AreasPlugin: Plugin = {
                 }
                 for (const box of state.stale) drawAreas(grid, state.list, box);
                 state.stale = [];
-            },
-        },
-        {
-            name: "Areas/Draw",
-            update(world) {
-                const state = world.resource(Areas);
-                const map = shownMap(world);
-                if (!map) return;
-                // An area shows as what it is; only the selected or hovered one is outlined.
-                for (const area of state.list) {
-                    const selected = area.id === state.selected;
-                    if (!selected && area.id !== state.hovered) continue;
-                    for (const [i, p] of area.points.entries()) {
-                        drapedLine(world, map, p, area.points[(i + 1) % area.points.length]!, 0xf2c14e, selected ? 3 : 2);
-                        if (selected) post(world, map, p, 0xf2c14e, postSize(world), 2);
-                    }
-                }
-                if (state.drawing) drawDraft(world, map, state.draft, state.cursor);
             },
         },
     ],

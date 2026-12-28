@@ -1,5 +1,4 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { setInputEnabled } from "@dylanebert/shallot/input";
 import { contractOn } from "../contracts/state";
 import { type Calendar, Clock, ClockPlugin, today } from "../economy/clock";
 import { borrowProblem } from "../economy/loans";
@@ -259,7 +258,6 @@ export function leaveAuction(world: World): void {
     state.news = "";
     state.version++;
     world.resource(Clock).paused = state.paused;
-    setInputEnabled(world, true);
 }
 
 export const AuctionPlugin: Plugin = {
@@ -280,8 +278,6 @@ export const AuctionPlugin: Plugin = {
                 if (live) {
                     // Time stands still, whatever is pressed.
                     world.resource(Clock).paused = true;
-                    // The menu gives the controls back when it closes.
-                    setInputEnabled(world, false);
                     if (live.over || state.held) return;
                     const { called } = live;
                     const { length } = live.bids;

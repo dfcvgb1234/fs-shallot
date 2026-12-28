@@ -1,13 +1,17 @@
-import { MeshInstance, MeshMaterial, NotShadowCaster, Transform, type World } from "@dylanebert/shallot";
+import { MeshInstance, MeshMaterial, NotShadowCaster, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color } from "../boxes";
 import { Clock } from "../economy/clock";
-import { partMesh, Sprinkler, Structures } from "../structures";
+import { Sprinkler, Structures } from "../structures";
 import { mayBeSeen, RtsCamera } from "../rts-camera";
 import { FIELD_ID, Ground, heightAt, shownMap } from "../terrain";
 import type { WaterTanker } from "../vehicles";
 import { axisAngle, compose, IDENTITY, multiply, type Quat, type Vec3 } from "../vehicles/rig";
+import { partMesh } from "../view/shapes";
+import { structureView, StructureViewPlugin } from "../view/structures";
+import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
+import { Irrigating, IrrigationPlugin } from "./irrigation";
 import type { Point2 } from "./geometry";
-import { drapedLine } from "./outline";
+import { drapedLine } from "../view/ground";
 
 /** Draws water: under a tanker's boom, out of a sprinkler's gun, and the circle a sprinkler reaches. */
 
@@ -47,7 +51,7 @@ const chance = (i: number, salt: number) => {
 /** Cones of water from the boom down to the crop, each wavering a little. */
 function underBoom(world: World, tool: WaterTanker, time: number): Bit[] {
     const root = tool.groundPose(world);
-    const frame = tool.nodePose("Boom_Frame") ?? compose(root, { translation: [0, 0.9, tool.toolAt], rotation: IDENTITY, scale: 1 });
+    const frame = vehicleNode(world, tool, "Boom_Frame") ?? compose(root, { translation: [0, 0.9, tool.toolAt], rotation: IDENTITY, scale: 1 });
     const nozzles = compose(frame, { translation: [0, -0.22, 0], rotation: IDENTITY, scale: 1 }).translation[1] - root.translation[1];
     const height = Math.max(0.35, nozzles - tool.cropHeight * 0.75);
     return Array.from({ length: Math.round(tool.toolWidth) }, (_, i) => {
@@ -140,7 +144,7 @@ export function drawWatering(world: World, jobs: readonly { field: number; tool:
         if (structure.id === structures.selected) reachRing(world, structure);
         if (structure.running) {
             structure.turned = (time * TURNS + structure.id) % (Math.PI * 2);
-            structure.sync(world);
+            structureView(world, structure);
             const [x, z] = structure.position;
             const far = Math.hypot(x - camera.shownX, z - camera.shownZ) > Math.max(WATER_NEAREST, camera.shownDistance * WATER_RANGE);
             if (far || !mayBeSeen(world, x, structure.floor, z, structure.reach + 20)) continue;
@@ -155,3 +159,11 @@ export function drawWatering(world: World, jobs: readonly { field: number; tool:
     if (any || view.shown || !view.pools.size) draw(world, bits);
     view.shown = any;
 }
+
+export const IrrigationViewPlugin: Plugin = {
+    name: "IrrigationView",
+    dependencies: [IrrigationPlugin, VehicleViewPlugin, StructureViewPlugin],
+    // Its entities are made now, so that their pipelines compile at warm-up.
+    initialize: (world) => drawWatering(world, []),
+    systems: [{ name: "Irrigation/Draw", update: (world) => drawWatering(world, world.resource(Irrigating).jobs) }],
+};

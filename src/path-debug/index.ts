@@ -1,10 +1,10 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
 import type { Point2 } from "../fields/geometry";
-import { drapedLine, postSize } from "../fields/outline";
 import type { Vec3 } from "../picking";
 import { heightAt, Terrain } from "../terrain";
 import { Implement, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
+import { drapedLine, postSize } from "../view/ground";
 
 /** Shows where vehicles are going: their paths on the map here, and labels and a list in `../ui-paths`. The console's `paths` turns it on. */
 export const PathDebug = {
