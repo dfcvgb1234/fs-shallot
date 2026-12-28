@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, MONTH, nextMonth, today } from "../src/economy/clock";
@@ -20,6 +19,7 @@ import { CombineHarvester, GrainHeader, GrainTruck, type Harvester, Implement, M
 import { hire } from "../src/workers";
 import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear, placeSupplies, staff } from "./structures-helpers";
+import { restDrawing, takePicture } from "./picture";
 
 // Several machines on one field, in the full game. How a field is divided is checked in src/fields/crew.test.ts.
 // Run by path: `bun test ./tests/crew.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -35,6 +35,7 @@ let houses: Housing[];
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
     withoutWeather(app.world);
@@ -56,15 +57,10 @@ async function frame(name: string, [x, z]: readonly [number, number], distance: 
     if (!dir) return;
     const camera = app.world.resource(RtsCamera);
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance });
-    attachTexture(app.world, camera.camera, { width: WIDTH, height: HEIGHT });
     app.world.resource(Clock).paused = true;
     for (let i = 0; i < 3; i++) app.world.step(0.05);
     app.world.resource(Clock).paused = false;
-    const image = await captureTexture(app.world, camera.camera);
-    detachView(app.world, camera.camera);
-    const rgb = new Uint8Array(image.width * image.height * 3);
-    for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
+    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
 }
 
 /** Let game time pass, two seconds of it a frame, until something is so. Returns the seconds it took. */

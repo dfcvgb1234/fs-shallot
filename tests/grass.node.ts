@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { balesOn } from "../src/bales";
@@ -17,6 +16,7 @@ import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate, STRAW } from 
 import { DiscMower, MediumBaler, SelfLoadingBaleTrailer, TrackedTractor, Vehicles } from "../src/vehicles";
 import { setMonth } from "./dates";
 import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
+import { restDrawing, takePicture } from "./picture";
 
 // Grass in the full game: mown, baled, brought in as hay, and mown again once it has grown, and what it looks like on the way.
 // The rules are checked in src/fields/mowing.test.ts. Run by path: `bun test ./tests/grass.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -28,6 +28,7 @@ let field: Field;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     // The machines are bought at once, and nobody has to be hired.
     world.resource(Intake).sandbox = true;
@@ -57,16 +58,12 @@ async function shown(name: string, distance = 60, [x, z]: readonly [number, numb
     const { world } = app;
     const camera = world.resource(RtsCamera);
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
     world.resource(Clock).paused = true;
     for (let i = 0; i < 3; i++) world.step(1 / 60);
     world.resource(Clock).paused = false;
-    const image = await captureTexture(world, camera.camera);
-    detachView(world, camera.camera);
+    const image = await takePicture(world, { width: WIDTH, height: HEIGHT }, `grass-${name}`);
     const rgb = new Uint8Array(WIDTH * HEIGHT * 3);
     for (let p = 0; p < WIDTH * HEIGHT; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) await Bun.write(`${dir}/grass-${name}.ppm`, new Blob([`P6\n${WIDTH} ${HEIGHT}\n255\n`, rgb]));
     const sum: [number, number, number] = [0, 0, 0];
     let n = 0;
     for (let row = Math.floor(HEIGHT * 0.35); row < HEIGHT * 0.65; row++)

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport, Transform } from "@dylanebert/shallot";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { addCorner, deleteField, Fields, finishField, selectField, startDrawing } from "../src/fields";
@@ -22,6 +21,7 @@ import { DEFAULT_VEGETATION, setVegetation } from "../src/vegetation";
 import { placeBarnNear } from "./structures-helpers";
 import { setMonth, startInSummer } from "./dates";
 import { VegetationView } from "../src/vegetation/view";
+import { restDrawing, takePicture } from "./picture";
 
 // Trees, bushes and grass in the full renderer: that they show, make way for fields, roads and buildings,
 // and follow terrain edits. Run by path: `bun test ./tests/vegetation.node.ts`.
@@ -33,16 +33,9 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureVegetation",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
@@ -62,14 +55,7 @@ function look(x: number, z: number, distance: number, yaw = Math.PI / 4) {
 /** Render a frame. Two frames compared pixel by pixel should hold still: steps take no time here. */
 async function frame(name: string) {
     for (let i = 0; i < 4; i++) app.world.step(0);
-    const image = await captureTexture(app.world, app.world.resource(RtsCamera).camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const header = `P6\n${image.width} ${image.height}\n255\n`;
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/${name}.ppm`, new Blob([header, rgb]));
-    }
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image.rgba;
 }
 

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
 import { pointerMove, pressButton, releaseButton } from "@dylanebert/shallot/input";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { leavePlanning, setTool } from "../src/build";
@@ -20,6 +19,7 @@ import { startInSummer } from "./dates";
 import { poseVehicle } from "../src/view/vehicles";
 import { Bridges } from "../src/roads/bridge-view";
 import { projectToScreen } from "../src/view/screen";
+import { restDrawing, takePicture } from "./picture";
 
 // The player draws a road over a river, pays for the bridge, waits for it and drives over it, in the full game.
 // Run by path: `bun test ./tests/bridges.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -33,6 +33,7 @@ let middle: Point2;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     app.world.resource(Clock).paused = true;
     startInSummer(app.world);
@@ -70,16 +71,9 @@ function look([x, z]: Point2, distance: number, yaw: number) {
 
 /** Capture what is on screen. It is only drawn for this: hundreds of frames of waiting would take minutes in software. */
 async function frame(name: string) {
-    const { camera } = app.world.resource(RtsCamera);
-    attachTexture(app.world, camera, { width: WIDTH, height: HEIGHT });
+    if (!process.env.SHALLOT_CAPTURE_DIR) return;
     step(4);
-    const image = await captureTexture(app.world, camera);
-    detachView(app.world, camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (!dir) return;
-    const rgb = new Uint8Array(image.width * image.height * 3);
-    for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
+    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
 }
 
 function hover([x, z]: Point2) {

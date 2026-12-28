@@ -1,34 +1,30 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport, Transform } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Clock } from "../src/economy/clock";
+import { Clock, today } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
-import { createField, type Field, setCrop } from "../src/fields";
-import { harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
+import { createField, type Field, plant, setCrop, sowing } from "../src/fields";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
-import { buyVehicle } from "../src/structures";
+import { addStructure, deleteStructure, type Sprinkler } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, type Harvester } from "../src/vehicles";
-import { vehicleActivity } from "../src/vehicles/stats";
-import { setWeather, Weather, type WeatherKind, withoutWeather } from "../src/weather";
+import { Moisture, moistureOf, setWeather, Weather, type WeatherKind, withoutWeather } from "../src/weather";
 import { WeatherLook } from "../src/weather/look";
 import { startInSummer } from "./dates";
-import { placeBarnNear } from "./structures-helpers";
+import { restDrawing, takePicture } from "./picture";
 
-// Rain stops a combine in its lanes, and rain and snow are seen to fall, in the full game. The rules of the weather are
+// Sprinklers turn, and rain and snow are seen to fall, in the full game. The rules of the weather are
 // checked in src/weather/*.test.ts. Run by path: `bun test ./tests/weather.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * (process.env.SHALLOT_CAPTURE_DIR ? 4 : 2));
 const WIDTH = 480;
 const HEIGHT = 270;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
 let field: Field;
-let combine: Harvester;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
     startInSummer(world);
@@ -37,7 +33,6 @@ beforeAll(async () => {
     world.resource(Money).balance = 1_000_000;
     field = createField(world, [[-40, -30], [40, -30], [40, 30], [-40, 30]]);
     world.step(1 / 60);
-    combine = buyVehicle(world, placeBarnNear(world, [0, 0], 90), CombineHarvester)! as Harvester;
     setCrop(world, field.id, "wheat");
     world.step(1 / 60);
 });
@@ -48,7 +43,7 @@ function until(done: () => boolean, limit = 600): void {
     const clock = app.world.resource(Clock);
     const start = clock.elapsed;
     while (!done()) {
-        if (clock.elapsed - start > limit) throw new Error(`still waiting after ${limit} s: ${vehicleActivity(combine)}`);
+        if (clock.elapsed - start > limit) throw new Error(`still waiting after ${limit} s`);
         clock.skip = 2;
         app.world.step(1 / 60);
     }
@@ -58,39 +53,15 @@ const wait = (seconds: number) => {
     until(() => app.world.resource(Clock).elapsed >= end, seconds + 10);
 };
 
-test("a combine stops in its lanes when it rains, and goes on by itself when it is dry", () => {
-    const { world } = app;
-    setWeather(world, "rain");
-    expect(harvestProblem(world, field.id)).toBe("Too wet to harvest: it is raining");
-    expect(startHarvest(world, field.id)).toBe(false);
-    setWeather(world, "clear");
-    expect(startHarvest(world, field.id)).toBe(true);
-    until(() => combine.grain > 100);
-    setWeather(world, "rain");
-    until(() => combine.speed === 0);
-    const [grain, at] = [combine.grain, [...combine.position]];
-    wait(30);
-    expect([combine.grain, [...combine.position]]).toEqual([grain, at] as never);
-    expect(vehicleActivity(combine)).toBe("Waiting for dry weather");
-    expect(harvestStatus(world, field.id).state).toBe("waiting");
-    setWeather(world, "cloudy");
-    until(() => combine.grain > grain);
-    expect(harvestStatus(world, field.id).state).toBe("harvesting");
-});
-
 /** Look at the field from so far away, and draw what is seen. Hardly any time passes from one picture to the next, so that nothing sways. */
 async function look(distance: number, name: string) {
     const { world } = app;
     const camera = world.resource(RtsCamera);
     Object.assign(camera, { focusX: 0, shownX: 0, focusZ: 0, shownZ: 0, distance, shownDistance: distance });
-    attachTexture(world, camera.camera, { width: WIDTH, height: HEIGHT });
     for (let i = 0; i < 3; i++) world.step(1e-6);
-    const image = await captureTexture(world, camera.camera);
-    detachView(world, camera.camera);
+    const image = await takePicture(world, { width: WIDTH, height: HEIGHT }, `weather-${name}`);
     const rgb = new Uint8Array(WIDTH * HEIGHT * 3);
     for (let p = 0; p < WIDTH * HEIGHT; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) await Bun.write(`${dir}/weather-${name}.ppm`, new Blob([`P6\n${WIDTH} ${HEIGHT}\n255\n`, rgb]));
     return rgb;
 }
 
@@ -136,6 +107,30 @@ async function fallen(kind: WeatherKind, distance: number) {
     return { lighter: lighter / all, darker: darker / all };
 }
 const brightness = (rgb: Uint8Array) => rgb.reduce((sum, v) => sum + v, 0) / rgb.length;
+test("a sprinkler turns as it waters, and stands still in the rain", () => {
+    const { world } = app;
+    setWeather(world, "clear");
+    const [x, z] = field.points[0]!;
+    const sprinkler = addStructure(world, "sprinkler", [x, z - 4], 0) as Sprinkler;
+    // Wheat from last September: ripe, it would need no water.
+    plant(world, field.id, "wheat", { ...sowing("wheat", today(world) - 8.7, 1), drilled: false });
+    // The soil starts afresh with the weather, and with a new crop.
+    world.step(1 / 60);
+    moistureOf(world, field);
+    world.resource(Moisture).get(field.id)!.level = 0.12;
+    wait(30);
+    expect(sprinkler.running).toBe(true);
+    const { turned } = sprinkler;
+    wait(3);
+    expect(sprinkler.turned).not.toBe(turned);
+    setWeather(world, "rain");
+    wait(16);
+    expect(sprinkler.running).toBe(false);
+    deleteStructure(world, sprinkler.id);
+    setCrop(world, field.id, null);
+    setCrop(world, field.id, "wheat");
+});
+
 test("rain is darker than a clear day, and snow whitens the land", async () => {
     const none = await frame(null);
     const clear = await frame("clear");

@@ -5,7 +5,8 @@ declare global {
 
 /**
  * Whether to draw as little as the game still works with. The browser checks ask for it: without a GPU a full
- * frame takes seconds, and they look at the panels and at what a click does, not at the picture.
+ * frame takes seconds, and they look at the panels and at what a click does, not at the picture. The map isn't
+ * drawn at all then; the machine in the shop is.
  */
 export const lightDrawing = (): boolean => globalThis.farmLightDrawing === true;
 

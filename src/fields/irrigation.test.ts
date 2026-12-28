@@ -5,6 +5,7 @@ import { Money } from "../economy/money";
 import { SPRINKLER_DAY, WATER_PRICE } from "../economy/prices";
 import { isStore, makeStructure, placementProblem, PUMP_REACH, Sprinkler, storesWith, type Structure, type StructureKind, Structures, VehicleBarn, WaterPump, WaterTank } from "../structures";
 import { Intake } from "../planning/intake";
+import type { Quat } from "../vehicles/rig";
 import { DEFAULT_SETTINGS, Ground, type Heightmap, RESOLUTION, Terrain } from "../terrain";
 import { MediumSprayer, RowCropTractor, TandemWaterTanker, UtilityTractor, type Vehicle, Vehicles } from "../vehicles";
 import { DRY, Moisture, moistureOf, needsWater, setWeather, water, Weather, weatherStep, withoutWeather } from "../weather";
@@ -189,6 +190,10 @@ test("a tanker fills up, waters all of a field once, and does the crop no harm",
         expect(half).toBeGreaterThan(0.1 + whole * 0.3);
         expect(half).toBeLessThan(0.1 + whole * 0.75);
         expect([tanker.open, tanker.cropHeight > 0.5]).toEqual([1, true]);
+        // Its boom is drawn open, and folded again at home.
+        const boom = () => (tanker as unknown as { nodeMotion(node: { name: string }): Quat | null }).nodeMotion({ name: "Boom_L" });
+        const out = boom();
+        expect(out).not.toBeNull();
         until(() => irrigationStatus(world, field.id).state === "none");
         // The ground cells of the field make up its area but for a few at the edge.
         expect(moistureOf(world, field)! / (0.1 + whole)).toBeCloseTo(1, 1);
@@ -196,6 +201,7 @@ test("a tanker fills up, waters all of a field once, and does the crop no harm",
         expect(60_000 - tank.stockOf("water") - tanker.water).toBeLessThan(10_300);
         expect(field.growth!.yield).toBe(liters);
         expect([tanker.task, tanker.open]).toEqual([null, 0]);
+        expect(boom()).not.toEqual(out);
     }));
 
 test("without water left the tanker waits and says so, and goes on once there is some", () =>

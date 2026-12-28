@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Countryside } from "../src/countryside";
@@ -12,6 +11,7 @@ import { Overlay, type OverlayKind } from "../src/overlays";
 import { RtsCamera, snapPose } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { withoutWeather } from "../src/weather";
+import { restDrawing, takePicture } from "./picture";
 
 // Overlays over sampled land in the full game. Run by path: `bun test ./tests/overlays.node.ts`.
 setDefaultTimeout(TIMEOUT.node * 2);
@@ -20,16 +20,9 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureOverlays",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     app.world.resource(Countryside).enabled = true;
     app.world.resource(Clock).paused = true;
@@ -42,13 +35,7 @@ afterAll(() => app?.dispose());
 async function frame(name: string, kind: OverlayKind | null) {
     app.world.resource(Overlay).shown = kind;
     for (let i = 0; i < 2; i++) app.world.step(1 / 60);
-    const image = await captureTexture(app.world, app.world.resource(RtsCamera).camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
-    }
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image.rgba.slice();
 }
 

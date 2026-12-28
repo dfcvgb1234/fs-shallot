@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { type Plugin, resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
+import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, MONTH } from "../src/economy/clock";
@@ -32,6 +31,7 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTrailer, Implement, SmallSeedDrill, type Vehicle, Vehicles, UtilityTractor } from "../src/vehicles";
 import { setMonth, startInSummer } from "./dates";
 import { placeSupplies } from "./structures-helpers";
+import { restDrawing, takePicture } from "./picture";
 
 // Parking spaces, their filters, and tractors that pick up implements, in the full game.
 // Run by path: `bun test ./tests/parking.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -43,15 +43,8 @@ let spaces: Parking[];
 let fields: Field[];
 
 beforeAll(async () => {
-    // Drawing is slow without a GPU, and only the pictures need it.
-    const capture: Plugin = {
-        name: "CaptureParking",
-        dependencies: [GamePlugin],
-        initialize(world) {
-            attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-        },
-    };
-    app = await openGpuApp({ plugins: [process.env.SHALLOT_CAPTURE_DIR ? capture : GamePlugin] });
+    app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     startInSummer(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
@@ -76,10 +69,7 @@ async function frame(name: string, [x, z]: Point2, distance: number, yaw: number
     const camera = app.world.resource(RtsCamera);
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
     for (let i = 0; i < 8; i++) app.world.step(0.05);
-    const image = await captureTexture(app.world, camera.camera);
-    const rgb = new Uint8Array(image.width * image.height * 3);
-    for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
+    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
 }
 
 const node = (label: string) => FILTER_TREE.flatMap((group) => [group, ...group.children]).find((n) => n.label === label)!;

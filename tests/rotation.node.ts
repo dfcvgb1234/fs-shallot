@@ -17,6 +17,7 @@ import { CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terra
 import { CombineHarvester, GrainTruck, SmallSeedDrill, SmallCultivator, TILLAGE_GAIN, UtilityTractor, Vehicles } from "../src/vehicles";
 import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies } from "./structures-helpers";
+import { restDrawing } from "./picture";
 
 // Fields that follow rotations, in the full game: nothing here sows, and what is harvested by hand says so.
 // Run by path: `bun test ./tests/rotation.node.ts`.
@@ -29,6 +30,7 @@ let seed: SeedSilo;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);

@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture, detachView } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, MONTH, today } from "../src/economy/clock";
@@ -22,6 +21,7 @@ import {
 } from "../src/vehicles";
 import { setMonth } from "./dates";
 import { vehicleView } from "../src/view/vehicles";
+import { restDrawing, takePicture } from "./picture";
 
 // Fertilizing and spraying with all six machines in the full game, by hand and by a rotation.
 // Run by path: `bun test ./tests/treatment.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -41,15 +41,10 @@ async function frame(name: string, [x, z]: Point2, distance: number, yaw: number
     const camera = app.world.resource(RtsCamera);
     Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
     if (pitch !== undefined) Object.assign(camera, { pitch, shownPitch: pitch });
-    attachTexture(app.world, camera.camera, { width: WIDTH, height: HEIGHT });
     app.world.resource(Clock).paused = true;
     for (let i = 0; i < 3; i++) app.world.step(0.05);
     app.world.resource(Clock).paused = false;
-    const image = await captureTexture(app.world, camera.camera);
-    detachView(app.world, camera.camera);
-    const rgb = new Uint8Array(image.width * image.height * 3);
-    for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-    await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
+    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
 }
 
 /** Let game time pass, half a second of it a frame, until something is so; `each` looks at every frame. */
@@ -81,6 +76,7 @@ function only(tool: CareTool | null): void {
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     const { world } = app;
     world.resource(Intake).sandbox = true;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);

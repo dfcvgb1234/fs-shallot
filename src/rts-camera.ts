@@ -9,7 +9,9 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
+import { RenderLayers } from "@dylanebert/shallot/rendering";
 import { Countryside } from "./countryside";
+import { lightDrawing } from "./light-drawing";
 import { heightAt, shownMap, startPoint, Terrain } from "./terrain";
 import { TerrainMaterial } from "./terrain/material";
 import { TerrainView, updateChunks } from "./terrain/view";
@@ -234,6 +236,8 @@ export const RtsCameraPlugin: Plugin = {
         world.add(camera, Transform);
         world.add(camera, Camera, { clearColor: 0x8fb4d8, far: 17_000 });
         world.add(camera, StandardRenderer);
+        // A mask of no layers: the map is there to click on, but none of it is drawn.
+        if (lightDrawing()) world.add(camera, RenderLayers, { mask: 0 });
         state.camera = camera;
         fitToMap(world);
         lookAtStart(world);

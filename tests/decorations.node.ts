@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport, Transform } from "@dylanebert/shallot";
 import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Areas, deleteArea, setSurface, surfaceAt } from "../src/areas";
@@ -22,6 +21,7 @@ import { projectToScreen } from "../src/view/screen";
 import { BarrierViews } from "../src/barriers/view";
 import { PlantedView } from "../src/vegetation/planted-view";
 import { VegetationView } from "../src/vegetation/view";
+import { restDrawing, takePicture } from "./picture";
 
 // Builds a farmyard as a player would, with clicks and keys: ground areas, farm buildings, a hedge, fences, a
 // gate, trees and bushes; then clears plants and takes everything away again.
@@ -38,16 +38,9 @@ const at = (x: number, z: number): Point2 => [site[0] + x, site[1] + z];
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureDecorations",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
     app.world.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
@@ -103,14 +96,7 @@ async function frame(name: string) {
     // Without the pointer over it, nothing is highlighted.
     pointerMove(app.world, { x: 0, y: 0, hover: false });
     for (let i = 0; i < 2; i++) app.world.step(0);
-    const image = await captureTexture(app.world, app.world.resource(RtsCamera).camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const header = `P6\n${image.width} ${image.height}\n255\n`;
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/decor-${name}.ppm`, new Blob([header, rgb]));
-    }
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, `decor-${name}`);
     return image.rgba;
 }
 

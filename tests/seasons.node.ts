@@ -19,6 +19,7 @@ import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src
 import { CombineHarvester, GrainTrailer, SmallSeedDrill, removeVehicle, SmallCultivator, UtilityTractor, Vehicles } from "../src/vehicles";
 import { withoutWeather } from "../src/weather";
 import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies } from "./structures-helpers";
+import { restDrawing } from "./picture";
 
 // A year on the farm, in the full game: sowing with a drill, growing, harvesting in time, and storing by grain.
 // Run by path: `bun test ./tests/seasons.node.ts`.
@@ -34,6 +35,7 @@ let market: Market;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    restDrawing(app.world);
     withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);

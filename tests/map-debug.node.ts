@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
-import { attachTexture, captureTexture } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Console, execute } from "../src/console";
@@ -12,6 +11,7 @@ import { addRoad } from "../src/roads";
 import { addStructure } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { withoutWeather } from "../src/weather";
+import { restDrawing, takePicture } from "./picture";
 
 // The console's debugging tools in the full game: what they draw on the map, and time passing.
 setDefaultTimeout(TIMEOUT.browser * 2);
@@ -20,17 +20,10 @@ let app: Awaited<ReturnType<typeof openGpuApp>>;
 
 beforeAll(async () => {
     app = await openGpuApp({
-        plugins: [
-            {
-                name: "CaptureMapDebug",
-                dependencies: [GamePlugin],
-                initialize(world) {
-                    attachTexture(world, world.resource(RtsCamera).camera, { width: WIDTH, height: HEIGHT });
-                    registerCommands(world);
-                },
-            },
-        ],
+        plugins: [GamePlugin],
     });
+    restDrawing(app.world);
+    registerCommands(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
     withoutWeather(app.world);
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
@@ -45,15 +38,10 @@ function run(line: string): string[] {
     return app.world.resource(Console).lines.slice(1).map((l) => l.text);
 }
 
+/** The view now. No time passes, or the wind in the trees, which a paused game keeps, would change the picture as well. */
 async function frame(name: string) {
-    app.world.step(1 / 60);
-    const image = await captureTexture(app.world, app.world.resource(RtsCamera).camera);
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (dir) {
-        const rgb = new Uint8Array(image.width * image.height * 3);
-        for (let p = 0; p < image.width * image.height; p++) rgb.set(image.rgba.subarray(p * 4, p * 4 + 3), p * 3);
-        await Bun.write(`${dir}/${name}.ppm`, new Blob([`P6\n${image.width} ${image.height}\n255\n`, rgb]));
-    }
+    app.world.step(0);
+    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
     return image.rgba.slice();
 }
 
