@@ -20,10 +20,6 @@ export const Vehicles = {
     create: () => ({
         list: [] as Vehicle[],
         nextId: 1,
-        /** id of the selected vehicle, or 0 */
-        selected: 0,
-        /** id of the vehicle under the cursor, or 0 */
-        hovered: 0,
     }),
 };
 
@@ -39,12 +35,6 @@ export function addVehicle<V extends Vehicle>(world: World, vehicle: V): V {
 export function removeVehicle(world: World, vehicle: Vehicle): void {
     const vehicles = world.resource(Vehicles);
     vehicles.list = vehicles.list.filter((v) => v !== vehicle);
-    if (vehicles.selected === vehicle.id) vehicles.selected = 0;
-    if (vehicles.hovered === vehicle.id) vehicles.hovered = 0;
-}
-
-export function selectVehicle(world: World, id: number): void {
-    world.resource(Vehicles).selected = id;
 }
 
 /** The first vehicle a ray meets, and how far along the ray, or null. */

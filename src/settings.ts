@@ -23,7 +23,7 @@ import { Shop } from "./shop";
 import { Structures } from "./structures";
 import { DEFAULT_SETTINGS, requestRegenerate, Terrain, type TerrainSettings } from "./terrain";
 import { setVegetation, Vegetation } from "./vegetation";
-import { Vehicles } from "./vehicles";
+import { Selection } from "./selection";
 
 export type SettingsPage = "graphics" | "controls" | "map";
 
@@ -171,7 +171,8 @@ function busy(world: World): boolean {
         world.resource(Shop).open ||
         world.resource(LoanDesk).request !== null ||
         world.resource(Console).open ||
-        [Fields, Roads, Structures, Areas, Barriers, Vehicles, Land].some((kind) => world.resource(kind as typeof Fields).selected !== 0)
+        world.resource(Selection).vehicle !== 0 ||
+        [Fields, Roads, Structures, Areas, Barriers, Land].some((kind) => world.resource(kind as typeof Fields).selected !== 0)
     );
 }
 

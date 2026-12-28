@@ -1,8 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
-import { balesText } from "./bales";
 import { deleteRoad, ROAD_TYPES, Roads } from "./roads";
-import { amountText } from "./goods";
 import { misplaced } from "./relocate";
 import { openShop } from "./shop";
 import {
@@ -11,7 +9,6 @@ import {
     FILTER_TREE,
     type FilterNode,
     filterText,
-    homeParking,
     modelsFor,
     nodeState,
     Parking,
@@ -23,87 +20,9 @@ import {
 } from "./structures";
 import { Clock, durationText, MONTH } from "./economy/clock";
 import { deleteButton, element, row } from "./ui-fields";
-import { BaleTrailer, cargoOf, Harvester, Implement, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from "./vehicles";
-import { Intake } from "./planning/intake";
-import { driverOf } from "./workers";
-
-/** What a vehicle is doing, and the goods or bales on board. */
-export function machineStatus(vehicle: Vehicle): string {
-    const task = vehicleActivity(vehicle);
-    if (vehicle instanceof BaleTrailer && vehicle.count > 0) return `${task} · ${balesText(vehicle.count, vehicle)}`;
-    const { good, amount } = vehicle instanceof Harvester ? { good: vehicle.crop, amount: vehicle.grain } : (cargoOf(vehicle) ?? suppliesIn(vehicle) ?? { good: "wheat", amount: 0 } as const);
-    return Math.round(amount) > 0 ? `${task} · ${amountText(good, amount)}` : task;
-}
-
-const hex = ([r, g, b]: readonly number[]) =>
-    `rgb(${Math.round(r! * 255)}, ${Math.round(g! * 255)}, ${Math.round(b! * 255)})`;
-
-/** A square in a vehicle's color. */
-export function swatch(vehicle: Vehicle): HTMLElement {
-    const node = element("span", { className: "swatch" });
-    node.style.background = hex(vehicle.color);
-    return node;
-}
-
-/** A vehicle's stats, with who drives it. */
-function cardSections(world: World, vehicle: Vehicle): ReturnType<typeof vehicleStats> {
-    const [now, ...rest] = vehicleStats(vehicle);
-    if (vehicle instanceof Implement || world.resource(Intake).sandbox) return [now!, ...rest];
-    const driver = driverOf(world, vehicle) ?? (vehicle.task === null ? "–" : "Waiting for one");
-    return [{ ...now!, rows: [...now!.rows, ["Driver", driver]] }, ...rest];
-}
-
-/** The card for the selected vehicle, picked on the map or in the card of where it is kept: what it is doing, and its stats. */
-export function vehicleCard(world: World): { node: HTMLElement; update(): void } {
-    const vehicles = world.resource(Vehicles);
-    const structures = world.resource(Structures);
-    const node = element("div", { className: "field-card vehicle-card" });
-    node.hidden = true;
-    let shown = "";
-    /** the value cells, rewritten as the vehicle drives without rebuilding the card */
-    let values: HTMLElement[] = [];
-    return {
-        node,
-        update() {
-            const vehicle = vehicles.list.find((v) => v.id === vehicles.selected);
-            const sections = vehicle ? cardSections(world, vehicle) : [];
-            // The name of where it is kept can change.
-            const key = `${vehicle?.id ?? 0}:${structures.version}`;
-            if (key === shown) {
-                const texts = sections.flatMap((section) => section.rows.map(([, value]) => value));
-                for (const [i, text] of texts.entries()) if (values[i]!.textContent !== text) values[i]!.textContent = text;
-                return;
-            }
-            shown = key;
-            node.hidden = !vehicle;
-            values = [];
-            if (!vehicle) return;
-
-            const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
-            close.addEventListener("click", () => select(world, null));
-            const rows = sections.flatMap(({ title, rows }) => [
-                element("div", { className: "card-section" }, title),
-                ...rows.map(([label, text]) => {
-                    const value = element("span", {}, text);
-                    values.push(value);
-                    return row(label, value);
-                }),
-            ]);
-            const parking = homeParking(world, vehicle);
-            const home: HTMLElement[] = [];
-            if (parking) {
-                const open = element("button", { className: "button", title: "Show where it is kept" }, parking.name);
-                open.addEventListener("click", () => select(world, { kind: "structure", id: parking.id }));
-                home.push(element("div", { className: "card-section" }, "Kept in"), open);
-            }
-            node.replaceChildren(
-                element("div", { className: "card-head" }, swatch(vehicle), element("span", { className: "card-title" }, vehicle.model), close),
-                ...rows,
-                ...home,
-            );
-        },
-    };
-}
+import { swatch } from "./ui-vehicle";
+import { Implement } from "./vehicles";
+import { machineStatus } from "./vehicles/panels";
 
 /** Tick boxes for what a bay is for, from everything down to single models. What is too big for it can't be ticked. */
 function filterChoice(world: World, parking: Parking, bay: number): HTMLElement {

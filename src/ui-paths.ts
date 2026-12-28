@@ -1,8 +1,8 @@
 import type { World } from "@dylanebert/shallot";
-import { drivers, PathDebug, pathColor, type PathStep, pathSteps, postTop } from "./path-debug";
+import { type Path, PathDebug, pathColor, type PathStep, postTop } from "./path-debug";
+import { look } from "./protocol";
 import { RtsCamera } from "./rts-camera";
 import { element } from "./ui-fields";
-import type { Vehicle } from "./vehicles";
 import { projectToScreen } from "./view/screen";
 
 /** Most labels on the map at once. */
@@ -14,11 +14,11 @@ const numbers = ({ first, last }: PathStep) => (first === last ? `${first}` : `$
 const kmh = (speed: number) => `${Math.round(speed * 3.6)} km/h`;
 
 /** The line under a vehicle's name: what it does now, and how far along its path it is. */
-function summary(vehicle: Vehicle, steps: readonly PathStep[]): string {
-    const next = steps[0];
+function summary(vehicle: Path): string {
+    const next = vehicle.steps[0];
     if (!next) return vehicle.task ? `${vehicle.task} · standing still` : "Parked";
     const pace = vehicle.holding ? "holding" : kmh(vehicle.speed);
-    return `${vehicle.task ?? "Driving"} · ${pace} · waypoint ${next.first} of ${vehicle.path.length}`;
+    return `${vehicle.task ?? "Driving"} · ${pace} · waypoint ${next.first} of ${vehicle.waypoints}`;
 }
 
 const stepText = (step: PathStep) => `${step.why}${step.stop ? " · stops here until sent on" : ""}`;
@@ -39,21 +39,21 @@ export function pathOverlay(world: World): { labels: HTMLElement; panel: HTMLEle
     );
     /** what the list was built for; its live numbers are written in place */
     let shown = "";
-    let live: { vehicle: Vehicle; summary: HTMLElement; distances: HTMLElement[] }[] = [];
+    let live: { summary: HTMLElement; distances: HTMLElement[] }[] = [];
 
-    const rebuild = (all: { vehicle: Vehicle; steps: PathStep[] }[]) => {
+    const rebuild = (all: Path[]) => {
         live = [];
         list.replaceChildren(
-            ...all.map(({ vehicle, steps }) => {
+            ...all.map(({ model, steps }, place) => {
                 const swatch = element("span", { className: "swatch" });
-                swatch.style.background = hex(pathColor(world, vehicle));
+                swatch.style.background = hex(pathColor(place));
                 const line = element("div", { className: "path-summary" });
                 const distances = steps.map(() => element("span", { className: "path-distance" }));
-                live.push({ vehicle, summary: line, distances });
+                live.push({ summary: line, distances });
                 return element(
                     "div",
                     { className: "path-vehicle" },
-                    element("div", { className: "path-name" }, swatch, vehicle.model),
+                    element("div", { className: "path-name" }, swatch, model),
                     line,
                     ...steps.map((step, i) =>
                         element(
@@ -70,15 +70,15 @@ export function pathOverlay(world: World): { labels: HTMLElement; panel: HTMLEle
         if (!all.length) list.replaceChildren(element("div", { className: "muted" }, "No vehicles yet. Buy one in the shop (V)."));
     };
 
-    const placeLabels = (all: { vehicle: Vehicle; steps: PathStep[] }[]) => {
+    const placeLabels = (all: Path[]) => {
         const { camera } = world.resource(RtsCamera);
         const taken: [x: number, y: number, width: number][] = [];
         // Every vehicle's next waypoint first, then the ones after it: where labels would overlap, the sooner stays.
         const wanted = all
-            .flatMap(({ vehicle, steps }) => steps.map((step, i) => ({ vehicle, step, i })))
+            .flatMap(({ steps }, place) => steps.map((step, i) => ({ place, step, i })))
             .sort((a, b) => a.i - b.i);
         let used = 0;
-        for (const { vehicle, step, i } of wanted) {
+        for (const { place, step, i } of wanted) {
             if (used >= MOST_LABELS) break;
             const at = projectToScreen(world, camera, postTop(world, step.at, i === 0));
             if (!at || at[0] < 0 || at[1] < 0 || at[0] > labels.clientWidth || at[1] > labels.clientHeight) continue;
@@ -93,7 +93,7 @@ export function pathOverlay(world: World): { labels: HTMLElement; panel: HTMLEle
             label.hidden = false;
             label.className = `path-label${i ? "" : " current"}`;
             if (label.textContent !== text) label.textContent = text;
-            label.style.borderColor = step.reverse ? "#ff4d3d" : hex(pathColor(world, vehicle));
+            label.style.borderColor = step.reverse ? "#ff4d3d" : hex(pathColor(place));
             label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
         }
         for (const label of pool.slice(used)) label.hidden = true;
@@ -105,15 +105,15 @@ export function pathOverlay(world: World): { labels: HTMLElement; panel: HTMLEle
         update() {
             labels.hidden = panel.hidden = !debug.enabled;
             if (!debug.enabled) return;
-            const all = drivers(world).map((vehicle) => ({ vehicle, steps: pathSteps(vehicle) }));
-            const key = all.map(({ vehicle, steps }) => `${vehicle.model}:${steps.map((s) => `${numbers(s)}${stepText(s)}`).join()}`).join("|");
+            const all = look(world, "paths") ?? [];
+            const key = all.map(({ model, steps }) => `${model}:${steps.map((s) => `${numbers(s)}${stepText(s)}`).join()}`).join("|");
             if (key !== shown) {
                 shown = key;
                 rebuild(all);
             }
             live.forEach((row, v) => {
-                const { vehicle, steps } = all[v]!;
-                const text = summary(vehicle, steps);
+                const { steps } = all[v]!;
+                const text = summary(all[v]!);
                 if (row.summary.textContent !== text) row.summary.textContent = text;
                 row.distances.forEach((node, i) => {
                     const left = `${Math.round(steps[i]!.distance)} m`;

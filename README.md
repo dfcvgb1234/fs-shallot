@@ -433,7 +433,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/planning/view.ts` | the outlines of what is planned and being built |
 | `src/removal.ts` | the second press that deleting takes |
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and where they are kept |
-| `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map, and what is left of each path |
+| `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map |
 | `src/console/index.ts` | `Console`: running a typed line, its output and history, `register` for commands |
 | `src/console/commands.ts` | the console's general commands; add new ones here or in `debug.ts` |
 | `src/console/debug.ts` | the commands that look into the game, move time and set things up |
@@ -483,6 +483,8 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/vehicles/bed.ts` | `TippingBed`: the grain in a truck's or trailer's bed, and tipping it |
 | `src/vehicles/models.ts` | concrete models (`CombineHarvester`, `CompactCombine`, `MediumCombine`, `LargeCombine`, `UtilityTractor`, `RowCropTractor`, `TrackedTractor`, `GrainTruck`, `GrainTrailer`, `SmallSeedDrill`, `MediumSeedDrill`, `LargeSeedDrill`, the twelve soil tools, `GrainHeader`, `DraperHeader`) and `VEHICLE_MODELS` |
 | `src/vehicles/stats.ts` | what a vehicle's card says about it |
+| `src/vehicles/panels.ts` | the data for the machines list, a vehicle's card and the vehicle paths |
+| `src/selection.ts` | which machine the player has picked |
 | `src/vehicles/index.ts` | `VehiclesPlugin`: the vehicle list, `addVehicle` / `removeVehicle`, and the system that drives them |
 | `src/build.ts` | `BuildPlugin`: the build tool, its keys and clicks, the terrain and clearing brushes, and the selection |
 | `src/boxes.ts` | cached box materials for box-drawn vehicles, buildings and ghosts |
@@ -539,7 +541,8 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/ui-workers.ts` | who lives in a house, hiring, and the drivers in the Machines panel |
 | `src/settings.ts`, `src/ui-settings.ts` | `SettingsPlugin`: the menu under Esc, the map being drafted, and the graphics choices kept between visits |
 | `src/main-menu.ts`, `src/ui-main-menu.ts` | `MainMenuPlugin`: the menu before a game, the view going around behind it, and starting the game |
-| `src/ui-structures.ts` | the parking card (bays and their filters), the vehicle card and the road card |
+| `src/ui-structures.ts` | the parking card (bays and their filters) and the road card |
+| `src/ui-vehicle.ts` | the vehicle card |
 | `src/ui-shop.ts` | the shop's window |
 | `src/loan-desk.ts` | `LoanDesk`: what is to be bought on a loan, while one is chosen |
 | `src/ui-loan.ts` | the window with the four loans, and the button that opens it |
