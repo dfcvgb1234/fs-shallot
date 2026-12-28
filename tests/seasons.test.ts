@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Clock, MONTH, nextMonth, today } from "../src/economy/clock";
+import { Clock, MONTH, today } from "../src/economy/clock";
 import { setSellOrder } from "../src/economy/market";
 import { Money } from "../src/economy/money";
 import { buySupply } from "../src/economy/supplies";
@@ -12,19 +11,17 @@ import { harvestProblem, harvestStatus, startHarvest } from "../src/fields/harve
 import { beingSown, expectedYield, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
 import { haulProblem, saleProblem } from "../src/haul";
 import { startTilling, tillStatus } from "../src/fields/tillage";
-import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { buyVehicle, type Market, type SeedSilo, type Silo, type VehicleBarn } from "../src/structures";
-import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, GrainTrailer, SmallSeedDrill, removeVehicle, SmallCultivator, UtilityTractor, Vehicles } from "../src/vehicles";
-import { withoutWeather } from "../src/weather";
-import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies } from "./structures-helpers";
-import { restDrawing } from "./picture";
+import { CROP, CUT, Ground } from "../src/terrain";
+import { CombineHarvester, GrainTrailer, SmallSeedDrill, removeVehicle, SmallCultivator, UtilityTractor } from "../src/vehicles";
+import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies } from "../src/sim/places";
+import { type Farm, openFarm } from "./farm";
 
-// A year on the farm, in the full game: sowing with a drill, growing, harvesting in time, and storing by grain.
-// Run by path: `bun test ./tests/seasons.node.ts`.
+// A year on the farm: sowing with a drill, growing, harvesting in time, and storing by grain.
+// Run by path: `bun test ./tests/seasons.test.ts`.
 setDefaultTimeout(TIMEOUT.node * 3);
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 let barn: VehicleBarn;
 let tractor: UtilityTractor;
 let drill: SmallSeedDrill;
@@ -34,39 +31,31 @@ let seed: SeedSilo;
 let market: Market;
 
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin] });
-    restDrawing(app.world);
-    withoutWeather(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    app.world.step(1 / 60);
+    sim = await openFarm();
 });
-afterAll(() => app?.dispose());
+afterAll(() => sim?.dispose());
 
 /** Let game time pass, ten seconds of it a frame. Returns the seconds it took. */
 function pass(seconds: number, until: () => boolean = () => false): number {
-    const clock = app.world.resource(Clock);
+    const clock = sim.world.resource(Clock);
     const start = clock.elapsed;
     while (clock.elapsed < start + seconds - 1e-6 && !until()) {
         clock.skip = Math.min(10, start + seconds - clock.elapsed);
-        app.world.step(1 / 60);
+        sim.world.step(1 / 60);
     }
     return clock.elapsed - start;
 }
 
 /** Jump to the start of a month, at once: nothing is driving. */
-function goTo(month: number): void {
-    const clock = app.world.resource(Clock);
-    clock.elapsed += (nextMonth(today(app.world), month) - today(app.world)) * MONTH + 1;
-    app.world.step(1 / 60);
-}
+const goTo = (month: number) => sim.goTo(month);
 
 /** Whether every machine is parked. */
-const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
+const idle = () => sim.idle;
 
-const cells = (bit: number) => countCells(app.world.resource(Ground).cover, field, bit);
+const cells = (bit: number) => countCells(sim.world.resource(Ground).cover, field, bit);
 
 test("a tractor fetches the drill, leaves the trailer where it is, and sows the ground it drives over", () => {
-    const { world } = app;
+    const { world } = sim;
     field = createField(world, [[-50, -50], [50, -50], [50, 50], [-50, 50]]);
     world.step(1 / 60);
     barn = placeBarnNear(world, [0, 0], 90);
@@ -127,7 +116,7 @@ test("a tractor fetches the drill, leaves the trailer where it is, and sows the 
 });
 
 test("barley is refused while green, harvested in July, and goes to a silo and a market as barley", () => {
-    const { world } = app;
+    const { world } = sim;
     expect(field.crop).toBe("barley");
     expect(harvestProblem(world, field.id)).toBe("Ripe in July");
     buyVehicle(world, barn, CombineHarvester);
@@ -170,7 +159,7 @@ test("barley is refused while green, harvested in July, and goes to a silo and a
 });
 
 test("a second grain goes to the other silo, and a late harvest gives less", () => {
-    const { world } = app;
+    const { world } = sim;
     const [barley, empty] = [silos.find((s) => s.grain > 0)!, silos.find((s) => s.grain === 0)!];
     const before = barley.grain;
     // The stubble comes first.
@@ -205,7 +194,7 @@ test("a second grain goes to the other silo, and a late harvest gives less", () 
 });
 
 test("a crop left standing too long is lost, and the field can be sown again", () => {
-    const { world } = app;
+    const { world } = sim;
     goTo(10);
     expect(startTilling(world, field.id, "cultivator")).toBe(true);
     pass(2500, () => tillStatus(world, field.id).state === "none" && idle());
@@ -218,7 +207,7 @@ test("a crop left standing too long is lost, and the field can be sown again", (
     expect(seed.stockOf("rye-seed") / 800).toBeCloseTo(1, 1);
     expect(sowProblem(world, field.id, "barley")).toBe("Already growing oats");
     goTo(11);
-    app.world.step(1 / 60);
+    sim.world.step(1 / 60);
     expect(field.crop).toBeNull();
     expect(field.note).toContain("oats was left standing too long");
     expect(cells(CROP).set).toBe(0);
@@ -227,7 +216,7 @@ test("a crop left standing too long is lost, and the field can be sown again", (
 });
 
 test("the sandbox sows without machines, money or season, and gives what the soil does", () => {
-    const { world } = app;
+    const { world } = sim;
     world.resource(Intake).sandbox = true;
     const other = createField(world, [[-50, 60], [-20, 60], [-20, 90], [-50, 90]]);
     world.step(1 / 60);

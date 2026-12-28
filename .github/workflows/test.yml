@@ -31,7 +31,7 @@ jobs:
           bun check
       - name: cheap tier
         run: |
-          bun test --path-ignore-patterns '**/*.gpu.test.ts'
+          bun test --parallel --no-isolate --path-ignore-patterns '**/*.gpu.test.ts'
 
   browser:
     runs-on: ${{ matrix.os }}

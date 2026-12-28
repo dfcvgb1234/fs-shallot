@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Countryside } from "../src/countryside";
 import { Land } from "../src/countryside/land";
 import { Dock } from "../src/dock";
@@ -10,54 +8,33 @@ import { setSellOrder } from "../src/economy/market";
 import { Money } from "../src/economy/money";
 import { Fields } from "../src/fields";
 import { cellsInside, center, pointInPolygon, polygonArea } from "../src/fields/geometry";
-import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { deleteRoad, type Road, Roads } from "../src/roads";
 import { closestOnPolygon } from "../src/roads/graph";
-import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, deleteStructure, type Market, type Silo, Structures } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { FIELD_ID, Ground } from "../src/terrain/ground";
 import { GrainTruck } from "../src/vehicles";
-import { withoutWeather } from "../src/weather";
-import { placeBarnNear, placeNear } from "./structures-helpers";
-import { restDrawing, takePicture } from "./picture";
+import { placeBarnNear, placeNear } from "../src/sim/places";
+import { type Farm, openFarm } from "./farm";
 
-// The roads, bridges and markets a map comes with, in the full game.
-// Run by path: `bun test ./tests/countryside.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
+// The roads, bridges and markets a map comes with.
+// Run by path: `bun test ./tests/countryside.test.ts`. With SHALLOT_CAPTURE_DIR set it draws the game too, and writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * 3);
-const [WIDTH, HEIGHT] = [960, 540];
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 
 beforeAll(async () => {
-    app = await openGpuApp({
-        plugins: [GamePlugin],
-    });
-    restDrawing(app.world);
-    resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    app.world.resource(Intake).sandbox = true;
-    app.world.resource(Countryside).enabled = true;
-    app.world.resource(Clock).paused = true;
-    withoutWeather(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    for (let i = 0; i < 3; i++) app.world.step(1 / 60);
+    sim = await openFarm({ sandbox: true, countryside: true });
+    sim.world.resource(Clock).paused = true;
 });
-afterAll(() => app?.dispose());
+afterAll(() => sim?.dispose());
 
-async function frame(name: string, [x, z]: readonly [number, number], distance: number, yaw: number) {
-    const camera = app.world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    for (let i = 0; i < 8; i++) app.world.step(0.05);
-    const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
-    return image;
-}
-
-const bridges = () => [...app.world.resource(Roads).graph.roads.values()].filter((road) => road.bridge);
+const bridges = () => [...sim.world.resource(Roads).graph.roads.values()].filter((road) => road.bridge);
 const ends = ({ points }: Road) => [points[0]!, points.at(-1)!] as const;
-const market = () => app.world.resource(Structures).list.find((s) => s.public) as Market;
+const market = () => sim.world.resource(Structures).list.find((s) => s.public) as Market;
 
 test("the map comes with roads, bridges and markets that can't be removed", async () => {
-    const { world } = app;
+    const { world } = sim;
     const { graph } = world.resource(Roads);
     const markets = world.resource(Structures).list.filter((s) => s.kind === "market");
     expect(markets.length).toBeGreaterThanOrEqual(2);
@@ -66,18 +43,18 @@ test("the map comes with roads, bridges and markets that can't be removed", asyn
     deleteRoad(world, [...graph.roads.keys()][0]!);
     expect(graph.roads.size).toBe(count);
     expect(deleteStructure(world, markets[0]!.id)).toBe(false);
-    await frame("countryside-map", [0, 0], 3200, 0);
+    await sim.picture("countryside-map", [0, 0], 3200, 0);
     const { position, heading } = market();
-    await frame("countryside-market", position, 90, heading + Math.PI + 0.6);
+    await sim.picture("countryside-market", position, 90, heading + Math.PI + 0.6);
     for (const [i, kind] of (["asphalt-road", "dirt-road"] as const).entries()) {
         const bridge = bridges().find((road) => road.type === kind)!;
         const [a, b] = ends(bridge);
-        await frame(`countryside-bridge-${i}`, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 75, Math.atan2(b[0] - a[0], b[1] - a[1]) + 1.1);
+        await sim.picture(`countryside-bridge-${i}`, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 75, Math.atan2(b[0] - a[0], b[1] - a[1]) + 1.1);
     }
 });
 
 test("a truck finds its way to a market that came with the map, and sells there", async () => {
-    const { world } = app;
+    const { world } = sim;
     const structures = world.resource(Structures);
     const site = world.resource(Countryside).layout!.markets[0]!;
     const shop = structures.list.find((s) => s.name === site.name) as Market;
@@ -100,12 +77,12 @@ test("a truck finds its way to a market that came with the map, and sells there"
     expect(wheat.bought).toBeCloseTo(10_000, 0);
     expect(world.resource(Money).balance - before).toBeCloseTo(wheat.paid, 3);
     expect(wheat.paid).toBeGreaterThan(500);
-    await frame("countryside-sold", site.position, 160, site.heading + 0.6);
+    await sim.picture("countryside-sold", site.position, 160, site.heading + 0.6);
     for (const { id } of [barn, silo]) deleteStructure(world, id);
 });
 
 test("another map gets its own, and leaves nothing of the last", () => {
-    const { world } = app;
+    const { world } = sim;
     const before = [...world.resource(Roads).graph.roads.keys()];
     const { nextId } = world.resource(Structures);
     regenerate(world, { seed: 77, size: 2048 });
@@ -119,7 +96,7 @@ test("another map gets its own, and leaves nothing of the last", () => {
 });
 
 test("on other land the neighbours' fields are drawn where they are, clear of the rivers", async () => {
-    const { world } = app;
+    const { world } = sim;
     const { cover } = world.resource(Ground);
     const at = (x: number, z: number) => {
         const [i, j] = [cover.cell(x), cover.cell(z)];
@@ -150,7 +127,7 @@ test("on other land the neighbours' fields are drawn where they are, clear of th
     const beside = plots.filter((p) => p.owner && p.field && polygonArea(p.field) < polygonArea(p.points) * 0.8 && cellsInside(p.points, map).some((k) => map.heights[k]! <= 0));
     expect(beside.length).toBeGreaterThan(0);
     world.resource(Dock).panel = "land";
-    for (const [i, plot] of beside.slice(0, 3).entries()) await frame(`countryside-river-field-${i}`, center(plot.points), 620, 0);
+    for (const [i, plot] of beside.slice(0, 3).entries()) await sim.picture(`countryside-river-field-${i}`, center(plot.points), 620, 0);
     const none = list.filter((f) => cellsInside(f.points, map).some((k) => map.heights[k]! <= 0));
     expect(none.map((f) => f.id)).toEqual([]);
 });

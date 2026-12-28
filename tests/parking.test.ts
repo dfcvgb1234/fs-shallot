@@ -1,16 +1,12 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, MONTH } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
 import { createField, type Field } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
 import { cancelSowing, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
-import { GamePlugin } from "../src/game";
 import { findRig } from "../src/hitching";
 import { misplaced } from "../src/relocate";
-import { RtsCamera } from "../src/rts-camera";
 import {
     buyVehicle,
     cancelPlacing,
@@ -27,57 +23,32 @@ import {
     Structures,
     withNode,
 } from "../src/structures";
-import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
-import { CombineHarvester, GrainTrailer, Implement, SmallSeedDrill, type Vehicle, Vehicles, UtilityTractor } from "../src/vehicles";
-import { setMonth, startInSummer } from "./dates";
-import { placeSupplies } from "./structures-helpers";
-import { restDrawing, takePicture } from "./picture";
+import { CombineHarvester, GrainTrailer, Implement, SmallSeedDrill, type Vehicle, UtilityTractor } from "../src/vehicles";
+import { setMonth } from "../src/sim/dates";
+import { placeSupplies } from "../src/sim/places";
+import { type Farm, openFarm } from "./farm";
 
-// Parking spaces, their filters, and tractors that pick up implements, in the full game.
-// Run by path: `bun test ./tests/parking.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
+// Parking spaces, their filters, and tractors that pick up implements.
+// Run by path: `bun test ./tests/parking.test.ts`. With SHALLOT_CAPTURE_DIR set it draws the game too, and writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * 3);
-const WIDTH = 960;
-const HEIGHT = 540;
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 let spaces: Parking[];
 let fields: Field[];
 
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin] });
-    restDrawing(app.world);
-    resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    app.world.step(1 / 60);
-    app.world.resource(Money).balance = 5_000_000;
+    sim = await openFarm({ month: 5, money: 5_000_000 });
 });
-afterAll(() => app?.dispose());
+afterAll(() => sim?.dispose());
 
 /** Let game time pass, five seconds of it a frame, until something is so. */
-function until(done: () => boolean, limit = 3000): void {
-    const clock = app.world.resource(Clock);
-    for (let seconds = 0; !done(); seconds += 5) {
-        if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${app.world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        clock.skip = 5;
-        app.world.step(1 / 60);
-    }
-}
-
-async function frame(name: string, [x, z]: Point2, distance: number, yaw: number) {
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (!dir) return;
-    const camera = app.world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    for (let i = 0; i < 8; i++) app.world.step(0.05);
-    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
-}
+const until = (done: () => boolean, limit = 3000) => sim.until(done, { limit, stride: 5 });
 
 const node = (label: string) => FILTER_TREE.flatMap((group) => [group, ...group.children]).find((n) => n.label === label)!;
 const only = (label: string) => withNode(new Set(), node(label), true);
 /** What is in each space, by model. */
 const parked = () => spaces.map((s) => s.bays[0]?.model ?? null);
 const spaceOf = (vehicle: Vehicle) => spaces.findIndex((s) => s.bays[0] === vehicle);
-const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
+const idle = () => sim.idle;
 /** Whether a machine stands where it is kept, facing out. */
 const inPlace = (vehicle: Vehicle) => {
     const { at } = spaces[spaceOf(vehicle)]!.bayPose(0);
@@ -86,7 +57,7 @@ const inPlace = (vehicle: Vehicle) => {
 
 /** Build a space at a point, as a player would with the cursor there. */
 function build(kind: StructureKind, at: Point2): Parking {
-    const { world } = app;
+    const { world } = sim;
     startPlacing(world, kind);
     moveGhost(world, at);
     expect(world.resource(Structures).problem).toBe("");
@@ -94,7 +65,7 @@ function build(kind: StructureKind, at: Point2): Parking {
 }
 
 test("spaces join up in a row, open and covered, small and large, with their fronts in line", async () => {
-    const { world } = app;
+    const { world } = sim;
     // From the first one on, each is put down roughly beside the last.
     const kinds: StructureKind[] = ["parking-large", "carport-large", "parking-small", "parking-small", "carport-small", "carport-small"];
     let first: Parking | null = null;
@@ -125,11 +96,11 @@ test("spaces join up in a row, open and covered, small and large, with their fro
     moveGhost(world, spaces[1]!.position);
     expect(world.resource(Structures).problem).not.toBe("");
     cancelPlacing(world);
-    await frame("parking-row", spaces[2]!.toWorld(0, 4), 60, spaces[2]!.heading + 0.5);
+    await sim.picture("parking-row", spaces[2]!.toWorld(0, 4), 60, spaces[2]!.heading + 0.5);
 });
 
 test("a machine is bought into a chosen bay, or into the one meant most for it", () => {
-    const { world } = app;
+    const { world } = sim;
     const at = (i: number) => ({ parking: spaces[i]!, bay: 0 });
     expect(orderProblem(world, CombineHarvester, at(2))).toBe("It is too big for that space");
     setFilter(world, at(2), only("Tractors"));
@@ -152,7 +123,7 @@ test("a machine is bought into a chosen bay, or into the one meant most for it",
 });
 
 test("an order goes elsewhere when its space is given to something else", () => {
-    const { world } = app;
+    const { world } = sim;
     const ref = { parking: spaces[5]!, bay: 0 };
     orderVehicle(world, UtilityTractor, ref);
     setFilter(world, ref, only("Trailers"));
@@ -164,7 +135,7 @@ test("an order goes elsewhere when its space is given to something else", () => 
 });
 
 test("one tractor sows two fields with one trip to the drill, and puts it back", async () => {
-    const { world } = app;
+    const { world } = sim;
     // Barley is sown in spring.
     setMonth(world, 2);
     fields = [0, 45].map((x) => createField(world, [[x - 20, -20], [x + 20, -20], [x + 20, 20], [x - 20, 20]]));
@@ -187,7 +158,7 @@ test("one tractor sows two fields with one trip to the drill, and puts it back",
     expect(startSowing(world, fields[1]!.id, "barley")).toBe(true);
 
     until(() => tractor.implement === drill, 400);
-    await frame("hitching", tractor.position, 22, tractor.heading + 1.2);
+    await sim.picture("hitching", tractor.position, 22, tractor.heading + 1.2);
     let hitched = 1;
     let on = true;
     until(() => {
@@ -205,7 +176,7 @@ test("one tractor sows two fields with one trip to the drill, and puts it back",
 });
 
 test("a changed filter sends a combine off by itself, and a trailer behind a tractor", async () => {
-    const { world } = app;
+    const { world } = sim;
     const combine = spaces[0]!.bays[0]!;
     const trailer = spaces[4]!.bays[0]!;
     setFilter(world, { parking: spaces[0]!, bay: 0 }, only("Trucks"));
@@ -216,16 +187,16 @@ test("a changed filter sends a combine off by itself, and a trailer behind a tra
 
     setFilter(world, { parking: spaces[4]!, bay: 0 }, only("Seeders"));
     until(() => (trailer as GrainTrailer).tractor !== null, 400);
-    await frame("moving-trailer", trailer.position, 30, spaces[4]!.heading + 0.6);
+    await sim.picture("moving-trailer", trailer.position, 30, spaces[4]!.heading + 0.6);
     until(idle);
     expect(spaceOf(trailer)).toBe(5);
     expect(inPlace(trailer)).toBe(true);
     expect(inPlace(spaces[2]!.bays[0]!)).toBe(true);
-    await frame("parking-full", spaces[2]!.toWorld(0, 4), 60, spaces[2]!.heading + 0.5);
+    await sim.picture("parking-full", spaces[2]!.toWorld(0, 4), 60, spaces[2]!.heading + 0.5);
 });
 
 test("with nowhere to go it stays, until a space is free", () => {
-    const { world } = app;
+    const { world } = sim;
     const drill = spaces[3]!.bays[0]!;
     // The only free ones are for trucks and for seeders.
     const tractor = spaces[2]!.bays[0]!;

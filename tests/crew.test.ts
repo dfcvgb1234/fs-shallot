@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Clock, MONTH, nextMonth, today } from "../src/economy/clock";
+import { Clock } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
 import { createField, deleteField, type Field, Fields, setCrop } from "../src/fields";
 import { runRotations } from "../src/fields/automation";
@@ -11,22 +9,17 @@ import { type FieldWork, FieldWorks } from "../src/fields/crew";
 import { harvestJobs, harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { assignRotation, createRotation } from "../src/fields/rotation";
 import { beingSown, Sowing, sowStatus, startSowing } from "../src/fields/sowing";
-import { GamePlugin } from "../src/game";
-import { RtsCamera } from "../src/rts-camera";
 import { addStructure, buyVehicle, type Housing, type Parking, type Silo, Structures } from "../src/structures";
-import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
+import { CROP, CUT, Ground } from "../src/terrain";
 import { CombineHarvester, GrainHeader, GrainTruck, type Harvester, Implement, MediumCombine, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
 import { hire } from "../src/workers";
-import { withoutWeather } from "../src/weather";
-import { placeBarnNear, placeNear, placeSupplies, staff } from "./structures-helpers";
-import { restDrawing, takePicture } from "./picture";
+import { placeBarnNear, placeNear, placeSupplies, staff } from "../src/sim/places";
+import { type Farm, openFarm } from "./farm";
 
-// Several machines on one field, in the full game. How a field is divided is checked in src/fields/crew.test.ts.
-// Run by path: `bun test ./tests/crew.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
+// Several machines on one field. How a field is divided is checked in src/fields/crew.test.ts.
+// Run by path: `bun test ./tests/crew.test.ts`. With SHALLOT_CAPTURE_DIR set it draws the game too, and writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * (process.env.SHALLOT_CAPTURE_DIR ? 12 : 3));
-const WIDTH = 960;
-const HEIGHT = 540;
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 let field: Field;
 let combines: Harvester[];
 let harvesting: FieldWork;
@@ -34,14 +27,8 @@ let sowing: FieldWork;
 let houses: Housing[];
 
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin] });
-    restDrawing(app.world);
-    const { world } = app;
-    resizeViewport(world, 0, WIDTH, HEIGHT, 1);
-    withoutWeather(app.world);
-    regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    world.step(1 / 60);
-    world.resource(Money).balance = 10_000_000;
+    sim = await openFarm({ money: 10_000_000 });
+    const { world } = sim;
     harvesting = world.resource(FieldWorks).find((work) => work.machine === "combine")!;
     sowing = world.resource(FieldWorks).find((work) => work.machine === "tractor and drill")!;
     field = createField(world, [[-60, -50], [60, -50], [60, 50], [-60, 50]])!;
@@ -49,50 +36,25 @@ beforeAll(async () => {
     combines = [110, 110].map((from) => buyVehicle(world, placeBarnNear(world, [0, 0], from), CombineHarvester)! as Harvester);
     houses = staff(world, 6);
 });
-afterAll(() => app?.dispose());
-
-/** Draw the game from above. Drawing is slow without a GPU, so it is done for the pictures alone. */
-async function frame(name: string, [x, z]: readonly [number, number], distance: number) {
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (!dir) return;
-    const camera = app.world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance });
-    app.world.resource(Clock).paused = true;
-    for (let i = 0; i < 3; i++) app.world.step(0.05);
-    app.world.resource(Clock).paused = false;
-    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
-}
+afterAll(() => sim?.dispose());
 
 /** Let game time pass, two seconds of it a frame, until something is so. Returns the seconds it took. */
-function until(done: () => boolean, limit = 4000): number {
-    const clock = app.world.resource(Clock);
-    const start = clock.elapsed;
-    while (!done()) {
-        if (clock.elapsed - start > limit) throw new Error(`still waiting after ${limit} s: ${app.world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        clock.skip = 2;
-        app.world.step(1 / 60);
-    }
-    return clock.elapsed - start;
-}
+const until = (done: () => boolean, limit = 4000) => sim.until(done, { limit, stride: 2 });
 
 /** Jump to the start of a month, at once: nothing is driving. */
-function goTo(month: number): void {
-    const clock = app.world.resource(Clock);
-    clock.elapsed += (nextMonth(today(app.world), month) - today(app.world)) * MONTH + 1;
-    app.world.step(1 / 60);
-}
+const goTo = (month: number) => sim.goTo(month);
 
-const idle = () => app.world.resource(Vehicles).list.every((v) => !v.task);
+const idle = () => sim.idle;
 const share = (of: Field, bit: number) => {
-    const { set, total } = countCells(app.world.resource(Ground).cover, of, bit);
+    const { set, total } = countCells(sim.world.resource(Ground).cover, of, bit);
     return set / total;
 };
-const state = (of = field) => harvestStatus(app.world, of.id).state;
+const state = (of = field) => harvestStatus(sim.world, of.id).state;
 /** Ripe wheat on a field again, and empty tanks. */
 const replant = (of = field) => {
-    setCrop(app.world, of.id, null);
-    setCrop(app.world, of.id, "wheat");
-    app.world.step(1 / 60);
+    setCrop(sim.world, of.id, null);
+    setCrop(sim.world, of.id, "wheat");
+    sim.world.step(1 / 60);
     for (const combine of combines) {
         combine.grain = 0;
         // Nothing here comes to empty them.
@@ -102,7 +64,7 @@ const replant = (of = field) => {
 const grain = () => combines.reduce((sum, combine) => sum + combine.grain, 0);
 
 test("two combines cut a field between them, sooner than one, and miss nothing", async () => {
-    const { world } = app;
+    const { world } = sim;
     replant();
     expect(harvesting.helpProblem(world, field.id)).toBe("Nothing is being harvested");
     expect(startHarvest(world, field.id)).toBe(true);
@@ -119,7 +81,7 @@ test("two combines cut a field between them, sooner than one, and miss nothing",
     expect(harvesting.helpProblem(world, field.id)).toBe("All combines are busy");
     expect(harvesting.sendHelp(world, field.id)).toBe(false);
     until(() => state() === "harvesting" && harvestJobs(world, field.id).every((job) => job.worked > 250));
-    await frame("crew-harvest", [0, 0], 150);
+    await sim.picture("crew-harvest", [0, 0], 150);
     // The field is not harvested while either still cuts.
     let last = 0;
     const together = until(() => {
@@ -139,7 +101,7 @@ test("two combines cut a field between them, sooner than one, and miss nothing",
 });
 
 test("one can join on the way, and the first drives on as it was", () => {
-    const { world } = app;
+    const { world } = sim;
     replant();
     const start = world.resource(Clock).elapsed;
     startHarvest(world, field.id);
@@ -168,7 +130,7 @@ test("one can join on the way, and the first drives on as it was", () => {
 });
 
 test("a combine that fetches a header first can help, and a field cleared sends everyone home", () => {
-    const { world } = app;
+    const { world } = sim;
     const [x, z] = [0, -130];
     const bays = (["parking-large", "parking-header"] as const).map((kind, i) => addStructure(world, kind, [x + i * 30, z], 0) as Parking);
     const medium = buyVehicle(world, bays[0]!, MediumCombine) as MediumCombine;
@@ -202,7 +164,7 @@ test("a combine that fetches a header first can help, and a field cleared sends 
 });
 
 test("two tractors sow a field with the seed for one, and it isn't ripe for cutting before both are done", async () => {
-    const { world } = app;
+    const { world } = sim;
     for (let i = 0; i < 2; i++) {
         const barn = placeBarnNear(world, [0, 0], 110);
         for (const Model of [UtilityTractor, SmallSeedDrill]) expect(buyVehicle(world, barn, Model)).not.toBeNull();
@@ -219,7 +181,7 @@ test("two tractors sow a field with the seed for one, and it isn't ripe for cutt
     expect(jobs.length).toBe(2);
     until(() => jobs.every((job) => job.worked > 250));
     expect(sowStatus(world, field.id).state).toBe("sowing");
-    await frame("crew-sowing", [0, 0], 150);
+    await sim.picture("crew-sowing", [0, 0], 150);
     until(() => jobs.some((job) => job.vehicle.target >= job.workTo));
     if (jobs.some((job) => job.vehicle.target < job.workTo)) {
         expect(beingSown(world, field.id)).toBe(true);
@@ -234,7 +196,7 @@ test("two tractors sow a field with the seed for one, and it isn't ripe for cutt
 });
 
 test("on rotations machines go to fields that wait first, and then help on those being worked", () => {
-    const { world } = app;
+    const { world } = sim;
     setCrop(world, field.id, null);
     const other = createField(world, [[70, -50], [160, -50], [160, 50], [70, 50]])!;
     const both = [field, other];
@@ -258,7 +220,7 @@ test("on rotations machines go to fields that wait first, and then help on those
 });
 
 test("one truck empties two combines on the same field, and all of the grain gets to the silo", () => {
-    const { world } = app;
+    const { world } = sim;
     const barn = placeBarnNear(world, [0, 0], 110);
     const silo = placeNear(world, "silo", [0, 0], barn, 100) as Silo;
     expect(buyVehicle(world, barn, GrainTruck)).not.toBeNull();
@@ -284,7 +246,7 @@ test("one truck empties two combines on the same field, and all of the grain get
 });
 
 test("a farmer alone empties the combine too, one machine at a time, and a worker takes a second one out", () => {
-    const { world } = app;
+    const { world } = sim;
     for (const house of houses) house.residents.length = 0;
     const silo = world.resource(Structures).list.find((s) => s.kind === "silo") as Silo;
     combines[2]!.task = null;

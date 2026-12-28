@@ -15,7 +15,7 @@ import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
 import { standingHeight } from "../src/vehicles/vehicle";
-import { startInSummer } from "./dates";
+import { startInSummer } from "../src/sim/dates";
 import { poseVehicle } from "../src/view/vehicles";
 import { Bridges } from "../src/roads/bridge-view";
 import { projectToScreen } from "../src/view/screen";

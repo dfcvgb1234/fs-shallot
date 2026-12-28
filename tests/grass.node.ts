@@ -14,8 +14,8 @@ import { RtsCamera } from "../src/rts-camera";
 import { buyVehicle, type HayShelter } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate, STRAW } from "../src/terrain";
 import { DiscMower, MediumBaler, SelfLoadingBaleTrailer, TrackedTractor, Vehicles } from "../src/vehicles";
-import { setMonth } from "./dates";
-import { placeBarnNear, placeNear, placeSpaceNear } from "./structures-helpers";
+import { setMonth } from "../src/sim/dates";
+import { placeBarnNear, placeNear, placeSpaceNear } from "../src/sim/places";
 import { restDrawing, takePicture } from "./picture";
 
 // Grass in the full game: mown, baled, brought in as hay, and mown again once it has grown, and what it looks like on the way.

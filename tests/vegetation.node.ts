@@ -18,8 +18,8 @@ import {
     Terrain,
 } from "../src/terrain";
 import { DEFAULT_VEGETATION, setVegetation } from "../src/vegetation";
-import { placeBarnNear } from "./structures-helpers";
-import { setMonth, startInSummer } from "./dates";
+import { placeBarnNear } from "../src/sim/places";
+import { setMonth, startInSummer } from "../src/sim/dates";
 import { VegetationView } from "../src/vegetation/view";
 import { restDrawing, takePicture } from "./picture";
 

@@ -2,7 +2,7 @@ import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testi
 import { expect, test } from "playwright/test";
 import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 
-// Working a field's soil from its card, in the browser. What the machines do is checked in tests/tillage.node.ts.
+// Working a field's soil from its card, in the browser. What the machines do is checked in tests/tillage.test.ts.
 test.use(pipelineWarnings);
 
 test("a harvested field's soil is worked from its card", async ({ page }) => {

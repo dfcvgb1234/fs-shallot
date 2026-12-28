@@ -14,7 +14,7 @@ import { RtsCamera } from "../src/rts-camera";
 import { addStructure, buyVehicle, type Parking, placementProblem, type StructureKind, Structures } from "../src/structures";
 import { CROP, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { type Drill, LargeSeedDrill, MediumSeedDrill, RowCropTractor, SmallSeedDrill, type Tractor, TrackedTractor, UtilityTractor, Vehicles } from "../src/vehicles";
-import { startInSummer } from "./dates";
+import { startInSummer } from "../src/sim/dates";
 import { vehicleNode, vehicleView } from "../src/view/vehicles";
 import { restDrawing, takePicture } from "./picture";
 

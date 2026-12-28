@@ -8,8 +8,8 @@ import { PRODUCTION_KINDS } from "../src/production";
 import { RtsCamera } from "../src/rts-camera";
 import { deleteStructure, type Structure, type StructureKind, type VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
-import { startInSummer } from "./dates";
-import { placeBarnNear, placeNear } from "./structures-helpers";
+import { startInSummer } from "../src/sim/dates";
+import { placeBarnNear, placeNear } from "../src/sim/places";
 import { structureView } from "../src/view/structures";
 import { restDrawing, takePicture } from "./picture";
 

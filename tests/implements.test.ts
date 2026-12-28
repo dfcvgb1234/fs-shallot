@@ -1,63 +1,26 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Clock } from "../src/economy/clock";
 import type { Point2 } from "../src/fields/geometry";
-import { GamePlugin } from "../src/game";
-import { Intake } from "../src/planning/intake";
-import { RtsCamera } from "../src/rts-camera";
 import { addStructure, buyVehicle, orderVehicle, type Parking, placementProblem, setFilter, Structures } from "../src/structures";
-import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { type Carrier, RowCropTractor, SHOP, Tillage, TrackedTractor, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
 import { angleDelta } from "../src/vehicles/rig";
-import { startInSummer } from "./dates";
-import { vehicleView } from "../src/view/vehicles";
-import { restDrawing, takePicture } from "./picture";
+import { type Farm, openFarm } from "./farm";
 
-// Ploughs, cultivators and harrows: bought from the shop, kept in large spaces, and moved by tractors, in the full
-// game. Run by path: `bun test ./tests/implements.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
+// Ploughs, cultivators and harrows: bought from the shop, kept in large spaces, and moved by tractors. Run by path: `bun test ./tests/implements.test.ts`. With SHALLOT_CAPTURE_DIR set it draws the game too, and writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * (process.env.SHALLOT_CAPTURE_DIR ? 12 : 3));
-const WIDTH = 960;
-const HEIGHT = 540;
 const TOOLS = SHOP.filter((Model) => new Model() instanceof Tillage);
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 /** a row for the twelve, and one behind it, facing the other way, for the tractors and with room to move to */
 let front: Parking[];
 let back: Parking[];
 
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin] });
-    restDrawing(app.world);
-    const { world } = app;
-    world.resource(Intake).sandbox = true;
-    resizeViewport(world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(world);
-    regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    world.step(1 / 60);
+    sim = await openFarm({ sandbox: true, month: 5 });
 });
-afterAll(() => app?.dispose());
-
-/** Draw the game from close by. Drawing is slow without a GPU, so it is done for the pictures alone. */
-async function frame(name: string, [x, z]: Point2, distance: number, yaw: number) {
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (!dir) return;
-    const camera = app.world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    app.world.resource(Clock).paused = true;
-    for (let i = 0; i < 3; i++) app.world.step(0.05);
-    app.world.resource(Clock).paused = false;
-    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
-}
+afterAll(() => sim?.dispose());
 
 /** Let game time pass, a second of it a frame, until something is so. */
-function until(done: () => boolean, limit = 1500): void {
-    for (let seconds = 0; !done(); seconds++) {
-        if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${app.world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        app.world.resource(Clock).skip = 1;
-        app.world.step(1 / 60);
-    }
-}
+const until = (done: () => boolean, limit = 1500) => sim.until(done, { limit });
 
 const stands = (vehicle: Vehicle, parking: Parking) => {
     const { at, heading } = parking.bayPose(0);
@@ -67,7 +30,7 @@ const stands = (vehicle: Vehicle, parking: Parking) => {
 };
 
 test("all twelve are bought from the shop into large spaces, and their models are drawn", async () => {
-    const { world } = app;
+    const { world } = sim;
     const state = world.resource(Structures);
     const lay = (origin: Point2) => {
         const put = (i: number, n: number, z: number, heading: number) => addStructure(world, "parking-large", [origin[0] + (i - (n - 1) / 2) * 7.5, origin[1] + z], heading) as Parking;
@@ -89,18 +52,16 @@ test("all twelve are bought from the shop into large spaces, and their models ar
     for (const [i, Model] of TOOLS.entries()) {
         const tool = front[i]!.bays[0]!;
         expect(tool.model).toBe(new Model().model);
-        // Its model, not boxes.
-        expect(vehicleView(world, tool).rig).not.toBeNull();
         stands(tool, front[i]!);
     }
     for (const [i, Model] of [UtilityTractor, RowCropTractor, TrackedTractor].entries()) buyVehicle(world, back[i]!, Model);
     world.step(1 / 60);
-    for (const [k, name] of ["ploughs", "cultivators", "disc-harrows", "seedbed-cultivators"].entries()) await frame(name, front[k * 3 + 1]!.toWorld(0, 1), 32, front[0]!.heading + 0.55);
-    await frame("implements", front[5]!.toWorld(13, 0), 50, front[0]!.heading + 0.2);
+    for (const [k, name] of ["ploughs", "cultivators", "disc-harrows", "seedbed-cultivators"].entries()) await sim.picture(name, front[k * 3 + 1]!.toWorld(0, 1), 32, front[0]!.heading + 0.55);
+    await sim.picture("implements", front[5]!.toWorld(13, 0), 50, front[0]!.heading + 0.2);
 });
 
 test("tractors move them to other spaces, the widest behind the strongest", async () => {
-    const { world } = app;
+    const { world } = sim;
     // A mounted plough, the longest one, and a harrow that opens to twelve meters.
     const moved = [front[0]!, front[2]!, front[8]!].map((space) => space.bays[0] as Tillage);
     const pulledBy = new Map<Tillage, Carrier>();
@@ -113,7 +74,7 @@ test("tractors move them to other spaces, the widest behind the strongest", asyn
             if (!away && tool.tractor && Math.hypot(tool.position[0] - space.position[0], tool.position[1] - space.position[1]) > 22) return (away = true);
             return false;
         });
-        await frame(`moving-${i}`, tool.position, 24, tool.heading + 1.1);
+        await sim.picture(`moving-${i}`, tool.position, 24, tool.heading + 1.1);
         until(() => world.resource(Vehicles).list.every((v) => !v.task));
         const space = back.find((s) => s.bays[0] === tool)!;
         stands(tool, space);

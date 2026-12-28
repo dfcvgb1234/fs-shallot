@@ -3,7 +3,7 @@ import { expect, type Page, test } from "playwright/test";
 import { click, open, texts, until } from "./tests/browser-helpers";
 
 // Making a rotation and giving it to many fields at once, in the browser. What the machines then do is checked in
-// tests/rotation.node.ts.
+// tests/rotation.test.ts.
 test.use(pipelineWarnings);
 
 /** Choose from a list by what it says. */

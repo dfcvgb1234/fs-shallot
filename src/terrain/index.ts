@@ -134,12 +134,12 @@ export function randomSeed(): number {
     return Math.floor(Math.random() * 0xffffffff) >>> 0;
 }
 
-/** Build the world now, on this thread, from `settings` (or the current settings). */
-export function regenerate(world: World, settings?: Partial<TerrainSettings>): Heightmap {
+/** Build the world now, on this thread, from `settings` (or the current settings). `generate` may hand over a map made before, which becomes the world's own. */
+export function regenerate(world: World, settings?: Partial<TerrainSettings>, generate: (settings: TerrainSettings) => Heightmap = generateHeightmap): Heightmap {
     const state = world.resource(Terrain);
     if (settings) Object.assign(state.settings, settings);
     const start = performance.now();
-    const map = generateHeightmap(state.settings);
+    const map = generate(state.settings);
     state.pendingAt = -1;
     applyMap(world, map, performance.now() - start);
     return map;

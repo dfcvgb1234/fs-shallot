@@ -16,7 +16,7 @@ import { RtsCamera } from "../src/rts-camera";
 import { deleteStructure, moveGhost, placeStructure, type StructureKind, Structures } from "../src/structures";
 import { DEFAULT_SETTINGS, Ground, heightAt, PRESETS, regenerate, type Surface, Terrain } from "../src/terrain";
 import { Planted, type PlantedPlant, restorePlants, setVegetation, Vegetation } from "../src/vegetation";
-import { startInSummer } from "./dates";
+import { startInSummer } from "../src/sim/dates";
 import { projectToScreen } from "../src/view/screen";
 import { BarrierViews } from "../src/barriers/view";
 import { PlantedView } from "../src/vegetation/planted-view";

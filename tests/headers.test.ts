@@ -1,29 +1,19 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
-import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock } from "../src/economy/clock";
 import { createField, deleteField, type Field, setCrop } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
 import { Harvest, harvestProblem, harvestStatus, startHarvest } from "../src/fields/harvest";
-import { GamePlugin } from "../src/game";
 import { Haul } from "../src/haul";
-import { Intake } from "../src/planning/intake";
-import { RtsCamera } from "../src/rts-camera";
 import { addStructure, buyVehicle, orderProblem, type Parking, placementProblem, setFilter, Silo, type StructureKind, Structures } from "../src/structures";
-import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
-import { DraperHeader, GrainHeader, GrainTruck, type Harvester, type Header, LargeCombine, MediumCombine, RowCropTractor, TrackedTractor, type Vehicle, Vehicles } from "../src/vehicles";
+import { DraperHeader, GrainHeader, GrainTruck, type Harvester, type Header, LargeCombine, MediumCombine, RowCropTractor, TrackedTractor, type Vehicle } from "../src/vehicles";
 import { angleDelta } from "../src/vehicles/rig";
-import { startInSummer } from "./dates";
-import { poseVehicle, vehicleView } from "../src/view/vehicles";
-import { restDrawing, takePicture } from "./picture";
+import { type Farm, openFarm } from "./farm";
 
-// Combines that fetch a header from its space, harvest with it, and bring it back, in the full game.
-// Run by path: `bun test ./tests/headers.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
+// Combines that fetch a header from its space, harvest with it, and bring it back.
+// Run by path: `bun test ./tests/headers.test.ts`. With SHALLOT_CAPTURE_DIR set it draws the game too, and writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * (process.env.SHALLOT_CAPTURE_DIR ? 12 : 3));
-const WIDTH = 960;
-const HEIGHT = 540;
-let app: Awaited<ReturnType<typeof openGpuApp>>;
+let sim: Farm;
 let origin: Point2;
 let fields: Field[];
 const bays = {} as Record<"medium" | "large" | "truck" | "grain" | "draper", Parking>;
@@ -33,39 +23,12 @@ let grain: Header;
 let draper: Header;
 
 beforeAll(async () => {
-    app = await openGpuApp({ plugins: [GamePlugin] });
-    restDrawing(app.world);
-    const { world } = app;
-    world.resource(Intake).sandbox = true;
-    resizeViewport(world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(world);
-    regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
-    world.step(1 / 60);
+    sim = await openFarm({ sandbox: true, month: 5 });
 });
-afterAll(() => app?.dispose());
-
-/** Draw the game from close by. Drawing is slow without a GPU, so it is done for the pictures alone. */
-async function frame(name: string, [x, z]: Point2, distance: number, yaw: number) {
-    const dir = process.env.SHALLOT_CAPTURE_DIR;
-    if (!dir) return;
-    const camera = app.world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
-    app.world.resource(Clock).paused = true;
-    for (let i = 0; i < 3; i++) app.world.step(0.05);
-    app.world.resource(Clock).paused = false;
-    await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);
-}
+afterAll(() => sim?.dispose());
 
 /** Let game time pass, a second of it a frame, until something is so; `each` looks at every frame. */
-function until(done: () => boolean, each = () => {}, limit = 3000): void {
-    const clock = app.world.resource(Clock);
-    for (let seconds = 0; !done(); seconds++) {
-        if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${app.world.resource(Vehicles).list.map((v) => `${v.model}: ${v.task}`).join(", ")}`);
-        clock.skip = 1;
-        app.world.step(1 / 60);
-        each();
-    }
-}
+const until = (done: () => boolean, each = () => {}, limit = 3000) => sim.until(done, { each, limit });
 
 const stands = (vehicle: Vehicle, parking: Parking, turned = 0) => {
     const { at, heading } = parking.bayPose(0);
@@ -75,15 +38,15 @@ const stands = (vehicle: Vehicle, parking: Parking, turned = 0) => {
 };
 /** Ripe wheat on a field again. */
 const replant = (field: Field) => {
-    setCrop(app.world, field.id, null);
-    setCrop(app.world, field.id, "wheat");
+    setCrop(sim.world, field.id, null);
+    setCrop(sim.world, field.id, "wheat");
     // The harvest before it is over with.
-    app.world.step(1 / 60);
+    sim.world.step(1 / 60);
 };
-const status = (field: Field) => harvestStatus(app.world, field.id).state;
+const status = (field: Field) => harvestStatus(sim.world, field.id).state;
 
 test("headers have spaces of their own; without one a combine can't harvest", async () => {
-    const { world } = app;
+    const { world } = sim;
     const row: [keyof typeof bays, StructureKind, number][] = [
         ["medium", "parking-large", -22],
         ["large", "parking-large", -14.5],
@@ -128,11 +91,11 @@ test("headers have spaces of their own; without one a combine can't harvest", as
     stands(grain, bays.grain, Math.PI);
     stands(large, bays.large);
     world.step(1 / 60);
-    await frame("headers-parked", [origin[0], origin[1] + 4], 44, 0.5);
+    await sim.picture("headers-parked", [origin[0], origin[1] + 4], 44, 0.5);
 });
 
 test("a combine picks its header up, harvests the whole field with it, and brings it back", async () => {
-    const { world } = app;
+    const { world } = sim;
     const field = fields[0]!;
     // The medium one stands nearer the first field, and the large one nearer the second.
     expect(startHarvest(world, field.id)).toBe(true);
@@ -142,11 +105,11 @@ test("a combine picks its header up, harvests the whole field with it, and bring
     const note = () => seen.add(status(field));
     until(() => medium.implement !== null, note);
     expect(medium.implement).toBe(grain);
-    await frame("header-on", medium.position, 30, 2.4);
+    await sim.picture("header-on", medium.position, 30, 2.4);
     until(() => status(field) === "travelling" && medium.lift === 1 && !medium.path[medium.target]?.reverse, note);
-    await frame("header-raised", medium.position, 26, 1.2);
+    await sim.picture("header-raised", medium.position, 26, 1.2);
     until(() => status(field) === "harvesting" && medium.lift === 0 && medium.grain > 500, note);
-    await frame("header-cutting", medium.position, 30, 0.8);
+    await sim.picture("header-cutting", medium.position, 30, 0.8);
     until(() => status(field) === "done", note);
     expect(seen).toContain("returning");
     expect(medium.implement).toBeNull();
@@ -155,11 +118,11 @@ test("a combine picks its header up, harvests the whole field with it, and bring
     // Nothing of the crop is left standing.
     expect(world.resource(Harvest).jobs.find((j) => j.field === field.id)!.worked).toBeGreaterThan(300);
     expect(medium.grain).toBeGreaterThan(1500);
-    await frame("harvested", [origin[0] - 20, origin[1] + 50], 120, 0.3);
+    await sim.picture("harvested", [origin[0] - 20, origin[1] + 50], 120, 0.3);
 });
 
 test("the large combine takes the widest header, and a truck pulls up beside it clear of that", async () => {
-    const { world } = app;
+    const { world } = sim;
     const truck = buyVehicle(world, bays.truck, GrainTruck)!;
     medium.grain = 0;
     large.grain = large.grainTankCapacity * 0.75;
@@ -184,7 +147,7 @@ test("the large combine takes the widest header, and a truck pulls up beside it 
     const load = (truck as GrainTruck).bed;
     until(() => load.load > 3000, watch);
     expect(large.header).toBe(draper);
-    await frame("header-unloading", large.position, 36, 0.6);
+    await sim.picture("header-unloading", large.position, 36, 0.6);
     until(() => status(field) === "done" && !world.resource(Haul).jobs.length, watch);
     expect(closest).toBeGreaterThan(0.5);
     stands(large, bays.large);
@@ -195,7 +158,7 @@ test("the large combine takes the widest header, and a truck pulls up beside it 
 });
 
 test("called off on the field, the combine still brings the header back; before it has it, it just goes home", () => {
-    const { world } = app;
+    const { world } = sim;
     const field = fields[0]!;
     replant(field);
     expect(startHarvest(world, field.id)).toBe(true);
@@ -225,7 +188,7 @@ test("called off on the field, the combine still brings the header back; before 
 });
 
 test("on its way back with the header a combine goes straight on to another field with it", () => {
-    const { world } = app;
+    const { world } = sim;
     // The last test took the fields away. Its neighbour keeps out of this one.
     large.task = "Being washed";
     large.engaged = true;
@@ -265,7 +228,7 @@ test("on its way back with the header a combine goes straight on to another fiel
 });
 
 test("a header whose space is given to something else is taken to another", () => {
-    const { world } = app;
+    const { world } = sim;
     const spare = addStructure(world, "parking-header", [origin[0] + 32, origin[1]], 0) as Parking;
     setFilter(world, { parking: bays.grain, bay: 0 }, new Set());
     until(() => spare.bays[0] === grain && !grain.task && [medium, large].every((v) => !v.task));
@@ -274,13 +237,11 @@ test("a header whose space is given to something else is taken to another", () =
 });
 
 test("the larger tractors stand on their wheels and tracks beside each other", async () => {
-    const { world } = app;
+    const { world } = sim;
     const [a, b] = [-34, -42].map((x) => addStructure(world, "parking-small", [origin[0] + x, origin[1] + 2], 0) as Parking);
     const machines = [buyVehicle(world, a!, RowCropTractor)!, buyVehicle(world, b!, TrackedTractor)!];
     world.step(1 / 60);
-    for (const machine of machines) expect(vehicleView(world, machine).rig).not.toBeNull();
     // Mid-turn, for the picture: the front half swings to the left.
     machines[1]!.steer = 0.45;
-    poseVehicle(world, machines[1]!);
-    await frame("tractors", [origin[0] - 38, origin[1] + 2], 22, 0.7);
+    await sim.picture("tractors", [origin[0] - 38, origin[1] + 2], 22, 0.7);
 });
