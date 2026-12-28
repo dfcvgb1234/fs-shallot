@@ -119,14 +119,42 @@ interface Candidate {
     bed: TippingBed;
 }
 
+/** Who could set out, looked up when first asked and kept for a whole look for work. It holds until a job starts or ends: `changed` then. */
+class Parked {
+    private machines: readonly Vehicle[] | null = null;
+    private free: number | null = null;
+    private lent: number | null = null;
+    private readonly world: World;
+
+    constructor(world: World) {
+        this.world = world;
+    }
+
+    /** every machine in its bay */
+    get idle(): readonly Vehicle[] {
+        return (this.machines ??= this.world.resource(Vehicles).list.filter(isIdle));
+    }
+    get freeDrivers(): number {
+        return (this.free ??= freeDrivers(this.world));
+    }
+    get lentDrivers(): number {
+        return (this.lent ??= lentDrivers(this.world));
+    }
+
+    changed(): void {
+        this.machines = this.free = this.lent = null;
+    }
+}
+
 /** The parked truck, or tractor for a parked trailer, nearest a point whose bed will do. Null when there is nobody of `drivers` to drive it. */
-function findHauler(world: World, near: Point2, suits: (bed: TippingBed, at: Point2) => boolean, drivers = freeDrivers(world)): Candidate | null {
+function findHauler(world: World, near: Point2, suits: (bed: TippingBed, at: Point2) => boolean, parked = new Parked(world), drivers = parked.freeDrivers): Candidate | null {
     if (drivers <= 0) return null;
+    const { idle } = parked;
     const truck = nearest(
-        world.resource(Vehicles).list.filter((v): v is Truck => v instanceof Truck && isIdle(v) && suits(v.bed, v.position)),
+        idle.filter((v): v is Truck => v instanceof Truck && suits(v.bed, v.position)),
         near,
     );
-    const rig = findRig(world, near, (v): v is Trailer => isTrailer(v) && suits(v.bed, v.position), undefined, drivers);
+    const rig = findRig(world, near, (v): v is Trailer => isTrailer(v) && suits(v.bed, v.position), undefined, drivers, idle);
     if (rig && (!truck || distance(rig.tractor.position, near) < distance(truck.position, near)))
         return { vehicle: rig.tractor, trailer: rig.implement, bed: rig.implement.bed };
     return truck && { vehicle: truck, trailer: null, bed: truck.bed };
@@ -145,12 +173,11 @@ function machineProblem(world: World, purpose: string): string | null {
 const fits = (bed: TippingBed, { crop, contract }: Pick<Harvester, "crop" | "contract">) => bed.load <= DREGS || (bed.good === crop && bed.contract === contract && bed.room > DREGS);
 
 /** Whether some hauler can take the grain in a combine's tank now, or will be able to once it is back from what it is doing. */
-function canCollect(world: World, tank: Harvester): boolean {
-    if (findHauler(world, [0, 0], (bed) => fits(bed, tank), Infinity)) return true;
+function canCollect(world: World, tank: Harvester, parked: Parked): boolean {
+    if (findHauler(world, [0, 0], (bed) => fits(bed, tank), parked, Infinity)) return true;
     // A parked trailer gets a tractor when one is back from sowing or the like.
-    const { list } = world.resource(Vehicles);
-    const trailers = list.filter((v): v is Trailer => isTrailer(v) && isIdle(v) && fits(v.bed, tank));
-    if (list.some((v) => v instanceof Tractor && trailers.some((t) => v.canTow(t)))) return true;
+    const trailers = parked.idle.filter((v): v is Trailer => isTrailer(v) && fits(v.bed, tank));
+    if (world.resource(Vehicles).list.some((v) => v instanceof Tractor && trailers.some((t) => v.canTow(t)))) return true;
     // One that is out with other goods comes back empty.
     if (world.resource(GoodsHaul).jobs.some((job) => job.cargo instanceof TippingBed)) return true;
     return world.resource(Haul).jobs.some((job) => {
@@ -436,7 +463,7 @@ function waitingCombines(world: World): Harvester[] {
 }
 
 /** Stop each combine when its tank needs emptying or its field is done, and let it go on when it is empty enough. Only with `look` are haulers looked for. */
-function directCombines(world: World, look: boolean): void {
+function directCombines(world: World, look: boolean, parked: Parked): void {
     const { jobs } = world.resource(Haul);
     /** `lentDrivers`, counted again once a combine has set off. */
     let drivers: number | null = null;
@@ -456,7 +483,7 @@ function directCombines(world: World, look: boolean): void {
             if (vehicle.holding || !look) continue;
             const [side, , along] = vehicle.spout;
             const clear = [-12, -4, 4].every((z) => !cropStands(world, ...vehicle.toWorld(side, along + z)));
-            if (clear && findHauler(world, vehicle.position, (bed) => fits(bed, vehicle))) vehicle.holding = true;
+            if (clear && findHauler(world, vehicle.position, (bed) => fits(bed, vehicle), parked)) vehicle.holding = true;
             continue;
         }
         if (vehicle.speed > 0 || jobs.some((job) => job.combine === vehicle)) continue;
@@ -468,7 +495,7 @@ function directCombines(world: World, look: boolean): void {
         // Its driver may be out with what emptied it.
         drivers ??= lentDrivers(world);
         if (drivers <= 0) continue;
-        if (!(vehicle.grain <= DREGS || (finished ? look && !canCollect(world, vehicle) : full < CALL_AT && !mixing))) continue;
+        if (!(vehicle.grain <= DREGS || (finished ? look && !canCollect(world, vehicle, parked) : full < CALL_AT && !mixing))) continue;
         vehicle.holding = false;
         drivers = null;
     }
@@ -598,11 +625,15 @@ export function haulStep(world: World, seconds: number): void {
     haul.sinceLook += seconds;
     const look = haul.sinceLook >= LOOK_EVERY - 1e-6;
     if (look) haul.sinceLook = 0;
-    directCombines(world, look);
+    const parked = new Parked(world);
+    directCombines(world, look, parked);
+    // One that has set off no longer lends its driver.
+    parked.changed();
     /** Give a parked hauler a job. A tractor fetches its trailer first, while `job` keeps what it is for. */
     const start = ({ vehicle, trailer, bed }: Candidate): HaulJob => {
         const job: HaulJob = { vehicle, trailer, bed, berth: null, stage: "returning", combine: null, dock: null, docked: false, market: null, crop: grainIn(bed) ?? "wheat", amount: 0, contract: 0 };
         haul.jobs.push(job);
+        parked.changed();
         if (vehicle instanceof Tractor) {
             job.stage = "hitching";
             fetchImplement(world, { tractor: vehicle, implement: trailer! }, "Hauling grain");
@@ -618,32 +649,32 @@ export function haulStep(world: World, seconds: number): void {
         const suits = (bed: TippingBed) => fits(bed, combine);
         const returning = passing(suits);
         const near = nearest(returning.map((job) => job.vehicle), combine.position);
-        const found = findHauler(world, combine.position, suits, lentDrivers(world));
+        const found = findHauler(world, combine.position, suits, parked, parked.lentDrivers);
         const turnsBack = near && (!found || distance(near.position, combine.position) <= distance(found.vehicle.position, combine.position));
         const job = turnsBack ? returning.find((j) => j.vehicle === near)! : found && start(found);
         if (!job) continue;
         if (job.stage === "hitching") job.combine = combine;
         else collect(world, job, combine);
     }
-    if (look) findWork(world, passing, start);
+    if (look) findWork(world, passing, start, parked);
     for (const job of haul.jobs) advanceJob(world, job, seconds);
     haul.jobs = haul.jobs.filter((job) => job.vehicle.task !== null);
 }
 
 /** Bring in the grain that waits in beds, and send whoever is free to market: `passing` finds those on their way home, `start` has a parked one set out. */
-function findWork(world: World, passing: (suits: (bed: TippingBed) => boolean) => HaulJob[], start: (found: Candidate) => HaulJob): void {
+function findWork(world: World, passing: (suits: (bed: TippingBed) => boolean) => HaulJob[], start: (found: Candidate) => HaulJob, parked: Parked): void {
     // Grain brought home for want of a silo goes to one as soon as there is one.
     const full = (bed: TippingBed) => {
         const crop = grainIn(bed);
         return crop !== null && (openSilos(world, crop).length > 0 || marketFor(world, bed.contract, [0, 0]) !== null);
     };
     for (const job of passing(full)) deliver(world, job);
-    for (let found = findHauler(world, [0, 0], full); found; found = findHauler(world, [0, 0], full)) {
+    for (let found = findHauler(world, [0, 0], full, parked); found; found = findHauler(world, [0, 0], full, parked)) {
         const job = start(found);
         if (job.stage !== "hitching") deliver(world, job);
     }
     // Whoever is left takes grain to market. What there is to take is looked up first: with nothing to sell, nobody is asked.
-    if (freeDrivers(world) < 0) return;
+    if (parked.freeDrivers < 0) return;
     let open = offers(world);
     for (const job of passing((bed) => bed.load <= DREGS)) {
         if (!open.length) return;
@@ -651,7 +682,7 @@ function findWork(world: World, passing: (suits: (bed: TippingBed) => boolean) =
     }
     for (const market of markets(world))
         while (open.length) {
-            const found = findHauler(world, market.position, (bed, at) => findSale(bed, at, open) !== null);
+            const found = findHauler(world, market.position, (bed, at) => findSale(bed, at, open) !== null, parked);
             // Whether a load suits a hauler doesn't hang on the market it is looked for from.
             if (!found) return;
             const sale = findSale(found.bed, (found.trailer ?? found.vehicle).position, open)!;

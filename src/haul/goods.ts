@@ -179,15 +179,35 @@ interface Candidate {
     trailer: Implement | null;
 }
 
-/** The parked truck, or tractor for a parked trailer, nearest a point whose cargo will do. */
-function findCarrier(world: World, near: Point2, suits: (cargo: Cargo, at: Point2) => boolean): Candidate | null {
-    if (freeDrivers(world) <= 0) return null;
-    const will = (vehicle: Vehicle) => {
+/** Who could set out, looked up once for all there is to haul. It holds until a job starts or ends. */
+interface Parked {
+    drivers: number;
+    /** every machine in its bay */
+    idle: Vehicle[];
+    /** those that carry goods, with what they carry them in */
+    carriers: Map<Vehicle, Cargo>;
+}
+
+function lookParked(world: World): Parked {
+    const parked: Parked = { drivers: freeDrivers(world), idle: [], carriers: new Map() };
+    if (parked.drivers <= 0) return parked;
+    for (const vehicle of world.resource(Vehicles).list) {
+        if (!isIdle(vehicle)) continue;
+        parked.idle.push(vehicle);
         const cargo = vehicle instanceof Tractor ? null : cargoOf(vehicle);
-        return cargo !== null && ours(vehicle, cargo) && suits(cargo, vehicle.position);
-    };
-    const truck = nearest(world.resource(Vehicles).list.filter((v): v is Truck => v instanceof Truck && isIdle(v) && will(v)), near);
-    const rig = findRig(world, near, (v): v is Trailer | BaleTrailer | Tanker | LivestockTrailer | BarnWagon => !(v instanceof Truck) && will(v));
+        if (cargo && ours(vehicle, cargo)) parked.carriers.set(vehicle, cargo);
+    }
+    return parked;
+}
+
+/** The parked truck, or tractor for a parked trailer, nearest a point whose cargo will do. */
+function findCarrier(world: World, near: Point2, suits: (cargo: Cargo, at: Point2) => boolean, { drivers, idle, carriers }: Parked = lookParked(world)): Candidate | null {
+    if (drivers <= 0) return null;
+    const will: Vehicle[] = [];
+    for (const [vehicle, cargo] of carriers) if (suits(cargo, vehicle.position)) will.push(vehicle);
+    if (!will.length) return null;
+    const truck = nearest(will.filter((v) => v instanceof Truck), near);
+    const rig = findRig(world, near, (v): v is Trailer | BaleTrailer | Tanker | LivestockTrailer | BarnWagon => !(v instanceof Truck) && will.includes(v), undefined, drivers, idle);
     if (rig && (!truck || distance(rig.tractor.position, near) < distance(truck.position, near))) return { vehicle: rig.tractor, trailer: rig.implement };
     return truck && { vehicle: truck, trailer: null };
 }
@@ -448,28 +468,29 @@ function findWork(world: World, wanted: readonly GoodsRequest[]): void {
         const load = freeDrivers(world) >= 0 ? findLoad(world, wanted, job.cargo, job.vehicle.position) : null;
         if (load) fetchLoad(world, job, load);
     }
+    let parked = lookParked(world);
     // Goods brought home for want of room go to a store as soon as there is some.
     for (;;) {
-        const found = findCarrier(world, [0, 0], (cargo, at) => findPlace(world, wanted, cargo, at) !== null);
+        const found = findCarrier(world, [0, 0], (cargo, at) => findPlace(world, wanted, cargo, at) !== null, parked);
         if (!found) break;
         const job = start(found);
         if (job.stage !== "hitching") deliver(world, job, wanted);
+        parked = lookParked(world);
     }
-    const { list } = world.resource(Vehicles);
-    /** Whether anyone could set out at all: with nobody to drive or nothing parked that carries goods there is no need to look any further. */
-    const anyone = () => freeDrivers(world) > 0 && list.some((v) => isIdle(v) && cargoOf(v) !== null && !(v instanceof Tractor));
-    if (!anyone()) return;
+    // With nobody to drive or nothing parked that carries goods there is no need to look any further.
+    if (!parked.carriers.size) return;
     let search = new Search(world);
     for (const request of wanted)
         for (;;) {
             if (search.of(request).sources.length === 0) break;
-            const found = findCarrier(world, request.to.position, (cargo, at) => findLoad(world, [request], cargo, at, search) !== null);
+            const found = findCarrier(world, request.to.position, (cargo, at) => findLoad(world, [request], cargo, at, search) !== null, parked);
             if (!found) break;
             const job = start(found);
             const load = findLoad(world, [request], job.cargo, (found.trailer ?? found.vehicle).position)!;
             if (job.stage === "hitching") Object.assign(job, load);
             else fetchLoad(world, job, load);
-            if (!anyone()) return;
+            parked = lookParked(world);
+            if (!parked.carriers.size) return;
             search = new Search(world);
         }
 }
