@@ -1,12 +1,13 @@
 import type { World } from "@dylanebert/shallot";
 import { formatMoney } from "./economy/money";
-import { AUTO_AMOUNT, AUTO_LOW, buyProblem, buySupply, liquidProblem, setAutoBuy, setLiquid, supplyCost } from "./economy/supplies";
+import { AUTO_AMOUNT, AUTO_LOW } from "./economy/supplies";
 import { SPREAD_RATE, type Good, goodName, GOODS, amountText, lotOf, SEED_RATE } from "./goods";
-import { LIQUIDS, LiquidTank, SEED_ROOM, SeedSilo, type SupplyStore } from "./structures";
+import { look, send } from "./protocol";
+import { LIQUIDS } from "./structures";
 import { element, row } from "./ui-fields";
 
-/** The good each store's card has open, and how much of it is to be bought. */
-const opened = new WeakMap<SupplyStore, { good: Good; amount: number }>();
+/** The good each store's card has open, and how much of it is to be bought, by the store's id, in each world. */
+const Opened = { create: () => new Map<number, { good: Good; amount: number }>() };
 
 /** What is bought at a time, to begin with, in L. */
 const USUAL = 1000;
@@ -14,19 +15,22 @@ const USUAL = 1000;
 /** L of a supply that go on a hectare. */
 const perHectare = (good: Good): number => 10_000 * (good === "solid-fertilizer" ? SPREAD_RATE.solid : good === "liquid-fertilizer" ? SPREAD_RATE.liquid : good === "herbicide" ? SPREAD_RATE.herbicide : SEED_RATE);
 
-/** Rows of a supply store's card: what is in it, buying more, and whether that is done by itself. `update` keeps the live figures current. */
-export function supplyRows(world: World, store: SupplyStore): { rows: HTMLElement[]; update(): void } {
-    const [first] = store.goods;
-    const order = opened.get(store) ?? { good: first!, amount: USUAL };
+/** Rows of a supply store's card: what is in it, buying more, and whether that is done by itself. `update` keeps the live figures current. Null while nothing is known of it. */
+export function supplyRows(world: World, id: number): { rows: HTMLElement[]; update(): void } | null {
+    const opened = world.resource(Opened);
+    const before = opened.get(id);
+    const first = look(world, "supplies", { id, good: before?.good ?? null, amount: before?.amount ?? USUAL });
+    if (!first) return null;
     // A tank may have been set to something else.
-    if (!store.goods.includes(order.good)) order.good = first!;
-    opened.set(store, order);
+    const order = { good: first.good, amount: before?.amount ?? USUAL };
+    opened.set(id, order);
+    let { space } = first;
 
     const write = (node: HTMLElement, text: string) => {
         if (node.textContent !== text) node.textContent = text;
     };
-    const goods = store.goods.map((good) => {
-        const price = element("span", { className: "grain-price", title: `For ${amountText(good, lotOf(good))}` }, formatMoney(supplyCost(world, good, lotOf(good))));
+    const goods = first.goods.map(({ good, price: cost }) => {
+        const price = element("span", { className: "grain-price", title: `For ${amountText(good, lotOf(good))}` }, formatMoney(cost));
         const auto = element("span", { className: "muted" });
         const stock = element("span", { className: "grain-store supply-stock", title: "In this store" });
         const button = element("button", { className: "grain-row supply-row", title: `Buy ${goodName(good)}` }, element("span", {}, GOODS[good].name), price, auto, stock);
@@ -49,52 +53,53 @@ export function supplyRows(world: World, store: SupplyStore): { rows: HTMLElemen
         order.amount = Math.round(Number(amount.value));
         update();
     });
-    const press = () => {
-        if (buySupply(world, store, order.good, order.amount)) update();
-    };
+    const press = () => send(world, { type: "buySupply", store: id, good: order.good, amount: order.amount }).then(update);
     buy.addEventListener("click", press);
     amount.addEventListener("keydown", (event) => {
         if (event.key === "Enter") press();
     });
     most.addEventListener("click", () => {
-        order.amount = Math.floor(store.spaceFor(order.good));
+        order.amount = Math.floor(space);
         amount.value = String(order.amount);
         update();
     });
     box.addEventListener("change", () => {
         box.blur();
-        setAutoBuy(world, store, order.good, box.checked);
+        send(world, { type: "autoBuy", store: id, good: order.good, on: box.checked });
     });
     const kinds =
-        store instanceof LiquidTank
+        first.tank
             ? LIQUIDS.map((liquid) => {
-                  const button = element("button", { className: `button tank-liquid${liquid === store.liquid ? " active" : ""}` }, GOODS[liquid].name);
-                  button.addEventListener("click", () => setLiquid(world, store, liquid));
+                  const button = element("button", { className: `button tank-liquid${liquid === first.tank!.liquid ? " active" : ""}` }, GOODS[liquid].name);
+                  button.addEventListener("click", () => send(world, { type: "setLiquid", store: id, liquid }));
                   return { liquid, button };
               })
             : [];
 
     function update(): void {
         const { good } = order;
-        for (const g of goods) {
-            write(g.stock, amountText(g.good, store.stockOf(g.good)));
-            write(g.auto, store.auto.has(g.good) ? "auto" : "");
+        const store = look(world, "supplies", { id, good, amount: order.amount });
+        // Set to something else: the card is made anew.
+        if (!store || store.good !== good) return;
+        ({ space } = store);
+        const { stock, auto } = store.goods.find((g) => g.good === good)!;
+        for (const [i, g] of goods.entries()) {
+            write(g.stock, amountText(g.good, store.goods[i]!.stock));
+            write(g.auto, store.goods[i]!.auto ? "auto" : "");
             g.button.classList.toggle("active", g.good === good);
         }
-        const inside = store instanceof SeedSilo ? store.total : store.stockOf(good);
-        const room = store instanceof SeedSilo ? SEED_ROOM : store.capacityOf(good);
-        write(level, `${Math.round(inside).toLocaleString("en")} of ${room.toLocaleString("en")} L`);
+        write(level, `${Math.round(store.inside).toLocaleString("en")} of ${store.room.toLocaleString("en")} L`);
         write(title, `Buy ${goodName(good)}`);
-        write(lasts, `${(store.stockOf(good) / perHectare(good)).toFixed(1)} ha, at ${perHectare(good)} L/ha`);
-        const problem = buyProblem(world, store, good, order.amount);
-        write(buy, order.amount > 0 ? `Buy · ${formatMoney(supplyCost(world, good, order.amount))}` : "Buy");
+        write(lasts, `${(stock / perHectare(good)).toFixed(1)} ha, at ${perHectare(good)} L/ha`);
+        const { problem } = store;
+        write(buy, order.amount > 0 ? `Buy · ${formatMoney(store.cost)}` : "Buy");
         buy.disabled = problem !== null;
-        most.disabled = store.spaceFor(good) < 1;
+        most.disabled = space < 1;
         write(status, problem ? `${problem}.` : "");
         status.hidden = !problem;
-        box.checked = store.auto.has(good);
+        box.checked = auto;
         for (const { liquid, button } of kinds) {
-            const full = store instanceof LiquidTank && liquid !== store.liquid ? liquidProblem(store) : null;
+            const full = store.tank && liquid !== store.tank.liquid ? store.tank.problem : null;
             button.disabled = full !== null;
             button.title = full ?? `Keep ${goodName(liquid)} in it`;
         }
@@ -104,7 +109,7 @@ export function supplyRows(world: World, store: SupplyStore): { rows: HTMLElemen
     return {
         rows: [
             ...(kinds.length ? [element("div", { className: "surface-row" }, ...kinds.map((k) => k.button))] : []),
-            row("In store", level, store instanceof SeedSilo ? "The seed of every crop is kept apart, and shares this room" : ""),
+            row("In store", level, first.shared ? "The seed of every crop is kept apart, and shares this room" : ""),
             element("div", { className: "card-section" }, "Price of 1,000 L, and what is here"),
             element("div", {}, ...goods.map((g) => g.button)),
             title,

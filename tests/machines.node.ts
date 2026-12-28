@@ -4,7 +4,7 @@ import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { bareMap, STRESS_LAND } from "../src/bench/farms";
 import { GamePlugin } from "../src/game";
-import { RtsCamera } from "../src/rts-camera";
+import { RtsCamera, snapPose } from "../src/rts-camera";
 import { startInSummer } from "../src/sim/dates";
 import { DEFAULT_SETTINGS, regenerate } from "../src/terrain";
 import { addVehicle, SHOP } from "../src/vehicles";
@@ -32,7 +32,8 @@ afterAll(() => app?.dispose());
 test("each machine in the shop is drawn from its model", async () => {
     const { world } = app;
     const machines = SHOP.map((Model, i) => addVehicle(world, new Model().place([((i % ROW) - ROW / 2) * 12, Math.floor(i / ROW) * 22])));
-    Object.assign(world.resource(RtsCamera), { focusX: 0, shownX: 0, focusZ: 40, shownZ: 40, distance: 110, shownDistance: 110 });
+    Object.assign(world.resource(RtsCamera), { focusX: 0, focusZ: 40, distance: 110 });
+    snapPose(world);
     world.step(1 / 60);
     // Its model, not boxes.
     expect(machines.filter((machine) => !vehicleView(world, machine).rig).map((machine) => machine.model)).toEqual([]);

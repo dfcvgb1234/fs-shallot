@@ -1,41 +1,32 @@
 import type { World } from "@dylanebert/shallot";
 import { isBaleGood } from "./bales/stack";
 import { formatMoney } from "./economy/money";
-import { priceNow, priceTrend, setSellOrder } from "./economy/market";
 import { isGrain } from "./fields/crop-types";
 import { amountText, goodName, GOODS, lotOf, MARKET_GOODS, type MarketGood } from "./goods";
-import { comingTo, sellProblem } from "./haul/goods";
-import { type Market, storesWith } from "./structures";
+import { look, send } from "./protocol";
 import { element, row } from "./ui-fields";
 
 const TRENDS = { rising: "▲", falling: "▼", steady: "–" };
 
-/** The good each market's card has open. */
-const opened = new WeakMap<Market, MarketGood>();
+/** The good each market's card has open, by the market's id, in each world. */
+const Opened = { create: () => new Map<number, MarketGood>() };
 
 /** What is sold at a time, to begin with. */
 const usual = (good: MarketGood) => (GOODS[good].unit === "head" ? 10 : isGrain(good) || isBaleGood(good) ? 20_000 : 1000);
 const unitNames = { L: "Liters", kg: "Kilograms", head: "Animals" } as const;
 
-/** How much of a good there is to be sold: not what a mill or the like keeps to work up. */
-const inStore = (world: World, good: MarketGood): number => storesWith(world, good).reduce((sum, store) => sum + store.stockOf(good), 0);
-
-/** Whether a market's card lists a good: every grain, straw and hay, and others once the player has some or has sold some here. */
-export const listed = (world: World, market: Market, good: MarketGood): boolean =>
-    isGrain(good) || isBaleGood(good) || market.trade[good].order !== null || market.trade[good].bought > 0 || inStore(world, good) > 0;
-
-/** Rows of a market's card: what it pays for each good, and the sell order for one. `update` keeps the live figures current. */
-export function marketRows(world: World, market: Market): { rows: HTMLElement[]; update(): void } {
-    const stored = (good: MarketGood) => inStore(world, good);
-    const tradeOf = (good: MarketGood) => market.trade[good];
-    const setOrder = (amount: number) => setSellOrder(world, market, good, amount);
+/** Rows of a market's card: what it pays for each good, and the sell order for one. `update` keeps the live figures current. Null while nothing is known of it. */
+export function marketRows(world: World, id: number): { rows: HTMLElement[]; update(): void } | null {
+    const opened = world.resource(Opened);
+    const first = look(world, "market", { id, good: opened.get(id) ?? null });
+    if (!first) return null;
+    const setOrder = (amount: number) => send(world, { type: "sell", market: id, good, amount }).then(update);
     const show = (g: MarketGood) => {
         // An amount that was typed stays for what is sold in the like.
         if (usual(g) !== usual(good)) amount.value = String(usual(g));
-        opened.set(market, (good = g));
+        opened.set(id, (good = g));
     };
-    // To begin with, the one there is most of.
-    let good = opened.get(market) ?? MARKET_GOODS.reduce((best, g) => (stored(g) / lotOf(g) > stored(best) / lotOf(best) ? g : best));
+    let { good } = first;
 
     const write = (node: HTMLElement, text: string) => {
         if (node.textContent !== text) node.textContent = text;
@@ -74,29 +65,29 @@ export function marketRows(world: World, market: Market): { rows: HTMLElement[];
 
     const list = element("div", {});
     const update = () => {
-        const buttons = goods.filter((g) => listed(world, market, g.good)).map((g) => g.button);
+        const market = look(world, "market", { id, good });
+        if (!market) return;
+        const buttons = goods.filter((_, i) => market.goods[i]!.listed).map((g) => g.button);
         // Only when there are others, so that a click isn't lost.
         if (buttons.length !== list.children.length || buttons.some((button, i) => list.children[i] !== button)) list.replaceChildren(...buttons);
-        for (const g of goods) {
-            const trade = tradeOf(g.good);
-            write(g.price, formatMoney(priceNow(world, trade)));
-            const trend = priceTrend(trade);
+        for (const [i, g] of goods.entries()) {
+            const { price, trend, order, stored } = market.goods[i]!;
+            write(g.price, formatMoney(price));
             write(g.trend, TRENDS[trend]);
             g.trend.className = trend;
             g.trend.title = `The price is ${trend}`;
-            write(g.store, `${trade.order ? "selling · " : ""}${amountText(g.good, stored(g.good))}`);
+            write(g.store, `${order !== null ? "selling · " : ""}${amountText(g.good, stored)}`);
             g.button.classList.toggle("active", g.good === good);
         }
-        const trade = tradeOf(good);
-        keep.classList.toggle("active", trade.order?.left === Infinity);
-        stop.disabled = !trade.order;
+        const trade = market.goods.find((g) => g.good === good)!;
+        keep.classList.toggle("active", trade.order === Infinity);
+        stop.disabled = trade.order === null;
         write(title, `Sell ${goodName(good)}`);
         write(unit, GOODS[good].unit);
         amount.title = `${unitNames[GOODS[good].unit]} to sell${GOODS[good].carried === "bale" ? ", in whole bales" : ""}`;
         write(sold, trade.bought > 0 ? `${amountText(good, trade.bought)} for ${formatMoney(trade.paid)}` : "Nothing yet");
-        const coming = comingTo(world, market, good);
-        const wanted = trade.order ? (trade.order.left === Infinity ? "Selling all there is" : `${amountText(good, trade.order.left)} still to sell`) : coming > 0 ? "Last load" : "";
-        const problem = sellProblem(world, market, good);
+        const { coming, problem } = market;
+        const wanted = trade.order !== null ? (trade.order === Infinity ? "Selling all there is" : `${amountText(good, trade.order)} still to sell`) : coming > 0 ? "Last load" : "";
         write(status, [wanted, coming > 0 ? `${amountText(good, coming)} on the way` : "", problem ?? ""].filter(Boolean).join(" · "));
         status.hidden = !status.textContent;
     };

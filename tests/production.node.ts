@@ -5,7 +5,7 @@ import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock } from "../src/economy/clock";
 import { GamePlugin } from "../src/game";
 import { PRODUCTION_KINDS } from "../src/production";
-import { RtsCamera } from "../src/rts-camera";
+import { RtsCamera, snapPose } from "../src/rts-camera";
 import { deleteStructure, type Structure, type StructureKind, type VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { startInSummer } from "../src/sim/dates";
@@ -43,7 +43,8 @@ async function frame(name: string, { position: [x, z], heading }: Structure, dis
     const { world } = app;
     const camera = world.resource(RtsCamera);
     const yaw = heading + 0.6;
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
+    Object.assign(camera, { focusX: x, focusZ: z, distance, yaw });
+    snapPose(world);
     const clock = world.resource(Clock);
     clock.paused = true;
     for (let i = 0; i < 3; i++) world.step(0.05);

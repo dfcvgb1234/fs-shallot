@@ -6,7 +6,7 @@ import { Clock, today } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
 import { createField, type Field, plant, setCrop, sowing } from "../src/fields";
 import { GamePlugin } from "../src/game";
-import { RtsCamera } from "../src/rts-camera";
+import { RtsCamera, snapPose } from "../src/rts-camera";
 import { addStructure, deleteStructure, type Sprinkler } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { Moisture, moistureOf, setWeather, Weather, type WeatherKind, withoutWeather } from "../src/weather";
@@ -57,7 +57,8 @@ const wait = (seconds: number) => {
 async function look(distance: number, name: string) {
     const { world } = app;
     const camera = world.resource(RtsCamera);
-    Object.assign(camera, { focusX: 0, shownX: 0, focusZ: 0, shownZ: 0, distance, shownDistance: distance });
+    Object.assign(camera, { focusX: 0, focusZ: 0, distance });
+    snapPose(world);
     for (let i = 0; i < 3; i++) world.step(1e-6);
     const image = await takePicture(world, { width: WIDTH, height: HEIGHT }, `weather-${name}`);
     const rgb = new Uint8Array(WIDTH * HEIGHT * 3);
