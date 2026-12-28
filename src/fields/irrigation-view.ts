@@ -1,6 +1,6 @@
 import { MeshInstance, MeshMaterial, NotShadowCaster, type Plugin, Transform, type World } from "@dylanebert/shallot";
 import { boxMaterial, type Color } from "../boxes";
-import { Clock } from "../economy/clock";
+import { shownTime } from "../economy/clock";
 import { Sprinkler, Structures } from "../structures";
 import { mayBeSeen, RtsCamera } from "../rts-camera";
 import { FIELD_ID, Ground, heightAt, shownMap } from "../terrain";
@@ -8,6 +8,7 @@ import type { WaterTanker } from "../vehicles";
 import { axisAngle, compose, IDENTITY, multiply, type Quat, type Vec3 } from "../vehicles/rig";
 import { partMesh } from "../view/shapes";
 import { structureView, StructureViewPlugin } from "../view/structures";
+import { shownVehicle } from "../view/between";
 import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
 import { Irrigating, IrrigationPlugin } from "./irrigation";
 import type { Point2 } from "./geometry";
@@ -132,13 +133,13 @@ const WATER_NEAREST = 400;
 /** Draw the water of tankers at work and sprinklers that run. With nothing it makes one of each, so their pipelines compile at the start. */
 export function drawWatering(world: World, jobs: readonly { field: number; tool: WaterTanker }[]): void {
     const view = world.resource(WateringView);
-    const time = world.resource(Clock).elapsed;
+    const time = shownTime(world);
     const structures = world.resource(Structures);
     const camera = world.resource(RtsCamera);
     const bits: Record<Look, Bit[]> = { spray: [], drop: [] };
     const { cover } = world.resource(Ground);
     for (const { field, tool } of jobs)
-        if (tool.applying) bits.spray.push(...underBoom(world, tool, time).filter(({ at }) => (cover.get(cover.cell(at[0]), cover.cell(at[2])) & FIELD_ID) === field));
+        if (tool.applying) bits.spray.push(...underBoom(world, shownVehicle(world, tool), time).filter(({ at }) => (cover.get(cover.cell(at[0]), cover.cell(at[2])) & FIELD_ID) === field));
     for (const structure of structures.list) {
         if (!(structure instanceof Sprinkler)) continue;
         if (structure.id === structures.selected) reachRing(world, structure);

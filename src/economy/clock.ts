@@ -16,7 +16,7 @@ export type Calendar = number;
 /** Most seconds of game time a frame goes ahead, so that machines still drive every meter of it. */
 const AHEAD_PER_FRAME = 10;
 
-/** Seconds of game time that machines are driven at a time, so that a fast clock drives as well as a slow one. */
+/** Seconds of game time in a tick. Time passes in whole ones only, so that the same game goes the same way however fast it is drawn. */
 export const DRIVE_STEP = 0.1;
 /** Seconds the real speed is averaged over, and the longest frame that counts for it: a longer one is a page that was out of sight. */
 const PACE_OVER = 1;
@@ -33,8 +33,12 @@ export const Clock = {
         skip: 0,
         /** seconds of game time still to be gone through at speed, even while paused */
         ahead: 0,
-        /** seconds of game time this frame stands for */
+        /** seconds of game time this frame stands for: whole ticks, and often none at all */
         delta: 0,
+        /** seconds of game time that have passed on the way to the next tick */
+        rest: 0,
+        /** whether time goes on, also in a frame without a tick */
+        running: false,
         /** most milliseconds of a frame that driving gets: beyond that the clock goes slower than its `speed`. The game sets it; checks go without, so that they don't hang on the computer. */
         budget: Infinity,
         /** milliseconds that one step of driving takes, smoothed; 0 before the first */
@@ -44,9 +48,15 @@ export const Clock = {
     }),
 };
 
-/** Seconds of game time this frame stands for: 0 while paused. */
+/** Seconds of game time this frame stands for: 0 while paused, and in a frame that no tick falls in (see `running`). */
 export function gameDelta(world: World): number {
     return world.resource(Clock).delta;
+}
+
+/** Seconds of game time for what is drawn: it goes on evenly between the ticks. */
+export function shownTime(world: World): number {
+    const { elapsed, rest } = world.resource(Clock);
+    return elapsed + rest;
 }
 
 /** Seconds of game time for a frame of so many seconds: as many steps of driving as the computer has time for, but never slower than normal speed. */
@@ -126,10 +136,16 @@ export const ClockPlugin: Plugin = {
                 const ahead = Math.min(clock.ahead, AHEAD_PER_FRAME);
                 const own = clock.paused ? 0 : frameTime(clock, Math.min(world.time.deltaTime, 0.1));
                 keepPace(world, own);
-                clock.delta = own + (clock.paused ? 0 : clock.skip) + ahead;
+                const passed = own + (clock.paused ? 0 : clock.skip) + ahead;
                 clock.skip = 0;
                 clock.ahead -= ahead;
-                clock.elapsed += clock.delta;
+                clock.running = passed > 0;
+                // A hair more, so that ten frames of 0.01 seconds are a tick.
+                const ticks = Math.floor((clock.rest + passed) / DRIVE_STEP + 1e-6);
+                clock.rest = Math.max(0, clock.rest + passed - ticks * DRIVE_STEP);
+                clock.delta = ticks * DRIVE_STEP;
+                // Rounded, or a year of tenths would not add up to one.
+                clock.elapsed = Math.round((clock.elapsed + clock.delta) * 1e6) / 1e6;
             },
         },
     ],

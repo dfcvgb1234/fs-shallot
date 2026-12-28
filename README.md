@@ -280,7 +280,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   | `auction` | has a neighbour put land up for auction, in three days |
   | `contracts` | has neighbours and markets offer all the work they have now |
   | `skip <months>` | goes ahead in time, about a second and a half a month; everything still happens on the way |
-  | `step [frames]` | pauses, and lets one frame pass, or some |
+  | `step [ticks]` | pauses, and lets a tick pass, a tenth of a second, or some |
   | `weather [kind] [days]` | sets the weather from today on, or for some days: `clear`, `cloudy`, `rain`, `storm`, `snow` or `frost`; `auto` goes back to the map's own, `off` does without any; alone it tells today's |
   | `ripen [crop]` | makes the selected field's crop ripe, or puts a ripe one there |
   | `weeds <0-100>` | puts so many weeds in the crop on the selected field, in percent of the ground |

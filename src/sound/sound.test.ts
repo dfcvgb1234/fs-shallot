@@ -34,7 +34,7 @@ test("tractors and combines are heard, each with its own loop, exactly while the
         const [tractor, combine, truck] = [new UtilityTractor(), new CombineHarvester(), new GrainTruck()].map((v) => v.place([0, 40]));
         list.push(tractor!, combine!, truck!);
         const frame = (delta = 0.1) => {
-            world.resource(Clock).delta = delta;
+            Object.assign(world.resource(Clock), { delta, running: delta > 0 });
             for (const vehicle of list) if (delta > 0) vehicle.advance(delta);
             updateEngines(world);
             return heard(world);

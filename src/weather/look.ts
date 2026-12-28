@@ -231,7 +231,7 @@ function letFall(world: World, look: Look): void {
         return;
     }
     // On real time, as the wind is, but it stands still with the game.
-    const time = world.resource(Clock).delta > 0 ? Math.min(world.time.deltaTime, 0.1) : 0;
+    const time = world.resource(Clock).running ? Math.min(world.time.deltaTime, 0.1) : 0;
     const fell = (time * (snow ? SNOW_SPEED : RAIN_SPEED)) / BLOCK;
     state.down += fell;
     state.across += fell * look.wind;

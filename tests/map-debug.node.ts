@@ -5,7 +5,7 @@ import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Console, execute } from "../src/console";
 import { registerCommands } from "../src/console/commands";
-import { Clock, MONTH } from "../src/economy/clock";
+import { Clock, DRIVE_STEP, MONTH } from "../src/economy/clock";
 import { GamePlugin } from "../src/game";
 import { RtsCamera, snapPose } from "../src/rts-camera";
 import { addRoad } from "../src/roads";
@@ -96,7 +96,7 @@ test("where and stats tell what is there", () => {
     expect(run("stats")[2]).toBe("Roads: 3, 0.31 km, 7 points, 5 links, 2 separate networks");
 });
 
-test("step moves a paused game by a frame, and skip goes through months", () => {
+test("step moves a paused game by a tick, and skip goes through months", () => {
     const { world } = app;
     const clock = world.resource(Clock);
     clock.paused = true;
@@ -105,9 +105,9 @@ test("step moves a paused game by a frame, and skip goes through months", () => 
     expect(clock.elapsed).toBe(start);
     run("step");
     for (let i = 0; i < 3; i++) world.step(1 / 60);
-    expect(clock.elapsed - start).toBeCloseTo(1 / 60);
+    expect(clock.elapsed - start).toBeCloseTo(DRIVE_STEP);
     run("skip 0.1");
     for (let i = 0; i < 20; i++) world.step(1 / 60);
-    expect(clock.elapsed - start).toBeCloseTo(1 / 60 + MONTH / 10);
+    expect(clock.elapsed - start).toBeCloseTo(DRIVE_STEP + MONTH / 10);
     expect(clock.ahead).toBe(0);
 });

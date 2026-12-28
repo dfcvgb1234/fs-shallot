@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createApp } from "@dylanebert/shallot";
-import { Clock, ClockPlugin, frameTime, realSpeed, smoothCost, type Speed } from "./clock";
+import { Clock, ClockPlugin, DRIVE_STEP, frameTime, realSpeed, shownTime, smoothCost, type Speed } from "./clock";
 
 test("a frame passes as many steps of driving as there is time for, and never less than at normal speed", () => {
     const at = (speed: number, stepCost: number, budget = 8) => frameTime({ speed, stepCost, budget }, 1 / 60);
@@ -61,6 +61,45 @@ test("what doesn't fit makes the clock slower, isn't caught up, and shows as the
         expect(run(1)).toBeCloseTo(51, 3);
         clock.paused = true;
         expect(run(1)).toBe(0);
+    } finally {
+        app.dispose();
+    }
+});
+
+test("time passes in whole ticks, and what is drawn goes on evenly between them", async () => {
+    const app = await createApp({ defaults: false, plugins: [ClockPlugin] });
+    try {
+        const { world } = app;
+        const clock = world.resource(Clock);
+        const deltas: number[] = [];
+        let shown = shownTime(world);
+        for (let i = 0; i < 600; i++) {
+            world.step(1 / 60);
+            deltas.push(clock.delta);
+            expect(clock.running).toBe(true);
+            expect(shownTime(world) - shown).toBeCloseTo(1 / 60, 5);
+            shown = shownTime(world);
+        }
+        expect(new Set(deltas)).toEqual(new Set([0, DRIVE_STEP]));
+        expect(deltas.filter((delta) => delta > 0)).toHaveLength(100);
+        expect(clock.elapsed).toBe(10);
+        // The same at another frame rate, and for the same time at speed.
+        for (let i = 0; i < 1000; i++) world.step(1 / 100);
+        expect(clock.elapsed).toBe(20);
+        clock.speed = 30;
+        for (let i = 0; i < 60; i++) world.step(1 / 60);
+        expect(clock.elapsed).toBe(50);
+        expect(clock.delta).toBeCloseTo(0.5, 9);
+        clock.speed = 1;
+        world.step(1 / 60);
+        clock.paused = true;
+        const { rest } = clock;
+        world.step(1 / 60);
+        expect(clock).toMatchObject({ delta: 0, rest, running: false });
+        clock.ahead = 0.2;
+        world.step(1 / 60);
+        expect(clock.delta).toBeCloseTo(0.2, 9);
+        expect(clock.running).toBe(true);
     } finally {
         app.dispose();
     }

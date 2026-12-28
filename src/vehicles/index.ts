@@ -66,8 +66,13 @@ export const VehicleJobs = {
     create: () => [] as ((world: World, seconds: number) => void)[],
 };
 
-/** Whether the machines are being driven now, and the number of the frame's driving, `run`: what stays the same for all its steps can be looked up once. */
-export const Driving = { create: () => ({ on: false, run: 0 }) };
+/**
+ * Whether the machines are being driven now, and the number of the frame's driving, `run`: what stays the same for all
+ * its steps can be looked up once. What draws them is told of a frame's last step, `before` and `after` it.
+ */
+export const Driving = {
+    create: () => ({ on: false, run: 0, before: [] as ((world: World) => void)[], after: [] as ((world: World) => void)[] }),
+};
 
 /** Seconds after parking until every moving part of a machine has come to rest. */
 const SETTLED = 12;
@@ -85,16 +90,20 @@ export function advanceVehicles(world: World, seconds: number): void {
     for (const job of world.resource(VehicleJobs)) job(world, seconds);
 }
 
-/** Drive for some seconds of game time in short steps, and keep count of what a step costs. */
+/** Drive for some seconds of game time, a tick at a time, and keep count of what a step costs. */
 function drive(world: World, seconds: number): void {
-    if (seconds <= 1e-9) return;
+    const steps = Math.round(seconds / DRIVE_STEP);
+    if (!steps) return;
     const clock = world.resource(Clock);
     const driving = world.resource(Driving);
     const start = performance.now();
-    let steps = 0;
     Object.assign(driving, { on: true, run: driving.run + 1 });
     try {
-        for (let left = seconds; left > 1e-9; left -= DRIVE_STEP, steps++) advanceVehicles(world, Math.min(left, DRIVE_STEP));
+        for (let step = 1; step <= steps; step++) {
+            if (step === steps) for (const look of driving.before) look(world);
+            advanceVehicles(world, DRIVE_STEP);
+        }
+        for (const look of driving.after) look(world);
     } finally {
         driving.on = false;
     }
