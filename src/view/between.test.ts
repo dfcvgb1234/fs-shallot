@@ -4,12 +4,13 @@ import { join } from "node:path";
 import { createApp, type World } from "@dylanebert/shallot";
 import { Clock } from "../economy/clock";
 import { DEFAULT_SETTINGS, regenerate, TerrainPlugin } from "../terrain";
-import { addVehicle, BaleTrailer, GrainTrailer, type RigNode, RowCropTractor, type Vehicle, VEHICLE_MODELS } from "../vehicles";
+import { addVehicle, BaleTrailer, GrainTrailer, type RigNode, RowCropTractor, type Vehicle, VEHICLE_MODELS, VehiclesPlugin } from "../vehicles";
 import { IDENTITY } from "../vehicles/rig";
-import { BetweenPlugin, DRAWN_BY, shownVehicle } from "./between";
+import { DRAWN_BY } from "../vehicles/last-tick";
+import { shownVehicle } from "./between";
 
 async function withWorld(run: (world: World) => void) {
-    const app = await createApp({ defaults: false, plugins: [TerrainPlugin, BetweenPlugin] });
+    const app = await createApp({ defaults: false, plugins: [TerrainPlugin, VehiclesPlugin] });
     try {
         regenerate(app.world, { ...DEFAULT_SETTINGS, seed: 1234 });
         run(app.world);

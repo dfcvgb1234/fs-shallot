@@ -7,12 +7,13 @@ import { Structures } from "../structures";
 import { heightAt, type Heightmap, shownMap, Terrain } from "../terrain";
 import { axisAngle, multiply } from "../vehicles/rig";
 import { drapedLine, post, postSize } from "../view/ground";
-import { Barriers, BarriersPlugin, gateEnds, planGate } from ".";
+import { Barriers, gateEnds, planGate } from ".";
 import { BarrierDraft } from "./draft";
 import { barrierReach, snapBarrierPoint } from "./input";
 import { gateMesh, PaintedMaterial, PaintedMaterialPlugin, panelMesh, postMesh } from "./meshes";
 import { BARRIER_TYPE_LIST, BARRIER_TYPES, GATE_LENGTH, type Piece, piecesOf, segmentLength } from "./pieces";
 import { picked, pickedGate, pointedAt } from "../selection";
+import { ConnectPlugin } from "../protocol/local";
 
 /** Shapes per hedge, so its pieces don't all look alike. */
 const VARIANTS = 3;
@@ -92,7 +93,7 @@ const REFUSED = 0xe5533d;
 
 export const BarriersViewPlugin: Plugin = {
     name: "BarriersView",
-    dependencies: [BarriersPlugin, LinesPlugin, PaintedMaterialPlugin],
+    dependencies: [ConnectPlugin, LinesPlugin, PaintedMaterialPlugin],
     initialize(world) {
         const state = world.resource(BarrierViews);
         const meshes = world.resource(Meshes);

@@ -10,12 +10,11 @@ import {
 } from "@dylanebert/shallot";
 import { AlphaMode, type MaterialHandle } from "@dylanebert/shallot/standard/rendering";
 import * as d from "typegpu/data";
-import { RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
 import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, PAGE, shownMap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
-import { FieldsPlugin } from ".";
 import { CROP_WIND, GrainMaterial, GrainMaterialPlugin } from "./grain-material";
+import { ConnectPlugin } from "../protocol/local";
 
 /**
  * Crops are drawn from a few shared square tiles of tufts, laid over the planted ground near the camera. The
@@ -281,7 +280,7 @@ function layTiles(world: World): void {
 
 export const CropsPlugin: Plugin = {
     name: "Crops",
-    dependencies: [FieldsPlugin, RoadsPlugin, GrainMaterialPlugin],
+    dependencies: [ConnectPlugin, GrainMaterialPlugin],
     initialize(world) {
         const crops = world.resource(Crops);
         // Added before the renderer warms up, with one tile each, so its masked, double-sided pipelines compile

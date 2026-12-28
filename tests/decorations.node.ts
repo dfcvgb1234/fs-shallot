@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport, Transform } from "@dylanebert/shallot";
+import { resizeViewport, Transform, type World } from "@dylanebert/shallot";
 import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -28,6 +28,7 @@ import { BarrierDraft } from "../src/barriers/draft";
 import { addRoadPoint, finishRoad } from "../src/roads/draft";
 import { moveGhost, placeStructure, Placing } from "../src/structures/placing";
 import { Planting } from "../src/vegetation/planting";
+import { rulesOf } from "../src/protocol/local";
 
 // Builds a farmyard as a player would, with clicks and keys: ground areas, farm buildings, a hedge, fences, a
 // gate, trees and bushes; then clears plants and takes everything away again.
@@ -36,22 +37,25 @@ setDefaultTimeout(TIMEOUT.node * 4);
 const WIDTH = Number(process.env.SHALLOT_CAPTURE_WIDTH ?? 480);
 const HEIGHT = Math.round((WIDTH * 9) / 16);
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 /** middle of the farmyard */
 let site: Point2 = [0, 0];
 
-const map = () => app.world.resource(Terrain).map!;
+const map = () => rules.resource(Terrain).map!;
 const at = (x: number, z: number): Point2 => [site[0] + x, site[1] + z];
 
 beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
-    app.world.resource(Intake).sandbox = true;
+    rules.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
     // Shadows are nearly half the cost of a frame on a software GPU, and no check here is about them.
     if (!process.env.SHALLOT_CAPTURE_DIR)
         app.world.resource(Picture).shadows = "off";
@@ -151,7 +155,7 @@ function drawArea(surface: Surface, corners: Point2[]) {
     for (const c of corners) click(...c);
     key("Enter");
     expect(app.world.resource(AreaDraft).message).toBe("");
-    return app.world.resource(Areas).list.at(-1)!;
+    return rules.resource(Areas).list.at(-1)!;
 }
 
 function build(kind: StructureKind, x: number, z: number, heading = 0) {
@@ -160,12 +164,12 @@ function build(kind: StructureKind, x: number, z: number, heading = 0) {
     moveGhost(app.world, at(x, z));
     expect(app.world.resource(Placing).problem).toBe("");
     placeStructure(app.world);
-    const structure = app.world.resource(Structures).list.at(-1)!;
+    const structure = rules.resource(Structures).list.at(-1)!;
     setTool(app.world, null);
     return structure;
 }
 
-const surface = (x: number, z: number) => surfaceAt(app.world.resource(Ground).areas, ...at(x, z));
+const surface = (x: number, z: number) => surfaceAt(rules.resource(Ground).areas, ...at(x, z));
 
 test("P steps through the surfaces; clicks outline an area, and a click on the first corner closes it", async () => {
     const seen: Tool[] = [];
@@ -181,7 +185,7 @@ test("P steps through the surfaces; clicks outline an area, and a click on the f
     expect(app.world.resource(AreaDraft).draft).toHaveLength(4);
     click(-28, -8);
     expect(tool()).toBeNull();
-    const [yard] = app.world.resource(Areas).list;
+    const [yard] = rules.resource(Areas).list;
     expect(yard!.points).toHaveLength(4);
     // It is picked once the rules have answered.
     await Bun.sleep(0);
@@ -199,7 +203,7 @@ test("a double-click closes an area with that corner, and corners snap to those 
     click(42, 26);
     click(8.2, 25.8, true);
     click(8.2, 25.8);
-    const areas = app.world.resource(Areas);
+    const areas = rules.resource(Areas);
     expect(areas.list).toHaveLength(2);
     const [yard, lot] = areas.list;
     expect(lot!.points).toHaveLength(4);
@@ -232,10 +236,10 @@ test("mown grass has no blades and no trees; clicking an area selects it, and it
     look(0, 0, 130);
     click(-30, -30);
     expect(picked(app.world, "area")).toBe(lawn.id);
-    setSurface(app.world, lawn.id, "gravel");
+    setSurface(rules, lawn.id, "gravel");
     step();
     expect(surface(-30, -30)).toBe("gravel");
-    setSurface(app.world, lawn.id, "grass");
+    setSurface(rules, lawn.id, "grass");
     step();
     expect(surface(-30, -30)).toBe("grass");
     pick(app.world, null);
@@ -252,7 +256,7 @@ test("every farm building can be placed on the areas", async () => {
     build("greenhouse", 30, -40);
     build("slurry-tank", 40, -22);
     build("shed", -13, -44);
-    expect(app.world.resource(Structures).list).toHaveLength(8);
+    expect(rules.resource(Structures).list).toHaveLength(8);
     pick(app.world, null);
     expect(difference(before, await frame("buildings"))).toBeGreaterThan(0.02);
     // Buildings don't overlap.
@@ -263,7 +267,7 @@ test("every farm building can be placed on the areas", async () => {
 });
 
 test("hedges and fences are drawn with clicks; a gate opens one, and a road goes through", async () => {
-    const barriers = app.world.resource(Barriers);
+    const barriers = rules.resource(Barriers);
     look(0, 0, 130);
     const seen: Tool[] = [];
     for (let i = 0; i < 5; i++) {
@@ -279,7 +283,7 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
     expect(barriers.list).toHaveLength(1);
     const [hedge] = barriers.list;
     expect(hedge!.points).toHaveLength(5);
-    expect(hedge!.points.slice(0, 4)).toEqual(app.world.resource(Areas).list[2]!.points);
+    expect(hedge!.points.slice(0, 4)).toEqual(rules.resource(Areas).list[2]!.points);
 
     setTool(app.world, "wood-fence");
     for (const c of [[12, -12], [48, -12], [48, 26]] as Point2[]) click(...c);
@@ -316,15 +320,15 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
     addRoadPoint(app.world, ...at(-20, 26));
     addRoadPoint(app.world, ...at(-20, 58));
     finishRoad(app.world);
-    const [road = 0] = app.world.resource(Roads).graph.roads.keys();
+    const [road = 0] = rules.resource(Roads).graph.roads.keys();
     setTool(app.world, null);
     expect(road).toBeGreaterThan(0);
     step();
     expect(wirePieces()).toBeLessThan(closed);
-    deleteRoad(app.world, road);
+    deleteRoad(rules, road);
     step();
     expect(wirePieces()).toBe(closed);
-    expect(app.world.resource(Roads).graph.roads.size).toBe(0);
+    expect(rules.resource(Roads).graph.roads.size).toBe(0);
 
     // Every piece stands on the ground.
     const { translation } = app.world.storage(Transform);
@@ -334,7 +338,7 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
 });
 
 test("N plants a tree per click and Backspace takes it back; nothing is planted in a building or a field", async () => {
-    const planted = app.world.resource(Planted);
+    const planted = rules.resource(Planted);
     look(0, 0, 130);
     key("KeyN");
     expect(tool()).toBe("oak");
@@ -357,7 +361,7 @@ test("N plants a tree per click and Backspace takes it back; nothing is planted 
     expect(tool()).toBeNull();
     expect(planted.list.map((p) => p.species)).toEqual(["oak", "oak", "birch", "flowering-bush", "flowering-bush", "bush", "spruce"]);
     const { translation } = app.world.storage(Transform);
-    const entityOf = (p: PlantedPlant) => app.world.resource(PlantedView).entities.get(p)!;
+    const entityOf = (p: PlantedPlant) => app.world.resource(PlantedView).entities.get(app.world.resource(Planted).list.find((copy) => copy.id === p.id)!)!;
     for (const p of planted.list) expect(translation.y.get(entityOf(p))).toBeCloseTo(heightAt(map(), p.x, p.z), 3);
 
     // A shed built over a bush hides it until it is gone.
@@ -366,7 +370,7 @@ test("N plants a tree per click and Backspace takes it back; nothing is planted 
     step();
     expect(bush.covered).toBe(true);
     expect(translation.y.get(entityOf(bush))).toBeLessThan(-1e3);
-    deleteStructure(app.world, shed.id);
+    deleteStructure(rules, shed.id);
     step();
     expect(bush.covered).toBe(false);
     expect(translation.y.get(entityOf(bush))).toBeCloseTo(heightAt(map(), bush.x, bush.z), 3);
@@ -390,7 +394,7 @@ test("N plants a tree per click and Backspace takes it back; nothing is planted 
 
 test("the clear brush removes natural and planted plants, which stay gone until restored", async () => {
     const vegetation = app.world.resource(VegetationView);
-    setVegetation(app.world, { trees: 0.5 });
+    setVegetation(rules, { trees: 0.5 });
     step();
     // The thickest wood near the yard.
     let wood: Point2 = [0, 0];
@@ -416,18 +420,18 @@ test("the clear brush removes natural and planted plants, which stay gone until 
     key("Escape");
     expect(difference(before, await frame("cleared"))).toBeGreaterThan(0.01);
     // More trees on the slider, and the same map again, don't bring them back.
-    setVegetation(app.world, { trees: 0.9 });
+    setVegetation(rules, { trees: 0.9 });
     step();
     expect(under(14)).toHaveLength(0);
-    regenerate(app.world, { hillHeight: map().settings.hillHeight + 1 });
+    regenerate(rules, { hillHeight: map().settings.hillHeight + 1 });
     step(2);
     expect(under(14)).toHaveLength(0);
-    restorePlants(app.world);
+    restorePlants(rules);
     step(2);
     expect(under(14).length).toBeGreaterThan(5);
 
     // The hand-planted ones go too, for good.
-    const planted = app.world.resource(Planted);
+    const planted = rules.resource(Planted);
     const count = planted.list.length;
     look(0, 0, 130);
     setTool(app.world, "clear-plants");
@@ -437,19 +441,19 @@ test("the clear brush removes natural and planted plants, which stay gone until 
 });
 
 test("everything survives a new map and comes off again", async () => {
-    regenerate(app.world, { seed: 99 });
+    regenerate(rules, { seed: 99 });
     step(3);
-    expect(app.world.resource(Vegetation).cleared.size).toBe(0);
+    expect(rules.resource(Vegetation).cleared.size).toBe(0);
     expect(surface(-10, 10)).toBe("asphalt");
-    const barriers = app.world.resource(Barriers);
+    const barriers = rules.resource(Barriers);
     const hedge = barriers.list[0]!;
-    deleteGate(app.world, hedge.gates[0]!.id);
+    deleteGate(rules, hedge.gates[0]!.id);
     step();
     expect(hedge.gates).toHaveLength(0);
-    for (const { id } of [...barriers.list]) deleteBarrier(app.world, id);
-    for (const { id } of [...app.world.resource(Areas).list]) deleteArea(app.world, id);
+    for (const { id } of [...barriers.list]) deleteBarrier(rules, id);
+    for (const { id } of [...rules.resource(Areas).list]) deleteArea(rules, id);
     step(2);
     expect(app.world.resource(BarrierViews).pieces.size).toBe(0);
-    expect(app.world.resource(Ground).areas.pages.size).toBe(0);
-    expect(app.world.resource(Fields).list).toHaveLength(0);
+    expect(rules.resource(Ground).areas.pages.size).toBe(0);
+    expect(rules.resource(Fields).list).toHaveLength(0);
 });

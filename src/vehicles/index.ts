@@ -3,6 +3,7 @@ import { Clock, ClockPlugin, DRIVE_STEP, gameDelta, smoothCost } from "../econom
 import { Terrain, TerrainPlugin } from "../terrain";
 import { rayBox } from "../picking";
 import { Carrier, Implement } from "./categories";
+import { noteAfter, noteBefore } from "./last-tick";
 import { compose, IDENTITY, type Vec3 } from "./rig";
 import type { Vehicle } from "./vehicle";
 
@@ -58,10 +59,10 @@ export const VehicleJobs = {
 
 /**
  * Whether the machines are being driven now, and the number of the frame's driving, `run`: what stays the same for all
- * its steps can be looked up once. What draws them is told of a frame's last step, `before` and `after` it.
+ * its steps can be looked up once.
  */
 export const Driving = {
-    create: () => ({ on: false, run: 0, /** the ground the jobs last ran on */ ground: -1, before: [] as ((world: World) => void)[], after: [] as ((world: World) => void)[] }),
+    create: () => ({ on: false, run: 0, /** the ground the jobs last ran on */ ground: -1 }),
 };
 
 /** Seconds after parking until every moving part of a machine has come to rest. */
@@ -97,10 +98,10 @@ function drive(world: World, seconds: number): void {
     Object.assign(driving, { on: true, run: driving.run + 1 });
     try {
         for (let step = 1; step <= steps; step++) {
-            if (step === steps) for (const look of driving.before) look(world);
+            if (step === steps) noteBefore(world, world.resource(Vehicles).list.filter((vehicle) => !atRest(vehicle)));
             advanceVehicles(world, DRIVE_STEP);
         }
-        for (const look of driving.after) look(world);
+        noteAfter(world);
     } finally {
         driving.on = false;
     }

@@ -1,5 +1,7 @@
 import type { World } from "@dylanebert/shallot";
-import { around, Ground, type PagedGrid, RESOLUTION, type SampleRect, TABLE, Terrain } from "../terrain";
+import { around, Ground, type PagedGrid, RESOLUTION, type SampleRect, TABLE, Terrain, type TerrainSettings } from "../terrain";
+import { Driving } from "../vehicles";
+import { DRAWN_BY, LastTick } from "../vehicles/last-tick";
 import { CLASSES, COPIED, FIXED, rootsOf } from "./copied";
 
 /** A value as it is sent: a number, text and the like as it is, else one of the known objects, one of the known classes, or a list of values. */
@@ -30,10 +32,15 @@ export interface Changes {
     drop: [id: number, key: Sent][];
     /** objects that nothing holds any more */
     gone: number[];
-    ground: { rect: SampleRect; map: Heights; shown: Heights | null; /** another map, not an edit of the one there was */ other: boolean; waterDistance: Float32Array | null } | null;
+    ground: { rect: SampleRect; map: Heights; shown: Heights | null; /** the settings of another map, or null for an edit of the one there was */ other: TerrainSettings | null; waterDistance: Float32Array | null } | null;
     grids: Partial<Record<(typeof GRIDS)[number], GridChanges>>;
     looks: { ids: number[]; data: Uint8Array<ArrayBuffer> } | null;
+    /** the machines on their way, by id, and `MOVES` numbers of each: where the last tick found it. Null while nothing changed. */
+    moves: { ids: number[]; numbers: Float64Array<ArrayBuffer> } | null;
 }
+
+/** Numbers of a machine in `Changes.moves`: its place, heading, shown heading and the tip of its bed, and then those in `DRAWN_BY`, NaN for one it has not. */
+export const MOVES = 5 + DRAWN_BY.length;
 
 /** An object that was sent, and what of it. */
 interface Known {
@@ -86,6 +93,7 @@ export class Copier {
     private map: object | null = null;
     private settled = -1;
     private shown = false;
+    private moved = "";
     private readonly grids = new Map<string, { version: number; size: number; pages: Set<number> }>();
     private changes!: Changes;
 
@@ -96,7 +104,7 @@ export class Copier {
 
     look(): Changes {
         this.round++;
-        this.changes = { made: [], put: [], drop: [], gone: [], ground: null, grids: {}, looks: null };
+        this.changes = { made: [], put: [], drop: [], gone: [], ground: null, grids: {}, looks: null, moves: null };
         for (const [i, root] of rootsOf(this.world).entries()) {
             const known = this.known.get(root)!;
             known.seen = this.round;
@@ -108,6 +116,7 @@ export class Copier {
             this.changes.gone.push(id);
         }
         this.lookAtGround();
+        this.lookAtMoves();
         return this.changes;
     }
 
@@ -178,8 +187,8 @@ export class Copier {
         else
             for (const key in object) {
                 const value = (object as Record<string, unknown>)[key];
-                // What it calls is nothing to draw.
-                if (typeof value === "function" && !types.has(value)) continue;
+                // What it calls, or has only looked up, is nothing to draw.
+                if ((typeof value === "function" && !types.has(value)) || value instanceof WeakMap) continue;
                 this.compare(known, count++, key, value, key);
             }
         if (keys.length === count) return;
@@ -211,7 +220,7 @@ export class Copier {
                 for (let j = j0; j <= j1; j++) out.set(heights.subarray(j * RESOLUTION + i0, j * RESOLUTION + i1 + 1), (j - j0) * width);
                 return { min, max, heights: out };
             };
-            this.changes.ground = { rect, map: within(map), shown: shown && within(shown), other, waterDistance: other || this.settled !== terrain.settled ? map.waterDistance.slice() : null };
+            this.changes.ground = { rect, map: within(map), shown: shown && within(shown), other: other ? { ...map.settings } : null, waterDistance: other || this.settled !== terrain.settled ? map.waterDistance.slice() : null };
             Object.assign(this, { map, settled: terrain.settled, shown: !!shown });
         }
         const ground = this.world.resource(Ground);
@@ -223,6 +232,21 @@ export class Copier {
         if (!looks.dirty.size) return;
         this.changes.looks = { ids: [...looks.dirty], data: Uint8Array.from([...looks.dirty].flatMap((id) => [...looks.data.subarray(id * 4, id * 4 + 4)])) };
         looks.dirty.clear();
+    }
+
+    private lookAtMoves(): void {
+        const { run } = this.world.resource(Driving);
+        // What was put somewhere since the tick is there already.
+        const moving = [...this.world.resource(LastTick).before].filter(([vehicle, { left }]) => left !== null && left === vehicle.position);
+        const now = `${run} ${moving.length}`;
+        if (now === this.moved) return;
+        this.moved = now;
+        const numbers = new Float64Array(moving.length * MOVES);
+        for (const [i, [, { position, heading, shownHeading, tip, parts }]] of moving.entries()) {
+            numbers.set([...position, heading, shownHeading, tip], i * MOVES);
+            for (const [k, part] of parts.entries()) numbers[i * MOVES + 5 + k] = part ?? NaN;
+        }
+        this.changes.moves = { ids: moving.map(([vehicle]) => vehicle.id), numbers };
     }
 
     private gridChanges(name: string, grid: PagedGrid<Cells>): GridChanges | null {

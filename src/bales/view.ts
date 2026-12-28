@@ -2,12 +2,13 @@ import { MeshInstance, MeshMaterial, Meshes, type MeshHandle, type Plugin, Trans
 import { boxMaterial, type Color } from "../boxes";
 import { GOODS } from "../goods";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
-import { HayShelter, Structures, StructuresPlugin } from "../structures";
+import { HayShelter, Structures } from "../structures";
 import { Terrain } from "../terrain";
-import { BaleTrailer, standingHeight, Vehicles, VehiclesPlugin } from "../vehicles";
+import { BaleTrailer, standingHeight, Vehicles } from "../vehicles";
 import { axisAngle, compose, type Pose } from "../vehicles/rig";
 import { shownVehicle } from "../view/between";
 import { BALE_GOODS, BALE_KINDS, BALE_SIZES, type BaleGood, type BaleKind, Bales, deckSlot, visibleSlots } from ".";
+import { ConnectPlugin } from "../protocol/local";
 
 /** Draws the bales there are: on fields near the camera, on trailers and in shelters. */
 
@@ -160,7 +161,7 @@ export function syncBales(world: World): void {
 
 export const BalesPlugin: Plugin = {
     name: "Bales",
-    dependencies: [VehiclesPlugin, StructuresPlugin, RtsCameraPlugin],
+    dependencies: [ConnectPlugin, RtsCameraPlugin],
     initialize: syncBales,
     systems: [{ name: "Bales/Draw", update: syncBales }],
 };

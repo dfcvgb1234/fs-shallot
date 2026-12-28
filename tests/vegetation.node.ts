@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport, Transform } from "@dylanebert/shallot";
+import { resizeViewport, Transform, type World } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { deleteField, Fields } from "../src/fields";
@@ -26,6 +26,7 @@ import { VegetationView } from "../src/vegetation/view";
 import { restDrawing, takePicture } from "./picture";
 import { addCorner, finishField, startDrawing } from "../src/fields/draft";
 import { addRoadPoint, finishRoad, startRoad } from "../src/roads/draft";
+import { rulesOf } from "../src/protocol/local";
 
 // Trees, bushes and grass in the full renderer: that they show, make way for fields, roads and buildings,
 // and follow terrain edits. Run by path: `bun test ./tests/vegetation.node.ts`.
@@ -34,15 +35,18 @@ setDefaultTimeout(TIMEOUT.node * 3);
 const WIDTH = Number(process.env.SHALLOT_CAPTURE_WIDTH ?? 480);
 const HEIGHT = Math.round((WIDTH * 9) / 16);
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 
 beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });
 afterAll(() => app?.dispose());
@@ -77,7 +81,7 @@ function difference(a: Uint8ClampedArray, b: Uint8ClampedArray, part = 1): numbe
 }
 
 const state = () => app.world.resource(VegetationView);
-const map = () => app.world.resource(Terrain).map!;
+const map = () => rules.resource(Terrain).map!;
 const near = (x: number, z: number, r: number) =>
     [...state().plants.values()].filter((p) => Math.hypot(p.x - x, p.z - z) < r);
 
@@ -106,14 +110,14 @@ test("trees, bushes and grass each show in the frame", async () => {
     await frame("vegetation-start");
     look(spot[0], spot[1], 55);
     const all = await frame("vegetation-forest");
-    setVegetation(app.world, { trees: 0, bushes: 0 });
+    setVegetation(rules, { trees: 0, bushes: 0 });
     const grassOnly = await frame("vegetation-grass-only");
     expect(state().plants.size).toBe(0);
     expect(difference(all, grassOnly)).toBeGreaterThan(0.15);
     app.world.resource(Picture).grass = 0;
     const bare = await frame("vegetation-bare");
     expect(difference(grassOnly, bare)).toBeGreaterThan(0.1);
-    setVegetation(app.world, DEFAULT_VEGETATION);
+    setVegetation(rules, DEFAULT_VEGETATION);
     app.world.resource(Picture).grass = 0.7;
     look(spot[0] + 14, spot[1] + 14, 22);
     await frame("vegetation-close");
@@ -127,7 +131,7 @@ test("the forest turns in autumn, stands in snow in winter, and is green again i
     look(spot[0], spot[1], 55);
     const mean = (rgba: Uint8ClampedArray) => [0, 1, 2].map((c) => rgba.reduce((sum, v, i) => (i % 4 === c ? sum + v : sum), 0) / (WIDTH * HEIGHT));
     const at = async (month: number, name: string) => {
-        setMonth(app.world, month);
+        setMonth(rules, month);
         return (await frame(`season-${name}`)).slice();
     };
     const summer = await at(5, "summer");
@@ -151,7 +155,7 @@ test("a field and a road clear the plants in their way, and they grow back", asy
     startDrawing(world);
     for (const [u, v] of [[-15, -15], [15, -15], [15, 15], [-15, 15]] as const) addCorner(world, spot[0] + u, spot[1] + v);
     finishField(world);
-    const field = world.resource(Fields).list.at(-1)!;
+    const field = rules.resource(Fields).list.at(-1)!;
     pick(world, null);
     look(spot[0], spot[1], 45);
     const cleared = await frame("vegetation-field");
@@ -160,22 +164,22 @@ test("a field and a road clear the plants in their way, and they grow back", asy
     world.resource(Picture).grass = 0;
     expect(difference(cleared, await frame("vegetation-field-no-grass"), 0.18)).toBeLessThan(0.01);
     world.resource(Picture).grass = 0.7;
-    deleteField(world, field.id);
+    deleteField(rules, field.id);
     world.step(0);
     world.step(0);
-    expect(world.resource(Fields).list.length).toBe(0);
+    expect(rules.resource(Fields).list.length).toBe(0);
     expect(near(spot[0], spot[1], 12).length).toBe(before);
 
     startRoad(world, "dirt-road");
     addRoadPoint(world, spot[0] - 14, spot[1]);
     addRoadPoint(world, spot[0] + 14, spot[1]);
     finishRoad(world);
-    const road = [...world.resource(Roads).graph.roads.keys()].at(-1)!;
+    const road = [...rules.resource(Roads).graph.roads.keys()].at(-1)!;
     expect(road).toBeGreaterThan(0);
     world.step(0);
     for (const p of near(spot[0], spot[1], 12)) expect(Math.abs(p.z - spot[1])).toBeGreaterThan(4);
     await frame("vegetation-road");
-    deleteRoad(world, road);
+    deleteRoad(rules, road);
     world.step(0);
     expect(near(spot[0], spot[1], 12).length).toBe(before);
 });
@@ -185,13 +189,13 @@ test("plants and grass ride the ground while it is raised, and go when it floods
     const spot = forest(30);
     look(spot[0], spot[1], 50);
     const flat = await frame("vegetation-before-raise");
-    const terrain = world.resource(Terrain);
+    const terrain = rules.resource(Terrain);
     const plant = near(spot[0], spot[1], 1)[0]!;
     const count = near(spot[0], spot[1], 5).length;
     const brush = { radius: 14, strength: 1 };
     const stroke = startStroke(terrain.map!.heights, "raise");
     const y = plant.y;
-    for (let i = 0; i < 10; i++) deformTerrain(world, spot, brush, stroke, 0.1);
+    for (let i = 0; i < 10; i++) deformTerrain(rules, spot, brush, stroke, 0.1);
     // Mid-stroke, before anything settles: still the same plants, standing on the new ground.
     expect(difference(flat, await frame("vegetation-raised"), 0.4)).toBeGreaterThan(0.1);
     expect(near(spot[0], spot[1], 5).length).toBe(count);
@@ -199,18 +203,18 @@ test("plants and grass ride the ground while it is raised, and go when it floods
     expect(world.storage(Transform).translation.y.get(plant.entity)).toBeCloseTo(heightAt(map(), plant.x, plant.z), 3);
 
     stroke.lower = true;
-    for (let i = 0; i < 100; i++) deformTerrain(world, spot, brush, stroke, 0.1);
-    settleTerrain(world);
+    for (let i = 0; i < 100; i++) deformTerrain(rules, spot, brush, stroke, 0.1);
+    settleTerrain(rules);
     await frame("vegetation-flooded");
     expect(near(spot[0], spot[1], 5).length).toBe(0);
-    resetTerrainEdits(world);
+    resetTerrainEdits(rules);
     world.step(0);
     expect(near(spot[0], spot[1], 5).length).toBe(count);
 });
 
 test("a barn stands clear of plants and grass", async () => {
     const world = app.world;
-    const barn = placeBarnNear(world, forest(40), 20);
+    const barn = placeBarnNear(rules, forest(40), 20);
     world.step(0);
     for (const p of state().plants.values()) {
         expect(barn.contains(p.x, p.z, 2)).toBe(false);
@@ -222,7 +226,7 @@ test("a barn stands clear of plants and grass", async () => {
 
 test("the largest map keeps its plants within bounds, near and far", async () => {
     const world = app.world;
-    regenerate(world, { ...DEFAULT_SETTINGS, size: 8192, seed: 1234 });
+    regenerate(rules, { ...DEFAULT_SETTINGS, size: 8192, seed: 1234 });
     for (const distance of [260, 1200, 6000]) {
         look(0, 0, distance);
         world.step(0); // the camera moves

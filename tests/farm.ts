@@ -14,6 +14,7 @@ export async function openFarm(options: SimOptions = {}): Promise<Farm> {
     const { resizeViewport } = await import("@dylanebert/shallot");
     const { openGpuApp } = await import("@dylanebert/shallot/testing/gpu");
     const { GamePlugin } = await import("../src/game");
+    const { rulesOf } = await import("../src/protocol/local");
     const { RtsCamera } = await import("../src/rts-camera");
     const { restDrawing, takePicture } = await import("./picture");
     const size = { width: 960, height: 540 };
@@ -21,15 +22,17 @@ export async function openFarm(options: SimOptions = {}): Promise<Farm> {
     const { world } = app;
     restDrawing(world);
     resizeViewport(world, 0, size.width, size.height, 1);
-    return Object.assign(new Sim(world, () => app.dispose()).start(options), {
+    const rules = rulesOf(world);
+    return Object.assign(new Sim(rules, () => app.dispose()).start(options), {
         async picture(name: string, [x, z]: Point2, distance: number, yaw?: number, pitch?: number) {
             const camera = world.resource(RtsCamera);
             Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance });
             if (yaw !== undefined) Object.assign(camera, { yaw, shownYaw: yaw });
             if (pitch !== undefined) Object.assign(camera, { pitch, shownPitch: pitch });
-            const clock = world.resource(Clock);
+            const clock = rules.resource(Clock);
             const { paused } = clock;
             clock.paused = true;
+            // The page steps the rules as well, and gets its copy of what they did.
             for (let i = 0; i < 3; i++) world.step(0.05);
             clock.paused = paused;
             await takePicture(world, size, name);

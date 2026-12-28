@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { Camera } from "@dylanebert/shallot";
+import { Camera, type World } from "@dylanebert/shallot";
 import { attachTexture, captureTexture, detachView, EffectPasses } from "@dylanebert/shallot/rendering";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -11,6 +11,7 @@ import { pick } from "../src/selection";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { startInSummer } from "../src/sim/dates";
 import { addCorner, finishField, startDrawing } from "../src/fields/draft";
+import { rulesOf } from "../src/protocol/local";
 
 // Renders the same view with depth of field on and off and compares their detail.
 // Run by path: `bun test ./tests/depth-of-field.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -18,6 +19,8 @@ setDefaultTimeout(TIMEOUT.node * 4); // each frame is slow on a software rendere
 let width = 640;
 let height = 360;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 
 beforeAll(async () => {
     app = await openGpuApp({
@@ -31,8 +34,9 @@ beforeAll(async () => {
             },
         ],
     });
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    rules = rulesOf(app.world);
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
 });
 afterAll(() => app?.dispose());
 beforeEach(() => {
@@ -108,7 +112,7 @@ test("up close over wheat, the focus stays sharp and the distance and foreground
     startDrawing(world);
     for (const [x, z] of [[-35, -35], [35, -35], [35, 35], [-35, 35]] as const) addCorner(world, x, z);
     finishField(world);
-    setCrop(world, world.resource(Fields).list.at(-1)!.id, "wheat");
+    setCrop(rules, rules.resource(Fields).list.at(-1)!.id, "wheat");
     pick(world, null);
     look(5, 5, 22);
     // At this small frame size the default blur is only a pixel or two wide.

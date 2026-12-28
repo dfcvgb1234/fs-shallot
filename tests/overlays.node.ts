@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, type World } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Countryside } from "../src/countryside";
@@ -12,22 +12,26 @@ import { RtsCamera, snapPose } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { withoutWeather } from "../src/weather";
 import { restDrawing, takePicture } from "./picture";
+import { rulesOf } from "../src/protocol/local";
 
 // Overlays over sampled land in the full game. Run by path: `bun test ./tests/overlays.node.ts`.
 setDefaultTimeout(TIMEOUT.node * 2);
 const [WIDTH, HEIGHT] = [960, 540];
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 
 beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    app.world.resource(Countryside).enabled = true;
-    app.world.resource(Clock).paused = true;
-    withoutWeather(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    rules.resource(Countryside).enabled = true;
+    rules.resource(Clock).paused = true;
+    withoutWeather(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     for (let i = 0; i < 3; i++) app.world.step(1 / 60);
 });
 afterAll(() => app?.dispose());
@@ -52,7 +56,7 @@ function differing(a: Uint8Array | Uint8ClampedArray, b: Uint8Array | Uint8Clamp
 
 test("sampled land is colored by its soil and by what each crop gives, and no other land is", async () => {
     const { world } = app;
-    const { plots } = world.resource(Land);
+    const { plots } = rules.resource(Land);
     const plot = plots.filter((p) => p.owner === null).reduce((a, b) => (a.usable > b.usable ? a : b));
     plot.owner = PLAYER;
     const [x, z] = center(plot.points);
@@ -76,7 +80,7 @@ test("sampled land is colored by its soil and by what each crop gives, and no ot
     expect(differing(bare, await frame("overlay-off", null), middle)).toBeLessThan(0.05);
 
     // In summer, close by, with grass and all.
-    world.resource(Clock).elapsed = 4.5 * MONTH;
+    rules.resource(Clock).elapsed = 4.5 * MONTH;
     Object.assign(world.resource(RtsCamera), { distance: 120 });
     snapPose(world);
     const near = await frame("overlay-near-none", null);

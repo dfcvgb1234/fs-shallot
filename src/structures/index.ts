@@ -8,11 +8,12 @@ import { Intake, planned } from "../planning/intake";
 import { landProblem } from "../countryside/land";
 import { ANIMAL_BUILDINGS } from "../animals/buildings";
 import { PRODUCTIONS } from "../production/buildings";
-import { planGraph, RoadsPlugin } from "../roads";
+import { planGraph, Roads, RoadsPlugin } from "../roads";
 import { chance } from "../sim/chance";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { addVehicle, Implement, removeVehicle, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/floors";
+import { deckAt } from "../roads/bridges";
 import { VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
 import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
@@ -392,12 +393,16 @@ function floorAt(world: World, x: number, z: number): number | null {
     return grid.squares.get(squareOf(x, z))?.find((s) => s.contains(x, z, 0.4))?.floor ?? null;
 }
 
+/** Have vehicles stand on the floors of structures and drive over the water on the bridges. */
+export function layFloors(world: World): void {
+    world.resource(Floors).push((x, z) => floorAt(world, x, z), (x, z) => deckAt(world.resource(Roads).graph, x, z));
+}
+
 export const StructuresPlugin: Plugin = {
     name: "Structures",
     dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, RoadsPlugin, VehiclesPlugin],
     initialize(world) {
-        // Vehicles stand on structure floors.
-        world.resource(Floors).push((x, z) => floorAt(world, x, z));
+        layFloors(world);
     },
     systems: [
         { name: "Structures/Deliver", update: deliverVehicles },

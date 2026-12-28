@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, type World } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Fields, setCrop } from "../src/fields";
@@ -19,6 +19,7 @@ import { startInSummer } from "../src/sim/dates";
 import { restDrawing, takePicture } from "./picture";
 import { addCorner, finishField } from "../src/fields/draft";
 import { moveGhost, placeStructure, Placing, rotatePlacing, startPlacing } from "../src/structures/placing";
+import { rulesOf } from "../src/protocol/local";
 
 // Grain from the field to the silo, in the full game: the combine fills its tank and waits, the tractor and
 // trailer pull up beside it, take the load, reverse to a silo, tip, and park again.
@@ -27,6 +28,8 @@ setDefaultTimeout(TIMEOUT.node * 3);
 const WIDTH = 960;
 const HEIGHT = 540;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 let barn: VehicleBarn;
 let silo: Silo;
 let tractor: Tractor;
@@ -38,12 +41,13 @@ beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
-    app.world.resource(Intake).sandbox = true;
+    rules.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });
 afterAll(() => app?.dispose());
@@ -62,7 +66,7 @@ async function frame(name: string, [x, z]: readonly [number, number], distance: 
 /** Neither end of the tractor and trailer is inside a building it does not park in. */
 function clearOfWalls() {
     for (const v of [tractor, trailer])
-        for (const s of app.world.resource(Structures).list)
+        for (const s of rules.resource(Structures).list)
             if (s instanceof Silo) expect(s.contains(...v.position)).toBe(false);
             else {
                 // In the barn only by the open front: inside its own bay or its trailer's, not through a wall.
@@ -79,8 +83,8 @@ const reasons = new Set<string>();
 function until(done: () => boolean, limit = 1500): number {
     let seconds = 0;
     for (; !done(); seconds += 0.5) {
-        if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${JSON.stringify([harvestStatus(app.world, field), job()?.stage])}`);
-        advanceHarvest(app.world, 0.5);
+        if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${JSON.stringify([harvestStatus(rules, field), job()?.stage])}`);
+        advanceHarvest(rules, 0.5);
         if (trailer) clearOfWalls();
         for (const { steps } of look(app.world, "paths") ?? []) for (const step of steps) reasons.add(step.why);
     }
@@ -102,47 +106,47 @@ function placeSilo(near: readonly [number, number]): Silo {
             const strip = Array.from({ length: 12 }, (_, i) => ghost.toWorld(0, i * 4));
             if (strip.some((p) => barn.contains(...p, 6) || Math.max(Math.abs(p[0]), Math.abs(p[1])) < 40)) continue;
             placeStructure(app.world);
-            return app.world.resource(Structures).list.at(-1) as Silo;
+            return rules.resource(Structures).list.at(-1) as Silo;
         }
     throw new Error("no place for a silo");
 }
 
-const job = () => app.world.resource(Haul).jobs[0];
+const job = () => rules.resource(Haul).jobs[0];
 
 test("a trailer is a machine of its own, with its own bay", () => {
     const { world } = app;
     setTool(world, "field");
     for (const [x, z] of [[-35, -30], [35, -30], [35, 30], [-35, 30]] as const) addCorner(world, x, z);
     finishField(world);
-    field = world.resource(Fields).list.at(-1)!.id;
-    setCrop(world, field, "wheat");
+    field = rules.resource(Fields).list.at(-1)!.id;
+    setCrop(rules, field, "wheat");
     world.step(1 / 60);
-    barn = placeBarnNear(world, [0, 0], 70);
-    combine = buyVehicle(world, barn, CombineHarvester) as CombineHarvester;
-    expect(haulProblem(world, "wheat")).toContain("Buy a truck, or a grain trailer");
-    tractor = buyVehicle(world, barn, UtilityTractor) as Tractor;
-    trailer = buyVehicle(world, barn, GrainTrailer) as GrainTrailer;
+    barn = placeBarnNear(rules, [0, 0], 70);
+    combine = buyVehicle(rules, barn, CombineHarvester) as CombineHarvester;
+    expect(haulProblem(rules, "wheat")).toContain("Buy a truck, or a grain trailer");
+    tractor = buyVehicle(rules, barn, UtilityTractor) as Tractor;
+    trailer = buyVehicle(rules, barn, GrainTrailer) as GrainTrailer;
     expect(barn.bays.indexOf(trailer)).toBe(2);
     expect(barn.contains(...trailer.position)).toBe(true);
     expect(tractor.implement).toBeNull();
-    expect(haulProblem(world, "wheat")).toContain("silo");
+    expect(haulProblem(rules, "wheat")).toContain("silo");
 });
 
 test("the combine stops with a full tank and the tractor brings the trailer under its auger", async () => {
     const { world } = app;
     silo = placeSilo(barn.position);
-    expect(haulProblem(world, "wheat")).toBeNull();
+    expect(haulProblem(rules, "wheat")).toBeNull();
     // Nearly full from before, so it fills up part way through this field.
     combine.grain = combine.grainTankCapacity - 1500;
-    expect(startHarvest(world, field)).toBe(true);
+    expect(startHarvest(rules, field)).toBe(true);
     // The tractor backs up to the trailer first.
     until(() => job()?.stage === "hitching");
     expect(trailer.task).toBe("Hauling grain");
     until(() => job()?.stage === "collecting");
     expect(tractor.implement).toBe(trailer);
-    expect(harvestStatus(world, field).state).toBe("waiting");
+    expect(harvestStatus(rules, field).state).toBe("waiting");
     expect(combine.working).toBe(true);
-    expect(waitingText(world, combine)).toContain("on its way");
+    expect(waitingText(rules, combine)).toContain("on its way");
     const at = [...combine.position];
     until(() => job()?.stage === "loading" && trailer.bed.load > 6500);
     expect(combine.position).toEqual(at as never);
@@ -170,7 +174,7 @@ test("the tractor reverses to the silo and tips the load into it, and the combin
     expect(changed).toBeGreaterThan(300);
     await frame("towing", tractor.toWorld(0, -4), 26, tractor.heading + 1.9);
     until(() => job()?.stage === "tipping" && bed.load < load * 0.6);
-    expect(harvestStatus(world, field).state).not.toBe("waiting");
+    expect(harvestStatus(rules, field).state).not.toBe("waiting");
     expect(bed.tip).toBeGreaterThan(0.6);
     // The grain lands on the grate.
     const [, back] = silo.toLocal(...trailer.toWorld(0, -trailer.length / 2));
@@ -185,7 +189,7 @@ test("the tractor reverses to the silo and tips the load into it, and the combin
 test("all the wheat ends in the silo, and everything is parked again", () => {
     const { world } = app;
     const started = combine.grainTankCapacity - 1500;
-    until(() => harvestStatus(world, field).state === "done" && !job(), 3000);
+    until(() => harvestStatus(rules, field).state === "done" && !job(), 3000);
     until(() => silo.heap === 0);
     console.info("waypoints seen:", [...reasons].join(" | "));
     expect(reasons).not.toContain("Waypoint");
@@ -208,23 +212,23 @@ test("all the wheat ends in the silo, and everything is parked again", () => {
 
 test("without a silo the grain waits in the trailer, and goes as soon as there is one; a truck does the job too", async () => {
     const { world } = app;
-    deleteStructure(world, silo.id);
-    expect(world.resource(Harvest).jobs.find((j) => j.field === field)!.done).toBe(true);
-    setCrop(world, field, null);
-    setCrop(world, field, "wheat");
+    deleteStructure(rules, silo.id);
+    expect(rules.resource(Harvest).jobs.find((j) => j.field === field)!.done).toBe(true);
+    setCrop(rules, field, null);
+    setCrop(rules, field, "wheat");
     world.step(1 / 60);
-    expect(startHarvest(world, field)).toBe(true);
-    until(() => harvestStatus(world, field).state === "done" && !job(), 3000);
+    expect(startHarvest(rules, field)).toBe(true);
+    until(() => harvestStatus(rules, field).state === "done" && !job(), 3000);
     const { bed } = trailer;
     expect(bed.load).toBeGreaterThan(3000);
     expect(combine.grain).toBeLessThanOrEqual(1);
     // The truck collects next time, since the trailer's bed is full.
-    const truck = buyVehicle(world, barn, GrainTruck) as GrainTruck;
+    const truck = buyVehicle(rules, barn, GrainTruck) as GrainTruck;
     bed.load = bed.capacity;
-    setCrop(world, field, null);
-    setCrop(world, field, "wheat");
+    setCrop(rules, field, null);
+    setCrop(rules, field, "wheat");
     world.step(1 / 60);
-    expect(startHarvest(world, field)).toBe(true);
+    expect(startHarvest(rules, field)).toBe(true);
     until(() => truck.bed.load > 3000, 3000);
     // Both go to the new silo, and take turns at its grate.
     const other = placeSilo(barn.position);
@@ -232,8 +236,8 @@ test("without a silo the grain waits in the trailer, and goes as soon as there i
     let shot = false;
     let seconds = 0;
     for (; seconds < 3000 && !(other.grain > bed.capacity + 3000 && !job()); seconds += 0.5) {
-        advanceHarvest(world, 0.5);
-        docked = Math.max(docked, world.resource(Haul).jobs.filter((j) => j.docked).length);
+        advanceHarvest(rules, 0.5);
+        docked = Math.max(docked, rules.resource(Haul).jobs.filter((j) => j.docked).length);
         if (!shot && truck.bed.tip > 0.7) {
             shot = true;
             await frame("truck", other.toWorld(0, other.grateZ + 2), 26, other.heading - 0.8);
@@ -242,6 +246,6 @@ test("without a silo the grain waits in the trailer, and goes as soon as there i
     expect(shot).toBe(true);
     expect(docked).toBe(1);
     expect(bed.load + truck.bed.load).toBeLessThanOrEqual(1);
-    expect(world.resource(Fields).list).toHaveLength(1);
+    expect(rules.resource(Fields).list).toHaveLength(1);
 });
 

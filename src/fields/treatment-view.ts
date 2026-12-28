@@ -7,7 +7,8 @@ import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3
 import { partMesh } from "../view/shapes";
 import { shownVehicle } from "../view/between";
 import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
-import { Treating, TreatmentPlugin } from "./treatment";
+import { Treating } from "./treatment";
+import { ConnectPlugin } from "../protocol/local";
 
 /** Draws what comes out of spreaders and sprayers at work: granules thrown wide, and mist under the boom. */
 
@@ -124,7 +125,7 @@ export function syncTreatments(world: World, jobs: readonly { field: number; too
 
 export const TreatmentViewPlugin: Plugin = {
     name: "TreatmentView",
-    dependencies: [TreatmentPlugin, VehicleViewPlugin],
+    dependencies: [ConnectPlugin, VehicleViewPlugin],
     // Its entities are made now, so that their pipelines compile at warm-up.
     initialize: (world) => syncTreatments(world, []),
     systems: [{ name: "Treatment/Draw", update: (world) => syncTreatments(world, world.resource(Treating).jobs) }],

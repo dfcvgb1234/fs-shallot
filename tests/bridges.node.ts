@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, type World } from "@dylanebert/shallot";
 import { pointerMove, pressButton, releaseButton } from "@dylanebert/shallot/input";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -16,17 +16,19 @@ import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src
 import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
 import { standingHeight } from "../src/vehicles/vehicle";
 import { startInSummer } from "../src/sim/dates";
-import { poseVehicle } from "../src/view/vehicles";
 import { Bridges } from "../src/roads/bridge-view";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
 import { draftPieces, finishRoad, RoadDraft } from "../src/roads/draft";
+import { rulesOf } from "../src/protocol/local";
 
 // The player draws a road over a river, pays for the bridge, waits for it and drives over it, in the full game.
 // Run by path: `bun test ./tests/bridges.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
 setDefaultTimeout(TIMEOUT.node * 3);
 const [WIDTH, HEIGHT] = [960, 540];
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 /** two points with a river between them, about 120 m apart, and the middle */
 let west: Point2;
 let east: Point2;
@@ -34,11 +36,12 @@ let middle: Point2;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    app.world.resource(Clock).paused = true;
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    rules.resource(Clock).paused = true;
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
     [west, east] = overRiver();
     middle = [(west[0] + east[0]) / 2, west[1]];
@@ -48,7 +51,7 @@ afterAll(() => app?.dispose());
 
 /** The first place where a road running east takes one bridge, with room for a truck on either side. */
 function overRiver(): [Point2, Point2] {
-    const map = app.world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     for (let z = -1500; z <= 1500; z += 25)
         for (let x = -1500; x <= 1500; x += 25) {
             const [a, b]: Point2[] = [[x, z], [x + 120, z]];
@@ -80,7 +83,7 @@ async function frame(name: string) {
 
 function hover([x, z]: Point2) {
     const { world } = app;
-    const at = projectToScreen(world, world.resource(RtsCamera).camera, [x, heightAt(world.resource(Terrain).map!, x, z), z]);
+    const at = projectToScreen(world, world.resource(RtsCamera).camera, [x, heightAt(rules.resource(Terrain).map!, x, z), z]);
     expect(at).not.toBeNull();
     pointerMove(world, { x: at![0], y: at![1], hover: true });
     step(2);
@@ -96,7 +99,7 @@ function click(point: Point2) {
 
 /** Let game time pass, half a minute of it a frame. */
 function pass(months: number, until: () => boolean): void {
-    const clock = app.world.resource(Clock);
+    const clock = rules.resource(Clock);
     const end = clock.elapsed + months * MONTH;
     clock.paused = false;
     while (clock.elapsed < end - 1e-6 && !until()) {
@@ -106,7 +109,7 @@ function pass(months: number, until: () => boolean): void {
     clock.paused = true;
 }
 
-const graph = () => app.world.resource(Roads).graph;
+const graph = () => rules.resource(Roads).graph;
 const bridge = () => [...graph().roads.values()].find((road) => road.bridge) as Road & { bridge: NonNullable<Road["bridge"]> };
 
 /** Draw the road over the river, up to the click that sets its end. */
@@ -124,35 +127,35 @@ test("a road drawn over a river is planned with a bridge in it, and is undone as
     click(east);
     expect(world.resource(RoadDraft).message).toBe("");
     finishRoad(world);
-    const jobs = planJobs(world);
+    const jobs = planJobs(rules);
     expect(jobs.map((j) => j.label)).toEqual(["Asphalt road", "Bridge (asphalt road)", "Asphalt road"]);
-    expect(jobs[1]!.price.cost).toBeGreaterThan(planCost(world) * 0.8);
+    expect(jobs[1]!.price.cost).toBeGreaterThan(planCost(rules) * 0.8);
     expect(graph().roads.size).toBe(0);
     setTool(world, null);
     await frame("bridge-planned");
-    undoPlan(world);
-    expect(planJobs(world)).toHaveLength(0);
+    undoPlan(rules);
+    expect(planJobs(rules)).toHaveLength(0);
 });
 
 test("its bridge is paid for, and takes long after the road on both sides is done", async () => {
     const { world } = app;
-    const had = world.resource(Money).balance;
+    const had = rules.resource(Money).balance;
     draw();
     click(east);
     finishRoad(world);
     setTool(world, null);
-    const work = planJobs(world)[1]!.work;
+    const work = planJobs(rules)[1]!.work;
     if (work.kind !== "road") throw new Error("not a road");
     const price = bridgePrice("asphalt-road", lineLength(work.points));
-    expect(planJobs(world)[1]!.price).toEqual(price);
-    const cost = planCost(world);
-    expect(confirmPlan(world)).toBe(true);
+    expect(planJobs(rules)[1]!.price).toEqual(price);
+    const cost = planCost(rules);
+    expect(confirmPlan(rules)).toBe(true);
     leavePlanning(world);
-    expect(world.resource(Money).balance).toBe(had - cost);
+    expect(rules.resource(Money).balance).toBe(had - cost);
 
-    const clock = world.resource(Clock);
+    const clock = rules.resource(Clock);
     const start = clock.elapsed;
-    const projects = () => world.resource(Planning).projects;
+    const projects = () => rules.resource(Planning).projects;
     pass(12, () => projects().length === 1);
     expect((clock.elapsed - start) / MONTH).toBeLessThan(1.1);
     expect(graph().roads.size).toBe(2);
@@ -170,30 +173,29 @@ test("a truck crosses it on its deck, and it can be taken down", async () => {
     const { points, bridge: deck, id } = bridge();
     const [a, b] = [points[0]!, points.at(-1)!];
     const length = lineLength(points);
-    const map = world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     expect(heightAt(map, ...middleOf(a, b))).toBeLessThan(0);
     const truck = new GrainTruck();
     truck.place(west);
-    addVehicle(world, truck);
+    addVehicle(rules, truck);
     truck.drive(route(graph(), west, east, truck.topSpeed, { preferRoads: true }));
     let over = 0;
     for (let i = 0; i < 900 && truck.moving; i++) {
         truck.advance(0.1);
         const t = ((truck.position[0] - a[0]) * (b[0] - a[0]) + (truck.position[1] - a[1]) * (b[1] - a[1])) / length ** 2;
         if (t < 0.02 || t > 0.98) continue;
-        expect(standingHeight(world, ...truck.position)).toBeCloseTo(Math.max(heightAt(map, ...truck.position), deckHeight(deck, t)), 1);
+        expect(standingHeight(rules, ...truck.position)).toBeCloseTo(Math.max(heightAt(map, ...truck.position), deckHeight(deck, t)), 1);
         over++;
     }
     expect(truck.moving).toBe(false);
     expect(over).toBeGreaterThan(5);
     truck.place(middleOf(a, b));
-    poseVehicle(world, truck);
     look(middle, 75, 0.9);
     await frame("bridge-built");
-    removeVehicle(world, truck);
+    removeVehicle(rules, truck);
 
     expect(world.resource(Bridges).size).toBe(1);
-    deleteRoad(world, id);
+    deleteRoad(rules, id);
     step(2);
     expect(world.resource(Bridges).size).toBe(0);
     expect(graph().roads.size).toBe(2);

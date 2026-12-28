@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, type World } from "@dylanebert/shallot";
 import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -15,6 +15,7 @@ import { startInSummer } from "../src/sim/dates";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
 import { RoadDraft } from "../src/roads/draft";
+import { rulesOf } from "../src/protocol/local";
 
 // Draws curved roads through the build menu's input as a player would, and checks them in the frame.
 // Run by path: `bun test ./tests/curved-roads.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -22,6 +23,8 @@ setDefaultTimeout(TIMEOUT.node * 3);
 const WIDTH = 480;
 const HEIGHT = 270;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 /** middle of a dry stretch of land */
 let origin: Point2;
 
@@ -29,12 +32,13 @@ beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
-    app.world.resource(Intake).sandbox = true;
+    rules.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234, lakeCoverage: 0, riverWidth: 0 });
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234, lakeCoverage: 0, riverWidth: 0 });
     origin = dryLand(50);
     const camera = app.world.resource(RtsCamera);
     camera.focusX = camera.shownX = origin[0];
@@ -47,7 +51,7 @@ afterAll(() => app?.dispose());
 
 /** The middle of a square of dry land reaching `half` m each way. */
 function dryLand(half: number): Point2 {
-    const map = app.world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     const limit = map.settings.size / 2 - half;
     for (let x = -limit; x <= limit; x += 10)
         for (let z = -limit; z <= limit; z += 10) {
@@ -71,7 +75,7 @@ async function frame(name: string) {
 
 /** Where a point, in meters from the origin, is on screen. */
 function screenOf(x: number, z: number): [number, number] {
-    const map = app.world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     const at: Point2 = [origin[0] + x, origin[1] + z];
     const s = projectToScreen(app.world, app.world.resource(RtsCamera).camera, [at[0], heightAt(map, ...at), at[1]]);
     expect(s).not.toBeNull();
@@ -110,7 +114,7 @@ function greenness({ rgba }: { rgba: Uint8ClampedArray }, x: number, z: number):
 test("C cycles the shapes; curved takes a bend and an end, and smooth flows on from it", async () => {
     const world = app.world;
     const roads = world.resource(RoadDraft);
-    const { graph } = world.resource(Roads);
+    const { graph } = rules.resource(Roads);
     setTool(world, "asphalt-road");
     expect(roads.shape).toBe("straight");
     key("KeyC");
@@ -178,7 +182,7 @@ test("C cycles the shapes; curved takes a bend and an end, and smooth flows on f
 test("a double-click in curved mode ends the road there, straight", async () => {
     const world = app.world;
     const roads = world.resource(RoadDraft);
-    const { graph } = world.resource(Roads);
+    const { graph } = rules.resource(Roads);
     setTool(world, "dirt-path");
     roads.shape = "curved";
     await click(-30, 35);

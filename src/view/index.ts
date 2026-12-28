@@ -30,7 +30,7 @@ import { Lights, WeatherLookPlugin } from "../weather/look";
 import { StructureViewPlugin } from "./structures";
 import { VehicleViewPlugin } from "./vehicles";
 
-/** What is seen of the game, and its keys and mouse. It reads what the rules keep (see ../sim) and draws it. */
+/** What is seen of the game, and its keys and mouse. It draws from the page's copy of what the rules keep (see ../protocol/copy). */
 export const ViewPlugin: Plugin = {
     name: "View",
     // In the order they run in each frame: the camera, then the tools, then what is drawn. What rides on a machine comes after the machines.

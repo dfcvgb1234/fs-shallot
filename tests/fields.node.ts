@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport, Transform } from "@dylanebert/shallot";
+import { resizeViewport, Transform, type World } from "@dylanebert/shallot";
 import { pointerMove, pressButton, releaseButton } from "@dylanebert/shallot/input";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -21,8 +21,9 @@ import { startInSummer } from "../src/sim/dates";
 import { poseVehicle, vehicleView } from "../src/view/vehicles";
 import { ModelAssets } from "../src/assets";
 import { projectToScreen } from "../src/view/screen";
-import { restDrawing, takePicture } from "./picture";
+import { drawn, restDrawing, takePicture } from "./picture";
 import { FieldDraft } from "../src/fields/draft";
+import { rulesOf } from "../src/protocol/local";
 
 // Draws a field through real pointer input on the rendered terrain, then checks the tint, the selection
 // and the stats. Run by path: `bun test ./tests/fields.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -30,18 +31,21 @@ setDefaultTimeout(TIMEOUT.node);
 const WIDTH = 480;
 const HEIGHT = 270;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 
 beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     // Screen coordinates for clicks match the captured frame.
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
-    app.world.resource(Intake).sandbox = true;
+    rules.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     const camera = app.world.resource(RtsCamera);
     camera.focusX = camera.shownX = 0;
     camera.focusZ = camera.shownZ = 0;
@@ -62,7 +66,7 @@ async function frame(name: string) {
 
 /** Click the ground point (x, z) through the input devices, as a player would. */
 async function clickGround(x: number, z: number) {
-    const map = app.world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     const camera = app.world.resource(RtsCamera).camera;
     const screen = projectToScreen(app.world, camera, [x, heightAt(map, x, z), z])!;
     expect(screen).not.toBeNull();
@@ -96,7 +100,7 @@ const CORNERS: [number, number][] = [
 ];
 
 function fieldCenterOnScreen(): [number, number] {
-    const map = app.world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     const camera = app.world.resource(RtsCamera).camera;
     const s = projectToScreen(app.world, camera, [0, heightAt(map, 0, 0), 0])!;
     return [s[0], s[1]];
@@ -108,7 +112,7 @@ test("clicking four corners and the first again creates a field", async () => {
     empty = (await frame("fields-empty")).rgba.slice();
     setTool(app.world, "field");
     for (const [x, z] of CORNERS) await clickGround(x, z);
-    const state = app.world.resource(Fields);
+    const state = rules.resource(Fields);
     expect(app.world.resource(FieldDraft).draft.length).toBe(4);
     await clickGround(CORNERS[0]![0], CORNERS[0]![1]);
     expect(app.world.resource(FieldDraft).drawing).toBe(false);
@@ -141,12 +145,12 @@ test("the field is tinted, selected and outlined in the frame", async () => {
 
     // Clicking inside selects it again.
     await clickGround(0, 0);
-    expect(picked(app.world, "field")).toBe(app.world.resource(Fields).list[0]!.id);
+    expect(picked(app.world, "field")).toBe(rules.resource(Fields).list[0]!.id);
 });
 
 test("the selected field reports size, terrain and soil statistics", () => {
-    const state = app.world.resource(Fields);
-    const stats = statsFor(app.world, picked(app.world, "field"))!;
+    const state = rules.resource(Fields);
+    const stats = statsFor(rules, picked(app.world, "field"))!;
     console.info("field stats", JSON.stringify({ ...stats, soil: stats.soil && { ...stats.soil } }));
     expect(Math.abs(stats.area - polygonArea(CORNERS))).toBeLessThan(10);
     expect(stats.surfaceArea).toBeGreaterThanOrEqual(stats.area);
@@ -159,16 +163,16 @@ test("the selected field reports size, terrain and soil statistics", () => {
 });
 
 test("planting wheat grows a golden crop, and clearing it returns the soil", async () => {
-    const state = app.world.resource(Fields);
+    const state = rules.resource(Fields);
     const id = state.list[0]!.id;
     const crops = app.world.resource(Crops);
     selectField(0);
     const bare = (await frame("fields-bare")).rgba.slice();
     const [cx, cy] = fieldCenterOnScreen();
 
-    setCrop(app.world, id, "wheat");
+    setCrop(rules, id, "wheat");
     const wheat = (await frame("fields-wheat")).rgba;
-    const cover = app.world.resource(Ground).cover;
+    const cover = rules.resource(Ground).cover;
     const sown = countCells(cover, state.list[0]!, CROP);
     expect(sown.set / sown.total).toBeGreaterThan(0.95);
     expect(crops.used.some((n) => n > 0)).toBe(true);
@@ -186,7 +190,7 @@ test("planting wheat grows a golden crop, and clearing it returns the soil", asy
     expect(crop[0]! + crop[1]!).toBeGreaterThan((soil[0]! + soil[1]!) * 1.3);
     expect(crop[1]! - crop[2]!).toBeGreaterThan(25);
 
-    setCrop(app.world, id, null);
+    setCrop(rules, id, null);
     const cleared = (await frame("fields-cleared")).rgba;
     expect(countCells(cover, state.list[0]!, CROP).set).toBe(0);
     expect(crops.used.every((n) => n === 0)).toBe(true);
@@ -196,11 +200,11 @@ test("planting wheat grows a golden crop, and clearing it returns the soil", asy
 
 test("every crop is green while it grows, and ripens to a color of its own", async () => {
     const { world } = app;
-    const { id } = world.resource(Fields).list[0]!;
-    const now = today(world);
+    const { id } = rules.resource(Fields).list[0]!;
+    const now = today(rules);
     const [cx, cy] = fieldCenterOnScreen();
     const shown = async (crop: Crop, ripe: number) => {
-        plant(world, id, crop, { ...standingRipe(crop, now), sown: ripe - 5, ripe });
+        plant(rules, id, crop, { ...standingRipe(crop, now), sown: ripe - 5, ripe });
         return meanColor((await frame(`crop-${crop}-${ripe > now ? "green" : "ripe"}`)).rgba, cx, cy, 8);
     };
     const ripe: number[][] = [];
@@ -216,37 +220,38 @@ test("every crop is green while it grows, and ripens to a color of its own", asy
     const [red, green] = await shown("grass", now);
     expect(green!).toBeGreaterThan(red! * 1.1);
     console.info("ripe", GRAINS.map((crop, i) => `${crop} ${ripe[i]!.map(Math.round)}`).join(", "));
-    setCrop(world, id, null);
+    setCrop(rules, id, null);
     step();
 }, TIMEOUT.node * 4);
 
 test("a harvester covers the field and cuts the wheat it drives over", async () => {
     const { world } = app;
-    const id = world.resource(Fields).list[0]!.id;
-    setCrop(world, id, "wheat");
+    const id = rules.resource(Fields).list[0]!.id;
+    setCrop(rules, id, "wheat");
     const camera = world.resource(RtsCamera);
     camera.distance = camera.shownDistance = 140;
     const wheat = (await frame("harvest-before")).rgba.slice();
-    const harvest = world.resource(Harvest);
+    const harvest = rules.resource(Harvest);
 
     // Harvesting needs a combine parked in a barn.
-    expect(harvestProblem(world, id)).toBe("Buy a combine in the shop");
-    expect(startHarvest(world, id)).toBe(false);
-    const barn = placeBarnNear(world, [0, 0]);
-    const bought = buyVehicle(world, barn, CombineHarvester)!;
+    expect(harvestProblem(rules, id)).toBe("Buy a combine in the shop");
+    expect(startHarvest(rules, id)).toBe(false);
+    const barn = placeBarnNear(rules, [0, 0]);
+    const bought = buyVehicle(rules, barn, CombineHarvester)!;
     expect(bought).not.toBeNull();
     const bay = barn.bayPose(0);
-    expect(startHarvest(world, id)).toBe(true);
-    expect(startHarvest(world, id)).toBe(false); // one harvester per field
+    expect(startHarvest(rules, id)).toBe(true);
+    expect(startHarvest(rules, id)).toBe(false); // one harvester per field
     const job = harvest.jobs.find((j) => j.field === id)!;
     const harvester = job.vehicle;
     expect(harvester === bought).toBe(true);
-    expect(harvestStatus(world, id).state).toBe("travelling");
+    expect(harvestStatus(rules, id).state).toBe("travelling");
+    world.step(0);
     // Drawn from its glTF model: one entity per primitive, and the model's size is the combine's.
     const model = world.resource(ModelAssets).models.get(harvester.asset!)!;
     expect(model).toBeDefined();
-    expect(vehicleView(world, harvester).rig).not.toBeNull();
-    expect(vehicleView(world, harvester).entities.length).toBe(model.primitives.length);
+    expect(vehicleView(world, drawn(world, harvester)).rig).not.toBeNull();
+    expect(vehicleView(world, drawn(world, harvester)).entities.length).toBe(model.primitives.length);
     const { min, max } = model.bounds;
     const scale = harvester.modelScale;
     console.info("combine model", model.primitives.length, "primitives", min, max);
@@ -254,22 +259,22 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     expect((max[2] - min[2]) * scale).toBeCloseTo(harvester.length, 0);
     expect(max[1] * scale).toBeCloseTo(harvester.height, 0);
     expect(max[2] * scale).toBeLessThanOrEqual(harvester.reach / 2); // the cut reaches past the header
-    const entities = [...vehicleView(world, harvester).entities];
-    expect(world.resource(Vehicles).list).toContain(harvester);
+    const entities = [...vehicleView(world, drawn(world, harvester)).entities];
+    expect(rules.resource(Vehicles).list).toContain(harvester);
     console.info("harvest route", harvester.path.length, "waypoints", job.total.toFixed(0), "m");
     /** Fast-forward until the field work has come `fraction` of the way, or the combine is back home. */
     const runUntil = (fraction: number) => {
         for (let i = 0; i < 3000; i++) {
-            const status = harvestStatus(world, id);
+            const status = harvestStatus(rules, id);
             if (status.state === "done" || (status.state === "harvesting" && status.progress >= fraction)) return i;
             if (status.state === "none") return -1;
-            advanceHarvest(world, 1);
+            advanceHarvest(rules, 1);
         }
         return -1;
     };
 
-    const { cover } = world.resource(Ground);
-    const field = world.resource(Fields).list[0]!;
+    const { cover } = rules.resource(Ground);
+    const field = rules.resource(Fields).list[0]!;
     const fieldCells = () => {
         const { set, total } = countCells(cover, field, CUT);
         return set / total;
@@ -278,15 +283,16 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     const seconds = runUntil(0.5);
     console.info("seconds to half way", seconds);
     expect(seconds).toBeGreaterThan(0);
-    const half = harvestStatus(world, id);
+    const half = harvestStatus(rules, id);
     expect(half.state).toBe("harvesting");
     if (half.state === "harvesting") expect(half.progress).toBeGreaterThan(0.4);
     // The model is placed facing the way it drives: the header leads and the wheels stand on the ground.
-    poseVehicle(world, harvester);
+    world.step(0);
+    poseVehicle(world, drawn(world, harvester));
     const translation = world.storage(Transform).translation;
     const at = (name: string) => {
         const i = model.primitives.findIndex((p) => p.node === name);
-        const e = vehicleView(world, harvester).entities[i]!;
+        const e = vehicleView(world, drawn(world, harvester)).entities[i]!;
         return [translation.x.get(e), translation.y.get(e), translation.z.get(e)] as const;
     };
     const ahead = (p: readonly number[]) =>
@@ -295,7 +301,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     console.info("header / rear wheel ahead of center", ahead(at("Header")), ahead(at("Wheel_Rear_L")));
     expect(ahead(at("Header"))).toBeGreaterThan(1);
     expect(ahead(at("Wheel_Rear_L"))).toBeLessThan(-2);
-    const ground = heightAt(world.resource(Terrain).map!, harvester.position[0], harvester.position[1]);
+    const ground = heightAt(rules.resource(Terrain).map!, harvester.position[0], harvester.position[1]);
     expect(at("Wheel_Front_L")[1] - ground).toBeCloseTo(0.735 * harvester.modelScale, 0);
     const halfCut = fieldCells();
     console.info("cut at half way", halfCut.toFixed(3));
@@ -319,7 +325,7 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
 
     const rest = runUntil(1.01);
     console.info("seconds for the second half", rest);
-    expect(harvestStatus(world, id).state).toBe("done");
+    expect(harvestStatus(rules, id).state).toBe("done");
     // Back in its bay, parked facing out, free for the next job.
     expect(harvester.moving).toBe(false);
     expect(harvester.task).toBeNull();
@@ -349,16 +355,16 @@ test("a harvester covers the field and cuts the wheat it drives over", async () 
     expect(after[0]! - after[2]!).toBeLessThan(before[0]! - before[2]! - 30);
 
     // Turning the crop off forgets the harvest and the cut; the combine stays parked in its barn.
-    setCrop(world, id, null);
+    setCrop(rules, id, null);
     step(3);
     expect(harvest.jobs.length).toBe(0);
     expect(countCells(cover, field, CUT).set).toBe(0);
     for (const entity of entities) expect(world.exists(entity)).toBe(true);
-    expect(world.resource(Vehicles).list).toContain(harvester);
-    expect(deleteStructure(world, barn.id)).toBe(true);
+    expect(rules.resource(Vehicles).list).toContain(harvester);
+    expect(deleteStructure(rules, barn.id)).toBe(true);
     step();
     for (const entity of entities) expect(world.exists(entity)).toBe(false);
-    expect(world.resource(Vehicles).list).not.toContain(harvester);
+    expect(rules.resource(Vehicles).list).not.toContain(harvester);
 }, TIMEOUT.node * 3);
 
 function selectField(id: number) {

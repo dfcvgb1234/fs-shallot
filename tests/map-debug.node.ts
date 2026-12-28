@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, type World } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Console, execute } from "../src/console";
@@ -12,21 +12,25 @@ import { addStructure } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { withoutWeather } from "../src/weather";
 import { restDrawing, takePicture } from "./picture";
+import { rulesOf } from "../src/protocol/local";
 
 // The console's debugging tools in the full game: what they draw on the map, and time passing.
 setDefaultTimeout(TIMEOUT.browser * 2);
 const [WIDTH, HEIGHT] = [640, 360];
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 
 beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     registerCommands(app.world);
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    withoutWeather(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    withoutWeather(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
 });
 afterAll(() => app?.dispose());
@@ -49,10 +53,10 @@ test("roads and bounds draw over the map, and are gone when turned off", async (
     const { world } = app;
     const camera = world.resource(RtsCamera);
     const [x, z] = [camera.focusX, camera.focusZ];
-    addRoad(world, "dirt-road", [[x - 60, z], [x + 60, z]], new Set());
-    addRoad(world, "dirt-road", [[x, z - 40], [x, z + 30]], new Set());
-    addRoad(world, "dirt-road", [[x - 60, z + 50], [x + 60, z + 50]], new Set());
-    addStructure(world, "silo", [x + 30, z - 25], 0);
+    addRoad(rules, "dirt-road", [[x - 60, z], [x + 60, z]], new Set());
+    addRoad(rules, "dirt-road", [[x, z - 40], [x, z + 30]], new Set());
+    addRoad(rules, "dirt-road", [[x - 60, z + 50], [x + 60, z + 50]], new Set());
+    addStructure(rules, "silo", [x + 30, z - 25], 0);
     camera.distance = 170;
     snapPose(world);
     await run("dof off");
@@ -86,7 +90,7 @@ test("where and stats tell what is there", async () => {
 
 test("step moves a paused game by a tick, and skip goes through months", async () => {
     const { world } = app;
-    const clock = world.resource(Clock);
+    const clock = rules.resource(Clock);
     clock.paused = true;
     const start = clock.elapsed;
     world.step(1 / 60);

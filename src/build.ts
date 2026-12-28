@@ -11,7 +11,7 @@ import { Land, plotAt } from "./countryside/land";
 import { fieldAt, Fields } from "./fields";
 import { cancelDrawing, FieldDraft, startDrawing } from "./fields/draft";
 import { click as fieldClick, FieldsInputPlugin } from "./fields/input";
-import { Intake, PlanningPlugin } from "./planning";
+import { Intake } from "./planning";
 import { look, send } from "./protocol";
 import { ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType } from "./roads";
 import { cancelRoad, choosingBend, clearDraft, RoadDraft, setRoadShape, startRoad } from "./roads/draft";
@@ -22,13 +22,14 @@ import { PARKING_KINDS, STRUCTURE_LIST, structureAt, type StructureKind, Structu
 import { StructuresInputPlugin } from "./structures/input";
 import { cancelPlacing, Placing, placeStructure, startPlacing } from "./structures/placing";
 import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, shownMap, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
-import { SPECIES, type Species, SPECIES_LIST, VegetationPlugin } from "./vegetation";
+import { SPECIES, type Species, SPECIES_LIST } from "./vegetation";
 import { aimPlant, plantAt, setPlanting } from "./vegetation/planting";
 import { type Vehicle, vehicleOnRay, Vehicles } from "./vehicles";
 import { compose, IDENTITY, type Vec3 } from "./vehicles/rig";
 import { shownVehicle } from "./view/between";
 import { drapedLine, pickAt } from "./view/ground";
 import { screenRay } from "./view/screen";
+import { ConnectPlugin } from "./protocol/local";
 
 /**
  * What the build menu has active: drawing a field, an area of a surface, a road of a type, a hedge or a fence;
@@ -294,7 +295,7 @@ export function buildClick(world: World, x: number, y: number): void {
 
 export const BuildPlugin: Plugin = {
     name: "Build",
-    dependencies: [FieldsInputPlugin, AreasInputPlugin, RoadsInputPlugin, StructuresInputPlugin, BarriersInputPlugin, VegetationPlugin, PlanningPlugin, LinesPlugin],
+    dependencies: [ConnectPlugin, FieldsInputPlugin, AreasInputPlugin, RoadsInputPlugin, StructuresInputPlugin, BarriersInputPlugin, LinesPlugin],
     systems: [
         {
             name: "Build/Input",

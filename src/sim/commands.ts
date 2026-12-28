@@ -43,6 +43,7 @@ import { clearPlants, restorePlants, undoPlant } from "../vegetation";
 import type { TillageCategory, Treatment } from "../vehicles";
 import { dismiss, hire, hireProblem, workers } from "../workers";
 import { setWanted } from "../workers/seasonal";
+import { Weather, type WeatherKind } from "../weather";
 import { buildingOf } from "./building";
 import { debug } from "./debug";
 
@@ -105,6 +106,14 @@ export const COMMANDS = {
     },
     endShaping(world: World) {
         endShaping(world);
+        return null;
+    },
+
+    /** Weather of a kind for some days in place of the map's own, or none at all: for measuring and for who looks for a mistake. */
+    forceWeather(world: World, { on, forced }: { on: boolean; forced: { kind: WeatherKind; from: number; days: number } | null }) {
+        const weather = world.resource(Weather);
+        Object.assign(weather, { on, forced });
+        weather.version++;
         return null;
     },
 

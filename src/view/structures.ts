@@ -3,10 +3,11 @@ import { loadModels, ModelAssets } from "../assets";
 import { boxMaterial, type Color, setMaterial } from "../boxes";
 import { Intake } from "../planning/intake";
 import { Placing } from "../structures/placing";
-import { type PartShape, STRUCTURE_TYPES, type Structure, type StructurePart, Structures, StructuresPlugin } from "../structures";
+import { type PartShape, STRUCTURE_TYPES, type Structure, type StructurePart, Structures } from "../structures";
 import { compose, IDENTITY, multiply, type Pose } from "../vehicles/rig";
 import { buildRig, type Rig } from "../vehicles/vehicle";
 import { partMesh } from "./shapes";
+import { ConnectPlugin } from "../protocol/local";
 
 /** Ghost colors while placing. */
 const GHOST_OK: Color = [0.35, 0.85, 0.4];
@@ -141,7 +142,7 @@ export function drawStructures(world: World): void {
 
 export const StructureViewPlugin: Plugin = {
     name: "StructureView",
-    dependencies: [StructuresPlugin],
+    dependencies: [ConnectPlugin],
     initialize(world) {
         // Register the materials and meshes now, so their pipelines compile at warm-up rather than when the
         // first building or ghost appears.

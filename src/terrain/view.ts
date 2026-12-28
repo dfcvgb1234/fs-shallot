@@ -10,11 +10,12 @@ import {
     type World,
 } from "@dylanebert/shallot";
 import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
-import { shownMap, Terrain, TerrainPlugin } from ".";
+import { shownMap, Terrain } from ".";
 import type { SampleRect } from "./deform";
 import { CHUNK_CELLS, CHUNK_LODS, chunkGrid, chunkRanges, CHUNKS, type Heightmap, RESOLUTION, SEA_LEVEL } from "./generate";
 import { SKIRT_CELLS, TERRAIN_DEFAULTS, TerrainMaterial, TerrainMaterialPlugin, terrainParameters, WATER } from "./material";
 import { groundTextures, uploadGround } from "./textures";
+import { ConnectPlugin } from "../protocol/local";
 
 /** The entities that draw the ground and the water. */
 export const TerrainView = {
@@ -136,7 +137,7 @@ export function updateChunks(world: World, eye: readonly [number, number, number
 
 export const TerrainViewPlugin: Plugin = {
     name: "TerrainView",
-    dependencies: [TerrainPlugin, TerrainMaterialPlugin],
+    dependencies: [ConnectPlugin, TerrainMaterialPlugin],
     initialize(world) {
         const state = world.resource(TerrainView);
         groundTextures(world);

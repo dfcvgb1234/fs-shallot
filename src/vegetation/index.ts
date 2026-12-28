@@ -119,7 +119,7 @@ export function resetCleared(world: World, map: Heightmap): void {
 }
 
 /** Work out where forests grow, and what is built that keeps plants away, when either changed. */
-function survey(world: World, map: Heightmap): void {
+export function survey(world: World, map: Heightmap): void {
     const state = world.resource(Vegetation);
     resetCleared(world, map);
     const { seed, size } = map.settings;

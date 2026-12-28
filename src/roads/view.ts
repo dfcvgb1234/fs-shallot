@@ -3,13 +3,14 @@ import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
 import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
 import { heightAt, type Heightmap } from "../terrain";
-import { Roads, RoadsPlugin } from ".";
+import { Roads } from ".";
 import { bridgeBetween, joinPieces } from "./crossing";
 import { choosingBend, planLeg, RoadDraft, snapBend } from "./draft";
 import { type Bridge, deckHeight, ROAD_TYPES, roadOutline, type RoadType } from "./graph";
 import { drapedLine, groundMap, post, postSize } from "../view/ground";
 import { syncBridges, warmBridges } from "./bridge-view";
 import { picked, pointedAt } from "../selection";
+import { ConnectPlugin } from "../protocol/local";
 
 const HIGHLIGHT = 0xf2c14e;
 const SNAPPED = 0x9be37a;
@@ -47,7 +48,7 @@ export function drawDeck(world: World, map: Heightmap, points: readonly Point2[]
 
 export const RoadsViewPlugin: Plugin = {
     name: "RoadsView",
-    dependencies: [RoadsPlugin, LinesPlugin],
+    dependencies: [ConnectPlugin, LinesPlugin],
     initialize: warmBridges,
     systems: [
         { name: "Roads/Bridges", update: (world) => syncBridges(world, world.resource(Roads).graph) },
