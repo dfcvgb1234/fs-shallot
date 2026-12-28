@@ -4,7 +4,7 @@ import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Build, setBrush, setTool } from "../src/build";
-import { addCorner, Fields, finishField, setCrop } from "../src/fields";
+import { addCorner, finishField, setCrop, statsFor } from "../src/fields";
 import { CROP, Ground } from "../src/terrain/ground";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
@@ -272,16 +272,19 @@ test("buildings settle onto edited ground, and field statistics follow the edits
         addCorner(world, spot[0] + u, spot[1] + v);
     const field = finishField(world)!;
     expect(field).not.toBeNull();
-    const fields = world.resource(Fields);
-    const version = fields.version;
+    const before = statsFor(world, field.id)!;
     const peak = Math.max(...[0, 5, -5].map((d) => ground(spot[0] + d, spot[1])));
     setTool(world, "raise");
     setBrush(world, { radius: 10, strength: 1 });
     look(spot[0], spot[1], 80);
     await hold(spot[0], spot[1], 1.5);
     setTool(world, null);
-    expect(fields.version).toBeGreaterThan(version);
     expect(ground(spot[0], spot[1])).toBeGreaterThan(peak + 3);
+    // The fields catch up with the ground in the next frame.
+    step();
+    const after = statsFor(world, field.id)!;
+    expect(after.elevation.max).toBeGreaterThan(before.elevation.max + 3);
+    expect(after.slope.max).toBeGreaterThan(before.slope.max);
 });
 
 test("a pad flattened into the side of a raised hill is level, and meets the hill without a cliff", async () => {
