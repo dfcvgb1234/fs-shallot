@@ -1,4 +1,4 @@
-import type { World } from "@dylanebert/shallot";
+import type { Plugin, World } from "@dylanebert/shallot";
 import { fillBarn, AnimalBarn } from "../animals";
 import { Countryside, startFrom } from "../countryside";
 import { Land } from "../countryside/land";
@@ -11,7 +11,7 @@ import { assignRotation, createRotation } from "../fields/rotation";
 import { fillInputs, Production } from "../production";
 import { Roads } from "../roads";
 import { addStructure, buyVehicle, HayShelter, type Housing, Market, type Model, type Parking, Silo, type StructureKind, SupplyStore } from "../structures";
-import { PRESETS, type TerrainSettings } from "../terrain";
+import { PRESETS, Terrain, type TerrainSettings } from "../terrain";
 import {
     CombineHarvester,
     FeedMixer,
@@ -126,3 +126,28 @@ export function buildFarms(world: World, machines: number): { machines: number; 
 export function bareMap(world: World): void {
     world.resource(Countryside).enabled = false;
 }
+
+/** Machines of the farm that is to be built once its land is there, or 0. */
+const Coming = { create: () => ({ machines: 0 }) };
+
+/** Start on a large farm with so many machines, in place of a new game. For before the map is made. */
+export function startOnFarm(world: World, machines: number): void {
+    bareMap(world);
+    Object.assign(world.resource(Terrain).settings, STRESS_LAND);
+    world.resource(Coming).machines = machines;
+}
+
+export const FarmsPlugin: Plugin = {
+    name: "Farms",
+    systems: [
+        {
+            name: "Farms/Build",
+            update(world) {
+                const coming = world.resource(Coming);
+                if (!coming.machines || world.resource(Terrain).map?.settings.size !== STRESS_LAND.size) return;
+                buildFarms(world, coming.machines);
+                coming.machines = 0;
+            },
+        },
+    ],
+};

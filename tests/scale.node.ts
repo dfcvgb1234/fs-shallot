@@ -1,5 +1,5 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { DiagnosticsStore } from "@dylanebert/shallot";
+import { DiagnosticsStore, type World } from "@dylanebert/shallot";
 import { ProfilePlugin } from "@dylanebert/shallot/extras";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -8,6 +8,7 @@ import { Clock, type Speed } from "../src/economy/clock";
 import { GamePlugin } from "../src/game";
 import { DEFAULT_SETTINGS, regenerate } from "../src/terrain";
 import { Vehicles } from "../src/vehicles";
+import { rulesOf } from "../src/protocol/local";
 
 // How long the game's own work takes a frame with many machines, without drawing.
 // Run by path: `bun test ./tests/scale.node.ts`. SCALE_MACHINES=50,200,500 says how many, SCALE_FRAMES for how long,
@@ -23,13 +24,14 @@ afterAll(() => {
 for (const size of sizes)
     test(`${size} machines`, async () => {
         const app = await openGpuApp({ plugins: [GamePlugin, ProfilePlugin] });
+        const rules = rulesOf(app.world);
         apps.push(app);
         const { world } = app;
-        regenerate(world, { ...DEFAULT_SETTINGS, ...STRESS_LAND });
+        regenerate(rules, { ...DEFAULT_SETTINGS, ...STRESS_LAND });
         world.step(1 / 60);
-        const built = buildFarms(world, size);
+        const built = buildFarms(rules, size);
         expect(built.machines).toBeGreaterThan(size * 0.9);
-        const clock = world.resource(Clock);
+        const clock = rules.resource(Clock);
         // Let them get to work first.
         for (let i = 0; i < 60; i++) {
             clock.skip = 1;
@@ -52,7 +54,7 @@ for (const size of sizes)
             }
             times.sort((a, b) => a - b);
             const mean = times.reduce((a, b) => a + b, 0) / frames;
-            const out = world.resource(Vehicles).list.filter((v) => v.moving).length;
+            const out = rules.resource(Vehicles).list.filter((v) => v.moving).length;
             console.info(`${built.machines} machines, ${built.fields} fields, ${speed}x: mean ${mean.toFixed(2)} ms, median ${times[frames >> 1]!.toFixed(2)}, worst ${times.at(-1)!.toFixed(2)}; ${out} driving`);
             const slow = [...sums].map(([name, sum]) => [decodeURIComponent(name.slice(7, -12)), sum / frames] as const).sort((a, b) => b[1] - a[1]);
             console.info(slow.filter(([, ms]) => ms > 0.05).slice(0, 16).map(([name, ms]) => `  ${ms.toFixed(2).padStart(7)} ${name}`).join("\n"));

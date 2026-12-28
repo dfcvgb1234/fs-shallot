@@ -2,10 +2,19 @@ import type { World } from "@dylanebert/shallot";
 import { attachTexture, captureTexture, detachView, Views } from "@dylanebert/shallot/rendering";
 import { Picture } from "../src/picture";
 import { RtsCamera } from "../src/rts-camera";
+import { type Structure, Structures } from "../src/structures";
+import { type Vehicle, Vehicles } from "../src/vehicles";
 
 export interface Size {
     width: number;
     height: number;
+}
+
+/** What the page draws in place of a machine or building of the rules: its copy of it, from the step after it changed. */
+export function drawn<T extends Vehicle | Structure>(world: World, { id, constructor }: T): T {
+    const copy = [...world.resource(Vehicles).list, ...world.resource(Structures).list].find((o) => o.id === id && o.constructor === constructor);
+    if (!copy) throw new Error("there is no copy of it to draw");
+    return copy as T;
 }
 
 /** Frames the renderer needs to draw a camera and its shadows in full after a rest. */

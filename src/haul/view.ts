@@ -8,9 +8,10 @@ import { partMesh } from "../view/shapes";
 import { shownVehicle } from "../view/between";
 import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
 import { StructureViewPlugin } from "../view/structures";
-import { Haul, HaulPlugin } from ".";
+import { Haul } from ".";
 import { GoodsHaul } from "./goods-jobs";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, rotate, type Vec3 } from "../vehicles/rig";
+import { ConnectPlugin } from "../protocol/local";
 
 /** One piece of grain, or of another loose good, to draw this frame, in world space. */
 interface Piece {
@@ -148,7 +149,7 @@ export function syncGrain(world: World): void {
 
 export const GrainViewPlugin: Plugin = {
     name: "GrainView",
-    dependencies: [HaulPlugin, VehicleViewPlugin, StructureViewPlugin],
+    dependencies: [ConnectPlugin, VehicleViewPlugin, StructureViewPlugin],
     initialize(world) {
         world.resource(GrainView).warm(world);
     },

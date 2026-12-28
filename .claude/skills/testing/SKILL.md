@@ -97,6 +97,10 @@ A drawn frame takes about half a second without a GPU, one that is not drawn a f
 
 When a check is slow, measure before you change it: `ProfilePlugin` and the `/elapsed_gpu` paths in `DiagnosticsStore` say which pass takes the time.
 
+## The rules have a world of their own
+
+In the full game `app.world` is the page's: it has the picture, the tools, and a copy of what is drawn. Set things up, and read what the rules did, in `rulesOf(app.world)` (`src/protocol/local.ts`); stepping `app.world` steps both. The page has a change after the next step, so step once (`step(0)` lets no time pass) before you look at how it is drawn or let a tool fit something to it. A view function takes `app.world` and the page's own object, which `drawn(app.world, truck)` in `tests/picture.ts` finds.
+
 ## Browser checks don't draw the map
 
 `load` and `open` in `tests/browser-helpers.ts` have the game draw at a quarter of the resolution, without shadows and without the map (`src/light-drawing.ts`). That makes a frame many times faster. The page, the panels and the clicks are the same. `startup.e2e.ts` loads the page without it, and so checks the full drawing, and so do the renderer checks. A fault in how something on the map is drawn, or a shader that is made too late, shows only in those.

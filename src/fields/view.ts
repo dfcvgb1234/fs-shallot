@@ -4,9 +4,10 @@ import { RtsCamera } from "../rts-camera";
 import { picked, pointedAt } from "../selection";
 import { TerrainMaterial } from "../terrain/material";
 import { TerrainView, TerrainViewPlugin } from "../terrain/view";
-import { Fields, FieldsPlugin } from ".";
+import { Fields } from ".";
 import { FieldDraft } from "./draft";
 import { drapedLine, drawDraft, groundMap, post, postSize } from "../view/ground";
+import { ConnectPlugin } from "../protocol/local";
 
 export const FieldsView = {
     create: () => ({
@@ -17,7 +18,7 @@ export const FieldsView = {
 
 export const FieldsViewPlugin: Plugin = {
     name: "FieldsView",
-    dependencies: [FieldsPlugin, TerrainViewPlugin, LinesPlugin],
+    dependencies: [ConnectPlugin, TerrainViewPlugin, LinesPlugin],
     systems: [
         {
             name: "Fields/Draw",

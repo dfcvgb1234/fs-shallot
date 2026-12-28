@@ -7,12 +7,11 @@ import { Crops } from "../fields/crops";
 import type { Point2 } from "../fields/geometry";
 import { Picture, type Shadows } from "../picture";
 import { RtsCamera, snapPose } from "../rts-camera";
-import { SimPlugin } from "../sim";
 import { heightAt, Terrain } from "../terrain";
 import { densestForest, VegetationView } from "../vegetation/view";
 import { Vehicles } from "../vehicles";
-import { setWeather, Weather } from "../weather";
-import { bareMap, buildFarms, STRESS_LAND } from "./farms";
+import { thisDay, Weather } from "../weather";
+import { send } from "../protocol";
 
 /**
  * Measures how fast the game draws, on the player's own machine: `bench` in the console goes through a set of views,
@@ -23,8 +22,6 @@ export const Bench = {
     create: () => ({
         /** what is being measured; each frame takes it one step on */
         running: null as Generator<void> | null,
-        /** machines of the farm that is to be built once there is a map, or 0 */
-        farm: 0,
         /** frames that pass before counting, for a view to settle in, and frames that are counted */
         settle: 40,
         count: 120,
@@ -73,13 +70,6 @@ function views(world: World): View[] {
     return list;
 }
 
-/** The names the profiler has for all systems a plugin runs, its own and those of what it depends on. */
-function systemsOf(plugin: Plugin, seen = new Set<Plugin>()): Set<string> {
-    if (seen.has(plugin)) return new Set();
-    seen.add(plugin);
-    return new Set([...(plugin.systems ?? []).map((system) => `${plugin.name}/${system.name}`), ...(plugin.dependencies ?? []).flatMap((other) => [...systemsOf(other, seen)])]);
-}
-
 /** What holds the frames back, of the milliseconds each side takes in one. The processor does the rules and the picture in turn, the graphics card works beside it. */
 export function bottleneck({ rules, picture, gpu }: { rules: number; picture: number; gpu: number }): string {
     if (gpu > rules + picture) return "the graphics card";
@@ -105,11 +95,9 @@ function* measure(world: World): Generator<void> {
         picture.grass = off("grass") ? 0 : before.grass;
         picture.shadows = off("shadows") ? "off" : shadows;
         world.resource(Crops).hidden = off("crops");
-        if (rain) setWeather(world, "rain");
-        else Object.assign(weather, { on: before.on, forced: before.forced });
+        send(world, { type: "forceWeather", ...(rain ? { on: true, forced: { kind: "rain", from: thisDay(world), days: Infinity } } : { on: before.on, forced: before.forced }) });
     };
     const passes = new Map<string, number>();
-    const ofRules = systemsOf(SimPlugin);
     /** milliseconds in all the views together, and their frames */
     const total = { rules: 0, picture: 0, gpu: 0, frames: 0 };
     try {
@@ -132,7 +120,7 @@ function* measure(world: World): Generator<void> {
                 if (!timed) continue;
                 spent.gpu += store.get("frame/elapsed_gpu")?.value() ?? 0;
                 for (const { path, value } of timings(store, "/elapsed_gpu")) passes.set(path, (passes.get(path) ?? 0) + value);
-                for (const { path, now } of outermost(timings(store, "/elapsed_cpu"))) spent[ofRules.has(path) ? "rules" : "picture"] += now;
+                for (const { path, now } of outermost(timings(store, "/elapsed_cpu"))) spent[path === "Connect/Rules" ? "rules" : "picture"] += now;
             }
             for (const side of ["rules", "picture", "gpu"] as const) total[side] += spent[side];
             total.frames += count;
@@ -187,13 +175,6 @@ export function toggleBench(world: World): string {
     return "Measuring for about a minute: leave the game alone. Type bench again to stop.";
 }
 
-/** Start on a large farm with so many machines, in place of a new game. For before the map is made. */
-export function startOnFarm(world: World, machines: number): void {
-    bareMap(world);
-    Object.assign(world.resource(Terrain).settings, STRESS_LAND);
-    world.resource(Bench).farm = machines;
-}
-
 export const BenchPlugin: Plugin = {
     name: "Bench",
     systems: [
@@ -201,12 +182,6 @@ export const BenchPlugin: Plugin = {
             name: "Bench/Run",
             update(world) {
                 const state = world.resource(Bench);
-                const terrain = world.resource(Terrain);
-                if (state.farm && terrain.map?.settings.size === STRESS_LAND.size) {
-                    const { machines, fields } = buildFarms(world, state.farm);
-                    state.farm = 0;
-                    print(world, "output", `${machines} machines, ${fields} fields`);
-                }
                 if (state.running?.next().done) state.running = null;
             },
         },

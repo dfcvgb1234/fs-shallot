@@ -1,13 +1,14 @@
 import type { Plugin } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { picked, pointedAt } from "../selection";
-import { Areas, AreasPlugin } from ".";
+import { Areas } from ".";
 import { AreaDraft } from "./draft";
 import { drapedLine, drawDraft, groundMap, post, postSize } from "../view/ground";
+import { ConnectPlugin } from "../protocol/local";
 
 export const AreasViewPlugin: Plugin = {
     name: "AreasView",
-    dependencies: [AreasPlugin, LinesPlugin],
+    dependencies: [ConnectPlugin, LinesPlugin],
     systems: [
         {
             name: "Areas/Draw",

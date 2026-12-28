@@ -6,14 +6,14 @@ import type { Point2 } from "../fields/geometry";
 import { GOODS } from "../goods";
 import { mayBeSeen, RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { heightAt, shownMap } from "../terrain";
-import { VegetationPlugin } from "../vegetation";
 import type { Animal } from "../vehicles/cargo";
 import { axisAngle, compose, IDENTITY, multiply, type Pose, type Vec3 } from "../vehicles/rig";
 import { buildRig } from "../vehicles/vehicle";
-import { AnimalsPlugin, animalBarns } from ".";
+import { animalBarns } from ".";
 import { SheepBarn } from "./buildings";
 import { outsideNow, placesOutside } from "./outside";
 import { SPOTS, standAt, standsAt } from "./spots";
+import { ConnectPlugin } from "../protocol/local";
 
 /** Draws animals in and around their barns, near the camera: as many as live there, up to a number that fills it. */
 
@@ -125,7 +125,7 @@ export function syncAnimals(world: World): void {
 
 export const AnimalViewPlugin: Plugin = {
     name: "AnimalView",
-    dependencies: [AnimalsPlugin, RtsCameraPlugin, VegetationPlugin],
+    dependencies: [ConnectPlugin, RtsCameraPlugin],
     async initialize(world) {
         await loadModels(world, Object.values(MODELS), "animal");
         syncAnimals(world);

@@ -3,9 +3,10 @@ import { loadModels, ModelAssets } from "../assets";
 import { boxMaterial } from "../boxes";
 import { mayBeSeen, RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { Terrain } from "../terrain";
-import { atRest, buildRig, Carrier, Implement, type Rig, type Vehicle, VEHICLE_MODELS, Vehicles, VehiclesPlugin } from "../vehicles";
+import { atRest, buildRig, Carrier, Implement, type Rig, type Vehicle, VEHICLE_MODELS, Vehicles } from "../vehicles";
 import { compose, IDENTITY, multiply, type Pose, type Vec3 } from "../vehicles/rig";
-import { BetweenPlugin, shownVehicle } from "./between";
+import { shownVehicle } from "./between";
+import { ConnectPlugin } from "../protocol/local";
 
 /** What a vehicle is drawn with. The vehicle itself knows nothing of it. */
 export interface VehicleView {
@@ -170,7 +171,7 @@ function poseVehicles(world: World): void {
 
 export const VehicleViewPlugin: Plugin = {
     name: "VehicleView",
-    dependencies: [VehiclesPlugin, RtsCameraPlugin, BetweenPlugin],
+    dependencies: [ConnectPlugin, RtsCameraPlugin],
     initialize: loadVehicleAssets,
     systems: [{ name: "Vehicles/Pose", update: poseVehicles }],
 };

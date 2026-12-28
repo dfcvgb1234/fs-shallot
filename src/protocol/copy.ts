@@ -1,7 +1,17 @@
 import type { World } from "@dylanebert/shallot";
 import { CLASSES, rootsOf } from "../sim/copied";
-import { type Cells, type Changes, GRIDS, type GridChanges, type Sent } from "../sim/copy";
+import { type Cells, type Changes, GRIDS, type GridChanges, MOVES, type Sent } from "../sim/copy";
 import { around, Ground, type PagedGrid, RESOLUTION, type SampleRect, Terrain } from "../terrain";
+import { Vehicles } from "../vehicles";
+import { LastTick } from "../vehicles/last-tick";
+import { layFloors } from "../structures";
+import { survey } from "../vegetation";
+
+/** What the page works out for itself from the copy, as the rules do from the original. */
+function catchUp(world: World): void {
+    const { map } = world.resource(Terrain);
+    if (map) survey(world, map);
+}
 
 /**
  * The page's copy of what it draws, in a world of its own (see ../sim/copied). `apply` makes it what the rules had when
@@ -15,9 +25,10 @@ export class Copy {
     constructor(world: World) {
         this.world = world;
         for (const [id, root] of rootsOf(world).entries()) this.bind(id, root);
+        layFloors(world);
     }
 
-    apply({ made, put, drop, gone, ground, grids, looks }: Changes): void {
+    apply({ made, put, drop, gone, ground, grids, looks, moves }: Changes): void {
         const types = new Map(made);
         const { objects } = this;
         const read = (sent: Sent, there?: unknown): unknown => {
@@ -57,6 +68,20 @@ export class Copy {
                 cover.looks.data.set(looks.data.subarray(i * 4, i * 4 + 4), id * 4);
                 cover.looks.dirty.add(id);
             }
+        if (moves) this.applyMoves(moves);
+        catchUp(this.world);
+    }
+
+    private applyMoves({ ids, numbers }: NonNullable<Changes["moves"]>): void {
+        const { before } = this.world.resource(LastTick);
+        const vehicles = new Map(this.world.resource(Vehicles).list.map((vehicle) => [vehicle.id, vehicle]));
+        before.clear();
+        for (const [i, id] of ids.entries()) {
+            const vehicle = vehicles.get(id);
+            if (!vehicle) continue;
+            const [x, z, heading, shownHeading, tip, ...parts] = numbers.subarray(i * MOVES, (i + 1) * MOVES);
+            before.set(vehicle, { position: [x!, z!], heading: heading!, shownHeading: shownHeading!, tip: tip!, parts: parts.map((part) => (Number.isNaN(part) ? undefined : part)), left: vehicle.position });
+        }
     }
 
     private bind<T extends object>(id: number, object: T): T {
@@ -74,7 +99,7 @@ export class Copy {
     private applyGround({ rect, map, shown, other, waterDistance }: NonNullable<Changes["ground"]>): void {
         const terrain = this.world.resource(Terrain);
         const size = RESOLUTION * RESOLUTION;
-        if (other || !terrain.map) terrain.map = { settings: { ...terrain.settings }, heights: new Float32Array(size), waterDistance: waterDistance!, min: 0, max: 0 };
+        if (other || !terrain.map) terrain.map = { settings: other ?? { ...terrain.settings }, heights: new Float32Array(size), waterDistance: waterDistance!, min: 0, max: 0 };
         if (waterDistance) terrain.map.waterDistance = waterDistance;
         write(terrain.map, rect, map);
         if (shown) {

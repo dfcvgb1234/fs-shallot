@@ -6,12 +6,13 @@ import { seasonShown } from "../seasons";
 import { Structures } from "../structures";
 import { decodeRoad, FIELD_ID, Ground, heightAt, type Heightmap, SEA_LEVEL, shownMap, Terrain } from "../terrain";
 import { TerrainViewPlugin } from "../terrain/view";
-import { Vegetation, VegetationPlugin } from ".";
+import { Vegetation } from ".";
 import { CLEARED_SIZE, ClearedTexture, GRASS_DEFAULTS, GRASS_FAR, GrassMaterial, GrassMaterialPlugin, grassShare, PLANT_DEFAULTS, PlantMaterial, PlantMaterialPlugin } from "./materials";
 import { grassPatch, PATCH_SIZE, plantMesh } from "./meshes";
 import { cellsAcross, placePlants, type Plant, PLANT_CELL, type Species } from "./placement";
 import { addPlantedMeshes, drawPlanted } from "./planted-view";
 import { Picture } from "../picture";
+import { ConnectPlugin } from "../protocol/local";
 
 /** What draws the plants that grow by themselves. */
 export const VegetationView = {
@@ -387,7 +388,7 @@ function layGrass(world: World, map: Heightmap): void {
 
 export const VegetationViewPlugin: Plugin = {
     name: "VegetationView",
-    dependencies: [VegetationPlugin, TerrainViewPlugin, RtsCameraPlugin, PlantMaterialPlugin, GrassMaterialPlugin],
+    dependencies: [ConnectPlugin, TerrainViewPlugin, RtsCameraPlugin, PlantMaterialPlugin, GrassMaterialPlugin],
     initialize(world) {
         const state = world.resource(VegetationView);
         const meshes = world.resource(Meshes);

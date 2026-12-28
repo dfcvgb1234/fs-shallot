@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport, Transform } from "@dylanebert/shallot";
+import { resizeViewport, Transform, type World } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Clock, today } from "../src/economy/clock";
@@ -12,7 +12,8 @@ import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { Moisture, moistureOf, setWeather, Weather, type WeatherKind, withoutWeather } from "../src/weather";
 import { WeatherLook } from "../src/weather/look";
 import { startInSummer } from "../src/sim/dates";
-import { restDrawing, takePicture } from "./picture";
+import { drawn, restDrawing, takePicture } from "./picture";
+import { rulesOf } from "../src/protocol/local";
 
 // Sprinklers turn, and rain and snow are seen to fall, in the full game. The rules of the weather are
 // checked in src/weather/*.test.ts. Run by path: `bun test ./tests/weather.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -20,27 +21,30 @@ setDefaultTimeout(TIMEOUT.node * (process.env.SHALLOT_CAPTURE_DIR ? 4 : 2));
 const WIDTH = 480;
 const HEIGHT = 270;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 let field: Field;
 
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin] });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     const { world } = app;
     resizeViewport(world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(world);
-    regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     world.step(1 / 60);
-    world.resource(Money).balance = 1_000_000;
-    field = createField(world, [[-40, -30], [40, -30], [40, 30], [-40, 30]]);
+    rules.resource(Money).balance = 1_000_000;
+    field = createField(rules, [[-40, -30], [40, -30], [40, 30], [-40, 30]]);
     world.step(1 / 60);
-    setCrop(world, field.id, "wheat");
+    setCrop(rules, field.id, "wheat");
     world.step(1 / 60);
 });
 afterAll(() => app?.dispose());
 
 /** Let game time pass, two seconds of it a frame, until something is so. */
 function until(done: () => boolean, limit = 600): void {
-    const clock = app.world.resource(Clock);
+    const clock = rules.resource(Clock);
     const start = clock.elapsed;
     while (!done()) {
         if (clock.elapsed - start > limit) throw new Error(`still waiting after ${limit} s`);
@@ -49,8 +53,8 @@ function until(done: () => boolean, limit = 600): void {
     }
 }
 const wait = (seconds: number) => {
-    const end = app.world.resource(Clock).elapsed + seconds;
-    until(() => app.world.resource(Clock).elapsed >= end, seconds + 10);
+    const end = rules.resource(Clock).elapsed + seconds;
+    until(() => rules.resource(Clock).elapsed >= end, seconds + 10);
 };
 
 /** Look at the field from so far away, and draw what is seen. Hardly any time passes from one picture to the next, so that nothing sways. */
@@ -69,15 +73,15 @@ async function look(distance: number, name: string) {
 /** What is seen some time into a kind of weather, with so much snow lying, and the game paused. */
 async function frame(kind: WeatherKind | null, snow = 0) {
     const { world } = app;
-    if (kind) setWeather(world, kind);
-    else withoutWeather(world);
-    const clock = world.resource(Clock);
+    if (kind) setWeather(rules, kind);
+    else withoutWeather(rules);
+    const clock = rules.resource(Clock);
     clock.paused = false;
     for (let i = 0; i < 8; i++) {
         clock.skip = 8;
         world.step(1 / 60);
     }
-    world.resource(Weather).snow = snow;
+    rules.resource(Weather).snow = snow;
     clock.paused = true;
     return look(60, kind ?? "none");
 }
@@ -110,26 +114,27 @@ async function fallen(kind: WeatherKind, distance: number) {
 const brightness = (rgb: Uint8Array) => rgb.reduce((sum, v) => sum + v, 0) / rgb.length;
 test("a sprinkler turns as it waters, and stands still in the rain", () => {
     const { world } = app;
-    setWeather(world, "clear");
+    setWeather(rules, "clear");
     const [x, z] = field.points[0]!;
-    const sprinkler = addStructure(world, "sprinkler", [x, z - 4], 0) as Sprinkler;
+    const sprinkler = addStructure(rules, "sprinkler", [x, z - 4], 0) as Sprinkler;
     // Wheat from last September: ripe, it would need no water.
-    plant(world, field.id, "wheat", { ...sowing("wheat", today(world) - 8.7, 1), drilled: false });
+    plant(rules, field.id, "wheat", { ...sowing("wheat", today(rules) - 8.7, 1), drilled: false });
     // The soil starts afresh with the weather, and with a new crop.
     world.step(1 / 60);
-    moistureOf(world, field);
-    world.resource(Moisture).get(field.id)!.level = 0.12;
+    moistureOf(rules, field);
+    rules.resource(Moisture).get(field.id)!.level = 0.12;
     wait(30);
     expect(sprinkler.running).toBe(true);
-    const { turned } = sprinkler;
+    // It turns where it is drawn: to the rules it is all the same.
+    const { turned } = drawn(world, sprinkler);
     wait(3);
-    expect(sprinkler.turned).not.toBe(turned);
-    setWeather(world, "rain");
+    expect(drawn(world, sprinkler).turned).not.toBe(turned);
+    setWeather(rules, "rain");
     wait(16);
     expect(sprinkler.running).toBe(false);
-    deleteStructure(world, sprinkler.id);
-    setCrop(world, field.id, null);
-    setCrop(world, field.id, "wheat");
+    deleteStructure(rules, sprinkler.id);
+    setCrop(rules, field.id, null);
+    setCrop(rules, field.id, "wheat");
 });
 
 test("rain is darker than a clear day, and snow whitens the land", async () => {
@@ -146,7 +151,7 @@ test("rain is darker than a clear day, and snow whitens the land", async () => {
 });
 
 test("rain and snow are pale against the land behind them, from close by and from higher up", async () => {
-    setCrop(app.world, field.id, null);
+    setCrop(rules, field.id, null);
     for (const kind of ["rain", "storm", "snow"] as const) {
         await frame(kind);
         for (const distance of [25, 60]) {

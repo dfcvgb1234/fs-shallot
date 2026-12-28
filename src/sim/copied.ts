@@ -32,7 +32,7 @@ const part = <T extends object>(resource: Resource<T>, ...keys: (keyof T & strin
 
 /** What is copied of each resource, and all that hangs from it. Lookups and how far the rules are with something are left out. */
 export const COPIED = [
-    part(Clock, "elapsed", "speed", "paused", "delta", "rest", "running"),
+    part(Clock, "elapsed", "speed", "paused", "delta", "rest", "running", "stepCost"),
     part(Driving, "run"),
     part(Terrain, "settings", "version", "laid", "shape", "settled", "edited"),
     part(Vehicles, "list", "nextId"),

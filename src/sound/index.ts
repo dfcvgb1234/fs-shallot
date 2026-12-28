@@ -1,15 +1,15 @@
 import { AudioOutput, Listener, type Plugin } from "@dylanebert/shallot";
 import { StandardAudioPlugin } from "@dylanebert/shallot/standard/audio";
 import { RtsCamera, RtsCameraPlugin } from "../rts-camera";
-import { VehiclesPlugin } from "../vehicles";
 import { loadEngineSounds, updateEngines } from "./engines";
 import { updateRain } from "./rain";
 import { startSoundtrack } from "./soundtrack";
+import { ConnectPlugin } from "../protocol/local";
 
 /** What is heard: the soundtrack, the engines of the vehicles that are driving, and the rain. */
 export const SoundPlugin: Plugin = {
     name: "FarmSound",
-    dependencies: [StandardAudioPlugin, RtsCameraPlugin, VehiclesPlugin],
+    dependencies: [ConnectPlugin, StandardAudioPlugin, RtsCameraPlugin],
     initialize(world) {
         world.add(world.resource(RtsCamera).camera, Listener);
         loadEngineSounds(world);

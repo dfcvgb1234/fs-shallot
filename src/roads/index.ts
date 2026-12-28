@@ -3,8 +3,6 @@ import type { Point2 } from "../fields/geometry";
 import { Intake, planned } from "../planning/intake";
 import { crossingProblem, landProblem } from "../countryside/land";
 import { Ground, type Heightmap, heightAt, shownMap, Terrain, TerrainPlugin } from "../terrain";
-import { Floors } from "../vehicles/floors";
-import { deckAt } from "./bridges";
 import { bridgeBetween, type Piece, spanProblem } from "./crossing";
 import { drawRoad, eraseRoad, type Road, ROAD_TYPES, RoadGraph, type RoadType } from "./graph";
 
@@ -142,10 +140,6 @@ function syncRoads(world: World, size: number): void {
 export const RoadsPlugin: Plugin = {
     name: "Roads",
     dependencies: [TerrainPlugin],
-    initialize(world) {
-        // Vehicles drive over the water on the bridges.
-        world.resource(Floors).push((x, z) => deckAt(world.resource(Roads).graph, x, z));
-    },
     systems: [
         {
             name: "Roads/Sync",

@@ -3,39 +3,30 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 /**
- * The page and the picture are to reach the rules through this folder alone, so that those can run on another thread.
- * They may use what the rules keep in tables and what works out something from plain data, but not hand over the
- * `world` to them, nor open a resource of theirs. These still do. Take a file off the list once it no longer does, and
- * add none.
+ * The rules have a world of their own, and are to have a thread of their own. The page and the picture have things done
+ * and ask what a panel shows through this folder alone, and draw from the page's copy (../sim/copied). In the page's
+ * world anything else of the rules is empty, so what isn't copied may not be opened there, nor may the page's `world` be
+ * handed to a function of the rules, but for these.
  */
-const STILL_TO_DO: string[] = [
-    "animals/outside.ts",
-    "animals/view.ts",
-    "areas/view.ts",
-    "bales/view.ts",
-    "barriers/view.ts",
-    "build.ts",
-    "fields/crops.ts",
-    "fields/irrigation-view.ts",
-    "fields/treatment-view.ts",
-    "fields/view.ts",
-    "haul/view.ts",
-    "roads/view.ts",
-    "rts-camera.ts",
-    "sound/engines.ts",
-    "terrain/textures.ts",
-    "terrain/view.ts",
-    "vegetation/planted-view.ts",
-    "vegetation/view.ts",
-    "view/between.ts",
-    "view/structures.ts",
-    "view/vehicles.ts",
+
+/** They look at what is copied and at nothing else, and change nothing. Before you add one, see that this is so. */
+const LOOKING = [
+    "animalBarns", "areaAt", "barrierAt", "fieldAt", "planGate", "plotAt", "roadAt", "shownMap", "shownTime", "standingHeight", "structureAt", "thisDay",
+    "vehicleOnRay", "weatherNow",
 ];
 
-/** How something would fit where the player points can't wait for an answer: it is worked out from the page's copy of the map. */
+/** Not copied as it is, but kept by the copy or from it: see ./copy. */
+const KEPT = new Map<string, string[]>([
+    ["Ground", ["cover", "roads", "areas", "looks"]],
+    ["LastTick", ["before"]],
+    ["Terrain", ["map", "shown", "touched"]],
+    ["Vegetation", ["obstacles", "obstaclesFor", "mask", "maskFor"]],
+]);
+
+/** How something would fit where the player points can't wait for an answer: it is worked out from the copy. */
 const PREVIEWS = "protocol/fits.ts";
-/** The one place that starts the rules, on this same thread. */
-const LOCAL = "protocol/local.ts";
+/** What starts the rules and keeps the copy. */
+const KEEPERS = ["protocol/local.ts", "protocol/copy.ts"];
 
 const SRC = join(import.meta.dir, "..");
 const name = (file: string) => relative(SRC, file).replaceAll("\\", "/");
@@ -61,16 +52,42 @@ function madeOf(...start: string[]): Set<string> {
     return all;
 }
 
-test("the page and the picture leave the rules to the protocol, but for what is still to do", () => {
-    const rules = madeOf("sim/index.ts", "sim/serve.ts");
-    const reaching = [...madeOf("app.ts", "ui.ts")]
-        .filter((file) => !rules.has(file) && !name(file).startsWith("bench/") && ![PREVIEWS, LOCAL].includes(name(file)))
-        .filter((file) => {
-            const code = readFileSync(file, "utf8");
-            const theirs = importsOf(file).filter(({ from }) => rules.has(from)).flatMap(({ names }) => names);
-            return theirs.some((n) => new RegExp(`\\b${n}\\(\\s*world\\b|resource\\(${n}\\)`).test(code));
-        })
-        .map(name)
-        .sort();
-    expect(reaching).toEqual(STILL_TO_DO);
+/** The keys that are copied of each resource, by its name. */
+const COPIED = new Map([...readFileSync(join(SRC, "sim/copied.ts"), "utf8").matchAll(/^ {4}part\((\w+), ([^)]*)\)/gm)].map(([, resource, keys]) => [resource!, keys!.match(/\w+/g)!]));
+
+/** The keys a file looks up of a resource, where it opens it or by the name it gives it there. */
+function keysOf(code: string, resource: string): string[] {
+    const open = `world\\.resource\\(${resource}\\)`;
+    const dotted = [...code.matchAll(new RegExp(`${open}\\.(\\w+)`, "g"))].map(([, key]) => key!);
+    const taken = [...code.matchAll(new RegExp(`\\{([^{}]*)\\} = ${open};`, "g"))].flatMap(([, list]) => list!.split(",").map((key) => key.split(":")[0]!.trim()));
+    const named = [...code.matchAll(new RegExp(`const (\\w+) = ${open};`, "g"))].flatMap(({ index, 0: all, 1: own }) => {
+        // Up to where the name is given to something else.
+        const after = code.slice(index + all.length);
+        const until = after.search(new RegExp(`const ${own} =`));
+        return [...after.slice(0, until < 0 ? undefined : until).matchAll(new RegExp(`(?<![\\w.])${own}\\.(\\w+)`, "g"))].map(([, key]) => key!);
+    });
+    return [...dotted, ...taken, ...named].filter(Boolean);
+}
+
+test("the page and the picture look at nothing of the rules but the copy", () => {
+    const rules = madeOf("sim/index.ts", "sim/serve.ts", "bench/farms.ts");
+    const wrong: string[] = [];
+    const used = new Set<string>();
+    for (const file of madeOf("app.ts", "ui.ts")) {
+        if (rules.has(file) || [PREVIEWS, ...KEEPERS].includes(name(file))) continue;
+        const code = readFileSync(file, "utf8");
+        for (const theirs of importsOf(file).filter(({ from }) => rules.has(from)).flatMap(({ names }) => names)) {
+            if (new RegExp(`\\b${theirs}\\(\\s*world\\b(?!\\.)`).test(code)) {
+                used.add(theirs);
+                if (!LOOKING.includes(theirs)) wrong.push(`${name(file)} hands its world to ${theirs}`);
+            }
+            if (!new RegExp(`resource\\(${theirs}\\)`).test(code)) continue;
+            const keys = [...(COPIED.get(theirs) ?? []), ...(KEPT.get(theirs) ?? [])];
+            if (!keys.length) wrong.push(`${name(file)} opens ${theirs}`);
+            else for (const key of keysOf(code, theirs)) if (!keys.includes(key)) wrong.push(`${name(file)} looks at ${key} of ${theirs}`);
+        }
+    }
+    expect(wrong).toEqual([]);
+    expect(LOOKING.filter((name) => !used.has(name))).toEqual([]);
+    expect(COPIED.size).toBeGreaterThan(15);
 });

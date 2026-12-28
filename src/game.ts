@@ -2,7 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import type { MapChoice } from "./countryside/choice";
 import { look, send } from "./protocol";
-import { LocalPlugin } from "./protocol/local";
+import { ConnectPlugin } from "./protocol/local";
 import { lookAtStart } from "./rts-camera";
 import { ViewPlugin } from "./view";
 
@@ -17,7 +17,7 @@ export function newWorld(world: World, choice: Partial<MapChoice>): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [LocalPlugin, ViewPlugin],
+    dependencies: [ConnectPlugin, ViewPlugin],
     systems: [
         {
             name: "Game/Pause",

@@ -1,5 +1,5 @@
 import type { Plugin } from "@dylanebert/shallot";
-import { BenchPlugin, startOnFarm } from "./bench";
+import { BenchPlugin } from "./bench";
 import { registerCommands } from "./console/commands";
 import { GamePlugin } from "./game";
 import { Dock, DockPlugin } from "./dock";
@@ -24,8 +24,7 @@ const StartPlugin: Plugin = {
     initialize(world) {
         // `?sandbox` in the address: everything is built and delivered at once, for free.
         const sandbox = new URLSearchParams(location.search).has("sandbox");
-        Object.assign(world.resource(Starting), { sandbox, budget: DRIVING_BUDGET, countryside: !stressed() });
-        if (stressed()) startOnFarm(world, stressed());
+        Object.assign(world.resource(Starting), { sandbox, budget: DRIVING_BUDGET, countryside: !stressed(), farm: stressed(), carryOn: true });
     },
 };
 

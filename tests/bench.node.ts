@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { type App, DiagnosticsStore } from "@dylanebert/shallot";
+import { type App, DiagnosticsStore, type World } from "@dylanebert/shallot";
 import { ProfilePlugin } from "@dylanebert/shallot/extras";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Bench, BenchPlugin, bottleneck, outermost, startOnFarm, toggleBench } from "../src/bench";
+import { Bench, BenchPlugin, bottleneck, outermost, toggleBench } from "../src/bench";
+import { startOnFarm } from "../src/bench/farms";
 import { Console } from "../src/console";
 import { DepthOfField } from "../src/depth-of-field";
 import { GamePlugin } from "../src/game";
@@ -13,20 +14,24 @@ import { Vegetation } from "../src/vegetation";
 import { Vehicles } from "../src/vehicles";
 import { Weather } from "../src/weather";
 import { Picture } from "../src/picture";
+import { rulesOf } from "../src/protocol/local";
 
 // The bench command from start to end on a small stress farm. It draws nothing here, so its times say nothing.
 setDefaultTimeout(TIMEOUT.node * 4);
 let app: App;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 beforeAll(async () => {
     app = await openGpuApp({ plugins: [GamePlugin, BenchPlugin, ProfilePlugin] });
-    startOnFarm(app.world, 16);
-    regenerate(app.world, app.world.resource(Terrain).settings);
+    rules = rulesOf(app.world);
+    startOnFarm(rules, 16);
+    regenerate(rules, rules.resource(Terrain).settings);
     app.world.step(1 / 60);
 });
 afterAll(() => app.dispose());
 
 test("the farm stands on its own land", () => {
-    expect(app.world.resource(Vehicles).list).toHaveLength(16);
+    expect(rules.resource(Vehicles).list).toHaveLength(16);
 });
 
 test("it measures every view, and leaves everything as it was", () => {
@@ -35,7 +40,7 @@ test("it measures every view, and leaves everything as it was", () => {
     Object.assign(state, { settle: 1, count: 3 });
     const read = () => {
         const { focusX, focusZ, distance } = world.resource(RtsCamera);
-        const { on, forced } = world.resource(Weather);
+        const { on, forced } = rules.resource(Weather);
         return { focusX, focusZ, distance, on, forced, blur: world.resource(DepthOfField).enabled, grass: world.resource(Picture).grass };
     };
     const before = read();

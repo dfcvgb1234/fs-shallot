@@ -1,54 +1,30 @@
-import { createApp, type World } from "@dylanebert/shallot";
+import { createApp } from "@dylanebert/shallot";
 import { expect, test } from "bun:test";
 import { buildFarms } from "../bench/farms";
 import { Clock } from "../economy/clock";
 import { deleteField, Fields } from "../fields";
 import { Intake } from "../planning/intake";
-import { COPIED, rootsOf } from "../sim/copied";
-import { Copier, GRIDS } from "../sim/copy";
+import { Copier } from "../sim/copy";
 import { createSim } from "../sim/testing";
-import { Structures } from "../structures";
-import { Ground, moveEarth, previewTerrain, regenerate, RESOLUTION, Terrain } from "../terrain";
-import { removeVehicle, type Vehicle, Vehicles } from "../vehicles";
+import { STRUCTURE_TYPES, Structures } from "../structures";
+import { DRAWN_BY } from "../vehicles/last-tick";
+import { shownVehicle } from "../view/between";
+import { moveEarth, previewTerrain, regenerate, RESOLUTION, Terrain } from "../terrain";
+import { removeVehicle, type Vehicle, VEHICLE_MODELS, Vehicles } from "../vehicles";
+import { differences } from "../../tests/differences";
 import { Copy } from "./copy";
 
-/** Where a copy differs from what it is of, but for functions: the rules' own are nothing to the page. */
-function differences(world: World, page: World): string[] {
-    const out: string[] = [];
-    const seen = new Map<object, object>();
-    const compare = (a: unknown, b: unknown, at: string): void => {
-        if (Object.is(a, b) || typeof a === "function" || out.length > 10) return;
-        if (typeof a !== "object" || typeof b !== "object" || !a || !b || a.constructor !== b.constructor) return void out.push(`${at}: ${a} is ${b}`);
-        // One thing that hangs from two others does so in the copy as well; lists of numbers may be there twice.
-        if (seen.has(a) && !Array.isArray(a)) return seen.get(a) === b ? undefined : void out.push(`${at} is another`);
-        seen.set(a, b);
-        if (a instanceof Set) return void ([...a].join() !== [...(b as typeof a)].join() && out.push(`${at}: another set`));
-        const own = (key: unknown) => typeof (a as Record<string, unknown>)[key as string] !== "function";
-        const [ofA, ofB] = [a, b].map((o) => (o instanceof Map ? [...o] : Object.entries(o).filter(([key]) => own(key))));
-        if (ofA!.length !== ofB!.length) out.push(`${at}: ${ofA!.length} are ${ofB!.length}`);
-        const there = new Map(ofB as [unknown, unknown][]);
-        for (const [key, value] of ofA as [unknown, unknown][]) compare(value, there.get(key), `${at}.${key}`);
-    };
-    const copies = rootsOf(page);
-    for (const [i, root] of rootsOf(world).entries()) for (const key of COPIED[i]!.keys) compare(root[key], copies[i]![key], `${i}.${key}`);
-    for (const name of ["map", "shown"] as const) {
-        const [a, b] = [world, page].map((w) => w.resource(Terrain)[name]);
-        if (!a || !b) {
-            if (a !== b) out.push(`${name} is missing`);
-            continue;
-        }
-        if (Buffer.compare(new Uint8Array(a.heights.buffer), new Uint8Array(b.heights.buffer))) out.push(`${name} has other heights`);
-        if (Buffer.compare(new Uint8Array(a.waterDistance.buffer), new Uint8Array(b.waterDistance.buffer))) out.push(`${name} has other water`);
-        if (a.min !== b.min || a.max !== b.max || a.settings.size !== b.settings.size) out.push(`${name} has another range`);
+test("there is a copy of every kind of machine and building", async () => {
+    const [rules, page] = await Promise.all([0, 1].map(() => createApp({ defaults: false, plugins: [] })));
+    try {
+        rules!.world.resource(Vehicles).list.push(...VEHICLE_MODELS.map((Model, i) => Object.assign(new Model(), { id: i + 1 })));
+        rules!.world.resource(Structures).list.push(...STRUCTURE_TYPES.map((Type, i) => Object.assign(new Type(), { id: i + 1 })));
+        new Copy(page!.world).apply(structuredClone(new Copier(rules!.world).look()));
+        expect(differences(rules!.world, page!.world)).toEqual([]);
+    } finally {
+        for (const app of [rules, page]) app!.dispose();
     }
-    for (const name of GRIDS) {
-        const [a, b] = [world, page].map((w) => w.resource(Ground)[name]);
-        if (a!.size !== b!.size || a!.pages.size !== b!.pages.size) out.push(`${name}: ${a!.pages.size} pages are ${b!.pages.size}`);
-        for (const { px, pz, data } of a!.pages.values()) if (Buffer.compare(new Uint8Array(data.buffer), new Uint8Array(b!.pageAt(px, pz)?.data.buffer ?? new ArrayBuffer(0)))) out.push(`${name}: another page ${px} ${pz}`);
-    }
-    if (Buffer.compare(world.resource(Ground).looks.data, page.resource(Ground).looks.data)) out.push("fields look different");
-    return out;
-}
+});
 
 test("the page's copy is what the rules have, through work, building, digging and another map", async () => {
     const sim = await createSim({ countryside: true });
@@ -71,6 +47,14 @@ test("the page's copy is what the rules have, through work, building, digging an
         for (let i = 0; i < 60; i++) pass(20);
         expect(world.resource(Vehicles).list.filter((v) => v.task).length).toBeGreaterThan(5);
         expect(differences(world, page.world)).toEqual([]);
+        // On their way between two ticks they are drawn at the same place, with their parts the same way.
+        const drawn = (of: typeof world) => of.resource(Vehicles).list.map((v) => shownVehicle(of, v)).map((v) => [...v.position, v.heading, ...DRAWN_BY.map((name) => (v as unknown as Record<string, unknown>)[name])]);
+        world.step(0.15);
+        pass(0);
+        expect(world.resource(Clock).rest).toBeGreaterThan(0);
+        const places = world.resource(Vehicles).list.map((v) => [...v.position]);
+        expect(drawn(world).filter(([x, z], i) => x !== places[i]![0] || z !== places[i]![1]).length).toBeGreaterThan(2);
+        expect(drawn(page.world)).toEqual(drawn(world));
         // A moment changes little, however much there is.
         expect(pass(0.1).put.length).toBeLessThan(world.resource(Vehicles).list.length * 15);
         expect(pass(0).made).toEqual([]);
@@ -105,6 +89,7 @@ test("the page's copy is what the rules have, through work, building, digging an
         pass(0.1);
         pass(0.1);
         expect(differences(world, page.world)).toEqual([]);
+        expect(page.world.resource(Terrain).map!.settings).toEqual(world.resource(Terrain).map!.settings);
     } finally {
         sim.dispose();
         page.dispose();

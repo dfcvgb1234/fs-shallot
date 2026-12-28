@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, type World } from "@dylanebert/shallot";
 import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -24,6 +24,7 @@ import { startInSummer } from "../src/sim/dates";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
 import { addCorner, finishField } from "../src/fields/draft";
+import { rulesOf } from "../src/protocol/local";
 
 // Shapes the ground through the build menu as a player would: T for the terrain tools, the left button
 // held over the ground, Shift to lower. Checks the edits land in the deformation layer, keep soft edges,
@@ -33,17 +34,20 @@ setDefaultTimeout(TIMEOUT.node * 3);
 const WIDTH = 480;
 const HEIGHT = 270;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 
 beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
-    app.world.resource(Intake).sandbox = true;
+    rules.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
     step(10);
 });
 afterAll(() => app?.dispose());
@@ -67,7 +71,7 @@ async function frame(name: string) {
     return image;
 }
 
-const map = () => app.world.resource(Terrain).map!;
+const map = () => rules.resource(Terrain).map!;
 const ground = (x: number, z: number) => heightAt(map(), x, z);
 
 function key(code: string) {
@@ -154,7 +158,7 @@ test("T cycles the terrain tools; flatten levels a hillside to where the stroke 
     const spot = findSpot(4, 12);
     look(spot[0], spot[1], 45);
     const target = ground(spot[0], spot[1]);
-    const terrain = world.resource(Terrain);
+    const terrain = rules.resource(Terrain);
     const settled = terrain.settled;
     await hold(spot[0], spot[1], 2.5);
     // Levelled across the core of the brush, up to the cells that straddle its edge.
@@ -217,7 +221,7 @@ test("raise lifts the ground under the brush; Shift lowers it; smooth wears down
 
 test("edits stay through slider changes, clear with a new seed, and Reset edits removes them", async () => {
     const world = app.world;
-    const terrain = world.resource(Terrain);
+    const terrain = rules.resource(Terrain);
     const offset = (x: number, z: number) => ground(x, z) - baseAt(x, z);
     const baseAt = (x: number, z: number) => {
         const size = map().settings.size;
@@ -228,11 +232,11 @@ test("edits stay through slider changes, clear with a new seed, and Reset edits 
     const before = offset(raised[0], raised[1]);
     expect(before).toBeGreaterThan(1);
     // Taller hills under the same seed: the mound stays on top of the new ground.
-    regenerate(world, { landHeight: (terrain.settings.landHeight ?? 5) + 1 });
+    regenerate(rules, { landHeight: (terrain.settings.landHeight ?? 5) + 1 });
     expect(terrain.edited).toBe(true);
     expect(offset(raised[0], raised[1])).toBeCloseTo(before, 3);
 
-    resetTerrainEdits(world);
+    resetTerrainEdits(rules);
     expect(terrain.edited).toBe(false);
     expect(offset(raised[0], raised[1])).toBeCloseTo(0, 5);
 
@@ -242,15 +246,15 @@ test("edits stay through slider changes, clear with a new seed, and Reset edits 
     await hold(raised[0], raised[1], 1);
     setTool(world, null);
     expect(terrain.edited).toBe(true);
-    regenerate(world, { seed: 99 });
+    regenerate(rules, { seed: 99 });
     expect(terrain.edited).toBe(false);
     expect(terrain.offsets.every((v) => v === 0)).toBe(true);
-    regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
 });
 
 test("buildings settle onto edited ground, and field statistics follow the edits", async () => {
     const world = app.world;
-    const barn = placeBarnNear(world, [0, 0]);
+    const barn = placeBarnNear(rules, [0, 0]);
     const floor = barn.floor;
     setTool(world, "raise");
     setBrush(world, { radius: 25, strength: 1 });
@@ -272,8 +276,8 @@ test("buildings settle onto edited ground, and field statistics follow the edits
     ] as const)
         addCorner(world, spot[0] + u, spot[1] + v);
     finishField(world);
-    const field = world.resource(Fields).list.at(-1)!;
-    const before = statsFor(world, field.id)!;
+    const field = rules.resource(Fields).list.at(-1)!;
+    const before = statsFor(rules, field.id)!;
     const peak = Math.max(...[0, 5, -5].map((d) => ground(spot[0] + d, spot[1])));
     setTool(world, "raise");
     setBrush(world, { radius: 10, strength: 1 });
@@ -283,14 +287,14 @@ test("buildings settle onto edited ground, and field statistics follow the edits
     expect(ground(spot[0], spot[1])).toBeGreaterThan(peak + 3);
     // The fields catch up with the ground in the next frame.
     step();
-    const after = statsFor(world, field.id)!;
+    const after = statsFor(rules, field.id)!;
     expect(after.elevation.max).toBeGreaterThan(before.elevation.max + 3);
     expect(after.slope.max).toBeGreaterThan(before.slope.max);
 });
 
 test("a pad flattened into the side of a raised hill is level, and meets the hill without a cliff", async () => {
     const world = app.world;
-    resetTerrainEdits(world);
+    resetTerrainEdits(rules);
     const hill = findSpot(0, 30, 1.5, [[0, 0]]);
     setTool(world, "raise");
     setBrush(world, { radius: 30, strength: 1 });
@@ -331,7 +335,7 @@ test("a pad flattened into the side of a raised hill is level, and meets the hil
 test("on a full-size map, the brush grows to suit it, mountains keep their height, and flooded wheat goes", async () => {
     const world = app.world;
     setBrush(world, { radius: 3, strength: 1 });
-    regenerate(world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, mountainHeight: 400, seed: 1234 });
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, mountainHeight: 400, seed: 1234 });
     const heights = map().heights;
     let k = 0;
     for (let i = 0; i < heights.length; i++) if (heights[i]! > heights[k]!) k = i;
@@ -351,11 +355,11 @@ test("on a full-size map, the brush grows to suit it, mountains keep their heigh
     setTool(world, "field");
     for (const [u, v] of [[-40, -40], [40, -40], [40, 40], [-40, 40]] as const) addCorner(world, spot[0] + u, spot[1] + v);
     finishField(world);
-    const field = world.resource(Fields).list.at(-1)!;
+    const field = rules.resource(Fields).list.at(-1)!;
     setTool(world, null);
-    setCrop(world, field.id, "wheat");
+    setCrop(rules, field.id, "wheat");
     step(2);
-    const { cover } = world.resource(Ground);
+    const { cover } = rules.resource(Ground);
     const crop = (x: number, z: number) => cover.get(cover.cell(x), cover.cell(z)) & CROP;
     expect(crop(...spot)).toBe(CROP);
     look(spot[0], spot[1], 120);

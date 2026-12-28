@@ -10,11 +10,12 @@ import { partMesh } from "../view/shapes";
 import { structureView, StructureViewPlugin } from "../view/structures";
 import { shownVehicle } from "../view/between";
 import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
-import { Irrigating, IrrigationPlugin } from "./irrigation";
+import { Irrigating } from "./irrigation";
 import type { Point2 } from "./geometry";
 import { drapedLine } from "../view/ground";
 import { picked } from "../selection";
 import { Placing } from "../structures/placing";
+import { ConnectPlugin } from "../protocol/local";
 
 /** Draws water: under a tanker's boom, out of a sprinkler's gun, and the circle a sprinkler reaches. */
 
@@ -165,7 +166,7 @@ export function drawWatering(world: World, jobs: readonly { field: number; tool:
 
 export const IrrigationViewPlugin: Plugin = {
     name: "IrrigationView",
-    dependencies: [IrrigationPlugin, VehicleViewPlugin, StructureViewPlugin],
+    dependencies: [ConnectPlugin, VehicleViewPlugin, StructureViewPlugin],
     // Its entities are made now, so that their pipelines compile at warm-up.
     initialize: (world) => drawWatering(world, []),
     systems: [{ name: "Irrigation/Draw", update: (world) => drawWatering(world, world.resource(Irrigating).jobs) }],

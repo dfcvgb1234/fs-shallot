@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { resizeViewport } from "@dylanebert/shallot";
+import { resizeViewport, type World } from "@dylanebert/shallot";
 import { pointerMove, pointerWheel, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
@@ -18,10 +18,11 @@ import { CombineHarvester, GrainTruck, RowCropTractor, UtilityTractor, type Vehi
 import { startInSummer } from "../src/sim/dates";
 import { vehicleView } from "../src/view/vehicles";
 import { projectToScreen } from "../src/view/screen";
-import { restDrawing, takePicture } from "./picture";
+import { drawn, restDrawing, takePicture } from "./picture";
 import { addCorner, finishField } from "../src/fields/draft";
 import { RoadDraft } from "../src/roads/draft";
 import { Placing } from "../src/structures/placing";
+import { rulesOf } from "../src/protocol/local";
 
 // Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle for
 // each bay, draws every road type, and sends the combine along a road to harvest a field.
@@ -30,17 +31,20 @@ setDefaultTimeout(TIMEOUT.node * 3);
 const WIDTH = 480;
 const HEIGHT = 270;
 let app: Awaited<ReturnType<typeof openGpuApp>>;
+/** The world the rules are in; `app.world` is what is drawn. */
+let rules: World;
 
 beforeAll(async () => {
     app = await openGpuApp({
         plugins: [GamePlugin],
     });
+    rules = rulesOf(app.world);
     restDrawing(app.world);
     // These check the tools themselves; planning, paying and waiting are in economy.node.ts.
-    app.world.resource(Intake).sandbox = true;
+    rules.resource(Intake).sandbox = true;
     resizeViewport(app.world, 0, WIDTH, HEIGHT, 1);
-    startInSummer(app.world);
-    regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
+    startInSummer(rules);
+    regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     look(0, 0, 140);
     step(10);
 });
@@ -65,7 +69,7 @@ async function frame(name: string) {
 }
 
 function screenOf(x: number, z: number): [number, number] {
-    const map = app.world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     const s = projectToScreen(app.world, app.world.resource(RtsCamera).camera, [x, Math.max(heightAt(map, x, z), 0), z]);
     expect(s).not.toBeNull();
     return s!;
@@ -115,14 +119,14 @@ let FIELD: Point2[] = [];
  */
 function layout(): { spot: Point2; field: Point2[] } {
     const world = app.world;
-    const map = world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     const dry = (x: number, z: number) => heightAt(map, x, z) > 0.4;
     const probe = new VehicleBarn();
     probe.heading = Math.PI / 2;
     for (let x = -150; x <= 60; x += 5)
         for (let z = -150; z <= 150; z += 5) {
             probe.position = [x, z];
-            if (placementProblem(world, probe)) continue;
+            if (placementProblem(rules, probe)) continue;
             for (let gap = 70; gap <= 130; gap += 10) {
                 const x0 = x + probe.depth / 2 + gap;
                 const square: Point2[] = [
@@ -151,7 +155,7 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
 
     key("KeyB");
     const state = world.resource(Placing);
-    const { list } = world.resource(Structures);
+    const { list } = rules.resource(Structures);
     expect(world.resource(Build).tool).toBe("vehicle-barn");
     expect(state.ghost).not.toBeNull();
     for (let i = 0; i < 6; i++) key("KeyR"); // 6 × 15° = facing +x
@@ -167,7 +171,7 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
     releaseKey(world, "ControlLeft");
     expect(world.resource(RtsCamera).distance).toBe(distance);
     // The ghost follows the cursor and turns red over water.
-    const map = world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     let water: Point2 | null = null;
     for (let x = -1500; x <= 1500 && !water; x += 10)
         for (let z = -1500; z <= 1500 && !water; z += 10) if (heightAt(map, x, z) < -1.5) water = [x, z];
@@ -196,21 +200,22 @@ const MODELS = [CombineHarvester, UtilityTractor, GrainTruck, RowCropTractor];
 
 test("buying fills the bays, a different vehicle in each, until the barn is full", async () => {
     const world = app.world;
-    for (const Model of MODELS) expect(buyVehicle(world, barn, Model)).not.toBeNull();
+    for (const Model of MODELS) expect(buyVehicle(rules, barn, Model)).not.toBeNull();
     expect(barn.freeBay()).toBe(-1);
-    expect(buyVehicle(world, barn, MODELS[0]!)).toBeNull();
-    const vehicles = world.resource(Vehicles).list;
+    expect(buyVehicle(rules, barn, MODELS[0]!)).toBeNull();
+    const vehicles = rules.resource(Vehicles).list;
     expect(vehicles).toHaveLength(4);
+    step(1);
     for (const [i, vehicle] of barn.bays.entries()) {
         expect(vehicle).not.toBeNull();
         const { at } = barn.bayPose(i);
         expect(Math.hypot(vehicle!.position[0] - at[0], vehicle!.position[1] - at[1])).toBeLessThan(1e-6);
-        expect(vehicleView(world, vehicle!).entities.length).toBeGreaterThan(0);
+        expect(vehicleView(world, drawn(world, vehicle!)).entities.length).toBeGreaterThan(0);
         expect(barn.contains(vehicle!.position[0], vehicle!.position[1])).toBe(true);
     }
     // Every vehicle stands on the barn floor, not under it.
     step(2);
-    for (const vehicle of vehicles) expect(vehicle.groundPose(world).translation[1]).toBeGreaterThanOrEqual(barn.floor - 1e-6);
+    for (const vehicle of vehicles) expect(vehicle.groundPose(rules).translation[1]).toBeGreaterThanOrEqual(barn.floor - 1e-6);
     const front: Point2 = barn.toWorld(0, barn.depth / 2 + 20);
     const camera = world.resource(RtsCamera);
     camera.yaw = camera.shownYaw = barn.heading;
@@ -224,7 +229,7 @@ test("clicking a vehicle selects it, in its bay and out in the open, but not thr
     const camera = world.resource(RtsCamera);
     /** Click the middle of a vehicle's body, wherever it shows on screen. */
     const clickVehicle = async (vehicle: Vehicle) => {
-        const [x, y, z] = vehicle.groundPose(world).translation;
+        const [x, y, z] = vehicle.groundPose(rules).translation;
         const [sx, sy] = projectToScreen(world, camera.camera, [x, y + vehicle.height / 2, z])!;
         pointerMove(world, { x: sx, y: sy, hover: true });
         step();
@@ -253,7 +258,7 @@ test("clicking a vehicle selects it, in its bay and out in the open, but not thr
     look(at[0], at[1], camera.minDistance);
     const nose = barn.toWorld(-barn.width / 2 + 2.5 * barn.bayWidth, truck.length / 2);
     const [nx, ny] = projectToScreen(world, camera.camera, [nose[0], barn.floor + 1, nose[1]])!;
-    expect(vehicleAt(world, nx, ny)).toBe(truck);
+    expect(vehicleAt(world, nx, ny)).toBe(drawn(world, truck));
 
     // From behind, the barn hides it.
     camera.yaw = camera.shownYaw = barn.heading + Math.PI;
@@ -272,7 +277,7 @@ test("clicking a vehicle selects it, in its bay and out in the open, but not thr
 
 test("G cycles the road tools; clicked points build roads that join and show on the terrain", async () => {
     const world = app.world;
-    const roads = world.resource(Roads);
+    const roads = rules.resource(Roads);
     const graph = roads.graph;
     // An asphalt road from in front of the barn to the field, drawn with clicks and closed with Enter.
     const apron = barn.apron(0, 11.4);
@@ -298,7 +303,7 @@ test("G cycles the road tools; clicked points build roads that join and show on 
         const lerp = (a: Point2, b: Point2, t: number): Point2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
         const from = [lerp(start, middle, 0.5), middle, lerp(middle, end, 0.5)][i]!;
         // A stub off to the side, on dry ground all the way.
-        const map = world.resource(Terrain).map!;
+        const map = rules.resource(Terrain).map!;
         const dryLine = (a: Point2, b: Point2) => {
             for (let k = 0; k <= 30; k++)
                 if (heightAt(map, a[0] + ((b[0] - a[0]) * k) / 30, a[1] + ((b[1] - a[1]) * k) / 30) < 0.4) return false;
@@ -358,14 +363,14 @@ test("the combine drives from its bay along the road, harvests the field and par
     setTool(world, "field");
     for (const [x, z] of FIELD) addCorner(world, x, z);
     finishField(world);
-    const field = world.resource(Fields).list.at(-1)!;
-    setCrop(world, field.id, "wheat");
+    const field = rules.resource(Fields).list.at(-1)!;
+    setCrop(rules, field.id, "wheat");
     step(2);
-    expect(startHarvest(world, field.id)).toBe(true);
-    const job = world.resource(Harvest).jobs.find((j) => j.field === field.id)!;
+    expect(startHarvest(rules, field.id)).toBe(true);
+    const job = rules.resource(Harvest).jobs.find((j) => j.field === field.id)!;
     const combine = job.vehicle;
     expect(barn.bays).toContain(combine);
-    const graph = world.resource(Roads).graph;
+    const graph = rules.resource(Roads).graph;
 
     // On the way out it keeps to the road, apart from getting onto it near the barn and off it at the field.
     const apron = barn.apron(barn.bays.indexOf(combine), combine.length);
@@ -373,8 +378,8 @@ test("the combine drives from its bay along the road, harvests the field and par
     let onRoad = 0;
     let between = 0;
     let seconds = 0;
-    while (harvestStatus(world, field.id).state === "travelling" && seconds < 600) {
-        advanceHarvest(world, 0.5);
+    while (harvestStatus(rules, field.id).state === "travelling" && seconds < 600) {
+        advanceHarvest(rules, 0.5);
         seconds += 0.5;
         const [x, z] = combine.position;
         if (Math.hypot(x - apron[0], z - apron[1]) < 20 || Math.hypot(x - entry.x, z - entry.z) < 20) continue;
@@ -382,7 +387,7 @@ test("the combine drives from its bay along the road, harvests the field and par
         if (graph.surfaceDistance(x, z) < 0.5) onRoad++;
     }
     console.info("trip out", seconds, "s,", onRoad, "of", between, "samples between barn and field on the road");
-    expect(harvestStatus(world, field.id).state).toBe("harvesting");
+    expect(harvestStatus(rules, field.id).state).toBe("harvesting");
     expect(between).toBeGreaterThan(4);
     expect(onRoad / between).toBeGreaterThan(0.9);
     // Nothing is cut on the way there.
@@ -391,26 +396,26 @@ test("the combine drives from its bay along the road, harvests the field and par
     look(combine.position[0], combine.position[1], 60);
     await frame("harvest-from-barn");
 
-    while (harvestStatus(world, field.id).state !== "done" && seconds < 3000) {
-        advanceHarvest(world, 1);
+    while (harvestStatus(rules, field.id).state !== "done" && seconds < 3000) {
+        advanceHarvest(rules, 1);
         seconds += 1;
     }
     console.info("whole job", seconds, "s");
-    expect(harvestStatus(world, field.id).state).toBe("done");
+    expect(harvestStatus(rules, field.id).state).toBe("done");
     const bay = barn.bayPose(barn.bays.indexOf(combine));
     expect(Math.hypot(combine.position[0] - bay.at[0], combine.position[1] - bay.at[1])).toBeLessThan(0.01);
     expect(combine.task).toBeNull();
-    expect(world.resource(Fields).list).toHaveLength(1);
+    expect(rules.resource(Fields).list).toHaveLength(1);
 });
 
 test("with a road that goes round, the combine still keeps to it, there and back, and enters where it comes close", async () => {
     const world = app.world;
-    const roads = world.resource(Roads);
+    const roads = rules.resource(Roads);
     const graph = roads.graph;
-    for (const id of [...graph.roads.keys()]) deleteRoad(world, id);
-    const field = world.resource(Fields).list[0]!;
-    setCrop(world, field.id, null);
-    setCrop(world, field.id, "wheat");
+    for (const id of [...graph.roads.keys()]) deleteRoad(rules, id);
+    const field = rules.resource(Fields).list[0]!;
+    setCrop(rules, field.id, null);
+    setCrop(rules, field.id, "wheat");
     step(2);
 
     // Like a road that leaves the barn sideways, turns, and runs down the side of the field: much longer
@@ -418,7 +423,7 @@ test("with a road that goes round, the combine still keeps to it, there and back
     const combine = barn.bays[0]!;
     const apron = barn.apron(0, combine.length);
     const [, zb] = apron;
-    const map = world.resource(Terrain).map!;
+    const map = rules.resource(Terrain).map!;
     const x0 = FIELD[0]![0];
     const [lowZ, highZ] = [FIELD[0]![1], FIELD[2]![1]];
     const L = (side: number, end: number): Point2[] => [
@@ -462,8 +467,8 @@ test("with a road that goes round, the combine still keeps to it, there and back
     const road = [...graph.roads.values()][0]!;
     expect(road.type).toBe("dirt-road");
 
-    expect(startHarvest(world, field.id)).toBe(true);
-    const job = world.resource(Harvest).jobs.find((j) => j.field === field.id)!;
+    expect(startHarvest(rules, field.id)).toBe(true);
+    const job = rules.resource(Harvest).jobs.find((j) => j.field === field.id)!;
     expect(job.vehicle === combine).toBe(true);
     // It goes in where the road first comes close to the field: right beside the road.
     const entry = combine.path[job.workFrom - 1]!;
@@ -479,10 +484,10 @@ test("with a road that goes round, the combine still keeps to it, there and back
         closestOnPolygon(x, z, FIELD).distance > 10;
     const samples = { travelling: [0, 0], returning: [0, 0] };
     let seconds = 0;
-    while (harvestStatus(world, field.id).state !== "done" && seconds < 3000) {
-        advanceHarvest(world, 0.5);
+    while (harvestStatus(rules, field.id).state !== "done" && seconds < 3000) {
+        advanceHarvest(rules, 0.5);
         seconds += 0.5;
-        const state = harvestStatus(world, field.id).state;
+        const state = harvestStatus(rules, field.id).state;
         if (state !== "travelling" && state !== "returning") continue;
         const [x, z] = combine.position;
         if (!away(x, z)) continue;
@@ -494,7 +499,7 @@ test("with a road that goes round, the combine still keeps to it, there and back
         }
     }
     console.info("on the road: out", samples.travelling, "back", samples.returning, "whole job", seconds, "s");
-    expect(harvestStatus(world, field.id).state).toBe("done");
+    expect(harvestStatus(rules, field.id).state).toBe("done");
     for (const [on, all] of Object.values(samples)) {
         expect(all).toBeGreaterThan(10);
         expect(on / all).toBeGreaterThan(0.9);
