@@ -165,7 +165,7 @@ test("a loan is paid off at once from cash, and money paid back goes to its loan
         money.balance = 100_000;
         const parking = addStructure(world, "parking-large", [50, 50], 0) as Parking;
         const { cost } = vehiclePrice(new UtilityTractor());
-        const order = (id: number) => orderVehicle(world, UtilityTractor, null, Math.random, id) !== null;
+        const order = (id: number) => orderVehicle(world, UtilityTractor, null, id) !== null;
         expect(buyOnLoan(world, makeOffer("machine", cost, 3, 1, 650), "a tractor", order)).toBe(true);
         expect(parking.orders[0]!.loan).toBe(state.list[0]!.id);
         deleteStructure(world, parking.id);

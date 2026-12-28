@@ -5,6 +5,7 @@ import { borrowProblem } from "../economy/loans";
 import { canAfford, formatMoney, spend } from "../economy/money";
 import { type Field, Fields } from "../fields";
 import { center, type Point2, pointInPolygon } from "../fields/geometry";
+import { chance } from "../sim/chance";
 import { Land, ownerName, ownPlots, PLAYER, type Plot, plotOf } from "./land";
 
 /** Neighbours sell a piece of land now and then, to whoever bids most for it. */
@@ -100,7 +101,6 @@ export const Auctions = {
         news: "",
         /** bumped on any change the UI should show */
         version: 0,
-        random: Math.random as () => number,
         /** seconds on the wall clock, and at the last look: the engine's own time runs slow when frames take long */
         clock: () => performance.now() / 1000,
         looked: 0,
@@ -126,10 +126,10 @@ function pickPlot(world: World, random: () => number): Plot | null {
 /** Announce an auction for a month from now, or `notice` months. Returns whether there is anything to sell. */
 export function announce(world: World, notice = NOTICE): boolean {
     const state = world.resource(Auctions);
-    const plot = pickPlot(world, state.random);
+    const plot = pickPlot(world, chance(world, "auction"));
     state.next = null;
     if (!plot || state.live) {
-        state.next = today(world) + between(state.random);
+        state.next = today(world) + between(chance(world, "auction"));
         return false;
     }
     state.coming = { plot: plot.id, seller: plot.owner!, at: today(world) + notice, attending: false };
@@ -202,7 +202,7 @@ function conclude(world: World, a: Auction): void {
     if (sold && to === PLAYER) state.owed = { plot: a.plot, seller: a.seller, amount: a.bid };
     else if (sold) handOver(world, plot, to);
     state.news = !sold ? `Plot ${a.plot} wasn't sold: ${ownerName(world, a.seller)} keeps it` : to === PLAYER ? wonText(a.plot, a.bid) : `${ownerName(world, to)} bought plot ${a.plot} for ${formatMoney(a.bid)}`;
-    state.next = today(world) + between(state.random);
+    state.next = today(world) + between(chance(world, "auction"));
     state.version++;
 }
 
@@ -210,7 +210,7 @@ function conclude(world: World, a: Auction): void {
 export function playerBid(world: World): boolean {
     const { live } = world.resource(Auctions);
     if (!live || !canPay(world, askedPrice(live)) || !placeBid(live, PLAYER)) return false;
-    live.wait = 1.5 + world.resource(Auctions).random() * 1.5;
+    live.wait = 1.5 + chance(world, "auction")() * 1.5;
     world.resource(Auctions).version++;
     return true;
 }
@@ -218,7 +218,8 @@ export function playerBid(world: World): boolean {
 /** Start the auction that was announced: with the player there, or at once among the neighbours. */
 export function holdAuction(world: World): void {
     const state = world.resource(Auctions);
-    const { coming, random } = state;
+    const { coming } = state;
+    const random = chance(world, "auction");
     state.coming = null;
     const plot = coming && plotOf(world, coming.plot);
     if (!plot || plot.owner !== coming.seller) {
@@ -281,7 +282,7 @@ export const AuctionPlugin: Plugin = {
                     if (live.over || state.held) return;
                     const { called } = live;
                     const { length } = live.bids;
-                    tickAuction(live, seconds, state.random);
+                    tickAuction(live, seconds, chance(world, "auction"));
                     if (live.over) conclude(world, live);
                     else if (live.called !== called || live.bids.length !== length) state.version++;
                     return;
@@ -289,7 +290,7 @@ export const AuctionPlugin: Plugin = {
                 const now = today(world);
                 if (state.coming) {
                     if (now >= state.coming.at) holdAuction(world);
-                } else if (state.next === null) state.next = now + between(state.random);
+                } else if (state.next === null) state.next = now + between(chance(world, "auction"));
                 else if (now >= state.next) announce(world);
             },
         },

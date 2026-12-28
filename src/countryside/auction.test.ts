@@ -5,6 +5,7 @@ import { makeOffer, mostDebt } from "../economy/credit";
 import { buyOnLoan, Loans } from "../economy/loans";
 import { Money } from "../economy/money";
 import { createField, Fields, ownFields, plant, standingRipe } from "../fields";
+import { seedChance } from "../sim/chance";
 import { DEFAULT_SETTINGS, generateHeightmap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { announce, askedPrice, attend, type Auction, AuctionPlugin, Auctions, type Bidder, leaveAuction, makeAuction, mayLeave, placeBid, playerBid, settleAuction, tickAuction, winner } from "./auction";
@@ -62,7 +63,7 @@ async function withWorld(run: (world: World, step: (months?: number, seconds?: n
         const { world } = app;
         world.resource(Terrain).map = map;
         Object.assign(world.resource(Land), { enforced: true, neighbours: [{ id: 1, name: "Holt" }, { id: 2, name: "Dunn" }], plots: [plot(1, 1), plot(2, 1), plot(3, 2)] });
-        world.resource(Auctions).random = mulberry32(3);
+        seedChance(world, 3);
         let time = 0;
         world.resource(Auctions).clock = () => time;
         const step = (months = 0, seconds = 0) => {
