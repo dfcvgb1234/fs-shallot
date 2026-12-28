@@ -125,10 +125,10 @@ test("a drafted map is nothing until it is asked for twice, and never while plan
 
 test("graphics choices come back as they were stored, and nonsense is left out", () =>
     withWorld((world) => {
-        const chosen = { depthOfField: false, blur: 0.25, grass: 0, fps: true };
+        const chosen = { depthOfField: false, blur: 0.25, grass: 0, resolution: 0.75, shadows: "soft" as const, fps: true };
         applyGraphics(world, readGraphics(JSON.stringify(chosen)));
         expect(currentGraphics(world)).toEqual(chosen);
         expect([world.resource(DepthOfField).enabled, world.resource(FrameStats).shown]).toEqual([false, true]);
         for (const text of [null, "", "{", "null", "3", "[]"]) expect(readGraphics(text)).toEqual({});
-        expect(readGraphics('{"depthOfField":"no","blur":7,"grass":0.5,"fps":null,"other":1}')).toEqual({ grass: 0.5 });
+        expect(readGraphics('{"depthOfField":"no","blur":7,"grass":0.5,"fps":null,"resolution":0.1,"shadows":"huge","other":1}')).toEqual({ grass: 0.5 });
     }));

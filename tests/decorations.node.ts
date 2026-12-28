@@ -9,7 +9,8 @@ import { Barriers, deleteBarrier, deleteGate } from "../src/barriers";
 import { Build, select, selectAt, setTool, type Tool } from "../src/build";
 import { Fields } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
-import { GamePlugin, Sun } from "../src/game";
+import { GamePlugin } from "../src/game";
+import { Picture } from "../src/picture";
 import { Intake } from "../src/planning/intake";
 import { projectToScreen } from "../src/picking";
 import { addRoadPoint, deleteRoad, finishRoad, Roads } from "../src/roads";
@@ -51,7 +52,7 @@ beforeAll(async () => {
     regenerate(app.world, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, size: 1024, seed: 1234 });
     // Shadows are nearly half the cost of a frame on a software GPU, and no check here is about them.
     if (!process.env.SHALLOT_CAPTURE_DIR)
-        app.world.storage(DirectionalLight).shadowMapsEnabled.set(app.world.resource(Sun).entity, 0);
+        app.world.resource(Picture).shadows = "off";
     site = findSite();
     look(0, 0, 130);
 });

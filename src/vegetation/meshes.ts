@@ -242,12 +242,13 @@ export const BLADES_PER_TUFT = 5;
  * A patch of grass, one triangle per blade. The shader shapes the blades, so a vertex only says where its
  * blade stands (x, z) and its tuft's rank (y, 0–1), with the corner in uv: x across (−1, 1, 0), y up it.
  * Tufts are in rank order and the shader drops high ranks with distance, so a distant patch can use a
- * mesh with only the first `share` of the tufts and look the same.
+ * mesh with only the first `share` of the tufts and look the same. Two more vertices, in no triangle, give the mesh of
+ * every share the same bounds: the engine stores positions as fractions of those, and a blade's shape hangs on its exact place.
  */
 export function grassPatch(share = 1): { vertices: Float32Array; indices: Uint32Array } {
     const random = mulberry32(4242);
     const blades = Math.ceil(TUFTS_PER_PATCH * share) * BLADES_PER_TUFT;
-    const vertices = new Float32Array(blades * 3 * 8);
+    const vertices = new Float32Array((blades * 3 + 2) * 8);
     let v = 0;
     let tuft = [0, 0];
     for (let i = 0; i < blades; i++) {
@@ -260,5 +261,7 @@ export function grassPatch(share = 1): { vertices: Float32Array; indices: Uint32
             v += 8;
         }
     }
+    const half = PATCH_SIZE / 2 + 0.16;
+    vertices.set([-half, 0, -half, -1, 0, 1, 0, 0, half, 1, half, 1, 0, 1, 0, 1], v);
     return { vertices, indices: Uint32Array.from({ length: blades * 3 }, (_, i) => i) };
 }

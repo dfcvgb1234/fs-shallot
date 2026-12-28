@@ -15,6 +15,7 @@ import { LoanDesk } from "./loan-desk";
 import { currentLand, type MapChoice, startOver } from "./new-game";
 import { Auctions } from "./countryside/auction";
 import { Land } from "./countryside/land";
+import { LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
 import { Planning } from "./planning";
 import { confirmRemoval } from "./removal";
 import { Roads } from "./roads";
@@ -109,6 +110,9 @@ export interface Graphics {
     depthOfField: boolean;
     blur: number;
     grass: number;
+    /** share of the screen's resolution the world is drawn at */
+    resolution: number;
+    shadows: Shadows;
     fps: boolean;
 }
 
@@ -130,20 +134,25 @@ export function readGraphics(text: string | null): Partial<Graphics> {
         const value = found[key];
         if (typeof value === "number" && value >= 0 && value <= 1) graphics[key] = value;
     }
+    if (typeof found.resolution === "number" && found.resolution >= LEAST_RESOLUTION && found.resolution <= 1) graphics.resolution = found.resolution;
+    if (SHADOWS.includes(found.shadows as Shadows)) graphics.shadows = found.shadows as Shadows;
     return graphics;
 }
 
-export function applyGraphics(world: World, { depthOfField, blur, grass, fps }: Partial<Graphics>): void {
+export function applyGraphics(world: World, { depthOfField, blur, grass, resolution, shadows, fps }: Partial<Graphics>): void {
     const effect = world.resource(DepthOfField);
     if (depthOfField !== undefined) effect.enabled = depthOfField;
     if (blur !== undefined) effect.strength = blur;
     if (grass !== undefined) setVegetation(world, { grass });
+    const picture = world.resource(Picture);
+    if (resolution !== undefined) picture.resolution = resolution;
+    if (shadows !== undefined) picture.shadows = shadows;
     if (fps !== undefined) world.resource(FrameStats).shown = fps;
 }
 
 export function currentGraphics(world: World): Graphics {
     const { enabled, strength } = world.resource(DepthOfField);
-    return { depthOfField: enabled, blur: strength, grass: world.resource(Vegetation).settings.grass, fps: world.resource(FrameStats).shown };
+    return { depthOfField: enabled, blur: strength, grass: world.resource(Vegetation).settings.grass, ...world.resource(Picture), fps: world.resource(FrameStats).shown };
 }
 
 /** The browser's storage, or null where there is none or it is not allowed. */

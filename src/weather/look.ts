@@ -150,8 +150,9 @@ export const FallMaterial = materialType({
         const width = std.max(std.mix(0.014, 0.1, p.snow), pixel * std.mix(2.2, 3, p.snow));
         const along = std.mix(fall.mul(0.9 + own * 0.7), upright.mul(width), p.snow);
         // The last of them only fall when it is at its hardest; near the eye and at the edge of the block they fade.
-        const falls = std.step(own, p.amount);
         const seen = std.smoothstep(1.5, 5, distance) * (1 - std.smoothstep(BLOCK * 0.36, BLOCK * 0.5, distance));
+        // Those that can't be seen shrink to nothing, so that no pixels are spent on them.
+        const falls = std.step(own, p.amount) * std.step(0.004, seen);
         const place = p.eye.add(from).add(side.mul((input.uv.x - 0.5) * width * falls)).add(along.mul((input.uv.y - 0.5) * falls));
         return { world: d.vec4f(place, 1), worldNormal: input.worldNormal, seen };
     },

@@ -2,6 +2,12 @@ import { expect, test } from "bun:test";
 import { RoadGraph } from "../roads/graph";
 import { VehicleBarn } from "../structures/barn";
 import { DEFAULT_SETTINGS, generateHeightmap, heightAt, PRESETS, SEA_LEVEL } from "../terrain/generate";
+import { coverField } from "../fields/cover";
+import type { Field } from "../fields";
+import { encodeRoad, FIELD_ID, Ground, decodeRoad } from "../terrain/ground";
+import { shadowReach } from "../picture";
+import { mayGrow } from ".";
+import { grassShare } from "./materials";
 import { BLADES_PER_TUFT, grassPatch, PATCH_SIZE, plantMesh, TUFTS_PER_PATCH } from "./meshes";
 import { Obstacles } from "./obstacles";
 import { cellsAcross, DEFAULT_VEGETATION, forestMask, placePlants as place, riseAt, spotsWithin, type VegetationSettings } from "./placement";
@@ -121,8 +127,11 @@ test("sparser grass meshes hold the first tufts of the full patch", () => {
     const full = grassPatch();
     const sparse = grassPatch(0.25);
     expect(full.indices.length).toBe(TUFTS_PER_PATCH * BLADES_PER_TUFT * 3);
-    expect(sparse.vertices).toEqual(full.vertices.slice(0, sparse.vertices.length));
-    expect(sparse.vertices.length).toBe(full.vertices.length / 4);
+    // The last two vertices are the corners that give both the same bounds.
+    const blades = sparse.vertices.length - 16;
+    expect(sparse.vertices.slice(0, blades)).toEqual(full.vertices.slice(0, blades));
+    expect(sparse.vertices.slice(blades)).toEqual(full.vertices.slice(-16));
+    expect(blades).toBe((full.vertices.length - 16) / 4);
     for (let i = 0; i < full.vertices.length; i += 8) expect(Math.abs(full.vertices[i]!)).toBeLessThan(PATCH_SIZE / 2 + 0.2);
 });
 
@@ -147,4 +156,53 @@ test("plants keep off ground areas and away from hedges and fences", () => {
     expect(blocks(42, 20, "bush")).toBe(false);
     expect(blocks(102, 30, "tree")).toBe(true);
     expect(blocks(70, 30, "tree")).toBe(false);
+});
+
+test("a patch of grass is only left out where none of its blades would stand", () => {
+    const ground = Ground.create();
+    const { cover, areas } = ground;
+    cover.reset(map.settings.size);
+    areas.reset(map.settings.size);
+    const field = { id: 5, points: [[-203, -151], [110, -180], [90, 60], [-190, 40]], crop: null, soil: "worked", growth: null } as unknown as Field;
+    coverField(cover, field, map);
+    // A yard of 60 by 60 m, with distances as the areas plugin stores them.
+    for (let j = 0; j < 120; j++)
+        for (let i = 0; i < 120; i++) {
+            const [ci, cj] = [cover.cell(200 + i), cover.cell(100 + j)];
+            const away = Math.max(Math.abs(i - 60), Math.abs(j - 60)) - 30;
+            areas.ensure(ci >> 6, cj >> 6).data[((cj & 63) * 64 + (ci & 63)) * 4 + 1] = encodeRoad(away);
+        }
+    const { vertices } = grassPatch();
+    const low = SEA_LEVEL + map.settings.beachHeight;
+    /** What the shader has grow at a point, but for steepness. */
+    const grows = (x: number, z: number) => {
+        const [i, j] = [cover.cell(x), cover.cell(z)];
+        const inside = Math.max(Math.abs(x), Math.abs(z)) <= map.settings.size / 2;
+        return inside && !(cover.get(i, j) & FIELD_ID) && [0, 1, 2, 3].every((c) => decodeRoad(areas.get(i, j, c)) > 0.1) && heightAt(map, x, z) > low && heightAt(map, x, z) < SEA_LEVEL + map.settings.rockLine;
+    };
+    let left = 0;
+    let shown = 0;
+    for (let z = -480; z <= 480; z += PATCH_SIZE)
+        for (let x = -480; x <= 480; x += PATCH_SIZE) {
+            if (mayGrow(map, ground, x, z)) {
+                shown++;
+                continue;
+            }
+            left++;
+            for (let v = 0; v < vertices.length; v += 24)
+                for (const [a, b] of [[vertices[v]!, vertices[v + 2]!], [-vertices[v + 2]!, vertices[v]!]] as const) if (grows(x + a, z + b)) throw new Error(`grass at ${x + a}, ${z + b}`);
+        }
+    expect(left).toBeGreaterThan(800);
+    expect(shown).toBeGreaterThan(2000);
+});
+
+test("grass thins out with distance, and shadows reach past what is looked at", () => {
+    expect(grassShare(10)).toBe(1);
+    expect(grassShare(180)).toBeCloseTo(0.125, 3);
+    for (let distance = 12; distance < 8000; distance *= 1.13) {
+        const { range, first } = shadowReach(distance);
+        expect(range).toBeGreaterThanOrEqual(distance * 2.4);
+        expect(first).toBeGreaterThanOrEqual(distance);
+        expect(first).toBeLessThan(range);
+    }
 });

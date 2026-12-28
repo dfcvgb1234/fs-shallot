@@ -47,6 +47,7 @@ import { ProductionPlugin } from "./production";
 import { RelocatePlugin } from "./relocate";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { ShopPlugin } from "./shop";
+import { PicturePlugin, Sun } from "./picture";
 import { randomSeed, regenerate, requestRegenerate, Terrain, TerrainPlugin } from "./terrain";
 import { MapDebugPlugin } from "./map-debug";
 import { PathDebugPlugin } from "./path-debug";
@@ -54,9 +55,6 @@ import { VegetationPlugin } from "./vegetation";
 import { WeatherPlugin } from "./weather";
 import { Lights, WeatherLookPlugin } from "./weather/look";
 import { WorkersPlugin } from "./workers/seasonal";
-
-/** The sun entity, and how far from the camera it casts shadows. */
-export const Sun = { create: () => ({ entity: 0, range: 0 }) };
 
 /** Whether the camera should go to the start of a world that is still being built. */
 const NewWorld = { create: () => ({ pending: false }) };
@@ -71,7 +69,7 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [ClockPlugin, WeatherPlugin, WeatherLookPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, IrrigationPlugin, MowingPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, GoodsHaulPlugin, SuppliesPlugin, ProductionPlugin, AnimalsPlugin, AnimalViewPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, ContractsPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
+    dependencies: [PicturePlugin, ClockPlugin, WeatherPlugin, WeatherLookPlugin, MarketPlugin, TerrainPlugin, RtsCameraPlugin, SkyPlugin, FrameStatsPlugin, FieldsPlugin, CropsPlugin, HarvestPlugin, SowingPlugin, TillagePlugin, TreatmentPlugin, IrrigationPlugin, MowingPlugin, BalingPlugin, RotationPlugin, HaulPlugin, BaleHaulPlugin, GoodsHaulPlugin, SuppliesPlugin, ProductionPlugin, AnimalsPlugin, AnimalViewPlugin, BalesPlugin, RelocatePlugin, WorkersPlugin, AreasPlugin, BarriersPlugin, CountrysidePlugin, LandViewPlugin, SamplesPlugin, OverlayPlugin, AuctionPlugin, ContractsPlugin, BuildPlugin, VegetationPlugin, DepthOfFieldPlugin, PathDebugPlugin, MapDebugPlugin, ShopPlugin, LoansPlugin, LoanDeskPlugin],
     initialize(world) {
         // Flat ambient lights every face alike, so it is kept low; the sky fill below gives the shaded side its shape.
         Object.assign(world.resource(GlobalAmbientLight), { color: 0xcfe0ff, brightness: 260 });
@@ -118,19 +116,6 @@ export const GamePlugin: Plugin = {
                 if (!start.pending || terrain.map?.settings.seed !== terrain.settings.seed) return;
                 start.pending = false;
                 lookAtStart(world);
-            },
-        },
-        {
-            name: "Game/ShadowRange",
-            update(world) {
-                // Shadows reach a little past what the camera looks at, in steps so they don't shimmer while
-                // zooming: a range for the whole map would leave machines up close without any.
-                const sun = world.resource(Sun);
-                const distance = world.resource(RtsCamera).shownDistance;
-                const range = Math.max(300, 300 * 1.5 ** Math.ceil(Math.log((distance * 2.5) / 300) / Math.log(1.5)));
-                if (sun.range === range) return;
-                sun.range = range;
-                world.storage(DirectionalLight).maximumDistance.set(sun.entity, range);
             },
         },
     ],
