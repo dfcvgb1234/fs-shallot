@@ -449,7 +449,7 @@ export const PlanningPlugin: Plugin = {
             },
         },
         {
-            name: "Planning/Show",
+            name: "Planning/Check",
             update(world) {
                 const state = world.resource(Planning);
                 const { shape } = world.resource(Terrain);
