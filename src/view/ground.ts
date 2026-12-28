@@ -43,6 +43,15 @@ function nearFirstCorner(world: World, draft: readonly Point2[], x: number, y: n
     return screen !== null && Math.hypot(screen[0] - x, screen[1] - y) <= CLOSE_RADIUS;
 }
 
+/** The ground that is drawn, or null before there is any. */
+export const groundMap = (world: World): Heightmap | null => shownMap(world);
+
+/** How high the ground that is drawn lies at a point, or the water over it. */
+export function groundAt(world: World, x: number, z: number): number {
+    const map = groundMap(world);
+    return map ? Math.max(heightAt(map, x, z), 0) : 0;
+}
+
 /** Height of a marker post at a point, so it stays visible as the camera zooms out. */
 export function postSize(world: World): number {
     return Math.max(1.2, world.resource(RtsCamera).shownDistance / 60);

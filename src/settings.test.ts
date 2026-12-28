@@ -11,7 +11,7 @@ import { applyGraphics, closeSettings, createMap, createProblem, currentGraphics
 import { Shop } from "./shop";
 import { Terrain } from "./terrain";
 import { Vegetation } from "./vegetation";
-import { Vehicles } from "./vehicles";
+import { Selection } from "./selection";
 
 /** The menu's and the dock's own systems, without the rest of the game around them. */
 async function withWorld(check: (world: World, frame: (key?: string) => void) => void) {
@@ -34,11 +34,11 @@ async function withWorld(check: (world: World, frame: (key?: string) => void) =>
 test("Esc is for what is in hand first, then the open panel, and opens the menu when nothing is left", () =>
     withWorld((world, frame) => {
         const settings = world.resource(Settings);
-        const vehicles = world.resource(Vehicles);
+        const selection = world.resource(Selection);
         const shop = world.resource(Shop);
         frame();
         for (const [take, drop] of [
-            [() => (vehicles.selected = 3), () => (vehicles.selected = 0)],
+            [() => (selection.vehicle = 3), () => (selection.vehicle = 0)],
             [() => (shop.open = true), () => (shop.open = false)],
         ] as const) {
             take();

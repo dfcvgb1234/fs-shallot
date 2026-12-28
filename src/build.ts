@@ -13,11 +13,12 @@ import { Intake, keepStroke, Planning, PlanningPlugin, setPlanning, undoPlan } f
 import { cancelRoad, choosingBend, clearDraft, ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType, selectRoad, setRoadShape, startRoad } from "./roads";
 import { roadClick, RoadsInputPlugin } from "./roads/input";
 import { RtsCamera } from "./rts-camera";
+import { Selection, selectVehicle } from "./selection";
 import { cancelPlacing, PARKING_KINDS, placeStructure, selectStructure, startPlacing, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
 import { StructuresInputPlugin } from "./structures/input";
 import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, deformTerrain, heightAt, settleTerrain, shownMap, startStroke, type Stroke, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
 import { aimPlant, clearPlants, plantAt, setPlanting, SPECIES, type Species, SPECIES_LIST, undoPlant, VegetationPlugin } from "./vegetation";
-import { selectVehicle, type Vehicle, vehicleOnRay, Vehicles } from "./vehicles";
+import { type Vehicle, vehicleOnRay, Vehicles } from "./vehicles";
 import { compose, IDENTITY, type Vec3 } from "./vehicles/rig";
 import { shownVehicle } from "./view/between";
 import { drapedLine, pickAt } from "./view/ground";
@@ -376,7 +377,7 @@ export const BuildPlugin: Plugin = {
                 if (isPlantTool(build.tool)) aimPlant(world, cursor ? [cursor[0], cursor[2]] : null);
                 const target = build.tool === null && pointer.hover ? pickTarget(world, pointer.x, pointer.y) : null;
                 const hovered = (kind: Target["kind"]) => (target?.kind === kind ? target.id : 0);
-                world.resource(Vehicles).hovered = hovered("vehicle");
+                world.resource(Selection).hoveredVehicle = hovered("vehicle");
                 world.resource(Structures).hovered = hovered("structure");
                 barriers.hovered = hovered("barrier");
                 roads.hovered = hovered("road");
@@ -387,10 +388,13 @@ export const BuildPlugin: Plugin = {
         {
             name: "Build/Vehicles",
             update(world) {
-                const { list, selected, hovered } = world.resource(Vehicles);
+                const selection = world.resource(Selection);
+                const { list } = world.resource(Vehicles);
+                // It may have gone since it was picked.
+                if (selection.vehicle && !list.some((v) => v.id === selection.vehicle)) selection.vehicle = 0;
                 for (const vehicle of list)
-                    if (vehicle.id === selected || vehicle.id === hovered)
-                        outlineVehicle(world, vehicle, vehicle.id === selected ? 4 : 2);
+                    if (vehicle.id === selection.vehicle || vehicle.id === selection.hoveredVehicle)
+                        outlineVehicle(world, vehicle, vehicle.id === selection.vehicle ? 4 : 2);
             },
         },
         {

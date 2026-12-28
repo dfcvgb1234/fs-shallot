@@ -21,7 +21,8 @@ import { pathOverlay } from "./ui-paths";
 import { planPanel } from "./ui-plan";
 import { settingsWindow } from "./ui-settings";
 import { shopWindow } from "./ui-shop";
-import { roadCard, structureCard, vehicleCard } from "./ui-structures";
+import { roadCard, structureCard } from "./ui-structures";
+import { vehicleCard } from "./ui-vehicle";
 import { weatherPanel } from "./ui-weather";
 
 /** FPS readout in the bottom-left corner: engine frames counted over half-second windows. */

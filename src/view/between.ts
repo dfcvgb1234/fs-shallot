@@ -104,6 +104,12 @@ export function shownVehicle<V extends Vehicle>(world: World, vehicle: V): V {
     return shown as V;
 }
 
+/** Where a machine is drawn now, by its id, or null when there is no such one. */
+export function shownAt(world: World, id: number): Point2 | null {
+    const vehicle = world.resource(Vehicles).list.find((v) => v.id === id);
+    return vehicle ? shownVehicle(world, vehicle).position : null;
+}
+
 export const BetweenPlugin: Plugin = {
     name: "Between",
     dependencies: [VehiclesPlugin],

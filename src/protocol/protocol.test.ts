@@ -6,6 +6,7 @@ import { PANELS, type PanelName } from "../sim/panels";
 import { inProcess } from "../sim/serve";
 import { createSim, type Sim } from "../sim/testing";
 import type { LiquidTank } from "../structures";
+import { GrainTruck, UtilityTractor } from "../vehicles";
 import { connect, look, send } from ".";
 
 let sim: Sim | null = null;
@@ -84,6 +85,26 @@ test("the bank's news is read once", async () => {
     expect(await send(world, { type: "payOff", loan: 7 })).toBe("That loan is paid off");
 });
 
+test("machines are listed with what they do, and each says where it is kept and where it goes", async () => {
+    const { sim, world } = await farm();
+    const [truck] = sim.farm({ machines: [GrainTruck] }).machines;
+    expect(look(world, "machines")).toEqual([{ id: truck!.id, model: truck!.model, color: truck!.color, status: "Parked" }]);
+    const card = () => look(world, "machine", { id: truck!.id })!;
+    expect(card().home!.id).toBe(truck!.home!.parking);
+    expect(card().sections[0]!.rows).toContainEqual(["Driver", "–"]);
+    expect(look(world, "paths")![0]).toMatchObject({ id: truck!.id, task: null, steps: [] });
+
+    const [x, z] = truck!.position;
+    truck!.task = "Hauling grain";
+    truck!.drive([{ x, z: z + 20, why: "Leave" }, { x, z: z + 40, why: "Follow" }]);
+    expect(look(world, "machines")![0]!.status).toBe("Hauling grain");
+    const [path] = look(world, "paths")!;
+    expect(path).toMatchObject({ waypoints: 2, task: "Hauling grain" });
+    expect(look(world, "routes")).toEqual([{ id: truck!.id, ahead: [x, z + 20, 0, x, z + 40, 0] }]);
+    expect(path!.steps.map((step) => step.why)).toEqual(["Leave", "Follow"]);
+    expect(look(world, "machine", { id: 999 })).toBeNull();
+});
+
 test("what is gone, or is something else, is said to be gone and shows nothing", async () => {
     const { world, market, house } = await farm();
     expect(await send(world, { type: "sell", market: house, good: "rye", amount: 5 })).toBe("It is no longer there");
@@ -99,9 +120,11 @@ function notPlain(value: unknown, at: string): string[] {
 }
 
 test("every panel gets plain data, with nothing of the rules in it", async () => {
-    const { world, market, house, seed } = await farm();
+    const { sim, world, market, house, seed } = await farm();
     await send(world, { type: "hire", house, kind: "permanent" });
-    const subjects: Partial<Record<PanelName, object>> = { market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house } };
+    const [tractor] = sim.farm({ machines: [UtilityTractor] }).machines;
+    tractor!.drive([{ x: 0, z: 20, why: "Leave" }]);
+    const subjects: Partial<Record<PanelName, object>> = { market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house }, machine: { id: tractor!.id } };
     for (const [name, panel] of Object.entries(PANELS)) {
         // As the rules give it, before it is copied.
         const data = (panel as (world: World, subject?: object) => unknown)(world, subjects[name as PanelName]);

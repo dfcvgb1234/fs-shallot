@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { GrainTruck } from "../vehicles";
-import { pathSteps } from ".";
+import { GrainTruck } from ".";
+import { pathSteps } from "./panels";
 
 test("a path's steps say what is ahead, joining waypoints in a row that are for the same thing", () => {
     const truck = new GrainTruck();

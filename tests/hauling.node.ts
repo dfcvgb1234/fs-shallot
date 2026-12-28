@@ -8,7 +8,8 @@ import { setTool } from "../src/build";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { Haul, haulProblem, waitingText } from "../src/haul";
-import { drivers, PathDebug, pathSteps } from "../src/path-debug";
+import { PathDebug } from "../src/path-debug";
+import { look } from "../src/protocol";
 import { RtsCamera, snapPose } from "../src/rts-camera";
 import {
     buyVehicle,
@@ -89,7 +90,7 @@ function until(done: () => boolean, limit = 1500): number {
         if (seconds >= limit) throw new Error(`still waiting after ${limit} s: ${JSON.stringify([harvestStatus(app.world, field), job()?.stage])}`);
         advanceHarvest(app.world, 0.5);
         if (trailer) clearOfWalls();
-        for (const vehicle of drivers(app.world)) for (const step of pathSteps(vehicle)) reasons.add(step.why);
+        for (const { steps } of look(app.world, "paths") ?? []) for (const step of steps) reasons.add(step.why);
     }
     return seconds;
 }

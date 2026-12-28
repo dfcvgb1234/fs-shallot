@@ -11,6 +11,7 @@ import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { closestOnPolygon, crossesWater, deleteRoad, ROAD_TYPE_LIST, ROAD_TYPES, type RoadType, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
+import { Selection } from "../src/selection";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { CombineHarvester, GrainTruck, RowCropTractor, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
@@ -217,6 +218,7 @@ test("buying fills the bays, a different vehicle in each, until the barn is full
 test("clicking a vehicle selects it, in its bay and out in the open, but not through the barn", async () => {
     const world = app.world;
     const vehicles = world.resource(Vehicles);
+    const selection = world.resource(Selection);
     const structures = world.resource(Structures);
     const camera = world.resource(RtsCamera);
     /** Click the middle of a vehicle's body, wherever it shows on screen. */
@@ -237,12 +239,12 @@ test("clicking a vehicle selects it, in its bay and out in the open, but not thr
     camera.yaw = camera.shownYaw = barn.heading;
     look(front[0], front[1], 45);
     await clickVehicle(truck);
-    expect(vehicles.hovered).toBe(truck.id);
-    expect(vehicles.selected).toBe(truck.id);
+    expect(selection.hoveredVehicle).toBe(truck.id);
+    expect(selection.vehicle).toBe(truck.id);
     expect(structures.selected).toBe(0);
     await frame("vehicle-selected");
     key("Escape");
-    expect(vehicles.selected).toBe(0);
+    expect(selection.vehicle).toBe(0);
 
     // Back in its bay, seen through the open front.
     const { at, heading } = barn.bayPose(2);
@@ -256,13 +258,13 @@ test("clicking a vehicle selects it, in its bay and out in the open, but not thr
     camera.yaw = camera.shownYaw = barn.heading + Math.PI;
     look(at[0], at[1], 45);
     await clickVehicle(truck);
-    expect(vehicles.selected).toBe(0);
+    expect(selection.vehicle).toBe(0);
 
     // Selecting anything else lets go of the vehicle.
     select(world, { kind: "vehicle", id: truck.id });
-    expect(vehicles.selected).toBe(truck.id);
+    expect(selection.vehicle).toBe(truck.id);
     select(world, { kind: "structure", id: barn.id });
-    expect(vehicles.selected).toBe(0);
+    expect(selection.vehicle).toBe(0);
     select(world, null);
     camera.yaw = camera.shownYaw = Math.PI / 4;
 });
