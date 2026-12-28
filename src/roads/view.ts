@@ -8,6 +8,7 @@ import { bridgeBetween, joinPieces } from "./crossing";
 import { type Bridge, deckHeight, ROAD_TYPES, roadOutline, type RoadType } from "./graph";
 import { drapedLine, post, postSize } from "../view/ground";
 import { syncBridges, warmBridges } from "./bridge-view";
+import { picked, pointedAt } from "../selection";
 
 const HIGHLIGHT = 0xf2c14e;
 const SNAPPED = 0x9be37a;
@@ -57,15 +58,16 @@ export const RoadsViewPlugin: Plugin = {
                 if (!map) return;
                 const graph = state.graph;
                 // Outline the selected or hovered road at its full width.
-                for (const id of new Set([state.selected, state.hovered])) {
+                const selected = picked(world, "road");
+                for (const id of new Set([selected, pointedAt(world, "road")])) {
                     const road = graph.roads.get(id);
                     if (!road) continue;
                     if (road.bridge) {
-                        drawDeck(world, map, road.points, road.type, HIGHLIGHT, id === state.selected ? 3 : 2, road.bridge);
+                        drawDeck(world, map, road.points, road.type, HIGHLIGHT, id === selected ? 3 : 2, road.bridge);
                         continue;
                     }
                     const loop = roadOutline(road.points, ROAD_TYPES[road.type].width);
-                    outline(world, map, loop, HIGHLIGHT, id === state.selected ? 3 : 2);
+                    outline(world, map, loop, HIGHLIGHT, id === selected ? 3 : 2);
                 }
                 if (!state.drafting) return;
                 const width = ROAD_TYPES[state.drafting].width;

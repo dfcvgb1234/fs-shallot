@@ -1,19 +1,31 @@
 import type { World } from "@dylanebert/shallot";
+import { AnimalBarn, buyAnimals, buyProblem as animalProblem, keepBack, sellAtOnce, sendProblem, sendToMarket, setBrought } from "../animals";
+import { deleteArea, renameArea } from "../areas";
+import { deleteBarrier, deleteGate } from "../barriers";
 import { Clock, type Speed } from "../economy/clock";
 import { Loans, payOff, payOffProblem } from "../economy/loans";
 import { markets, setSellOrder } from "../economy/market";
+import { type Bay, borrow } from "../economy/purchases";
 import { buyProblem, buySupply, liquidProblem, setAutoBuy, setLiquid } from "../economy/supplies";
 import type { Crop } from "../fields";
+import type { Grain } from "../fields/crop-types";
 import { baleProblem, startBaling } from "../fields/baling";
 import { harvestProblem, startHarvest } from "../fields/harvest";
 import { irrigateProblem, startIrrigation } from "../fields/irrigation";
 import { mowingProblem, startMowing } from "../fields/mowing";
 import { assignRotation, createRotation, type Step } from "../fields/rotation";
 import { sowProblem, startSowing } from "../fields/sowing";
+import { switchSprinkler } from "../fields/sprinkling";
 import { startTilling, tillProblem } from "../fields/tillage";
 import { startTreatment, treatProblem } from "../fields/treatment";
 import type { Good, MarketGood } from "../goods";
-import { Housing, type Liquid, LiquidTank, Market, type SeasonalStep, type Structure, SupplyStore, type WorkerKind } from "../structures";
+import { planSurface } from "../planning";
+import { bring, bringProblem, Production, SeedPlant, setSupplied, setSwitched, setTakes, stopBringing } from "../production";
+import { deleteRoad } from "../roads";
+import {
+    deleteProblem, deleteStructure, Housing, type Liquid, LiquidTank, Market, modelNamed, orderProblem, orderVehicle, Parking, renameStructure, type SeasonalStep, setFilter, Sprinkler, Structure, SupplyStore, type WorkerKind,
+} from "../structures";
+import type { Surface } from "../terrain";
 import type { TillageCategory, Treatment } from "../vehicles";
 import { dismiss, hire, hireProblem, workers } from "../workers";
 import { setWanted } from "../workers/seasonal";
@@ -66,6 +78,7 @@ export const COMMANDS = {
         return market === undefined ? "There is no market" : at(world, market, Market, (to) => setSellOrder(world, to, good, amount));
     },
     payOff: (world: World, { loan }: { loan: number }) => attempt(payOffProblem(world, loan), () => payOff(world, loan)),
+    borrow,
     /** The player has read what the bank had to say. */
     bankNewsRead(world: World) {
         world.resource(Loans).news = "";
@@ -76,6 +89,66 @@ export const COMMANDS = {
     autoBuy: (world: World, { store, good, on }: { store: number; good: Good; on: boolean }) => at(world, store, SupplyStore, (into) => setAutoBuy(world, into, good, on)),
     setLiquid: (world: World, { store, liquid }: { store: number; liquid: Liquid }) =>
         at(world, store, LiquidTank, (tank) => (tank.liquid === liquid ? null : attempt(liquidProblem(tank), () => setLiquid(world, tank, liquid)))),
+
+    // Buildings.
+    /** Buy a machine, for a bay or for any that suits it. */
+    order(world: World, { model, bay }: { model: string; bay: Bay | null }) {
+        const Model = modelNamed(model);
+        if (!bay) return attempt(orderProblem(world, Model), () => orderVehicle(world, Model));
+        return at(world, bay.parking, Parking, (parking) => attempt(orderProblem(world, Model, { parking, bay: bay.bay }), () => orderVehicle(world, Model, { parking, bay: bay.bay })));
+    },
+    demolish: (world: World, { building }: { building: number }) => attempt(deleteProblem(world, building), () => deleteStructure(world, building)),
+    renameBuilding(world: World, { building, name }: { building: number; name: string }) {
+        renameStructure(world, building, name);
+        return null;
+    },
+    /** Which models a bay is for, by name, or null for any. */
+    setFilter: (world: World, { parking, bay, models }: { parking: number; bay: number; models: string[] | null }) =>
+        at(world, parking, Parking, (kept) => (bay in kept.filters ? setFilter(world, { parking: kept, bay }, models && new Set(models)) : GONE)),
+    switchProduction: (world: World, { building, on }: { building: number; on: boolean }) => at(world, building, Production, (mill) => setSwitched(world, mill, on)),
+    /** Have a good brought to a mill or the like, or to a barn with animals, whenever there is room. */
+    keepSupplied: (world: World, { building, good, on }: { building: number; good: Good; on: boolean }) =>
+        at(world, building, Structure, (to) => (to instanceof Production ? setSupplied(world, to, good, on) : to instanceof AnimalBarn ? setBrought(world, to, good, on) : GONE)),
+    /** Have a good brought to a mill or the like once, until it is full; or no more of it. */
+    bring: (world: World, { building, good, on }: { building: number; good: Good; on: boolean }) =>
+        at(world, building, Production, (mill) => (on ? attempt(bringProblem(world, mill, good), () => bring(world, mill, good)) : stopBringing(world, mill, good))),
+    setSeedGrain: (world: World, { building, grain }: { building: number; grain: Grain }) => at(world, building, SeedPlant, (plant) => setTakes(world, plant, grain)),
+    switchSprinkler: (world: World, { building, on }: { building: number; on: boolean }) => at(world, building, Sprinkler, (sprinkler) => switchSprinkler(world, sprinkler, on)),
+
+    // Animals.
+    buyAnimals: (world: World, { barn, count }: { barn: number; count: number }) => at(world, barn, AnimalBarn, (into) => attempt(animalProblem(world, into, count), () => buyAnimals(world, into, count))),
+    /** Have animals taken to a market, or sell them where they stand for less. */
+    sendAnimals: (world: World, { barn, count }: { barn: number; count: number }) => at(world, barn, AnimalBarn, (from) => attempt(sendProblem(world, from, count), () => sendToMarket(world, from, count))),
+    sellAnimals: (world: World, { barn, count }: { barn: number; count: number }) => at(world, barn, AnimalBarn, (from) => attempt(null, () => sellAtOnce(world, from, count))),
+    /** Take animals that wait to be sold back among the others. */
+    keepAnimals: (world: World, { barn, count }: { barn: number; count: number }) => at(world, barn, AnimalBarn, (from) => attempt(null, () => keepBack(world, from, count))),
+
+    // Roads, areas, hedges and fences.
+    removeRoad(world: World, { road }: { road: number }) {
+        deleteRoad(world, road);
+        return null;
+    },
+    removeArea(world: World, { area }: { area: number }) {
+        deleteArea(world, area);
+        return null;
+    },
+    renameArea(world: World, { area, name }: { area: number; name: string }) {
+        renameArea(world, area, name);
+        return null;
+    },
+    /** Lay another surface on an area, or plan to. */
+    resurface(world: World, { area, surface }: { area: number; surface: Surface }) {
+        planSurface(world, area, surface);
+        return null;
+    },
+    removeBarrier(world: World, { barrier }: { barrier: number }) {
+        deleteBarrier(world, barrier);
+        return null;
+    },
+    removeGate(world: World, { gate }: { gate: number }) {
+        deleteGate(world, gate);
+        return null;
+    },
 
     // Workers.
     hire: (world: World, { house, kind }: { house: number; kind: WorkerKind }) => at(world, house, Housing, (home) => attempt(hireProblem(world, home, kind), () => hire(world, home, kind))),

@@ -16,11 +16,6 @@ export const Barriers = {
     create: () => ({
         list: [] as Barrier[],
         nextId: 1,
-        /** id of the selected barrier, or 0, and of the selected gate in it, or 0 */
-        selected: 0,
-        selectedGate: 0,
-        /** id of the barrier under the cursor, or 0 */
-        hovered: 0,
         /** type being drawn, or null */
         drawing: null as BarrierType | null,
         draft: [] as Point2[],
@@ -170,19 +165,10 @@ export function placeGate(world: World, x: number, z: number, slack = 0.5): Gate
     return gate;
 }
 
-export function selectBarrier(world: World, id: number, gate = 0): void {
-    const state = world.resource(Barriers);
-    if (state.selected === id && state.selectedGate === gate) return;
-    state.selected = id;
-    state.selectedGate = gate;
-    changed(world);
-}
-
 /** Remove a barrier and its gates. */
 export function deleteBarrier(world: World, id: number): void {
     const state = world.resource(Barriers);
     state.list = state.list.filter((b) => b.id !== id);
-    if (state.selected === id) selectBarrier(world, 0);
     state.built++;
     changed(world);
 }
@@ -191,16 +177,8 @@ export function deleteBarrier(world: World, id: number): void {
 export function deleteGate(world: World, id: number): void {
     const state = world.resource(Barriers);
     for (const barrier of state.list) barrier.gates = barrier.gates.filter((g) => g.id !== id);
-    if (state.selectedGate === id) selectBarrier(world, 0);
     state.built++;
     changed(world);
-}
-
-/** Delete what is selected: the gate, or the whole barrier. */
-export function deleteSelectedBarrier(world: World): void {
-    const { selected, selectedGate } = world.resource(Barriers);
-    if (selectedGate) deleteGate(world, selectedGate);
-    else if (selected) deleteBarrier(world, selected);
 }
 
 /** Total length of a line, meters. */

@@ -3,10 +3,11 @@ import { Devices } from "@dylanebert/shallot/input";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { LoanDesk } from "./loan-desk";
 import { closePreview, turnPreview } from "./shop-preview";
-import { accepts, type BayRef, fitsIn, type Model, parkings, StructuresPlugin } from "./structures";
-import { shownMap } from "./terrain";
+import type { Bay } from "./economy/purchases";
+import { look } from "./protocol";
+import type { Model } from "./structures";
 import { SHOP } from "./vehicles";
-import { drapedLine } from "./view/ground";
+import { drapedLine, groundMap } from "./view/ground";
 
 /** The shop: which machine is looked at, and the bay it is to be kept in. */
 export const Shop = {
@@ -14,21 +15,25 @@ export const Shop = {
         open: false,
         Model: SHOP[0] as Model,
         /** where what is bought goes, or null for whichever bay suits it */
-        bay: null as BayRef | null,
+        bay: null as Bay | null,
         version: 0,
     }),
 };
 
 /** Open the shop, for a bay if one is given: with the first machine that may be kept there. */
-export function openShop(world: World, bay: BayRef | null = null): void {
+export function openShop(world: World, bay: Bay | null = null): void {
     const shop = world.resource(Shop);
-    const suits = ({ parking, bay }: BayRef, Model: Model) => {
-        const vehicle = new Model();
-        return fitsIn(parking, vehicle) && accepts(parking.filters[bay]!, vehicle.model);
-    };
     shop.open = true;
     shop.bay = bay;
-    if (bay && !suits(bay, shop.Model)) shop.Model = SHOP.find((Model) => suits(bay, Model)) ?? shop.Model;
+    const kept = bay && look(world, "parking", { id: bay.parking });
+    if (kept) {
+        const { filter } = kept.bays[bay.bay]!;
+        const suits = (Model: Model) => {
+            const { model } = new Model();
+            return kept.fitting.includes(model) && (filter?.includes(model) ?? true);
+        };
+        if (!suits(shop.Model)) shop.Model = SHOP.find(suits) ?? shop.Model;
+    }
     shop.version++;
 }
 
@@ -42,7 +47,7 @@ const CHOSEN = 0xf2c04d;
 
 export const ShopPlugin: Plugin = {
     name: "Shop",
-    dependencies: [StructuresPlugin, LinesPlugin],
+    dependencies: [LinesPlugin],
     systems: [
         {
             name: "Shop/Input",
@@ -53,11 +58,6 @@ export const ShopPlugin: Plugin = {
                     if (shop.open) closeShop(world);
                     else openShop(world);
                 } else if (shop.open && pressed.has("Escape") && !world.resource(LoanDesk).request) closeShop(world);
-                // The bay may have been taken down.
-                if (shop.bay && !parkings(world).includes(shop.bay.parking)) {
-                    shop.bay = null;
-                    shop.version++;
-                }
             },
         },
         {
@@ -66,9 +66,9 @@ export const ShopPlugin: Plugin = {
                 const { open, bay, Model } = world.resource(Shop);
                 if (!open) return closePreview(world);
                 turnPreview(world, Model);
-                const map = shownMap(world);
-                if (!bay || !map) return;
-                const corners = bay.parking.bayOutline(bay.bay);
+                const map = groundMap(world);
+                const corners = bay && look(world, "parking", { id: bay.parking })?.bays[bay.bay]!.corners;
+                if (!corners || !map) return;
                 for (const [i, corner] of corners.entries()) drapedLine(world, map, corner, corners[(i + 1) % corners.length]!, CHOSEN, 4);
             },
         },

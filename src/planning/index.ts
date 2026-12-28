@@ -351,7 +351,6 @@ function removeSite(world: World, structure: Structure): void {
     const structures = world.resource(Structures);
     if (!structures.list.includes(structure)) return;
     structures.list = structures.list.filter((s) => s !== structure);
-    if (structures.selected === structure.id) structures.selected = 0;
     structures.version++;
 }
 

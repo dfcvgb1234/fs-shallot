@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
 import { look } from "./protocol";
-import { Selection } from "./selection";
+import { picked } from "./selection";
 import { element, row } from "./ui-fields";
 
 const hex = ([r, g, b]: readonly number[]) =>
@@ -16,7 +16,6 @@ export function swatch({ color }: { color: readonly number[] }): HTMLElement {
 
 /** The card for the selected vehicle, picked on the map or in the card of where it is kept: what it is doing, and its stats. */
 export function vehicleCard(world: World): { node: HTMLElement; update(): void } {
-    const selection = world.resource(Selection);
     const node = element("div", { className: "field-card vehicle-card" });
     node.hidden = true;
     let shown = "";
@@ -25,7 +24,8 @@ export function vehicleCard(world: World): { node: HTMLElement; update(): void }
     return {
         node,
         update() {
-            const vehicle = selection.vehicle ? look(world, "machine", { id: selection.vehicle }) : null;
+            const id = picked(world, "vehicle");
+            const vehicle = id ? look(world, "machine", { id }) : null;
             const { sections = [], home = null } = vehicle ?? {};
             const key = JSON.stringify([vehicle?.id, home]);
             if (key === shown) {

@@ -94,16 +94,7 @@ export function auctionWindow(world: World): { node: HTMLElement; update(): void
     const bid = element("button", { className: "button primary auction-bid" });
     const pay = element("button", { className: "button primary auction-pay" });
     pay.addEventListener("click", () => settleAuction(world));
-    const loan = loanButton(world, () => {
-        const { plot, amount } = state.owed!;
-        return {
-            label: `plot ${plot}`,
-            kind: "property",
-            cost: () => amount,
-            problem: () => (state.owed ? null : "It is paid for"),
-            buy: (id) => settleAuction(world, id),
-        };
-    });
+    const loan = loanButton(world, () => ({ purchase: { what: "auction" } }));
     const leave = element("button", { className: "button auction-leave" }, "Leave");
     const note = element("div", { className: "field-hint muted auction-balance" });
     bid.addEventListener("click", () => playerBid(world));

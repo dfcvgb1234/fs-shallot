@@ -1,5 +1,12 @@
 import type { World } from "@dylanebert/shallot";
+import { barn, manure } from "../animals/panels";
+import { area } from "../areas/panels";
+import { barrier } from "../barriers/panels";
 import { bank, bankNews, market, supplies, topBar } from "../economy/panels";
+import { loanOffers } from "../economy/purchases";
+import { production } from "../production/panels";
+import { road } from "../roads/panels";
+import { building, parking, shop, water } from "../structures/panels";
 import { machine, machines, paths, routes } from "../vehicles/panels";
 import { drivers, housing } from "../workers/panels";
 
@@ -7,7 +14,12 @@ import { drivers, housing } from "../workers/panels";
  * All that can be looked up about the game from outside the rules, by name: what a panel shows, as plain data with
  * nothing in it that belongs to the rules. Some take what to look at. They change nothing.
  */
-export const PANELS = { topBar, bank, bankNews, market, supplies, housing, drivers, machines, machine, paths, routes };
+export const PANELS = {
+    topBar, bank, bankNews, loanOffers,
+    building, parking, shop, market, supplies, production, barn, manure, water, housing,
+    road, area, barrier,
+    drivers, machines, machine, paths, routes,
+};
 
 type Panels = typeof PANELS;
 export type PanelName = keyof Panels;

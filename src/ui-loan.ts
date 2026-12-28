@@ -1,10 +1,9 @@
 import type { World } from "@dylanebert/shallot";
 import { durationText } from "./economy/clock";
-import { EVERY, LEAST_LOAN, type Offer, offers, scoreText } from "./economy/credit";
-import { borrowable, Loans } from "./economy/loans";
+import { EVERY, LEAST_LOAN, type Offer, scoreText } from "./economy/credit";
 import { formatMoney } from "./economy/money";
-import { Intake } from "./planning/intake";
-import { askForLoan, LoanDesk, type LoanRequest, requestProblem, takeOffer } from "./loan-desk";
+import { askForLoan, LoanDesk, type LoanRequest, takeOffer } from "./loan-desk";
+import { look } from "./protocol";
 import { element, row } from "./ui-fields";
 
 export const rateText = (rate: number) => `${(rate * 100).toFixed(1)}%`;
@@ -18,7 +17,7 @@ export function loanButton(world: World, request: () => LoanRequest): HTMLButton
 }
 
 /** Whether something is dear enough for a loan. */
-export const loanFits = (world: World, cost: number) => cost >= LEAST_LOAN && !world.resource(Intake).sandbox;
+export const loanFits = (world: World, cost: number) => cost >= LEAST_LOAN && look(world, "topBar")?.sandbox === false;
 
 function offerCard(world: World, offer: Offer, problem: string | null): HTMLElement {
     const { each } = EVERY.find((e) => e.months === offer.every)!;
@@ -41,7 +40,6 @@ function offerCard(world: World, offer: Offer, problem: string | null): HTMLElem
 /** The window with the four loans for what is to be bought. */
 export function loanWindow(world: World): { node: HTMLElement; update(): void } {
     const desk = world.resource(LoanDesk);
-    const loans = world.resource(Loans);
     const title = element("span", { className: "card-title" });
     const close = element("button", { className: "button", title: "Close (Esc)", ariaLabel: "Close" }, "×");
     close.addEventListener("click", () => askForLoan(world, null));
@@ -70,20 +68,19 @@ export function loanWindow(world: World): { node: HTMLElement; update(): void } 
         node,
         update() {
             const { request, every } = desk;
-            node.hidden = !request;
-            if (!request) return void (shown = "");
-            const cost = request.cost();
-            const problem = requestProblem(world);
-            const most = borrowable(world);
-            const key = [desk.version, loans.score, cost, problem, most].join("|");
+            const now = request && look(world, "loanOffers", { purchase: request.purchase, every });
+            node.hidden = !now;
+            if (!now) return void (shown = "");
+            const { label, cost, score, problem, borrowable: most, offers } = now;
+            const key = [desk.version, label, score, cost, problem, most].join("|");
             if (key === shown) return;
             shown = key;
-            title.textContent = `A loan for ${request.label} · ${formatMoney(cost)}`;
+            title.textContent = `A loan for ${label} · ${formatMoney(cost)}`;
             for (const { months, button } of often) button.classList.toggle("active", months === every);
-            cards.replaceChildren(...offers(request.kind, cost, every, loans.score).map((offer) => offerCard(world, offer, problem)));
+            cards.replaceChildren(...offers.map((offer) => offerCard(world, offer, problem)));
             problemLine.textContent = problem ? `${problem}.` : "";
             problemLine.hidden = !problem;
-            about.textContent = `You can borrow ${formatMoney(most)} now. Your credit score is ${loans.score}, ${scoreText(loans.score).toLowerCase()}: a better one lowers the interest. The first installment is due in ${durationText(every)}.`;
+            about.textContent = `You can borrow ${formatMoney(most)} now. Your credit score is ${score}, ${scoreText(score).toLowerCase()}: a better one lowers the interest. The first installment is due in ${durationText(every)}.`;
         },
     };
 }

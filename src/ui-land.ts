@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
-import { buyPlot, buyProblem, Land, landArea, ownerName, ownPlots, PLAYER, type Plot, plotOf, saleProblem } from "./countryside/land";
+import { buyPlot, buyProblem, Land, landArea, ownerName, ownPlots, PLAYER, type Plot, plotOf } from "./countryside/land";
 import { sampleState } from "./countryside/samples";
 import { attend, Auctions } from "./countryside/auction";
 import { FOR_SALE, OWN, ownerColor } from "./countryside/land-view";
@@ -114,13 +114,7 @@ export function plotCard(world: World): { node: HTMLElement; update(): void } {
                 rows.push(buy);
                 if (loanFits(world, plot.price))
                     rows.push(
-                        loanButton(world, () => ({
-                            label: `plot ${plot.id}`,
-                            kind: "property",
-                            cost: () => plot.price,
-                            problem: () => saleProblem(world, plot.id),
-                            buy: (loan) => buyPlot(world, plot.id, loan),
-                        })),
+                        loanButton(world, () => ({ purchase: { what: "plot", plot: plot.id } })),
                     );
                 if (problem) rows.push(element("div", { className: "field-hint harvest-hint" }, `${problem}.`));
             }

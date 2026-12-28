@@ -12,6 +12,7 @@ import { GamePlugin } from "../src/game";
 import { Picture } from "../src/picture";
 import { Intake } from "../src/planning/intake";
 import { addRoadPoint, deleteRoad, finishRoad, Roads } from "../src/roads";
+import { picked, pickedGate } from "../src/selection";
 import { RtsCamera } from "../src/rts-camera";
 import { deleteStructure, moveGhost, placeStructure, type StructureKind, Structures } from "../src/structures";
 import { DEFAULT_SETTINGS, Ground, heightAt, PRESETS, regenerate, type Surface, Terrain } from "../src/terrain";
@@ -176,7 +177,7 @@ test("P steps through the surfaces; clicks outline an area, and a click on the f
     expect(tool()).toBeNull();
     const [yard] = app.world.resource(Areas).list;
     expect(yard!.points).toHaveLength(4);
-    expect(app.world.resource(Areas).selected).toBe(yard!.id);
+    expect(picked(app.world, "area")).toBe(yard!.id);
     expect(surface(-10, 10)).toBe("asphalt");
     select(app.world, null);
     const after = await frame("asphalt");
@@ -222,7 +223,7 @@ test("mown grass has no blades and no trees; clicking an area selects it, and it
 
     look(0, 0, 130);
     click(-30, -30);
-    expect(app.world.resource(Areas).selected).toBe(lawn.id);
+    expect(picked(app.world, "area")).toBe(lawn.id);
     setSurface(app.world, lawn.id, "gravel");
     step();
     expect(surface(-30, -30)).toBe("gravel");
@@ -294,9 +295,9 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
 
     // Clicking the gate selects the gate, elsewhere the hedge.
     selectAt(app.world, ...at(-24, -10));
-    expect(barriers.selectedGate).toBe(hedge!.gates[0]!.id);
+    expect(pickedGate(app.world)).toBe(hedge!.gates[0]!.id);
     selectAt(app.world, ...at(-45, -10));
-    expect([barriers.selected, barriers.selectedGate]).toEqual([hedge!.id, 0]);
+    expect([picked(app.world, "barrier"), pickedGate(app.world)]).toEqual([hedge!.id, 0]);
     select(app.world, null);
 
     // A road through the wire fence leaves it open while it is there.

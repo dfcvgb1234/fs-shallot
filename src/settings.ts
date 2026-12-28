@@ -1,7 +1,5 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices, setInputEnabled } from "@dylanebert/shallot/input";
-import { Areas } from "./areas";
-import { Barriers } from "./barriers";
 import { Build, leavePlanning } from "./build";
 import { Console } from "./console";
 import { DepthOfField } from "./depth-of-field";
@@ -18,9 +16,7 @@ import { Land } from "./countryside/land";
 import { LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
 import { Planning } from "./planning";
 import { confirmRemoval } from "./removal";
-import { Roads } from "./roads";
 import { Shop } from "./shop";
-import { Structures } from "./structures";
 import { DEFAULT_SETTINGS, requestRegenerate, Terrain, type TerrainSettings } from "./terrain";
 import { setVegetation, Vegetation } from "./vegetation";
 import { Selection } from "./selection";
@@ -171,8 +167,8 @@ function busy(world: World): boolean {
         world.resource(Shop).open ||
         world.resource(LoanDesk).request !== null ||
         world.resource(Console).open ||
-        world.resource(Selection).vehicle !== 0 ||
-        [Fields, Roads, Structures, Areas, Barriers, Land].some((kind) => world.resource(kind as typeof Fields).selected !== 0)
+        world.resource(Selection).target !== null ||
+        [Fields, Land].some((kind) => world.resource(kind as typeof Fields).selected !== 0)
     );
 }
 

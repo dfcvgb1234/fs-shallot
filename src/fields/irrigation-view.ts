@@ -13,6 +13,7 @@ import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
 import { Irrigating, IrrigationPlugin } from "./irrigation";
 import type { Point2 } from "./geometry";
 import { drapedLine } from "../view/ground";
+import { picked } from "../selection";
 
 /** Draws water: under a tanker's boom, out of a sprinkler's gun, and the circle a sprinkler reaches. */
 
@@ -142,7 +143,7 @@ export function drawWatering(world: World, jobs: readonly { field: number; tool:
         if (tool.applying) bits.spray.push(...underBoom(world, shownVehicle(world, tool), time).filter(({ at }) => (cover.get(cover.cell(at[0]), cover.cell(at[2])) & FIELD_ID) === field));
     for (const structure of structures.list) {
         if (!(structure instanceof Sprinkler)) continue;
-        if (structure.id === structures.selected) reachRing(world, structure);
+        if (structure.id === picked(world, "structure")) reachRing(world, structure);
         if (structure.running) {
             structure.turned = (time * TURNS + structure.id) % (Math.PI * 2);
             structureView(world, structure);

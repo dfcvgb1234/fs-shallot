@@ -43,6 +43,13 @@ export const PLURALS: Record<VehicleCategory, string> = {
 
 const FOR_SALE = SHOP.map((Type) => new Type());
 
+/** The kind of machine that goes by a name. */
+export function modelNamed(name: string): Model {
+    const Type = SHOP[FOR_SALE.findIndex((v) => v.model === name)];
+    if (!Type) throw new Error(`no machine is called "${name}"`);
+    return Type;
+}
+
 /** Where each category goes in the tree, in its order there. */
 const GROUPS: Record<VehicleCategory, "Vehicles" | "Implements"> = {
     harvester: "Vehicles",

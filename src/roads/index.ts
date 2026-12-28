@@ -39,10 +39,6 @@ export const Roads = {
         bend: null as Point2 | null,
         /** terrain point under the cursor, or null */
         cursor: null as Vec3 | null,
-        /** id of the selected road, or 0 */
-        selected: 0,
-        /** id of the road under the cursor, or 0 */
-        hovered: 0,
         /** why the last point or road was refused */
         message: "",
         /** counts drawn roads: what one comes to in the plan belongs together */
@@ -72,7 +68,6 @@ export function startRoad(world: World, type: RoadType): void {
     state.drafting = type;
     state.draft = [];
     state.bend = null;
-    state.selected = 0;
     state.message = "";
     changed(state);
 }
@@ -318,19 +313,11 @@ export function addRoad(world: World, type: RoadType, points: readonly Point2[],
     return id;
 }
 
-export function selectRoad(world: World, id: number): void {
-    const state = world.resource(Roads);
-    if (state.selected === id) return;
-    state.selected = id;
-    changed(state);
-}
-
 /** Remove a road. Public ones, which came with the map, stay. */
 export function deleteRoad(world: World, id: number): void {
     const state = world.resource(Roads);
     if (state.graph.roads.get(id)?.public) return;
     state.graph.deleteRoad(id);
-    if (state.selected === id) state.selected = 0;
     changed(state);
 }
 

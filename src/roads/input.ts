@@ -1,7 +1,8 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { confirmRemoval } from "../removal";
-import { addRoadPoint, deleteRoad, finishRoad, Roads, RoadsPlugin, selectRoad, undoRoadPoint } from ".";
+import { pick, picked } from "../selection";
+import { addRoadPoint, deleteRoad, finishRoad, Roads, RoadsPlugin, undoRoadPoint } from ".";
 
 /** Seconds between two clicks that make a double-click. */
 const DOUBLE_CLICK = 0.35;
@@ -31,13 +32,13 @@ export const RoadsInputPlugin: Plugin = {
             update(world) {
                 const state = world.resource(Roads);
                 const { keys } = world.resource(Devices);
+                const selected = picked(world, "road");
                 if (state.drafting) {
                     if (keys.pressed.has("Backspace")) undoRoadPoint(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishRoad(world);
-                } else if (state.selected && keys.pressed.has("Delete") && !state.graph.roads.get(state.selected)?.public) {
-                    if (confirmRemoval(world, `road ${state.selected}`)) deleteRoad(world, state.selected);
-                }
-                else if (state.selected && keys.pressed.has("Escape")) selectRoad(world, 0);
+                } else if (selected && keys.pressed.has("Delete") && !state.graph.roads.get(selected)?.public) {
+                    if (confirmRemoval(world, `road ${selected}`)) deleteRoad(world, selected);
+                } else if (selected && keys.pressed.has("Escape")) pick(world, null);
             },
         },
     ],

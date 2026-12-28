@@ -7,7 +7,8 @@ import { DOUBLE_CLICK } from "../fields/outline";
 import { Intake } from "../planning/intake";
 import { confirmRemoval } from "../removal";
 import { RtsCamera } from "../rts-camera";
-import { addBarrierPoint, Barriers, BarriersPlugin, deleteSelectedBarrier, finishBarrier, selectBarrier, undoBarrierPoint } from ".";
+import { pick, picked, pickedGate } from "../selection";
+import { addBarrierPoint, Barriers, BarriersPlugin, deleteBarrier, deleteGate, finishBarrier, undoBarrierPoint } from ".";
 import { cornerOnLand, nearestCorner } from "../view/ground";
 
 /** Meters a fence is caught from: a little slack, more from high up, as fences are thin. */
@@ -58,13 +59,13 @@ export const BarriersInputPlugin: Plugin = {
             update(world) {
                 const state = world.resource(Barriers);
                 const { keys } = world.resource(Devices);
+                const [selected, gate] = [picked(world, "barrier"), pickedGate(world)];
                 if (state.drawing) {
                     if (keys.pressed.has("Backspace")) undoBarrierPoint(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishBarrier(world);
-                } else if (state.selected && keys.pressed.has("Delete")) {
-                    if (confirmRemoval(world, `barrier ${state.selectedGate || state.selected}`)) deleteSelectedBarrier(world);
-                }
-                else if (state.selected && keys.pressed.has("Escape")) selectBarrier(world, 0);
+                } else if (selected && keys.pressed.has("Delete")) {
+                    if (confirmRemoval(world, `barrier ${gate || selected}`)) gate ? deleteGate(world, gate) : deleteBarrier(world, selected);
+                } else if (selected && keys.pressed.has("Escape")) pick(world, null);
             },
         },
     ],

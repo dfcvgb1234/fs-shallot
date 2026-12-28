@@ -2,8 +2,9 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { confirmRemoval } from "../removal";
 import { RtsCamera } from "../rts-camera";
+import { pick, picked } from "../selection";
 import { pickAt } from "../view/ground";
-import { deleteStructure, moveGhost, rotatePlacing, selectStructure, Structures, StructuresPlugin } from ".";
+import { deleteStructure, moveGhost, rotatePlacing, Structures, StructuresPlugin } from ".";
 
 /** Radians a pixel of Ctrl+wheel turns the structure being placed: about 5° a notch. */
 const WHEEL_TURN = Math.PI / 36 / 100;
@@ -39,14 +40,15 @@ export const StructuresInputPlugin: Plugin = {
             update(world) {
                 const state = world.resource(Structures);
                 const { keys, pointer } = world.resource(Devices);
+                const selected = picked(world, "structure");
                 if (state.ghost) {
                     if (keys.pressed.has("KeyR")) rotatePlacing(world, keys.held.has("ShiftLeft") || keys.held.has("ShiftRight") ? -1 : 1);
                     turnWithWheel(world, Math.min(world.time.deltaTime, 0.1));
                     const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
                     moveGhost(world, cursor ? [cursor[0], cursor[2]] : null);
-                } else if (state.selected && keys.pressed.has("Delete")) {
-                    if (confirmRemoval(world, `structure ${state.selected}`)) deleteStructure(world, state.selected);
-                } else if (state.selected && keys.pressed.has("Escape")) selectStructure(world, 0);
+                } else if (selected && keys.pressed.has("Delete")) {
+                    if (confirmRemoval(world, `structure ${selected}`)) deleteStructure(world, selected);
+                } else if (selected && keys.pressed.has("Escape")) pick(world, null);
             },
         },
     ],

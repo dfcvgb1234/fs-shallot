@@ -5,6 +5,9 @@ import { Loans } from "../economy/loans";
 import { PANELS, type PanelName } from "../sim/panels";
 import { inProcess } from "../sim/serve";
 import { createSim, type Sim } from "../sim/testing";
+import { addRoad } from "../roads";
+import { createArea } from "../areas";
+import { addBarrier } from "../barriers";
 import type { LiquidTank } from "../structures";
 import { GrainTruck, UtilityTractor } from "../vehicles";
 import { connect, look, send } from ".";
@@ -105,6 +108,87 @@ test("machines are listed with what they do, and each says where it is kept and 
     expect(look(world, "machine", { id: 999 })).toBeNull();
 });
 
+test("a machine is bought for a bay, or on a loan, and what can't be says why", async () => {
+    const { sim, world } = await farm();
+    const { barn } = sim.farm({ machines: [GrainTruck] });
+    const model = new UtilityTractor().model;
+    const bay = { parking: barn.id, bay: 1 };
+    const before = look(world, "topBar")!.balance;
+    const seen = look(world, "shop", { model, bay })!;
+    expect(seen).toMatchObject({ problem: null, gone: false });
+    expect(seen.bays).toContainEqual({ ...bay, name: `${barn.name}, bay 2` });
+    expect(await send(world, { type: "order", model, bay })).toBeNull();
+    expect(look(world, "topBar")!.balance).toBeCloseTo(before - seen.cost);
+    expect(look(world, "parking", { id: barn.id })!.bays[1]).toMatchObject({ vehicle: null, ordered: model });
+    expect(look(world, "shop", { model, bay })).toMatchObject({ problem: "That space is taken", orderedFor: `bay 2 of ${barn.name}` });
+    expect(await send(world, { type: "order", model, bay })).toBe("That space is taken");
+
+    await send(world, { type: "setFilter", parking: barn.id, bay: 2, models: [new GrainTruck().model] });
+    expect(await send(world, { type: "order", model, bay: { parking: barn.id, bay: 2 } })).toBe("That space is set to other machines");
+    await send(world, { type: "setFilter", parking: barn.id, bay: 2, models: null });
+
+    const purchase = { what: "machine", model, bay: { parking: barn.id, bay: 2 } } as const;
+    const [offer] = look(world, "loanOffers", { purchase, every: 1 })!.offers;
+    const terms = { purchase, every: 1, years: offer!.years } as const;
+    expect(await send(world, { type: "borrow", ...terms, payment: offer!.payment - 1 })).toBe("The bank's terms have changed");
+    expect(await send(world, { type: "borrow", ...terms, payment: offer!.payment })).toBeNull();
+    expect(look(world, "bank")!.loans).toMatchObject([{ label: `a ${model.toLowerCase()}`, payment: offer!.payment }]);
+    expect(look(world, "loanOffers", { purchase, every: 1 })!.problem).toBe("That space is taken");
+    expect(look(world, "shop", { model, bay: { parking: 999, bay: 0 } })!.gone).toBe(true);
+});
+
+test("buildings are renamed, switched and taken down", async () => {
+    const { sim, world, house } = await farm();
+    const [mill, pigs, sprinkler] = sim.farm({ buildings: ["grain-mill", "pigsty", "sprinkler"] }).buildings.map((b) => b.id) as [number, number, number];
+    await send(world, { type: "renameBuilding", building: mill, name: "Old mill" });
+    expect(look(world, "building", { id: mill })).toMatchObject({ name: "Old mill", use: "production", unfinished: false, problem: null });
+    await send(world, { type: "switchProduction", building: mill, on: false });
+    await send(world, { type: "keepSupplied", building: mill, good: "wheat", on: false });
+    expect(look(world, "production", { id: mill })).toMatchObject({ on: false, stuck: false });
+    expect(look(world, "production", { id: mill })!.supply.find((s) => s.good === "wheat")!.kept).toBe(false);
+    expect(await send(world, { type: "bring", building: mill, good: "wheat", on: true })).not.toBeNull();
+
+    const { herd } = look(world, "barn", { id: pigs, count: 5 })!;
+    expect(await send(world, { type: "buyAnimals", barn: pigs, count: 5 })).toBeNull();
+    const barn = look(world, "barn", { id: pigs, count: Infinity })!;
+    expect([barn.herd, barn.sell.count]).toEqual([herd + 5, herd + 5]);
+    await send(world, { type: "keepSupplied", building: pigs, good: "straw", on: false });
+    expect(look(world, "barn", { id: pigs, count: 1 })!.supply.find((s) => s.good === "straw")!.kept).toBe(false);
+
+    await send(world, { type: "switchSprinkler", building: sprinkler, on: false });
+    expect(look(world, "water", { id: sprinkler })).toMatchObject({ kind: "sprinkler", on: false });
+
+    await send(world, { type: "hire", house, kind: "permanent" });
+    expect(await send(world, { type: "demolish", building: house })).toBe("Workers live here");
+    expect(await send(world, { type: "demolish", building: mill })).toBeNull();
+    expect(look(world, "building", { id: mill })).toBeNull();
+});
+
+/** Something of each kind that lies on the land. */
+function lay(world: World) {
+    const road = addRoad(world, "dirt-path", [[200, 200], [300, 200]], new Set());
+    const { id: area } = createArea(world, "gravel", [[200, 220], [220, 220], [220, 240], [200, 240]]);
+    addBarrier(world, { id: 7, type: "hedge", points: [[200, 260], [240, 260]], gates: [{ id: 8, segment: 0, along: 20 }] });
+    return { road, area, barrier: 7 };
+}
+
+test("roads, areas and hedges are looked at and taken away", async () => {
+    const { world } = await farm();
+    const { road, area, barrier } = lay(world);
+    expect(look(world, "road", { id: road })).toMatchObject({ type: "dirt-path", bridge: false, public: false, length: 100 });
+    expect(look(world, "area", { id: area })).toMatchObject({ surface: "gravel", planned: "gravel", size: 400, perimeter: 80 });
+    expect(look(world, "barrier", { id: barrier })).toEqual({ id: 7, type: "hedge", length: 40, gates: 1 });
+    await send(world, { type: "renameArea", area, name: "Yard" });
+    await send(world, { type: "resurface", area, surface: "asphalt" });
+    expect(look(world, "area", { id: area })).toMatchObject({ name: "Yard", surface: "gravel", planned: "asphalt" });
+    await send(world, { type: "removeGate", gate: 8 });
+    expect(look(world, "barrier", { id: barrier })!.gates).toBe(0);
+    await send(world, { type: "removeRoad", road });
+    await send(world, { type: "removeArea", area });
+    await send(world, { type: "removeBarrier", barrier });
+    expect([look(world, "road", { id: road }), look(world, "area", { id: area }), look(world, "barrier", { id: barrier })]).toEqual([null, null, null]);
+});
+
 test("what is gone, or is something else, is said to be gone and shows nothing", async () => {
     const { world, market, house } = await farm();
     expect(await send(world, { type: "sell", market: house, good: "rye", amount: 5 })).toBe("It is no longer there");
@@ -122,9 +206,16 @@ function notPlain(value: unknown, at: string): string[] {
 test("every panel gets plain data, with nothing of the rules in it", async () => {
     const { sim, world, market, house, seed } = await farm();
     await send(world, { type: "hire", house, kind: "permanent" });
-    const [tractor] = sim.farm({ machines: [UtilityTractor] }).machines;
+    const { barn, machines, buildings } = sim.farm({ machines: [UtilityTractor], buildings: ["grain-mill", "pigsty", "manure-store", "sprinkler"] });
+    const [mill, pigs, heap, sprinkler] = buildings.map(({ id }) => ({ id }));
+    const [tractor] = machines;
+    const laid = lay(world);
     tractor!.drive([{ x: 0, z: 20, why: "Leave" }]);
-    const subjects: Partial<Record<PanelName, object>> = { market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house }, machine: { id: tractor!.id } };
+    const subjects: Partial<Record<PanelName, object>> = {
+        market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house }, machine: { id: tractor!.id },
+        building: mill, production: mill, barn: { ...pigs, count: Infinity }, manure: heap, water: sprinkler, parking: { id: barn.id }, shop: { model: tractor!.model, bay: { parking: barn.id, bay: 0 } },
+        loanOffers: { purchase: { what: "plan" }, every: 3 }, road: { id: laid.road }, area: { id: laid.area }, barrier: { id: laid.barrier },
+    };
     for (const [name, panel] of Object.entries(PANELS)) {
         // As the rules give it, before it is copied.
         const data = (panel as (world: World, subject?: object) => unknown)(world, subjects[name as PanelName]);
