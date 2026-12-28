@@ -32,6 +32,7 @@ import type { Good, MarketGood } from "../goods";
 import { shortage } from "../economy/money";
 import { cancelProject, confirmPlan, confirmProblem, discardPlan, Intake, Planning, planSurface, removeItems, setPlanning, undoPlan } from "../planning";
 import { type Drawn, layDown } from "../planning/drawn";
+import { endShaping, shapeGround } from "../planning/shaping";
 import { bring, bringProblem, Production, SeedPlant, setSupplied, setSwitched, setTakes, stopBringing } from "../production";
 import { deleteRoad } from "../roads";
 import {
@@ -94,6 +95,16 @@ export const COMMANDS = {
     /** Have a map made in place of the one there is; what isn't said stays as it was. */
     newMap(world: World, { choice }: { choice: Partial<MapChoice> }) {
         makeMap(world, choice);
+        return null;
+    },
+
+    // The ground, while a terrain tool is held down on it.
+    shapeGround(world: World, stroke: Parameters<typeof shapeGround>[1]) {
+        shapeGround(world, stroke);
+        return null;
+    },
+    endShaping(world: World) {
+        endShaping(world);
         return null;
     },
 

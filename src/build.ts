@@ -7,11 +7,11 @@ import { areaClick, AreasInputPlugin } from "./areas/input";
 import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierAt, Barriers, type BarrierType } from "./barriers";
 import { BarrierDraft, cancelBarrier, clearBarrierDraft, placeGate, setGating, startBarrier } from "./barriers/draft";
 import { barrierClick, barrierReach, BarriersInputPlugin } from "./barriers/input";
-import { earthReach, Land, plotAt } from "./countryside/land";
+import { Land, plotAt } from "./countryside/land";
 import { fieldAt, Fields } from "./fields";
 import { cancelDrawing, FieldDraft, startDrawing } from "./fields/draft";
 import { click as fieldClick, FieldsInputPlugin } from "./fields/input";
-import { Intake, keepStroke, PlanningPlugin } from "./planning";
+import { Intake, PlanningPlugin } from "./planning";
 import { look, send } from "./protocol";
 import { ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType } from "./roads";
 import { cancelRoad, choosingBend, clearDraft, RoadDraft, setRoadShape, startRoad } from "./roads/draft";
@@ -21,7 +21,7 @@ import { pick, picked, pointedAt, Selection, type Target } from "./selection";
 import { PARKING_KINDS, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
 import { StructuresInputPlugin } from "./structures/input";
 import { cancelPlacing, Placing, placeStructure, startPlacing } from "./structures/placing";
-import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, deformTerrain, heightAt, settleTerrain, shownMap, startStroke, type Stroke, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
+import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, shownMap, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
 import { SPECIES, type Species, SPECIES_LIST, VegetationPlugin } from "./vegetation";
 import { aimPlant, plantAt, setPlanting } from "./vegetation/planting";
 import { type Vehicle, vehicleOnRay, Vehicles } from "./vehicles";
@@ -60,8 +60,8 @@ export const Build = {
         clearRadius: 8,
         /** ground point under the brush, or null */
         brushAt: null as [number, number] | null,
-        /** the stroke in progress while the left button is held */
-        stroke: null as Stroke | null,
+        /** whether the ground is being shaped, while the left button is held */
+        shaping: false,
         /** whether the left button is held on the brush that clears plants */
         clearing: false,
         /** counts presses of the left button: what a brush does in one go belongs together */
@@ -120,10 +120,9 @@ export function setBrush(world: World, brush: Partial<{ radius: number; strength
 /** End the terrain stroke in progress, if any: it goes into the plan, or the rest of the game catches up with the new ground. */
 export function endStroke(world: World): void {
     const build = world.resource(Build);
-    if (!build.stroke) return;
-    build.stroke = null;
-    keepStroke(world);
-    settleTerrain(world);
+    if (!build.shaping) return;
+    build.shaping = false;
+    send(world, { type: "endShaping" });
 }
 
 /** Close the plan, putting away the tool in hand. What is planned stays for the next time. */
@@ -134,17 +133,13 @@ export function leavePlanning(world: World): void {
 
 /**
  * Shape the terrain under `at` for `dt` seconds with the active terrain tool; `lower` turns raise into lower.
- * Starts a stroke if none is in progress (flatten then levels to the ground height here). Exported for tests.
+ * Starts a stroke if none is in progress: flatten levels to the ground height here. Exported for tests.
  */
 export function brushStroke(world: World, at: [number, number], dt: number, lower = false): void {
     const build = world.resource(Build);
-    const map = shownMap(world);
-    if (!isTerrainTool(build.tool) || !map) return;
-    // Flatten levels to the ground height where the stroke began.
-    build.stroke ??= startStroke(map.heights, build.tool, heightAt(map, at[0], at[1]));
-    build.stroke.tool = build.tool;
-    build.stroke.lower = lower;
-    deformTerrain(world, at, build.brush, build.stroke, dt, earthReach(world));
+    if (!isTerrainTool(build.tool)) return;
+    build.shaping = true;
+    send(world, { type: "shapeGround", tool: build.tool, at, brush: build.brush, lower, seconds: dt });
 }
 
 /**
@@ -355,11 +350,11 @@ export const BuildPlugin: Plugin = {
                     // Hold the left button to shape the ground under the brush; Shift lowers instead of raising.
                     build.brushAt = cursor ? [cursor[0], cursor[2]] : null;
                     const pressed = pointer.buttonEvents.some((e) => e.button === "left" && e.pressed);
-                    if (build.brushAt && (pressed || (build.stroke && pointer.left))) {
+                    if (build.brushAt && (pressed || (build.shaping && pointer.left))) {
                         const shift = keys.held.has("ShiftLeft") || keys.held.has("ShiftRight");
                         brushStroke(world, build.brushAt, Math.min(world.time.deltaTime, 0.1), shift);
                     }
-                    if (build.stroke && !pointer.left) endStroke(world);
+                    if (build.shaping && !pointer.left) endStroke(world);
                 } else if (build.tool === "clear-plants") {
                     build.brushAt = cursor ? [cursor[0], cursor[2]] : null;
                     if (pointer.buttonEvents.some((e) => e.button === "left" && e.pressed)) build.clearing = true;

@@ -358,7 +358,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 
 The rules and the drawing are apart. `SimPlugin` (`src/sim/`) is the game's rules and all they keep, as plain data, and runs without a graphics device. `ViewPlugin` (`src/view/`) reads that data and draws it, and has the keys and mouse. `GamePlugin` is the two together. In each folder, `index.ts` and most files are rules, `view.ts` (or `…-view.ts`) draws them, and `input.ts` has their keys and clicks. `src/sim/imports.test.ts` fails when a rule imports what draws.
 
-The page and the picture are being moved off the rules' own objects, so that the rules can run on another thread. They have things done with `send(world, { type: "payOff", loan: 3 })`, answered with why it can't be or `null`, and ask what a panel shows with `look(world, "bank")`: plain data, copied, or `null` while there is nothing yet. What is large and seldom changes, as the map of who owns what, comes with `latest(world, "land")`, which copies it again only once it is another. A build tool keeps what is being drawn to itself (`draft.ts`), and tells at once how it would fit from `src/protocol/fits.ts`, which reads the page's copy of the map and changes nothing. What is finished goes to the rules as `send(world, { type: "build", drawn })`, where it is looked at once more. For now that copy is the rules' own map. `src/protocol/view.test.ts` lists the files that still reach into the rules, and fails when another does.
+The page and the picture are being moved off the rules' own objects, so that the rules can run on another thread. They have things done with `send(world, { type: "payOff", loan: 3 })`, answered with why it can't be or `null`, and ask what a panel shows with `look(world, "bank")`: plain data, copied, or `null` while there is nothing yet. What is large and seldom changes, as the map of who owns what, comes with `latest(world, "land")`, which copies it again only once it is another. A build tool keeps what is being drawn to itself (`draft.ts`), and tells at once how it would fit from `src/protocol/fits.ts`, which reads the page's copy of the map and changes nothing. What is finished goes to the rules as `send(world, { type: "build", drawn })`, where it is looked at once more. For now that copy is the rules' own map. What takes its place is ready: `src/sim/copy.ts` finds what changed of all that is drawn, and `src/protocol/copy.ts` makes it so in a world of the page's own. Something new that is drawn, or a new class of it, is listed in `src/sim/copied.ts`. `src/protocol/view.test.ts` lists the files that still reach into the rules, and fails when another does.
 
 | file | what |
 | --- | --- |
@@ -370,6 +370,9 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/drawing.ts` | `build`: hands over what a build tool made |
 | `src/sim/serve.ts` | the rules' end of the protocol: `prepare` takes up what a game starts with, `inProcess` carries out and answers on the same thread |
 | `src/protocol/local.ts` | `LocalPlugin`: starts the rules on the page's own thread; `Starting`: what the page has a game start with |
+| `src/sim/copied.ts` | what the page is to have a copy of, and the classes in it |
+| `src/sim/copy.ts` | `Copier`: what changed of that since the last time, as plain data |
+| `src/protocol/copy.ts` | `Copy`: puts those changes in place in the page's world |
 | `src/sim/debug.ts` | what the console has the rules do or tell, by the command's name |
 | `src/sim/chance.ts` | what the rules leave to chance, from the map's seed |
 | `src/sim/hash.ts` | `hashSim`: a hash of each part of the game's state, to tell whether two runs went the same |

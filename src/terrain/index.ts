@@ -28,6 +28,8 @@ export const Terrain = {
         generateMs: 0,
         /** samples of the ground on show changed since `./view` last drew it, or null */
         touched: null as SampleRect | null,
+        /** samples of the real ground that were edited since the page's copy of it was last brought up to date (../sim/copy), or null */
+        moved: null as SampleRect | null,
         /** bumped when the size, the surface lines or the range of heights may have changed as a whole */
         laid: 0,
         /** background generator; null where workers are unavailable (tests), which build inline */
@@ -182,10 +184,13 @@ function applyMap(world: World, generated: Heightmap, ms: number): void {
 const WHOLE: SampleRect = [0, 0, RESOLUTION - 1, RESOLUTION - 1];
 
 /** Note that samples of the ground on show changed, for it to be drawn. */
-function touch(state: ReturnType<typeof Terrain.create>, [i0, j0, i1, j1]: SampleRect): void {
-    const was = state.touched;
-    state.touched = was ? [Math.min(was[0], i0), Math.min(was[1], j0), Math.max(was[2], i1), Math.max(was[3], j1)] : [i0, j0, i1, j1];
+function touch(state: ReturnType<typeof Terrain.create>, rect: SampleRect): void {
+    state.touched = around(state.touched, rect);
 }
+
+/** The smallest rectangle with both in it. */
+export const around = (a: SampleRect | null, b: SampleRect): SampleRect =>
+    a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : [...b];
 
 /**
  * Apply a terrain tool at ground point `at` for `dt` seconds: edit the heights, record the change in the
@@ -217,8 +222,10 @@ export function deformTerrain(world: World, at: readonly [number, number], brush
 }
 
 /** Remember that crops on a rectangle of samples need another look. An edited sample shapes the cells around it. */
-function noteReshaped(world: World, map: Heightmap, [i0, j0, i1, j1]: SampleRect): void {
+function noteReshaped(world: World, map: Heightmap, rect: SampleRect): void {
     const state = world.resource(Terrain);
+    state.moved = around(state.moved, rect);
+    const [i0, j0, i1, j1] = rect;
     const { size } = map.settings;
     const at = (i: number) => (i / (RESOLUTION - 1) - 0.5) * size;
     const was = state.reshaped ?? [Infinity, Infinity, -Infinity, -Infinity];

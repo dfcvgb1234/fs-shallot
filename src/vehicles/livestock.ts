@@ -29,6 +29,7 @@ export class FeedMixer extends BarnWagon {
     readonly mass = 5000;
     readonly cargoCapacity = 9000;
     readonly carries: Partial<Record<Good, number>> = { hay: 9000, ...Object.fromEntries(GRAINS.map((grain) => [grain, 11_000])) };
+    readonly hold = this.holdOf();
     private augerAngle = 0;
 
     protected override tick(step: number): void {
@@ -59,6 +60,7 @@ export class StrawBlower extends BarnWagon {
     readonly mass = 3500;
     readonly cargoCapacity = 4000;
     readonly carries: Partial<Record<Good, number>> = { straw: 4000 };
+    readonly hold = this.holdOf();
     /** how far its chute is turned to the back, 0 to 1 */
     private turned = 0;
 
