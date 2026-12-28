@@ -1,7 +1,6 @@
 import type { World } from "@dylanebert/shallot";
-import { select } from "./build";
 import { look } from "./protocol";
-import { picked } from "./selection";
+import { pick, picked } from "./selection";
 import { element, row } from "./ui-fields";
 
 const hex = ([r, g, b]: readonly number[]) =>
@@ -39,7 +38,7 @@ export function vehicleCard(world: World): { node: HTMLElement; update(): void }
             if (!vehicle) return;
 
             const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
-            close.addEventListener("click", () => select(world, null));
+            close.addEventListener("click", () => pick(world, null));
             const rows = sections.flatMap(({ title, rows }) => [
                 element("div", { className: "card-section" }, title),
                 ...rows.map(([label, text]) => {
@@ -51,7 +50,7 @@ export function vehicleCard(world: World): { node: HTMLElement; update(): void }
             const kept: HTMLElement[] = [];
             if (home) {
                 const open = element("button", { className: "button", title: "Show where it is kept" }, home.name);
-                open.addEventListener("click", () => select(world, { kind: "structure", id: home.id }));
+                open.addEventListener("click", () => pick(world, { kind: "structure", id: home.id }));
                 kept.push(element("div", { className: "card-section" }, "Kept in"), open);
             }
             node.replaceChildren(

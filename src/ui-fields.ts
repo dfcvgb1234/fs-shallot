@@ -2,11 +2,11 @@ import type { World } from "@dylanebert/shallot";
 import { formatMoney } from "./economy/money";
 import { type Crop, CROP_TYPES, cropMonths, FARMABLE_SLOPE, type FieldStats } from "./fields";
 import { amountText, seedOf } from "./goods";
-import { select, setTool } from "./build";
+import { setTool } from "./build";
 import { Dock } from "./dock";
 import { look, type PanelData, send } from "./protocol";
 import { confirmRemoval, removalAsked } from "./removal";
-import { picked } from "./selection";
+import { pick, picked } from "./selection";
 import { soilFactor, TILLAGE } from "./fields/tillage";
 import { TREATMENTS } from "./fields/treatment";
 import { TILLAGE_GAIN } from "./vehicles";
@@ -135,7 +135,7 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
             element("span", { className: "field-tags" }, ...tags),
             element("span", { className: "field-size" }, formatArea(field.size)),
         );
-        row.addEventListener("click", () => select(world, chosen ? null : { kind: "field", id: field.id }));
+        row.addEventListener("click", () => pick(world, chosen ? null : { kind: "field", id: field.id }));
         return element("div", { className: "field-line" }, tick, row);
     };
     let shown = "";
@@ -408,7 +408,7 @@ function helpRows(world: World, { id, help }: FieldData): HTMLElement[] {
 
 function closeButton(world: World): HTMLElement {
     const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
-    close.addEventListener("click", () => select(world, null));
+    close.addEventListener("click", () => pick(world, null));
     return close;
 }
 
@@ -416,7 +416,7 @@ function closeButton(world: World): HTMLElement {
 function neighbourRows(world: World, field: FieldData, { name, crop, stage, previous, plot, contract }: NonNullable<FieldData["neighbour"]>): HTMLElement[] {
     const { stats } = field;
     const show = element("button", { className: "button show-land", title: "The land this field is on, and what it is worth" }, "Show the land");
-    show.addEventListener("click", () => select(world, { kind: "plot", id: plot }));
+    show.addEventListener("click", () => pick(world, { kind: "plot", id: plot }));
     return [
         element("div", { className: "card-head" }, element("span", { className: "card-title" }, `${name}’s field`), closeButton(world)),
         row("Growing", crop ? CROP_TYPES[crop].name : "Nothing now"),

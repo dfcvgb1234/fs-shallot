@@ -65,7 +65,7 @@ function clear(world: World): void {
     dropNeighbours(world);
     dropContracts(world);
     const land = world.resource(Land);
-    Object.assign(land, { plots: [], neighbours: [], selected: 0, hovered: 0 });
+    Object.assign(land, { plots: [], neighbours: [] });
     land.version++;
     Object.assign(world.resource(Auctions), { ...Auctions.create(), version: world.resource(Auctions).version + 1 });
 }
@@ -108,7 +108,7 @@ function apply(world: World, key: string, layout: Layout): void {
     const start: Point2 = layout.markets[0]?.drive[0] ?? [0, 0];
     const budget = STARTING_MONEY * 0.3;
     const neighbours = enforced ? settle(plots, start, budget, mulberry32(world.resource(Terrain).map!.settings.seed + 5)) : [];
-    Object.assign(land, { plots, neighbours, enforced, selected: 0, hovered: 0, fresh: enforced });
+    Object.assign(land, { plots, neighbours, enforced, fresh: enforced });
     land.version++;
     const first = firstPlot(plots, start, budget);
     const from = first ? center(first.points) : start;

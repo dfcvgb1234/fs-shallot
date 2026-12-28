@@ -5,14 +5,14 @@ import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Areas, deleteArea, setSurface, surfaceAt } from "../src/areas";
 import { Barriers, deleteBarrier, deleteGate } from "../src/barriers";
-import { Build, select, selectAt, setTool, type Tool } from "../src/build";
+import { Build, selectAt, setTool, type Tool } from "../src/build";
 import { Fields } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
 import { GamePlugin } from "../src/game";
 import { Picture } from "../src/picture";
 import { Intake } from "../src/planning/intake";
 import { addRoadPoint, deleteRoad, finishRoad, Roads } from "../src/roads";
-import { picked, pickedGate } from "../src/selection";
+import { pick, picked, pickedGate } from "../src/selection";
 import { RtsCamera } from "../src/rts-camera";
 import { deleteStructure, moveGhost, placeStructure, type StructureKind, Structures } from "../src/structures";
 import { DEFAULT_SETTINGS, Ground, heightAt, PRESETS, regenerate, type Surface, Terrain } from "../src/terrain";
@@ -179,7 +179,7 @@ test("P steps through the surfaces; clicks outline an area, and a click on the f
     expect(yard!.points).toHaveLength(4);
     expect(picked(app.world, "area")).toBe(yard!.id);
     expect(surface(-10, 10)).toBe("asphalt");
-    select(app.world, null);
+    pick(app.world, null);
     const after = await frame("asphalt");
     expect(difference(before, after)).toBeGreaterThan(0.03);
 });
@@ -208,7 +208,7 @@ test("mown grass has no blades and no trees; clicking an area selects it, and it
     look(0, 0, 130);
     const lawn = drawArea("grass", [[-52, -50], [-8, -50], [-8, -10], [-52, -10]]);
     drawArea("dirt", [[12, -50], [48, -50], [48, -12], [12, -12]]);
-    select(app.world, null);
+    pick(app.world, null);
     look(-30, -30, 26);
     const mown = await frame("lawn");
     expect(difference(wild, mown, 0.4)).toBeGreaterThan(0.2);
@@ -230,7 +230,7 @@ test("mown grass has no blades and no trees; clicking an area selects it, and it
     setSurface(app.world, lawn.id, "grass");
     step();
     expect(surface(-30, -30)).toBe("grass");
-    select(app.world, null);
+    pick(app.world, null);
 });
 
 test("every farm building can be placed on the areas", async () => {
@@ -245,7 +245,7 @@ test("every farm building can be placed on the areas", async () => {
     build("slurry-tank", 40, -22);
     build("shed", -13, -44);
     expect(app.world.resource(Structures).list).toHaveLength(8);
-    select(app.world, null);
+    pick(app.world, null);
     expect(difference(before, await frame("buildings"))).toBeGreaterThan(0.02);
     // Buildings don't overlap.
     setTool(app.world, "shed");
@@ -298,7 +298,7 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
     expect(pickedGate(app.world)).toBe(hedge!.gates[0]!.id);
     selectAt(app.world, ...at(-45, -10));
     expect([picked(app.world, "barrier"), pickedGate(app.world)]).toEqual([hedge!.id, 0]);
-    select(app.world, null);
+    pick(app.world, null);
 
     // A road through the wire fence leaves it open while it is there.
     const wire = barriers.list[2]!;

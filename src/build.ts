@@ -6,12 +6,13 @@ import { areaClick, AreasInputPlugin } from "./areas/input";
 import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierAt, Barriers, type BarrierType, cancelBarrier, clearBarrierDraft, placeGate, setGating, startBarrier } from "./barriers";
 import { barrierClick, barrierReach, BarriersInputPlugin } from "./barriers/input";
 import { buildsMarkets } from "./countryside";
-import { earthReach, Land, plotAt, selectPlot } from "./countryside/land";
+import { earthReach, Land, plotAt } from "./countryside/land";
 import { cancelDrawing, fieldAt, Fields, startDrawing } from "./fields";
 import { click as fieldClick, FieldsInputPlugin } from "./fields/input";
 import { Intake, keepStroke, Planning, PlanningPlugin, setPlanning, undoPlan } from "./planning";
 import { cancelRoad, choosingBend, clearDraft, ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType, setRoadShape, startRoad } from "./roads";
 import { roadClick, RoadsInputPlugin } from "./roads/input";
+import { send } from "./protocol";
 import { RtsCamera } from "./rts-camera";
 import { pick, picked, pointedAt, Selection, type Target } from "./selection";
 import { cancelPlacing, PARKING_KINDS, placeStructure, startPlacing, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
@@ -121,7 +122,7 @@ export function endStroke(world: World): void {
 /** Close the plan, putting away the tool in hand. What is planned stays for the next time. */
 export function leavePlanning(world: World): void {
     setTool(world, null);
-    setPlanning(world, false);
+    send(world, { type: "openPlan", open: false });
 }
 
 /**
@@ -157,7 +158,7 @@ export function setTool(world: World, tool: Tool): void {
     if (!isBarrierTool(next) && world.resource(Barriers).drawing) cancelBarrier(world);
     setGating(world, next === "gate");
     setPlanting(world, isPlantTool(next) ? next : null);
-    if (next !== null) select(world, null);
+    if (next !== null) pick(world, null);
     if (next === "field") startDrawing(world);
     else if (isStructureTool(next)) startPlacing(world, next);
     else if (isAreaTool(next)) startArea(world, next);
@@ -173,13 +174,6 @@ export function setTool(world: World, tool: Tool): void {
     build.version++;
 }
 
-/** Select one thing on the map (or nothing), and clear every other selection. */
-export function select(world: World, target: Target | null): void {
-    const plot = target?.kind === "plot" ? target.id : 0;
-    selectPlot(world, plot);
-    pick(world, plot ? null : target);
-}
-
 /** Whether what was picked is still there. */
 function isThere(world: World, target: Target): boolean {
     const has = (list: readonly { id: number }[]) => list.some(({ id }) => id === target.id);
@@ -187,6 +181,7 @@ function isThere(world: World, target: Target): boolean {
     if (target.kind === "field") return has(world.resource(Fields).list);
     if (target.kind === "structure") return has(world.resource(Structures).list);
     if (target.kind === "area") return has(world.resource(Areas).list);
+    if (target.kind === "plot") return has(world.resource(Land).plots);
     if (target.kind === "road") return world.resource(Roads).graph.roads.has(target.id);
     if (target.kind === "barrier") return world.resource(Barriers).list.some((b) => b.id === target.id && (!target.gate || b.gates.some((g) => g.id === target.gate)));
     return true;
@@ -210,7 +205,7 @@ export function targetAt(world: World, x: number, z: number): Target | null {
 
 /** Select what is at a ground point. */
 export function selectAt(world: World, x: number, z: number): void {
-    select(world, targetAt(world, x, z));
+    pick(world, targetAt(world, x, z));
 }
 
 /** The vehicle seen at a canvas position, or null: one behind a building or a hill can't be picked. */
@@ -293,7 +288,7 @@ export function buildClick(world: World, x: number, y: number): void {
         if (hit) plantAt(world, hit[0], hit[2]);
         return;
     }
-    select(world, pickTarget(world, x, y));
+    pick(world, pickTarget(world, x, y));
 }
 
 export const BuildPlugin: Plugin = {
@@ -337,10 +332,7 @@ export const BuildPlugin: Plugin = {
                     if (isRoadTool(build.tool) && roads.draft.length > 0) clearDraft(world);
                     else if (isBarrierTool(build.tool) && barriers.draft.length > 0) clearBarrierDraft(world);
                     else if (build.tool !== null) setTool(world, null);
-                    else {
-                        if (picked(world, "vehicle")) pick(world, null);
-                        selectPlot(world, 0);
-                    }
+                    else if (picked(world, "vehicle") || picked(world, "plot")) pick(world, null);
                 }
                 if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) {
                     const { active, items } = world.resource(Planning);
@@ -380,9 +372,7 @@ export const BuildPlugin: Plugin = {
                 const barriers = world.resource(Barriers);
                 barriers.cursor = isBarrierTool(build.tool) || build.tool === "gate" ? cursor : null;
                 if (isPlantTool(build.tool)) aimPlant(world, cursor ? [cursor[0], cursor[2]] : null);
-                const target = build.tool === null && pointer.hover ? pickTarget(world, pointer.x, pointer.y) : null;
-                world.resource(Selection).hovered = target;
-                world.resource(Land).hovered = target?.kind === "plot" ? target.id : 0;
+                world.resource(Selection).hovered = build.tool === null && pointer.hover ? pickTarget(world, pointer.x, pointer.y) : null;
             },
         },
         {

@@ -3,7 +3,7 @@ import { resizeViewport } from "@dylanebert/shallot";
 import { pointerMove, pointerWheel, pressButton, pressKey, releaseButton, releaseKey } from "@dylanebert/shallot/input";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { Build, select, setTool, vehicleAt } from "../src/build";
+import { Build, setTool, vehicleAt } from "../src/build";
 import { addCorner, Fields, finishField, setCrop } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
 import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
@@ -11,7 +11,7 @@ import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { closestOnPolygon, crossesWater, deleteRoad, ROAD_TYPE_LIST, ROAD_TYPES, type RoadType, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
-import { picked, pointedAt } from "../src/selection";
+import { pick, picked, pointedAt } from "../src/selection";
 import { buyVehicle, placementProblem, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { CombineHarvester, GrainTruck, RowCropTractor, UtilityTractor, type Vehicle, Vehicles } from "../src/vehicles";
@@ -258,11 +258,11 @@ test("clicking a vehicle selects it, in its bay and out in the open, but not thr
     expect(picked(world, "vehicle")).toBe(0);
 
     // Selecting anything else lets go of the vehicle.
-    select(world, { kind: "vehicle", id: truck.id });
+    pick(world, { kind: "vehicle", id: truck.id });
     expect(picked(world, "vehicle")).toBe(truck.id);
-    select(world, { kind: "structure", id: barn.id });
+    pick(world, { kind: "structure", id: barn.id });
     expect(picked(world, "vehicle")).toBe(0);
-    select(world, null);
+    pick(world, null);
     camera.yaw = camera.shownYaw = Math.PI / 4;
 });
 

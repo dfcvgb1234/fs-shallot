@@ -7,6 +7,7 @@ import { inProcess } from "../sim/serve";
 import { createSim, type Sim } from "../sim/testing";
 import { addRoad } from "../roads";
 import { makeOffers } from "../contracts";
+import { announce, Auctions, holdAuction, makeAuction } from "../countryside/auction";
 import { Land, type Plot } from "../countryside/land";
 import { today } from "../economy/clock";
 import { createField, plant, setCrop, sowing } from "../fields";
@@ -15,7 +16,8 @@ import { addBarrier } from "../barriers";
 import type { LiquidTank } from "../structures";
 import { GrainTruck, UtilityTractor } from "../vehicles";
 import { Weather } from "../weather";
-import { connect, look, send } from ".";
+import { Intake } from "../planning";
+import { connect, latest, look, send } from ".";
 
 let sim: Sim | null = null;
 afterEach(() => sim?.dispose());
@@ -269,6 +271,92 @@ test("work on a neighbour's field is offered, and only what may be done is", asy
     expect(await send(world, { type: "clearCrop", field: 4000 })).toBe("That field isn't yours");
 });
 
+/** Two pieces of land next to each other, a neighbour's and one for sale, and a third far off so that the neighbour has another. */
+function parcels(world: World) {
+    const plot = (id: number, x: number, owner: number | null) => ({ id, points: [[x, 400], [x + 100, 400], [x + 100, 500], [x, 500]], usable: 10_000, price: 20_000, owner }) as Plot;
+    Object.assign(world.resource(Land), { enforced: true, plots: [plot(1, 0, null), plot(2, 100, 1), plot(3, 400, 1)], neighbours: [{ id: 1, name: "Holt" }, { id: 2, name: "Dunn" }] });
+}
+
+test("land is bought, and the map of it is only sent when it has changed", async () => {
+    const { world } = await farm();
+    parcels(world);
+    const seen = latest(world, "land")!;
+    expect(seen.plots.map(({ owner, area }) => [owner, area])).toEqual([[null, 10_000], [1, 10_000], [1, 10_000]]);
+    expect(latest(world, "land")).toBe(seen);
+    expect(look(world, "land", { since: seen.version })).toBeNull();
+    expect(look(world, "plot", { id: 1 })).toMatchObject({ owner: null, neighbour: null, price: 20_000, problem: null, unknown: null, attending: null });
+    expect(look(world, "plot", { id: 2 })).toMatchObject({ neighbour: "Holt", problem: "It is Holt's" });
+    expect(look(world, "plot", { id: 9 })).toBeNull();
+    expect(await send(world, { type: "buyPlot", plot: 2 })).toBe("It is Holt's");
+    expect(await send(world, { type: "buyPlot", plot: 1 })).toBeNull();
+    expect(latest(world, "land")!.plots[0]!.owner).toBe(0);
+    // The soil of the player's own is not told until it is sampled.
+    expect(look(world, "plot", { id: 1 })).toMatchObject({ soil: null, unknown: { plot: 1 } });
+    expect(look(world, "topBar")!.balance).toBe(480_000);
+});
+
+test("an auction is attended, bid at, paid for and left", async () => {
+    const { world } = await farm();
+    parcels(world);
+    announce(world);
+    const sold = look(world, "auctionNews")!.coming!;
+    expect(sold).toMatchObject({ seller: "Holt", attending: false });
+    await send(world, { type: "attend", going: true });
+    expect(look(world, "plot", { id: sold.plot })!.attending).toBe(true);
+    expect(await send(world, { type: "bid", amount: 1 })).toBe("The auction is over");
+    holdAuction(world);
+    const now = () => look(world, "auction")!;
+    expect(now()).toMatchObject({ seller: "Holt", bid: 0, leader: null, leads: false, owed: null, mayLeave: false, plot: { id: sold.plot, with: "Grazing land" } });
+    expect(await send(world, { type: "bid", amount: now().asked + 1 })).toBe("Someone else was first");
+    expect(await send(world, { type: "bid", amount: now().asked })).toBeNull();
+    expect(now()).toMatchObject({ leads: true, won: false, bids: [{ who: 0, amount: now().bid }] });
+    expect(await send(world, { type: "leaveAuction" })).toBe("You can't leave yet");
+    // Won: as when the auctioneer has called three times.
+    const { live } = world.resource(Auctions);
+    Object.assign(live!, { over: true, reserve: 0 });
+    Object.assign(world.resource(Auctions), { owed: { plot: sold.plot, seller: 1, amount: live!.bid } });
+    expect(now()).toMatchObject({ won: true, owed: { amount: live!.bid, affordable: true }, mayLeave: false });
+    expect(await send(world, { type: "payAuction" })).toBeNull();
+    expect(look(world, "plot", { id: sold.plot })!.owner).toBe(0);
+    expect(await send(world, { type: "payAuction" })).toBe("It is paid for");
+    expect(await send(world, { type: "leaveAuction" })).toBeNull();
+    expect(look(world, "auction")).toBeNull();
+});
+
+test("a plan is priced, taken back in parts, confirmed and stopped", async () => {
+    const { world } = await farm();
+    // Its machines and buildings were put up at once.
+    world.resource(Intake).sandbox = false;
+    expect(look(world, "plan")).toBeNull();
+    expect(await send(world, { type: "confirmPlan" })).toBe("The plan is closed");
+    await send(world, { type: "openPlan", open: true });
+    expect(look(world, "dock")).toMatchObject({ planning: true, planned: 0 });
+    expect(look(world, "plan")).toMatchObject({ empty: true, unfit: true, problem: "Nothing is planned yet" });
+    const shed = (x: number) => world.resource(Intake).take!({ kind: "structure", structure: "shed", position: [x, 300], heading: 0 });
+    shed(-200);
+    shed(-100);
+    const seen = look(world, "plan")!;
+    expect(seen).toMatchObject({ empty: false, problem: null, left: 500_000 - seen.cost });
+    expect(seen.jobs.map(({ wrong }) => wrong)).toEqual(["", ""]);
+    const map = latest(world, "planMap")!;
+    expect(map.outlines.map(({ state }) => state)).toEqual(["planned", "planned"]);
+    expect(latest(world, "planMap")).toBe(map);
+    // On top of the other.
+    shed(-100);
+    expect(look(world, "plan")!.unfit).toBe(true);
+    expect(latest(world, "planMap")!.outlines.some(({ state }) => state === "problem")).toBe(true);
+    await send(world, { type: "undoPlan" });
+    await send(world, { type: "unplan", items: seen.jobs[0]!.items });
+    expect(look(world, "plan")!.jobs).toHaveLength(1);
+    expect(await send(world, { type: "confirmPlan" })).toBeNull();
+    const [site] = look(world, "projects")!;
+    expect(site).toMatchObject({ progress: 0, waitsFor: null, refund: seen.cost / 2 });
+    expect(latest(world, "planMap")!.outlines.map(({ state }) => state)).toEqual(["building"]);
+    expect(await send(world, { type: "cancelProject", project: site!.id })).toBeNull();
+    expect(look(world, "topBar")!.balance).toBe(500_000);
+    expect(await send(world, { type: "cancelProject", project: site!.id })).toBe("It is finished");
+});
+
 test("what is gone, or is something else, is said to be gone and shows nothing", async () => {
     const { world, market, house } = await farm();
     expect(await send(world, { type: "sell", market: house, good: "rye", amount: 5 })).toBe("It is no longer there");
@@ -294,10 +382,12 @@ test("every panel gets plain data, with nothing of the rules in it", async () =>
     world.resource(Weather).on = true;
     const land = sim.field([[-60, -300], [60, -300], [60, -200], [-60, -200]]);
     tractor!.drive([{ x: 0, z: 20, why: "Leave" }]);
+    await send(world, { type: "openPlan", open: true });
+    Object.assign(world.resource(Auctions), { coming: { plot: 1, seller: 1, at: today(world) + 1, attending: true }, live: makeAuction({ id: 1, price: 1 }, 1, [], () => 0) });
     const subjects: Partial<Record<PanelName, object>> = {
         market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house }, machine: { id: tractor!.id },
         building: mill, production: mill, barn: { ...pigs, count: Infinity }, manure: heap, water: sprinkler, parking: { id: barn.id }, shop: { model: tractor!.model, bay: { parking: barn.id, bay: 0 } },
-        field: { id: land.id, crop: null }, sample: { plot: 1 }, contracts: { state: "offered" },
+        field: { id: land.id, crop: null }, sample: { plot: 1 }, land: { since: "" }, plot: { id: 1 }, planMap: { since: "" }, contracts: { state: "offered" },
         loanOffers: { purchase: { what: "plan" }, every: 3 }, road: { id: laid.road }, area: { id: laid.area }, barrier: { id: laid.barrier },
     };
     for (const [name, panel] of Object.entries(PANELS)) {

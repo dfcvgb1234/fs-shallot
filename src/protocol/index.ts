@@ -18,10 +18,15 @@ export interface Transport {
     look<P extends PanelName>(panel: P, ...subject: PanelSubject<P>): PanelData<P> | null;
 }
 
-const Client = { create: () => ({ transport: null as Transport | null }) };
+/** The panels that are large and seldom change: asked with the version that was seen last, they answer null until there is another. */
+type KeptPanel = { [P in PanelName]: PanelSubject<P> extends [{ since: string }] ? P : never }[PanelName];
+
+const Client = { create: () => ({ transport: null as Transport | null, kept: new Map<PanelName, { version: string }>() }) };
 
 export function connect(world: World, transport: Transport): void {
-    world.resource(Client).transport = transport;
+    const client = world.resource(Client);
+    client.transport = transport;
+    client.kept.clear();
 }
 
 function transportOf(world: World): Transport {
@@ -35,3 +40,12 @@ export const send = (world: World, command: Command): Promise<string | null> => 
 
 /** What a panel is to show now. Null when there is nothing (yet): ask again at the next refresh. */
 export const look = <P extends PanelName>(world: World, panel: P, ...subject: PanelSubject<P>): PanelData<P> | null => transportOf(world).look(panel, ...subject);
+
+/** The latest of what is large and seldom changes. The same object until it does, so it can be drawn from in every frame. */
+export function latest<P extends KeptPanel>(world: World, panel: P): PanelData<P> | null {
+    const { kept } = world.resource(Client);
+    const last = kept.get(panel) as PanelData<P> | undefined;
+    const next = look(world, panel, ...([{ since: last?.version ?? "" }] as PanelSubject<P>));
+    if (next) kept.set(panel, next);
+    return next ?? last ?? null;
+}

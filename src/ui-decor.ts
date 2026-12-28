@@ -1,10 +1,9 @@
 import type { World } from "@dylanebert/shallot";
 import { SURFACE_LABELS } from "./areas";
 import { BARRIER_TYPES } from "./barriers";
-import { select } from "./build";
 import { look, type PanelData, send } from "./protocol";
 import { removalAsked } from "./removal";
-import { picked, pickedGate } from "./selection";
+import { pick, picked, pickedGate } from "./selection";
 import { SURFACES } from "./terrain";
 import { barnRows, manureRows } from "./ui-animals";
 import { deleteButton, element, formatArea, row } from "./ui-fields";
@@ -26,7 +25,7 @@ function head(world: World, subject: string, name: string, remove: (() => void) 
         title = input;
     }
     const close = element("button", { className: "button", title: "Close (Esc)" }, "×");
-    close.addEventListener("click", () => select(world, null));
+    close.addEventListener("click", () => pick(world, null));
     return element("div", { className: "card-head" }, title, ...(remove ? [deleteButton(world, subject, "Delete", remove)] : []), close);
 }
 

@@ -11,7 +11,6 @@ import { newWorld } from "./game";
 import { LoanDesk } from "./loan-desk";
 import { currentLand, type MapChoice, startOver } from "./new-game";
 import { Auctions } from "./countryside/auction";
-import { Land } from "./countryside/land";
 import { LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
 import { Planning } from "./planning";
 import { confirmRemoval } from "./removal";
@@ -166,8 +165,7 @@ function busy(world: World): boolean {
         world.resource(Shop).open ||
         world.resource(LoanDesk).request !== null ||
         world.resource(Console).open ||
-        world.resource(Selection).target !== null ||
-        world.resource(Land).selected !== 0
+        world.resource(Selection).target !== null
     );
 }
 

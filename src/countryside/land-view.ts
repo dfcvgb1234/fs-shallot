@@ -4,10 +4,12 @@ import { Build } from "../build";
 import { Dock } from "../dock";
 import type { Point2 } from "../fields/geometry";
 import { Overlay } from "../overlays";
-import { Planning } from "../planning";
+import { latest } from "../protocol";
 import { RtsCamera } from "../rts-camera";
-import { heightAt, type Heightmap, RESOLUTION, shownMap } from "../terrain";
-import { Land, PLAYER, type Plot } from "./land";
+import { picked, pointedAt } from "../selection";
+import { heightAt, type Heightmap, RESOLUTION } from "../terrain";
+import { groundMap } from "../view/ground";
+import { PLAYER } from "./land";
 
 /** Colors of the player's land, land for sale (to be seen on snow, grass and ripe crops alike), and that of each neighbour in turn. */
 export const OWN = 0x9be37a;
@@ -50,19 +52,21 @@ export const LandViewPlugin: Plugin = {
         {
             name: "Land/Draw",
             update(world) {
-                const { plots, enforced, selected, hovered } = world.resource(Land);
-                const map = shownMap(world);
-                if (!enforced || !map) return;
-                const { panel } = world.resource(Dock);
+                const land = latest(world, "land");
+                const map = groundMap(world);
+                if (!land?.enforced || !map) return;
+                const [selected, hovered] = [picked(world, "plot"), pointedAt(world, "plot")];
+                const { panel, planned } = world.resource(Dock);
                 const all = panel === "land";
-                const building = world.resource(Planning).active || world.resource(Build).tool !== null;
+                const building = planned || world.resource(Build).tool !== null;
                 const overlay = world.resource(Overlay).shown !== null;
                 const { camera } = world.resource(RtsCamera);
                 const { x, y, z } = world.storage(Transform).translation;
                 const eye = [x.get(camera), y.get(camera), z.get(camera)];
+                type Plot = (typeof land.plots)[number];
                 const show = (plot: Plot, width: number) => outline(world, map, eye, plot.points, ownerColor(plot.owner), width);
                 let last: Plot | null = null;
-                for (const plot of plots) {
+                for (const plot of land.plots) {
                     if (plot.id === selected) last = plot;
                     else if (all) show(plot, plot.id === hovered ? 4 : plot.owner === PLAYER ? 3 : 2);
                     else if ((building || overlay) && plot.owner === PLAYER) show(plot, 2);

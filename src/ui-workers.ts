@@ -1,11 +1,11 @@
 import type { World } from "@dylanebert/shallot";
-import { select } from "./build";
 import { durationText } from "./economy/clock";
 import { formatMoney } from "./economy/money";
 import { SEASONAL_TERM } from "./economy/prices";
 import { look, type PanelData, send } from "./protocol";
 import { deleteButton, element } from "./ui-fields";
 import { SEASONAL_STEPS } from "./workers/seasonal";
+import { pick } from "./selection";
 
 const STEP_NAMES = { cultivating: "Cultivating", sowing: "Sowing", treating: "Crop care", harvesting: "Harvesting" };
 const STEP_HELP = {
@@ -109,7 +109,7 @@ export function workersList(world: World): { node: HTMLElement; update(): void }
                 rows = drivers.workers.map(() => element("span", { className: "machine-task" }));
                 const lines = drivers.workers.map(({ name, house }, i) => {
                     const line = element("button", { className: "field-row worker-line", title: `Lives in ${house.name}` }, element("span", {}, name), rows[i]!);
-                    line.addEventListener("click", () => select(world, { kind: "structure", id: house.id }));
+                    line.addEventListener("click", () => pick(world, { kind: "structure", id: house.id }));
                     return line;
                 });
                 list.replaceChildren(you, ...lines);

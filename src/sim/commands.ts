@@ -4,6 +4,8 @@ import { deleteArea, renameArea } from "../areas";
 import { deleteBarrier, deleteGate } from "../barriers";
 import { clearBales } from "../bales";
 import { acceptContract, acceptProblem, type Contract, contractOf, Contracts, giveUp, isFieldContract, lookedAt, startProblem, startWork, type Way } from "../contracts";
+import { askedPrice, attend, Auctions, bidProblem, leaveAuction, mayLeave, playerBid, settleAuction } from "../countryside/auction";
+import { buyPlot, buyProblem as landProblem, Land } from "../countryside/land";
 import { sampleProblem, takeSample } from "../countryside/samples";
 import { Clock, type Speed } from "../economy/clock";
 import { Loans, payOff, payOffProblem } from "../economy/loans";
@@ -25,7 +27,8 @@ import { ploughUp, ploughUpProblem } from "../fields/sward";
 import { cancelTilling, startTilling, tillProblem } from "../fields/tillage";
 import { cancelTreatment, startTreatment, treatProblem } from "../fields/treatment";
 import type { Good, MarketGood } from "../goods";
-import { planSurface } from "../planning";
+import { shortage } from "../economy/money";
+import { cancelProject, confirmPlan, confirmProblem, discardPlan, Planning, planSurface, removeItems, setPlanning, undoPlan } from "../planning";
 import { bring, bringProblem, Production, SeedPlant, setSupplied, setSwitched, setTakes, stopBringing } from "../production";
 import { deleteRoad } from "../roads";
 import {
@@ -116,6 +119,70 @@ export const COMMANDS = {
         }),
     /** Have the soil of a piece of land sampled. */
     sample: (world: World, { plot }: { plot: number }) => attempt(sampleProblem(world, plot), () => takeSample(world, plot)),
+
+    // Land and auctions.
+    buyPlot: (world: World, { plot }: { plot: number }) => attempt(landProblem(world, plot), () => buyPlot(world, plot)),
+    /** The player has been shown the land of a new game. */
+    landSeen(world: World) {
+        world.resource(Land).fresh = false;
+        return null;
+    },
+    /** Say whether the player will be at the auction that was announced. */
+    attend(world: World, { going }: { going: boolean }) {
+        attend(world, going);
+        return null;
+    },
+    /** Bid what is asked. The player says how much that was, as a neighbour may have been first. */
+    bid(world: World, { amount }: { amount: number }) {
+        const { live } = world.resource(Auctions);
+        if (!live || live.over) return "The auction is over";
+        return askedPrice(live) === amount ? attempt(bidProblem(world, live), () => playerBid(world)) : "Someone else was first";
+    },
+    /** Pay for the land won at the auction, without a loan. */
+    payAuction(world: World) {
+        const { owed } = world.resource(Auctions);
+        return owed ? attempt(shortage(world, owed.amount), () => settleAuction(world)) : "It is paid for";
+    },
+    leaveAuction(world: World) {
+        if (!mayLeave(world)) return "You can't leave yet";
+        leaveAuction(world);
+        return null;
+    },
+    auctionNewsRead(world: World) {
+        const state = world.resource(Auctions);
+        state.news = "";
+        state.version++;
+        return null;
+    },
+
+    // The plan, and what is being built.
+    /** Open the plan or close it. What is in it stays. */
+    openPlan(world: World, { open }: { open: boolean }) {
+        setPlanning(world, open);
+        return null;
+    },
+    /** Take back the last thing drawn into the plan. */
+    undoPlan(world: World) {
+        undoPlan(world);
+        return null;
+    },
+    /** Take things out of the plan. */
+    unplan(world: World, { items }: { items: number[] }) {
+        removeItems(world, world.resource(Planning).items.filter(({ id }) => items.includes(id)));
+        return null;
+    },
+    discardPlan(world: World) {
+        discardPlan(world);
+        return null;
+    },
+    /** Pay for all that is planned, and start building it. */
+    confirmPlan: (world: World) => attempt(world.resource(Planning).active ? confirmProblem(world) : "The plan is closed", () => confirmPlan(world)),
+    /** Stop building something, and get back what isn't done. */
+    cancelProject(world: World, { project }: { project: number }) {
+        if (!world.resource(Planning).projects.some(({ id }) => id === project)) return "It is finished";
+        cancelProject(world, project);
+        return null;
+    },
 
     // Rotations.
     rotate(world: World, { fields, steps }: { fields: number[]; steps: Step[] }) {

@@ -7,8 +7,10 @@ import { Dock, DockPlugin, togglePanel, togglePlan } from "./dock";
 import { Clock } from "./economy/clock";
 import { FrameStats } from "./frame-stats";
 import { Planning } from "./planning";
+import { connect } from "./protocol";
 import { applyGraphics, closeSettings, createMap, createProblem, currentGraphics, draftMap, openSettings, readGraphics, Settings, SettingsPlugin } from "./settings";
 import { Shop } from "./shop";
+import { inProcess } from "./sim/serve";
 import { Terrain } from "./terrain";
 import { Vegetation } from "./vegetation";
 import { Selection } from "./selection";
@@ -18,6 +20,7 @@ async function withWorld(check: (world: World, frame: (key?: string) => void) =>
     const app = await createApp({ defaults: false, plugins: [InputPlugin] });
     try {
         const { world } = app;
+        connect(world, inProcess(world));
         const systems = [...DockPlugin.systems!, ...SettingsPlugin.systems!];
         check(world, (key) => {
             const { keys } = world.resource(Devices);

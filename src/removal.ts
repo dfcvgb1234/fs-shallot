@@ -1,5 +1,5 @@
 import type { World } from "@dylanebert/shallot";
-import { Intake } from "./planning/intake";
+import { look } from "./protocol";
 
 /** Seconds the second press has to come within. */
 const WITHIN = 3;
@@ -16,7 +16,7 @@ export function removalAsked(world: World, subject: string): boolean {
 /** Ask to remove something. Returns true the second time in a row, when it should go. */
 export function confirmRemoval(world: World, subject: string): boolean {
     const state = world.resource(Removal);
-    const sure = world.resource(Intake).sandbox || removalAsked(world, subject);
+    const sure = look(world, "dock")?.sandbox || removalAsked(world, subject);
     state.subject = sure ? "" : subject;
     state.until = world.time.realElapsed + WITHIN;
     return sure;

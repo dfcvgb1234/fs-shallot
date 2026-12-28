@@ -1,8 +1,7 @@
 import type { World } from "@dylanebert/shallot";
-import { select } from "./build";
 import { Dock } from "./dock";
 import { look } from "./protocol";
-import { picked } from "./selection";
+import { pick, picked } from "./selection";
 import { element } from "./ui-fields";
 import { swatch } from "./ui-vehicle";
 import { workersList } from "./ui-workers";
@@ -29,7 +28,7 @@ export function machinesPanel(world: World): { node: HTMLElement; update(): void
                 rows = machines.map((vehicle) => {
                     const task = element("span", { className: "machine-task" });
                     const row = element("button", { className: "field-row machine-row", title: "Show its stats" }, swatch(vehicle), element("span", { className: "field-name" }, vehicle.model), task);
-                    row.addEventListener("click", () => select(world, vehicle.id === picked(world, "vehicle") ? null : { kind: "vehicle", id: vehicle.id }));
+                    row.addEventListener("click", () => pick(world, vehicle.id === picked(world, "vehicle") ? null : { kind: "vehicle", id: vehicle.id }));
                     return { id: vehicle.id, task, row };
                 });
                 list.replaceChildren(...rows.map((r) => r.row));
