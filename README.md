@@ -70,6 +70,30 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | --- | --- |
 | ![filling](docs/filling.png) | ![selling](docs/selling.png) |
 
+| Rain, a storm and snow | The weather report |
+| --- | --- |
+| ![weather](docs/weather.png) | ![weather report](docs/weather-report.png) |
+
+| Watering with the tanker | A sprinkler, and what it reaches | A seed silo's card |
+| --- | --- | --- |
+| ![irrigation](docs/irrigation.png) | ![sprinkler](docs/sprinkler.png) | ![supplies](docs/supplies.png) |
+
+| Contracts on offer | Harvesting a neighbour's field |
+| --- | --- |
+| ![contracts](docs/contracts.png) | ![contract harvest](docs/contract-harvest.png) |
+
+| Mowing grass, and baling the hay |
+| --- |
+| ![grass](docs/grass.png) |
+
+| Seed plant, grain mill, dairy, spinnery and butcher |
+| --- |
+| ![productions](docs/productions.png) |
+
+| Feeding the cattle | Milk for the dairy | The manure spreader on its way to a field |
+| --- | --- | --- |
+| ![feeding](docs/feeding.png) | ![milk](docs/milk.png) | ![manure](docs/manure.png) |
+
 - **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Contracts**, **Bank**, **Weather**, **Shop** (**V**) and **Plan**. The first eight open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
 - **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
