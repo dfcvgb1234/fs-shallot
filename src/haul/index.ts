@@ -278,37 +278,72 @@ interface Sale {
 /** Days before the end of a contract from when any load for it is worth a trip. */
 const LAST_DAYS = 15;
 
-/** A load worth hauling with a bed from where it is, or null. */
-function findSale(world: World, bed: TippingBed, from: Point2): Sale | null {
-    if (bed.load > DREGS) return null;
-    const fetch = (market: Market, crop: Grain, need: number, { contract = 0, worth = bed.capacity / 2, most = Infinity } = {}): Sale | null => {
-        if (need <= DREGS) return null;
-        // The end of an order is worth any trip; otherwise wait until there is half a load.
-        const least = Math.min(need, worth);
-        if (most < least) return null;
-        const silo = nearest(silos(world).filter((s) => s.holds === crop && spare(world, s) >= least), from);
-        return silo && { market, crop, silo, contract, amount: Math.min(need, bed.room, spare(world, silo), most) };
-    };
-    // What was promised goes before what is sold.
-    for (const { id, market, crop, amount, delivered, by } of deliveries(world)) {
-        if (!markets(world).includes(market)) continue;
-        const soon = by - today(world) < LAST_DAYS / DAYS_PER_MONTH;
-        const sale = fetch(market, crop, amount - delivered - onTheWay(world, market, crop, id), { contract: id, worth: soon ? 2 * DREGS : undefined });
-        if (sale) return sale;
+/** What a market is still to be brought, and the silos it can come from. */
+interface Offer {
+    market: Market;
+    crop: Grain;
+    contract: number;
+    /** liters it still takes, and most liters the farm lets go */
+    need: number;
+    most: number;
+    /** whether any load is worth a trip */
+    soon: boolean;
+    /** the silos with that grain, and the liters in each that no hauler is coming for */
+    from: { silo: Silo; spare: number }[];
+}
+
+/**
+ * Everything there is to sell, what was promised first. It is the same for every hauler, so it is worked out once for
+ * all that look for a load: it holds until a hauler is given one or moves grain.
+ */
+function offers(world: World): Offer[] {
+    const stock = new Map<Grain, Offer["from"]>();
+    for (const silo of silos(world)) {
+        const crop = silo.holds;
+        if (!crop) continue;
+        if (!stock.has(crop)) stock.set(crop, []);
+        stock.get(crop)!.push({ silo, spare: spare(world, silo) });
     }
-    for (const market of markets(world))
+    const list: Offer[] = [];
+    const add = (offer: Omit<Offer, "from" | "need">, need: () => number) => {
+        const from = (stock.get(offer.crop) ?? []).filter((source) => source.spare > 0);
+        if (!from.length) return;
+        const left = need();
+        if (left > DREGS) list.push({ ...offer, need: left, from });
+    };
+    if (!stock.size) return list;
+    const all = markets(world);
+    for (const { id, market, crop, amount, delivered, by } of deliveries(world)) {
+        if (!all.includes(market)) continue;
+        const soon = by - today(world) < LAST_DAYS / DAYS_PER_MONTH;
+        add({ market, crop, contract: id, most: Infinity, soon }, () => amount - delivered - onTheWay(world, market, crop, id));
+    }
+    for (const market of all)
         for (const crop of GRAINS) {
             const { order } = market.trade[crop];
-            if (!order) continue;
-            const open = saleable(world, crop, order.left, silos(world).reduce((sum, s) => sum + (s.holds === crop ? spare(world, s) : 0), 0));
-            const sale = fetch(market, crop, order.left - onTheWay(world, market, crop), { most: open });
-            if (sale) return sale;
+            const sources = stock.get(crop);
+            if (!order || !sources) continue;
+            const most = saleable(world, crop, order.left, sources.reduce((sum, source) => sum + source.spare, 0));
+            add({ market, crop, contract: 0, most, soon: false }, () => order.left - onTheWay(world, market, crop));
         }
+    return list;
+}
+
+/** A load worth hauling with a bed from where it is, or null. */
+function findSale(bed: TippingBed, from: Point2, open: readonly Offer[]): Sale | null {
+    if (bed.load > DREGS) return null;
+    for (const { market, crop, contract, need, most, soon, from: sources } of open) {
+        // The end of an order is worth any trip; otherwise wait until there is half a load.
+        const least = Math.min(need, soon ? 2 * DREGS : bed.capacity / 2);
+        if (most < least) continue;
+        const silo = nearest(sources.filter((source) => source.spare >= least).map((source) => source.silo), from);
+        if (silo) return { market, crop, silo, contract, amount: Math.min(need, bed.room, sources.find((source) => source.silo === silo)!.spare, most) };
+    }
     return null;
 }
 
 /** Send a hauler to a silo for a load to sell. Returns false when nothing is to be sold. */
-function fetchSale(world: World, job: HaulJob, sale = findSale(world, job.bed, job.vehicle.position)): boolean {
+function fetchSale(world: World, job: HaulJob, sale = findSale(job.bed, job.vehicle.position, offers(world))): boolean {
     if (!sale) return false;
     driveTo(world, job, sale.silo);
     claim(job, sale);
@@ -601,16 +636,23 @@ function findWork(world: World, passing: (suits: (bed: TippingBed) => boolean) =
         const job = start(found);
         if (job.stage !== "hitching") deliver(world, job);
     }
-    // Whoever is left takes grain to market.
-    if (freeDrivers(world) >= 0) for (const job of passing((bed) => bed.load <= DREGS)) fetchSale(world, job);
+    // Whoever is left takes grain to market. What there is to take is looked up first: with nothing to sell, nobody is asked.
+    if (freeDrivers(world) < 0) return;
+    let open = offers(world);
+    for (const job of passing((bed) => bed.load <= DREGS)) {
+        if (!open.length) return;
+        if (fetchSale(world, job, findSale(job.bed, job.vehicle.position, open))) open = offers(world);
+    }
     for (const market of markets(world))
-        for (;;) {
-            const found = findHauler(world, market.position, (bed, at) => findSale(world, bed, at) !== null);
-            if (!found) break;
-            const sale = findSale(world, found.bed, (found.trailer ?? found.vehicle).position)!;
+        while (open.length) {
+            const found = findHauler(world, market.position, (bed, at) => findSale(bed, at, open) !== null);
+            // Whether a load suits a hauler doesn't hang on the market it is looked for from.
+            if (!found) return;
+            const sale = findSale(found.bed, (found.trailer ?? found.vehicle).position, open)!;
             const job = start(found);
             if (job.stage === "hitching") claim(job, sale);
             else fetchSale(world, job, sale);
+            open = offers(world);
         }
 }
 

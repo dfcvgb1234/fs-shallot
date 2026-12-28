@@ -15,7 +15,7 @@ import { Harvest, harvestStatus } from "./harvest";
 import { irrigating } from "./irrigation";
 import { Mowing } from "./mowing";
 import { beingSown, fieldBusy, Sowing, sowingWaits, workedOn } from "./sowing";
-import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
+import { type Lack, storeSupply, suppliedByFarm, supplyNeed, supplyProblem } from "./supplies";
 import { Tilling } from "./tillage";
 import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
 import { syncTreatments } from "./treatment-view";
@@ -216,9 +216,11 @@ export const treatingWaits = (world: World): boolean =>
         return !spare && field !== undefined && !supplyProblem(world, field, TREATMENTS[treatment].good);
     });
 
-/** Whether a machine can go without keeping it, its tractor or its driver from sowing, soil work, baling, a harvest or hauling. */
+/** Whether a field waits for a machine for sowing, soil work, mowing or baling: until it has one, no machine is spare. */
+const othersWait = (world: World): boolean => world.resource(Tilling).waiting.length > 0 || world.resource(Mowing).waiting.length > 0 || world.resource(Baling).waiting.length > 0 || sowingWaits(world);
+
+/** Whether a machine can go without keeping it, its tractor or its driver from a harvest or hauling, when no other field waits for one. */
 function isSpare(world: World, vehicle: Vehicle): boolean {
-    if (sowingWaits(world) || world.resource(Tilling).waiting.length || world.resource(Mowing).waiting.length || world.resource(Baling).waiting.length) return false;
     const now = today(world);
     const ripe = world.resource(Fields).list.some((f) => !f.owner && standing(f) && !f.growth!.sward && f.growth!.ripe <= now);
     if (!ripe && !world.resource(Harvest).jobs.some((job) => !job.done)) return true;
@@ -234,18 +236,26 @@ function dispatch(world: World): void {
     const state = world.resource(Treating);
     const { sandbox } = world.resource(Intake);
     const taken = new Set<CareCategory>();
+    // Many fields can wait for months, so what is the same for all of them is only looked up once.
+    const lacks = new Map<Good, Lack | null>();
+    const lackOf = (field: Field, good: Good): Lack | null => {
+        if (!suppliedByFarm(world, field)) return null;
+        if (!lacks.has(good)) lacks.set(good, supplyProblem(world, field, good));
+        return lacks.get(good)!;
+    };
+    let keep: boolean | null = null;
     for (const order of [...state.waiting]) {
         const { care, good } = TREATMENTS[order.treatment];
         const field = fieldOf(world, order.field);
         const late = field ? untimely(field, order.treatment, today(world), sandbox) : null;
-        const lack = field && supplyProblem(world, field, good);
+        const lack = field && lackOf(field, good);
         // One that a rotation ordered is ordered again once there is some.
         if (!field || late || (lack && order.spare)) {
             cancelTreatment(world, order.field);
             if (field && !order.spare) field.note = "No machine or worker was free to treat it in time";
             continue;
         }
-        if (lack || taken.has(care) || occupied(world, field)) continue;
+        if (lack || taken.has(care) || (order.spare && (keep ??= othersWait(world))) || occupied(world, field)) continue;
         const machine = pickTractor(world, field, state.jobs, (v): v is CareTool => isCareTool(v) && v.care === care);
         if (!machine) {
             taken.add(care);
