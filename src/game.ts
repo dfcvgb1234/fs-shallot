@@ -1,44 +1,35 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import { Clock } from "./economy/clock";
-import { connect } from "./protocol";
+import type { MapChoice } from "./countryside/choice";
+import { look, send } from "./protocol";
+import { LocalPlugin } from "./protocol/local";
 import { lookAtStart } from "./rts-camera";
-import { SimPlugin } from "./sim";
-import { inProcess } from "./sim/serve";
-import { randomSeed, regenerate, requestRegenerate, Terrain } from "./terrain";
 import { ViewPlugin } from "./view";
 
-/** Whether the camera should go to the start of a world that is still being built. */
+/** Whether the camera should go to the start of a map that is still being made. */
 const NewWorld = { create: () => ({ pending: false }) };
 
-/** Rebuild the world with a new seed (same settings) and recentre the camera on it.
- *  `now` builds on this thread before returning (tests); otherwise it builds in the background. */
-export function newWorld(world: World, seed = randomSeed(), now = false): void {
-    if (now) regenerate(world, { seed });
-    else requestRegenerate(world, { seed }, 0);
+/** Have another map made in the background, and look at where it starts once it is there. */
+export function newWorld(world: World, choice: Partial<MapChoice>): void {
+    send(world, { type: "newMap", choice });
     world.resource(NewWorld).pending = true;
 }
 
 export const GamePlugin: Plugin = {
     name: "Game",
-    dependencies: [SimPlugin, ViewPlugin],
-    initialize(world) {
-        connect(world, inProcess(world));
-    },
+    dependencies: [LocalPlugin, ViewPlugin],
     systems: [
         {
             name: "Game/Pause",
             update(world) {
-                const clock = world.resource(Clock);
-                if (world.resource(Devices).keys.pressed.has("Space")) clock.paused = !clock.paused;
+                if (world.resource(Devices).keys.pressed.has("Space")) send(world, { type: "pause" });
             },
         },
         {
             name: "Game/Start",
             update(world) {
                 const start = world.resource(NewWorld);
-                const terrain = world.resource(Terrain);
-                if (!start.pending || terrain.map?.settings.seed !== terrain.settings.seed) return;
+                if (!start.pending || !look(world, "map")?.there) return;
                 start.pending = false;
                 lookAtStart(world);
             },

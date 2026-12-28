@@ -3,6 +3,7 @@ import { resizeViewport, Transform } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { deleteField, Fields } from "../src/fields";
+import { Picture } from "../src/picture";
 import { GamePlugin } from "../src/game";
 import { deleteRoad, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
@@ -109,10 +110,11 @@ test("trees, bushes and grass each show in the frame", async () => {
     const grassOnly = await frame("vegetation-grass-only");
     expect(state().plants.size).toBe(0);
     expect(difference(all, grassOnly)).toBeGreaterThan(0.15);
-    setVegetation(app.world, { grass: 0 });
+    app.world.resource(Picture).grass = 0;
     const bare = await frame("vegetation-bare");
     expect(difference(grassOnly, bare)).toBeGreaterThan(0.1);
     setVegetation(app.world, DEFAULT_VEGETATION);
+    app.world.resource(Picture).grass = 0.7;
     look(spot[0] + 14, spot[1] + 14, 22);
     await frame("vegetation-close");
     // Back as it was: the same plants grow again.
@@ -155,9 +157,9 @@ test("a field and a road clear the plants in their way, and they grow back", asy
     const cleared = await frame("vegetation-field");
     expect(near(spot[0], spot[1], 12).length).toBe(0);
     // No grass inside the field either: turning grass off changes nothing within its outline.
-    setVegetation(world, { grass: 0 });
+    world.resource(Picture).grass = 0;
     expect(difference(cleared, await frame("vegetation-field-no-grass"), 0.18)).toBeLessThan(0.01);
-    setVegetation(world, DEFAULT_VEGETATION);
+    world.resource(Picture).grass = 0.7;
     deleteField(world, field.id);
     world.step(0);
     world.step(0);

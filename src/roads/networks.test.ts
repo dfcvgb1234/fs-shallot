@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { RoadGraph } from "../roads";
-import { roadNetworks } from ".";
+import { RoadGraph } from "./graph";
+import { roadNetworks } from "./networks";
 
 test("roads that meet are one network, and roads apart are another", () => {
     const graph = new RoadGraph();

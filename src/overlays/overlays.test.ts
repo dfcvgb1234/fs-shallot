@@ -4,9 +4,12 @@ import { Land, PLAYER, type Plot } from "../countryside/land";
 import { CROP_TYPES, CROPS, soilYield } from "../fields/crop-types";
 import { cellsInside, type Point2 } from "../fields/geometry";
 import { DEFAULT_SETTINGS, generateHeightmap, PRESETS, RESOLUTION, SEA_LEVEL, Terrain } from "../terrain";
-import { Ground } from "../terrain/ground";
 import { fertility, slopeAt, SOIL_TYPES, soilAt, soilNoise, suitability, textureClass } from "../terrain/soil";
-import { CROP_RAMP, cropColor, LEAST_YIELD, Overlay, OverlayPlugin, overlayText, SOIL_COLORS, soilTypesFound, survey } from ".";
+import { CROP_RAMP, cropColor, LEAST_YIELD, Overlay, OverlayPlugin, overlayText, SOIL_COLORS, soilTypesFound } from ".";
+import { Overlaid } from "./colors";
+import { survey } from "../countryside/survey";
+import { connect } from "../protocol";
+import { inProcess } from "../sim/serve";
 
 const map = generateHeightmap({ ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
 const cell = map.settings.size / (RESOLUTION - 1);
@@ -46,13 +49,14 @@ test("only sampled land is colored, and again when the ground is reshaped", asyn
     const app = await createApp({ defaults: false, plugins: [OverlayPlugin] });
     try {
         const { world } = app;
+        connect(world, inProcess(world));
         const mine = around(shore, 150);
         const next = around([shore[0] + 300, shore[1]], 150);
         const plots: Plot[] = [{ id: 1, points: mine, field: null, byRoad: true, owner: PLAYER, price: 0, usable: 0, sampledAt: 0 }, { id: 2, points: next, field: null, byRoad: true, owner: PLAYER, price: 0, usable: 0 }];
         Object.assign(world.resource(Land), { enforced: true, plots });
         const terrain = world.resource(Terrain);
         terrain.map = { ...map, heights: new Float32Array(map.heights) };
-        const { data } = world.resource(Ground).overlay;
+        const { data } = world.resource(Overlaid);
         const colored = (points: Point2[]) => cellsInside(points, map).filter((k) => data[k * 4 + 3]).length;
         const overlay = world.resource(Overlay);
         world.step(1 / 60);

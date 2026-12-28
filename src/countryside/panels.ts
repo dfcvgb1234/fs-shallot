@@ -4,11 +4,14 @@ import { borrowable } from "../economy/loans";
 import { canAfford, Money } from "../economy/money";
 import { CROP_TYPES, fieldAt, type FieldStats, fieldStats } from "../fields";
 import { center, polygonArea } from "../fields/geometry";
-import { Terrain } from "../terrain";
+import { farmableFraction, Terrain, waterFraction } from "../terrain";
 import { soilNoise } from "../terrain/soil";
 import { askedPrice, Auctions, bidProblem, mayLeave, winner } from "./auction";
-import { buyProblem, Land, ownerName, PLAYER, type Plot, plotOf } from "./land";
-import { priceOfSample, sampleProblem, sampleState } from "./samples";
+import { buyProblem, Land, ownerName, ownPlots, PLAYER, type Plot, plotOf } from "./land";
+import { settled } from ".";
+import { choiceNow } from "./choice";
+import { priceOfSample, sampledPlots, sampleProblem, sampleState } from "./samples";
+import { surveyOf } from "./survey";
 
 /** What the player is shown of land, as plain data (see ../sim/panels). */
 
@@ -124,4 +127,33 @@ export function auction(world: World) {
         balance: Math.round(world.resource(Money).balance),
         borrowable: borrowable(world),
     };
+}
+
+/** What the soil samples told of the player's land, place by place: null while it is as at version `since`. */
+export function soil(world: World, { since }: { since: string }) {
+    const { map, version: made, settled: reshaped } = world.resource(Terrain);
+    const [own, sampled] = [ownPlots(world), map ? sampledPlots(world) : []];
+    const lab = own.some((p) => sampleState(world, p) === "lab");
+    const version = [made, reshaped, own.length, lab, ...sampled.map((p) => p.id)].join();
+    if (version === since) return null;
+    return { version, size: map?.settings.size ?? 0, owned: own.length, lab, plots: sampled.map((p) => ({ id: p.id, ...surveyOf(world, p, map!) })) };
+}
+
+/** The map as it was asked for last, and how far that is. */
+export function map(world: World) {
+    const { map: there, settings, pendingAt, inFlight, ready } = world.resource(Terrain);
+    return {
+        choice: choiceNow(world),
+        /** whether its land is there */
+        there: there?.settings.seed === settings.seed,
+        /** whether nothing of it is still being made, its roads and markets included */
+        finished: pendingAt < 0 && !inFlight && !ready && settled(world),
+    };
+}
+
+/** What the map there is has to offer, as shares of it: null while it is as at version `since`. */
+export function mapWorth(world: World, { since }: { since: string }) {
+    const { map: there, version: made, settled: reshaped } = world.resource(Terrain);
+    const version = `${made}.${reshaped}`;
+    return !there || version === since ? null : { version, farmable: farmableFraction(there), water: waterFraction(there) };
 }

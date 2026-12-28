@@ -14,13 +14,12 @@ import { Sky } from "@dylanebert/shallot/extras";
 import { AlphaMode, engineLayout, type MaterialHandle, materialLayout, MaterialPlugin, materialType } from "@dylanebert/shallot/standard/rendering";
 import * as d from "typegpu/data";
 import * as std from "typegpu/std";
-import { Clock, gameDelta } from "../economy/clock";
 import { lightDrawing } from "../light-drawing";
+import { look } from "../protocol";
 import { RtsCamera } from "../rts-camera";
 import { Scenery } from "../seasons";
 import { mulberry32 } from "../terrain/noise";
 import type { WeatherKind } from "./spells";
-import { Weather, weatherNow } from "./state";
 
 /** What is seen of the weather: the sky and the light, which ease from one spell to the next, and rain and snow around the camera. */
 
@@ -76,6 +75,8 @@ export const WeatherLook = {
     create: () => ({
         /** what is shown now, or null before the first frame */
         now: null as Look | null,
+        /** the game's time at the last frame */
+        at: 0,
         /** what was last sent to the sky and lights */
         sent: "",
         material: null as MaterialHandle | null,
@@ -189,7 +190,7 @@ export function streakMesh(count: number): { vertices: Float32Array; indices: Ui
 }
 
 /** What the weather looks like now: over the main menu, and without weather, a clear day. */
-const lookOf = (world: World): Look => (world.resource(Weather).on && world.resource(Scenery).month === null ? WEATHER_LOOKS[weatherNow(world).kind] : CLEAR);
+const lookOf = (world: World, weather: WeatherKind | null): Look => (weather && world.resource(Scenery).month === null ? WEATHER_LOOKS[weather] : CLEAR);
 
 /** Give sun, sky and clouds the look of the weather, when it has changed. */
 function lightUp(world: World, look: Look): void {
@@ -217,7 +218,7 @@ function lightUp(world: World, look: Look): void {
 }
 
 /** Let rain and snow fall around the camera, where it is close enough to the ground to see them. */
-function letFall(world: World, look: Look): void {
+function letFall(world: World, look: Look, running: boolean): void {
     const state = world.resource(WeatherLook);
     if (!state.entity || !state.material) return;
     const camera = world.resource(RtsCamera);
@@ -231,7 +232,7 @@ function letFall(world: World, look: Look): void {
         return;
     }
     // On real time, as the wind is, but it stands still with the game.
-    const time = world.resource(Clock).running ? Math.min(world.time.deltaTime, 0.1) : 0;
+    const time = running ? Math.min(world.time.deltaTime, 0.1) : 0;
     const fell = (time * (snow ? SNOW_SPEED : RAIN_SPEED)) / BLOCK;
     state.down += fell;
     state.across += fell * look.wind;
@@ -262,13 +263,15 @@ export const WeatherLookPlugin: Plugin = {
             name: "WeatherLook/Update",
             update(world) {
                 const state = world.resource(WeatherLook);
-                const wanted = lookOf(world);
-                const passed = gameDelta(world);
+                const { time, running, weather } = look(world, "moment")!;
+                const wanted = lookOf(world, weather);
+                const passed = time - state.at;
+                state.at = time;
                 // A new look at once at the start, and after a jump in time.
-                const t = state.now === null || passed > 10 * EASE || wanted === CLEAR && !world.resource(Weather).on ? 1 : 1 - Math.exp(-passed / EASE);
+                const t = state.now === null || passed > 10 * EASE || weather === null ? 1 : 1 - Math.exp(-passed / EASE);
                 if (t > 0) state.now = t >= 0.999 ? wanted : blend(state.now!, wanted, t);
                 lightUp(world, state.now!);
-                letFall(world, state.now!);
+                letFall(world, state.now!, running);
             },
         },
     ],

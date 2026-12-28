@@ -14,7 +14,7 @@ import { buildingOf } from "../sim/building";
 import { Implement } from "../vehicles";
 import { machineStatus } from "../vehicles/panels";
 import { Workers } from "../workers";
-import { type BayRef, contentsText, deleteProblem, filterText, HayShelter, Housing, isStore, Market, modelNamed, modelsFor, openBays, orderProblem, Parking, Silo, spaceProblem, Sprinkler, Structure, Structures, SupplyStore, type VehicleOrder, WaterPump, WaterTank } from ".";
+import { type BayRef, CLEARANCE, contentsText, CORNER, deleteProblem, filterText, HayShelter, Housing, isStore, Market, modelNamed, modelsFor, openBays, orderProblem, Parking, Silo, spaceProblem, Sprinkler, Structure, Structures, SupplyStore, type VehicleOrder, WaterPump, WaterTank } from ".";
 
 /** What the cards of buildings show, as plain data (see ../sim/panels). */
 
@@ -159,4 +159,19 @@ function reached(world: World, sprinkler: Sprinkler) {
     const known = state.of.get(sprinkler) ?? fieldsInReach(world, sprinkler).map((field) => ({ name: field.name, share: sprinkler.shareOf(field) }));
     state.of.set(sprinkler, known);
     return known;
+}
+
+/** Outlines of the buildings, and of what vehicles keep clear of: null while they are as at version `since`. */
+export function bounds(world: World, { since }: { since: string }) {
+    const { list } = world.resource(Structures);
+    const version = list.map((s) => `${s.id}@${s.position}/${s.heading}`).join(";") || "none";
+    if (version === since) return null;
+    return {
+        version,
+        buildings: list.map((s) => {
+            const [side, front] = [s.width / 2, s.depth / 2];
+            const yard = [[-side, front], [side, front], [side, front + s.yard], [-side, front + s.yard]] as const;
+            return { footprint: s.footprint(), keepOut: s.footprint(CLEARANCE), rounding: s.footprint(CORNER), yard: s.yard > 0 ? yard.map(([x, z]) => s.toWorld(x, z)) : [] };
+        }),
+    };
 }

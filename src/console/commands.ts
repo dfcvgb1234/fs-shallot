@@ -1,17 +1,14 @@
 import type { World } from "@dylanebert/shallot";
 import { toggleBench } from "../bench";
 import { DepthOfField } from "../depth-of-field";
-import { Clock, SPEEDS } from "../economy/clock";
-import { BEST_SCORE, WORST_SCORE } from "../economy/credit";
-import { Loans } from "../economy/loans";
-import { earn, formatMoney, Money } from "../economy/money";
+import { SPEEDS } from "../economy/clock";
 import { FrameStats } from "../frame-stats";
 import { newWorld } from "../game";
-import { currentLand, startOver } from "../new-game";
+import { startOver } from "../new-game";
 import { PathDebug } from "../path-debug";
-import { Planning } from "../planning";
-import { randomSeed, Terrain } from "../terrain";
-import { DEBUG_COMMANDS } from "./debug";
+import { look, send } from "../protocol";
+import { randomSeed } from "../terrain";
+import { asked, DEBUG_COMMANDS } from "./debug";
 import { clearLines, type Command, CommandError, Console, register, toggleCommand, usageOf } from ".";
 
 const COMMANDS: Command[] = [
@@ -72,41 +69,19 @@ const COMMANDS: Command[] = [
             const [seed] = args;
             if (args.length > 1 || (seed !== undefined && !/^[0-9a-f]{1,8}$/i.test(seed))) throw new CommandError("A seed is up to 8 digits, 0–9 and a–f.");
             // As in the menu: a new map would lose the plan.
-            if (world.resource(Planning).active) return "Leave the plan first: a new map would lose it.";
-            const land = { ...currentLand(world), seed: seed === undefined ? randomSeed() : Number.parseInt(seed, 16) };
-            if (!startOver(land)) newWorld(world, land.seed);
-            return `Building map ${world.resource(Terrain).settings.seed.toString(16).padStart(8, "0")}`;
+            if (look(world, "dock")?.planning) return "Leave the plan first: a new map would lose it.";
+            const land = { ...look(world, "map")!.choice, seed: seed === undefined ? randomSeed() : Number.parseInt(seed, 16) };
+            if (!startOver(land)) newWorld(world, land);
+            return `Building map ${land.seed.toString(16).padStart(8, "0")}`;
         },
     },
-    {
-        name: "money",
-        usage: "<amount>",
-        help: "Adds money, or takes it away when negative",
-        run(world, args) {
-            if (args.length !== 1 || !/^[+-]?\d{1,12}$/.test(args[0]!)) throw new CommandError("Give a whole amount.");
-            const money = world.resource(Money);
-            earn(world, Math.max(Number(args[0]), -Math.max(0, money.balance)));
-            return `Balance: ${formatMoney(money.balance)}`;
-        },
-    },
-    {
-        name: "score",
-        usage: "<number>",
-        help: "Sets your credit score",
-        run(world, args) {
-            const score = Number(args[0]);
-            if (args.length !== 1 || !Number.isInteger(score) || score < WORST_SCORE || score > BEST_SCORE) throw new CommandError(`A score is ${WORST_SCORE} to ${BEST_SCORE}.`);
-            const state = world.resource(Loans);
-            state.score = score;
-            state.version++;
-            return `Credit score: ${score}`;
-        },
-    },
+    asked("money", "<amount>", "Adds money, or takes it away when negative"),
+    asked("score", "<number>", "Sets your credit score"),
     toggleCommand(
         "pause",
         "Pause",
-        (world) => world.resource(Clock).paused,
-        (world, on) => (world.resource(Clock).paused = on),
+        (world) => look(world, "topBar")!.paused,
+        (world, on) => send(world, { type: "pause", on }),
     ),
     {
         name: "speed",
@@ -115,7 +90,7 @@ const COMMANDS: Command[] = [
         run(world, args) {
             const speed = SPEEDS.find((s) => String(s) === args[0]);
             if (args.length !== 1 || !speed) throw new CommandError(`Time goes at ${SPEEDS.join(", ")} times normal speed.`);
-            Object.assign(world.resource(Clock), { speed, paused: false });
+            send(world, { type: "speed", speed });
             return `Speed: ${speed}×`;
         },
     },

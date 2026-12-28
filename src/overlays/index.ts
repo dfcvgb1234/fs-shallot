@@ -1,13 +1,11 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { plotAt, type Plot } from "../countryside/land";
-import { sampledPlots } from "../countryside/samples";
-import { type Crop, CROP_TYPES, CROPS, soilYield } from "../fields/crop-types";
-import { cellsInside } from "../fields/geometry";
-import { type Heightmap, RESOLUTION, SEA_LEVEL, Terrain } from "../terrain";
-import { Ground } from "../terrain/ground";
+import { type Crop, soilYield } from "../fields/crop-types";
+import { latest } from "../protocol";
+import { RESOLUTION } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
+import { SOIL_TYPES, type SoilType } from "../terrain/soil";
 import { TerrainView } from "../terrain/view";
-import { fertility, slopeAt, SOIL_TYPES, type SoilType, soilAt, soilNoise, suitabilityOf, textureClass } from "../terrain/soil";
+import { Overlaid } from "./colors";
 
 /** What can be laid over the land: its soil types, or how well a crop would do. */
 export type OverlayKind = "soil" | Crop;
@@ -47,74 +45,32 @@ export function cropColor(share: number): number {
     return mix(16) | mix(8) | mix(0);
 }
 
-/** What a sample told about a piece of land, at each heightmap sample of it that is dry. */
-interface Survey {
-    cells: number[];
-    /** place in SOIL_TYPES */
-    types: Uint8Array;
-    /** share of its best yield each crop gives there */
-    yields: Record<Crop, Float32Array>;
-}
-
 export const Overlay = {
     create: () => ({
         shown: null as OverlayKind | null,
-        /** surveys by piece of land, and the ground they are of */
-        surveys: new Map<Plot, Survey>(),
-        ground: "",
         /** what was last drawn */
         drawn: "",
     }),
 };
 
-/** Survey a piece of land. Yields go by the same reckoning as a field's harvest (see `groundYield`), but place by place. */
-export function survey(plot: Pick<Plot, "points">, map: Heightmap): Survey {
-    const noise = soilNoise(map.settings.seed);
-    const cells = cellsInside(plot.points, map).filter((k) => map.heights[k]! > SEA_LEVEL);
-    const types = new Uint8Array(cells.length);
-    const yields = Object.fromEntries(CROPS.map((crop) => [crop, new Float32Array(cells.length)])) as Survey["yields"];
-    cells.forEach((k, i) => {
-        const soil = soilAt(map, noise, k);
-        types[i] = SOIL_TYPES.indexOf(textureClass(soil));
-        const slope = (Math.atan(slopeAt(map, k)) * 180) / Math.PI;
-        const rich = fertility(soil);
-        for (const crop of CROPS) yields[crop][i] = soilYield(suitabilityOf(CROP_TYPES[crop].soil, soil, slope), rich);
-    });
-    return { cells, types, yields };
-}
-
-/** The survey of a sampled piece of land on the ground as it is, made when first asked for. */
-function surveyOf(world: World, plot: Plot): Survey | null {
-    const { map, version, settled } = world.resource(Terrain);
-    if (!map) return null;
-    const state = world.resource(Overlay);
-    const ground = `${version}.${settled}`;
-    if (state.ground !== ground) {
-        state.ground = ground;
-        state.surveys.clear();
-    }
-    let found = state.surveys.get(plot);
-    if (!found) state.surveys.set(plot, (found = survey(plot, map)));
-    return found;
-}
-
 /** The soil types there are on the player's sampled land, from sandy to clay. */
 export function soilTypesFound(world: World): SoilType[] {
-    const found = new Set(sampledPlots(world).flatMap((plot) => [...new Set(surveyOf(world, plot)?.types)]));
+    const found = new Set(latest(world, "soil")?.plots.flatMap(({ types }) => [...new Set(types)]));
     return SOIL_TYPES.filter((_, i) => found.has(i));
 }
 
 /** What the overlay shows at a ground point, in words, or null where it shows nothing. */
 export function overlayText(world: World, x: number, z: number): string | null {
     const { shown } = world.resource(Overlay);
-    const { map } = world.resource(Terrain);
-    const plot = shown && plotAt(world, x, z);
-    if (!map || !plot || !sampledPlots(world).includes(plot)) return null;
-    const cell = (v: number) => Math.max(0, Math.min(RESOLUTION - 1, Math.round((v / map.settings.size + 0.5) * (RESOLUTION - 1))));
-    const found = surveyOf(world, plot)!;
-    const i = found.cells.indexOf(cell(z) * RESOLUTION + cell(x));
-    if (i < 0) return null;
-    return shown === "soil" ? SOIL_TYPES[found.types[i]!]! : `${Math.round(found.yields[shown][i]! * 100)}% of the best yield`;
+    const soil = shown && latest(world, "soil");
+    if (!soil) return null;
+    const cell = (v: number) => Math.max(0, Math.min(RESOLUTION - 1, Math.round((v / soil.size + 0.5) * (RESOLUTION - 1))));
+    const at = cell(z) * RESOLUTION + cell(x);
+    for (const { cells, types, yields } of soil.plots) {
+        const i = cells.indexOf(at);
+        if (i >= 0) return shown === "soil" ? SOIL_TYPES[types[i]!]! : `${Math.round(yields[shown][i]! * 100)}% of the best yield`;
+    }
+    return null;
 }
 
 export const OverlayPlugin: Plugin = {
@@ -124,22 +80,19 @@ export const OverlayPlugin: Plugin = {
             name: "Overlay/Draw",
             update(world) {
                 const state = world.resource(Overlay);
-                const { map, version, settled } = world.resource(Terrain);
                 const { material } = world.resource(TerrainView);
                 const { shown } = state;
-                if (!map || (!shown && !state.drawn)) return;
-                const plots = shown ? sampledPlots(world) : [];
-                const key = shown ? [shown, version, settled, ...plots.map((p) => p.id)].join() : "";
+                if (!shown && !state.drawn) return;
+                const soil = shown && latest(world, "soil");
+                const key = soil ? `${shown},${soil.version}` : "";
                 if (key === state.drawn) return;
                 state.drawn = key;
-                if (material) world.resource(TerrainMaterial).update(material, { overlay: shown ? 1 : 0 });
-                if (!shown) return;
-                const { overlay } = world.resource(Ground);
-                overlay.clear();
-                for (const plot of plots) {
-                    const { cells, types, yields } = surveyOf(world, plot)!;
-                    cells.forEach((k, i) => overlay.set(k, shown === "soil" ? SOIL_COLORS[SOIL_TYPES[types[i]!]!] : cropColor(yields[shown][i]!)));
-                }
+                if (material) world.resource(TerrainMaterial).update(material, { overlay: soil ? 1 : 0 });
+                if (!soil) return;
+                const colors = world.resource(Overlaid);
+                colors.clear();
+                for (const { cells, types, yields } of soil.plots)
+                    cells.forEach((k, i) => colors.set(k, shown === "soil" ? SOIL_COLORS[SOIL_TYPES[types[i]!]!] : cropColor(yields[shown as Crop][i]!)));
             },
         },
     ],

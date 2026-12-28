@@ -368,7 +368,9 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/sim/panels.ts` | `PANELS`: all that can be looked up, by name; each is made in a `panels.ts` beside its rules |
 | `src/protocol/fits.ts` | how what is being drawn would fit on the map |
 | `src/drawing.ts` | `build`: hands over what a build tool made |
-| `src/sim/serve.ts` | `inProcess`: the rules' end of the protocol, on the same thread |
+| `src/sim/serve.ts` | the rules' end of the protocol: `prepare` takes up what a game starts with, `inProcess` carries out and answers on the same thread |
+| `src/protocol/local.ts` | `LocalPlugin`: starts the rules on the page's own thread; `Starting`: what the page has a game start with |
+| `src/sim/debug.ts` | what the console has the rules do or tell, by the command's name |
 | `src/sim/chance.ts` | what the rules leave to chance, from the map's seed |
 | `src/sim/hash.ts` | `hashSim`: a hash of each part of the game's state, to tell whether two runs went the same |
 | `src/view/index.ts` | `ViewPlugin`: everything that draws or listens, in the order it runs, and the lights and sky |
@@ -402,8 +404,10 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/countryside/index.ts` | `CountrysidePlugin`: puts the layout on the map |
 | `src/countryside/land.ts`, `land-view.ts` | `Land`: who owns what, buying it, and what may be done where; the outlines |
 | `src/countryside/neighbours.ts` | `NeighboursPlugin`: who the neighbours are, their fields, and sowing and cutting them in season |
+| `src/countryside/choice.ts` | `MapChoice`: the map a game is started with, and having another made |
 | `src/countryside/samples.ts` | soil samples of the player's land: taking one, its results, and what is known under a field |
 | `src/countryside/panels.ts` | the data for who owns what, a plot's card, having soil sampled, and auctions |
+| `src/countryside/survey.ts` | the soil and what each crop would give, place by place, on a sampled plot |
 | `src/overlays/index.ts` | `Overlay`, `OverlayPlugin`: soil types and crop yields as colors over sampled land |
 | `src/countryside/auction.ts`, `input.ts` | `AuctionPlugin`: when land comes up for sale, the bidding, and handing it over; the game hears no keys meanwhile |
 | `src/contracts/index.ts` | `ContractsPlugin`: accepting contracts, starting the work, deadlines and pay |
@@ -445,8 +449,9 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/haul/index.ts` | `HaulPlugin`: when combines stop to be emptied, and the haulers' trips between them, the silos, the markets and where they are kept |
 | `src/path-debug/index.ts` | `PathDebugPlugin`: vehicle paths drawn on the map |
 | `src/console/index.ts` | `Console`: running a typed line, its output and history, `register` for commands |
-| `src/console/commands.ts` | the console's general commands; add new ones here or in `debug.ts` |
+| `src/console/commands.ts` | the console's general commands; add new ones here or in `debug.ts`, and what they need of the rules in `src/sim/debug.ts` |
 | `src/console/debug.ts` | the commands that look into the game, move time and set things up |
+| `src/roads/networks.ts` | which roads hang together |
 | `src/map-debug/index.ts` | `MapDebugPlugin`: the road network and building bounds drawn on the map |
 | `src/ui-console.ts` | the console's window and keys |
 | `src/ui-paths.ts` | the waypoint labels and the list of vehicle paths |
@@ -587,7 +592,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/sound/soundtrack.ts` | the songs, streamed one after another in random order |
 | `src/sound/engines.ts` | the engine sound of every vehicle that is driving, by its distance and direction from the camera |
 | `public/music/`, `public/sounds/` | the songs, and the tractor's and combine's engine loops |
-| `src/game.ts` | `GamePlugin`: sun, sky, pausing and new worlds |
+| `src/game.ts` | `GamePlugin`: the rules and the picture together, pausing and new worlds |
 | `src/light-drawing.ts` | drawing small, without shadows and without the map, for the browser checks on machines without a GPU |
 
 Heights are absolute meters, with the water at 0. Coverage sliders use the mask value at that percentile of the map, so 0.25 means about a quarter of the map. 

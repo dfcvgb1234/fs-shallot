@@ -1,15 +1,14 @@
 import { type Heightmap, heightAt, SEA_LEVEL } from "../terrain/generate";
 import { Perlin } from "../terrain/noise";
 
-/** What the Vegetation sliders edit, each from 0 (none) to 1. */
+/** How much grows on the map, each from 0 (none) to 1. */
 export interface VegetationSettings {
     /** share of the map under forest */
     trees: number;
     bushes: number;
-    grass: number;
 }
 
-export const DEFAULT_VEGETATION: VegetationSettings = { trees: 0.18, bushes: 0.5, grass: 0.7 };
+export const DEFAULT_VEGETATION: VegetationSettings = { trees: 0.18, bushes: 0.5 };
 
 export type PlantKind = "tree" | "bush";
 export type Species = "oak" | "birch" | "spruce" | "bush" | "flowering-bush";

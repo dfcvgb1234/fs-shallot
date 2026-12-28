@@ -20,6 +20,8 @@ export const Picture = {
         /** share of the screen's resolution, along each side */
         resolution: 1,
         shadows: "sharp" as Shadows,
+        /** how thick the grass is, from 0 (none) to 1 */
+        grass: 0.7,
     }),
 };
 

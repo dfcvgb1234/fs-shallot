@@ -221,9 +221,9 @@ test("mown grass has no blades and no trees; clicking an area selects it, and it
     const mown = await frame("lawn");
     expect(difference(wild, mown, 0.4)).toBeGreaterThan(0.2);
     // Grass turned off altogether looks the same there: there was none left.
-    setVegetation(app.world, { grass: 0 });
+    app.world.resource(Picture).grass = 0;
     const none = await frame("lawn-no-grass");
-    setVegetation(app.world, { grass: 0.7 });
+    app.world.resource(Picture).grass = 0.7;
     expect(difference(mown, none, 0.4)).toBeLessThan(0.01);
     const [x0, z0] = at(-52, -50);
     const inside = [...app.world.resource(VegetationView).plants.values()].filter((p) => p.x > x0 && p.x < x0 + 44 && p.z > z0 && p.z < z0 + 40);

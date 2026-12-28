@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import type { World } from "@dylanebert/shallot";
+import { createApp, type World } from "@dylanebert/shallot";
 import { Clock } from "../economy/clock";
 import { Loans } from "../economy/loans";
 import { PANELS, type PanelName } from "../sim/panels";
-import { inProcess } from "../sim/serve";
+import { inProcess, prepare } from "../sim/serve";
 import { createSim, type Sim } from "../sim/testing";
 import { addRoad } from "../roads";
 import { makeOffers } from "../contracts";
@@ -14,6 +14,7 @@ import { createField, Fields, plant, setCrop, sowing } from "../fields";
 import { Areas, createArea } from "../areas";
 import { addBarrier, Barriers } from "../barriers";
 import type { LiquidTank } from "../structures";
+import { Terrain } from "../terrain";
 import { GrainTruck, UtilityTractor } from "../vehicles";
 import { Weather } from "../weather";
 import { Intake } from "../planning";
@@ -396,6 +397,34 @@ test("what the build tools made is looked at once more, then stands, or is plann
     expect(look(world, "dock")!.planned).toBe(1);
 });
 
+test("another map is only made when its land is another, and is said to be there and finished", async () => {
+    const { world } = await farm();
+    const terrain = world.resource(Terrain);
+    const { choice, there, finished } = look(world, "map")!;
+    expect([there, finished]).toEqual([true, true]);
+    await send(world, { type: "newMap", choice: { ...choice, trees: 0.9, repossession: false } });
+    expect(look(world, "map")).toMatchObject({ choice: { trees: 0.9, repossession: false }, there: true, finished: true });
+    expect(terrain.pendingAt).toBe(-1);
+    await send(world, { type: "newMap", choice: { seed: choice.seed + 1 } });
+    expect(look(world, "map")).toMatchObject({ choice: { seed: choice.seed + 1, size: choice.size, trees: 0.9 }, there: false, finished: false });
+});
+
+test("what a game starts with is taken up before the rules make the map", async () => {
+    const app = await createApp({ defaults: false, plugins: [] });
+    try {
+        const { world } = app;
+        connect(world, inProcess(world));
+        const choice = { ...look(world, "map")!.choice, seed: 77, bushes: 0.1 };
+        prepare(world, { choice, sandbox: true, budget: 8, countryside: true });
+        expect(look(world, "map")!.choice).toEqual(choice);
+        expect(look(world, "topBar")!.sandbox).toBe(true);
+        expect(world.resource(Clock).budget).toBe(8);
+        expect(world.resource(Terrain).pendingAt).toBe(-1);
+    } finally {
+        app.dispose();
+    }
+});
+
 test("what is gone, or is something else, is said to be gone and shows nothing", async () => {
     const { world, market, house } = await farm();
     expect(await send(world, { type: "sell", market: house, good: "rye", amount: 5 })).toBe("It is no longer there");
@@ -406,6 +435,8 @@ test("what is gone, or is something else, is said to be gone and shows nothing",
 /** Where something holds more than numbers, text, lists and plain objects. */
 function notPlain(value: unknown, at: string): string[] {
     if (value === null || typeof value !== "object") return typeof value === "function" || typeof value === "symbol" ? [at] : [];
+    // Numbers in a row are copied as they are.
+    if (ArrayBuffer.isView(value)) return [];
     if (Array.isArray(value)) return value.flatMap((v, i) => notPlain(v, `${at}[${i}]`));
     return Object.getPrototypeOf(value) === Object.prototype ? Object.entries(value).flatMap(([key, v]) => notPlain(v, `${at}.${key}`)) : [at];
 }
@@ -423,10 +454,11 @@ test("every panel gets plain data, with nothing of the rules in it", async () =>
     tractor!.drive([{ x: 0, z: 20, why: "Leave" }]);
     await send(world, { type: "openPlan", open: true });
     Object.assign(world.resource(Auctions), { coming: { plot: 1, seller: 1, at: today(world) + 1, attending: true }, live: makeAuction({ id: 1, price: 1 }, 1, [], () => 0) });
+    await send(world, { type: "debug", ask: 1, name: "stats", args: [], subject: { field: 0, building: 0, at: [0, 0], pointed: false } });
     const subjects: Partial<Record<PanelName, object>> = {
         market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house }, machine: { id: tractor!.id },
         building: mill, production: mill, barn: { ...pigs, count: Infinity }, manure: heap, water: sprinkler, parking: { id: barn.id }, shop: { model: tractor!.model, bay: { parking: barn.id, bay: 0 } },
-        field: { id: land.id, crop: null }, sample: { plot: 1 }, land: { since: "" }, plot: { id: 1 }, planMap: { since: "" }, earthworks: { since: "" }, newest: { kind: "field" }, contracts: { state: "offered" },
+        field: { id: land.id, crop: null }, sample: { plot: 1 }, land: { since: "" }, plot: { id: 1 }, planMap: { since: "" }, earthworks: { since: "" }, newest: { kind: "field" }, mapWorth: { since: "" }, soil: { since: "" }, network: { since: "" }, bounds: { since: "" }, debugReply: { ask: 1 }, contracts: { state: "offered" },
         loanOffers: { purchase: { what: "plan" }, every: 3 }, road: { id: laid.road }, area: { id: laid.area }, barrier: { id: laid.barrier },
     };
     for (const [name, panel] of Object.entries(PANELS)) {

@@ -1,14 +1,10 @@
 import type { World } from "@dylanebert/shallot";
-import { type PanelData, send } from "./protocol";
-import { Land, ownPlots } from "./countryside/land";
-import { sampledPlots, sampleState } from "./countryside/samples";
+import { latest, type PanelData, send } from "./protocol";
 import { Dock } from "./dock";
 import { formatMoney } from "./economy/money";
-import { Fields } from "./fields";
 import { FieldDraft } from "./fields/draft";
 import { CROP_TYPES, CROPS, sowMonths } from "./fields/crop-types";
 import { CROP_RAMP, LEAST_YIELD, Overlay, type OverlayKind, overlayText, SOIL_COLORS, soilTypesFound } from "./overlays";
-import { Terrain } from "./terrain";
 import { element, row } from "./ui-fields";
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
@@ -44,9 +40,6 @@ export function soilMapButton(world: World): HTMLElement {
 export function overlaysPanel(world: World): { node: HTMLElement; update(): void } {
     const overlay = world.resource(Overlay);
     const dock = world.resource(Dock);
-    const land = world.resource(Land);
-    const terrain = world.resource(Terrain);
-    const fields = world.resource(Fields);
     const kinds: [OverlayKind | null, string][] = [[null, "None"], ["soil", "Soil types"], ...CROPS.map((crop): [OverlayKind, string] => [crop, CROP_TYPES[crop].name])];
     const choices = kinds.map(([kind, label]) => {
         const button = element("button", { className: "button overlay-choice" }, label);
@@ -77,19 +70,20 @@ export function overlaysPanel(world: World): { node: HTMLElement; update(): void
             node.hidden = dock.panel !== "overlays";
             if (node.hidden) return;
             const { shown: kind } = overlay;
-            const [own, sampled] = [ownPlots(world), sampledPlots(world)];
+            const soil = latest(world, "soil");
+            if (!soil) return;
+            const { owned, plots: sampled, lab } = soil;
             const at = world.resource(FieldDraft).cursor;
             const text = at && overlayText(world, at[0], at[2]);
             const spot = !kind || !sampled.length ? "" : text ? `Under the mouse: ${text}` : "Point at your sampled land to read it.";
             if (here.textContent !== spot) here.textContent = spot;
             here.classList.toggle("muted", !text);
-            const key = [kind, land.version, terrain.version, terrain.settled, sampled.length].join();
+            const key = `${kind},${soil.version}`;
             if (key === shown) return;
             shown = key;
             for (const choice of choices) choice.button.classList.toggle("active", choice.kind === kind);
-            const count = `${sampled.length} of your ${own.length} plot${own.length === 1 ? "" : "s"} sampled.`;
-            const lab = own.some((plot) => sampleState(world, plot) === "lab");
-            hint.textContent = !own.length
+            const count = `${sampled.length} of your ${owned} plot${owned === 1 ? "" : "s"} sampled.`;
+            hint.textContent = !owned
                 ? "Overlays show the soil of your own land. Buy some from the Land panel first."
                 : !sampled.length
                   ? lab

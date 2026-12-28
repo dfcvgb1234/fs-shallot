@@ -11,6 +11,7 @@ import { CLEARED_SIZE, ClearedTexture, GRASS_DEFAULTS, GRASS_FAR, GrassMaterial,
 import { grassPatch, PATCH_SIZE, plantMesh } from "./meshes";
 import { cellsAcross, placePlants, type Plant, PLANT_CELL, type Species } from "./placement";
 import { addPlantedMeshes, drawPlanted } from "./planted-view";
+import { Picture } from "../picture";
 
 /** What draws the plants that grow by themselves. */
 export const VegetationView = {
@@ -333,7 +334,7 @@ function layGrass(world: World, map: Heightmap): void {
     const eye = eyeOf(world);
     const ci = Math.round(camera.shownX / PATCH_SIZE);
     const cj = Math.round(camera.shownZ / PATCH_SIZE);
-    const on = world.resource(Vegetation).settings.grass > 0;
+    const on = world.resource(Picture).grass > 0;
     const ground = world.resource(Ground);
     // Fields and areas are laid on the ground a little before or after this in the frame they change: look once more in the next ones.
     const groundFor = `${terrain.shape} ${terrain.version} ${terrain.settled} ${ground.areas.version} ${state.obstaclesFor}`;
@@ -456,7 +457,7 @@ export const VegetationViewPlugin: Plugin = {
                     mapSize: map.settings.size,
                     low: SEA_LEVEL + map.settings.beachHeight,
                     high: SEA_LEVEL + map.settings.rockLine,
-                    density: world.resource(Vegetation).settings.grass,
+                    density: world.resource(Picture).grass,
                     clearedX,
                     clearedZ,
                     snow,

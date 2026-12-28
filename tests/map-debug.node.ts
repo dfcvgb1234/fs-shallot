@@ -32,9 +32,9 @@ beforeAll(async () => {
 afterAll(() => app?.dispose());
 
 /** Type a line, and give what the console said to it. */
-function run(line: string): string[] {
-    execute(app.world, "clear");
-    execute(app.world, line);
+async function run(line: string): Promise<string[]> {
+    await execute(app.world, "clear");
+    await execute(app.world, line);
     return app.world.resource(Console).lines.slice(1).map((l) => l.text);
 }
 
@@ -55,8 +55,8 @@ test("roads and bounds draw over the map, and are gone when turned off", async (
     addStructure(world, "silo", [x + 30, z - 25], 0);
     camera.distance = 170;
     snapPose(world);
-    run("dof off");
-    run("pause on");
+    await run("dof off");
+    await run("pause on");
     // A moment for the ground to take the roads in.
     for (let i = 0; i < 5; i++) world.step(1 / 60);
     const plain = await frame("map-plain");
@@ -65,36 +65,36 @@ test("roads and bounds draw over the map, and are gone when turned off", async (
         for (let i = 0; i < plain.length; i += 4) if (Math.abs(plain[i]! - other[i]!) + Math.abs(plain[i + 2]! - other[i + 2]!) > 90) count++;
         return count;
     };
-    run("roads on");
+    await run("roads on");
     expect(changed(await frame("map-roads"))).toBeGreaterThan(500);
-    run("roads off");
-    run("bounds on");
+    await run("roads off");
+    await run("bounds on");
     expect(changed(await frame("map-bounds"))).toBeGreaterThan(200);
-    run("bounds off");
+    await run("bounds off");
     expect(changed(await frame("map-off"))).toBeLessThan(100);
 });
 
-test("where and stats tell what is there", () => {
+test("where and stats tell what is there", async () => {
     const { focusX, focusZ } = app.world.resource(RtsCamera);
-    const told = run("where");
+    const told = await run("where");
     expect(told[0]).toBe(`Middle of the view: ${Math.round(focusX)} ${Math.round(focusZ)}`);
     expect(told[1]).toMatch(/^Height [\d.]+ m · slope [\d.]+° · water [\d,]+ m away$/);
     expect(told[2]).toMatch(/^Soil: .+ · pH \d\.\d · moisture \d+% · fertility \d+$/);
     expect(told[3]).toMatch(/^Here: Dirt road #\d+$/);
-    expect(run("stats")[2]).toBe("Roads: 3, 0.31 km, 7 points, 5 links, 2 separate networks");
+    expect((await run("stats"))[2]).toBe("Roads: 3, 0.31 km, 7 points, 5 links, 2 separate networks");
 });
 
-test("step moves a paused game by a tick, and skip goes through months", () => {
+test("step moves a paused game by a tick, and skip goes through months", async () => {
     const { world } = app;
     const clock = world.resource(Clock);
     clock.paused = true;
     const start = clock.elapsed;
     world.step(1 / 60);
     expect(clock.elapsed).toBe(start);
-    run("step");
+    await run("step");
     for (let i = 0; i < 3; i++) world.step(1 / 60);
     expect(clock.elapsed - start).toBeCloseTo(DRIVE_STEP);
-    run("skip 0.1");
+    await run("skip 0.1");
     for (let i = 0; i < 20; i++) world.step(1 / 60);
     expect(clock.elapsed - start).toBeCloseTo(DRIVE_STEP + MONTH / 10);
     expect(clock.ahead).toBe(0);

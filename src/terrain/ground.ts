@@ -181,27 +181,6 @@ export class FieldLooks {
     }
 }
 
-/** Colors laid over the ground, one for each sample of the heightmap: sRGB, with alpha 255 where there is one and all 0 where not. */
-export class OverlayColors {
-    readonly data = new Uint8Array(RESOLUTION * RESOLUTION * 4);
-    /** whether any changed since the last upload */
-    dirty = false;
-
-    clear(): void {
-        this.data.fill(0);
-        this.dirty = true;
-    }
-
-    /** Color the sample `k`, e.g. 0xff8800. */
-    set(k: number, color: number): void {
-        this.data[k * 4] = color >> 16;
-        this.data[k * 4 + 1] = (color >> 8) & 255;
-        this.data[k * 4 + 2] = color & 255;
-        this.data[k * 4 + 3] = 255;
-        this.dirty = true;
-    }
-}
-
 /** The ground's cover: fields and crops, surfaced areas, and distances to the nearest asphalt and dirt road edges. */
 export const Ground = {
     create: () => ({
@@ -213,7 +192,5 @@ export const Ground = {
         roads: new PagedGrid<Uint8Array<ArrayBuffer>>("road distances", Uint8Array, "rg8unorm", 2, 255),
         /** signed distance to the edge of each of SURFACES, see encodeRoad; written by the Areas plugin */
         areas: new PagedGrid<Uint8Array<ArrayBuffer>>("area distances", Uint8Array, "rgba8unorm", 4, 255),
-        /** soil types or how well a crop would do; written by the Overlay plugin */
-        overlay: new OverlayColors(),
     }),
 };

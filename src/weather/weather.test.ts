@@ -20,16 +20,19 @@ import {
 } from ".";
 import { blend, FallMaterial, streakMesh, WEATHER_LOOKS, WeatherLook, WeatherLookPlugin } from "./look";
 import { lieSnow, soak, soilWater } from "./soil-water";
+import { connect } from "../protocol";
+import { inProcess } from "../sim/serve";
 
 const SEED = 21;
 /** A world of flat ground with weather, and nothing going on by itself. */
-async function withWeather(check: (world: World) => void, seed = SEED) {
+async function withWeather(check: (world: World) => void | Promise<void>, seed = SEED) {
     const app = await createApp({ defaults: false, plugins: [] });
     try {
         const { world } = app;
         world.resource(Terrain).map = { settings: { ...DEFAULT_SETTINGS, size: 1024, seed }, heights: new Float32Array(RESOLUTION * RESOLUTION).fill(5), waterDistance: new Float32Array(RESOLUTION * RESOLUTION).fill(300), min: 5, max: 5 } as unknown as Heightmap;
         world.resource(Weather).on = true;
-        check(world);
+        connect(world, inProcess(world));
+        await check(world);
     } finally {
         app.dispose();
     }
@@ -254,19 +257,19 @@ test("weather can be set by hand for some days, or for good, and goes back to th
     }));
 
 test("the console sets the weather", () =>
-    withWeather((world) => {
+    withWeather(async (world) => {
         registerCommands(world);
         const { lines } = world.resource(Console);
-        const run = (line: string) => {
-            execute(world, line);
+        const run = async (line: string) => {
+            await execute(world, line);
             return lines.at(-1)!.text;
         };
-        expect(run("weather rain 3")).toStartWith("Weather: rain");
+        expect(await run("weather rain 3")).toStartWith("Weather: rain");
         expect(world.resource(Weather).forced).toEqual({ kind: "rain", from: 30, days: 3 });
-        expect(run("weather auto")).toEndWith("(the map's own)");
-        expect(run("weather hail")).toStartWith("Weather is clear, cloudy");
-        expect(run("weather rain never")).toStartWith("Give a number of days");
-        expect(run("weather off")).toBe("Weather: off");
+        expect(await run("weather auto")).toEndWith("(the map's own)");
+        expect(await run("weather hail")).toStartWith("Weather is clear, cloudy");
+        expect(await run("weather rain never")).toStartWith("Give a number of days");
+        expect(await run("weather off")).toBe("Weather: off");
         expect(world.resource(Weather).on).toBe(false);
     }));
 
@@ -427,7 +430,8 @@ test("looks ease into each other, and a clear day looks as it did before there w
 test("the look follows the weather with the game's time, and stands still with it", () =>
     withWeather((world) => {
         const frame = (delta: number) => {
-            Object.assign(world.resource(Clock), { delta, running: delta > 0 });
+            const clock = world.resource(Clock);
+            Object.assign(clock, { delta, elapsed: clock.elapsed + delta, running: delta > 0 });
             WeatherLookPlugin.systems![0]!.update!(world);
             return world.resource(WeatherLook).now!.rain;
         };
@@ -456,6 +460,7 @@ test("rain is heard for as long as it falls, and not while the game stands still
     const app = await createApp({ defaults: false, plugins: [AudioPlugin] });
     try {
         const { world } = app;
+        connect(world, inProcess(world));
         const volumes = () => [...world.query([Sound])].map((sound) => world.storage(Sound).volume.get(sound));
         const frame = (delta: number, rain: number) => {
             Object.assign(world.resource(Clock), { delta, running: delta > 0 });
