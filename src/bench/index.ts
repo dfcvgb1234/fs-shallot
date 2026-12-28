@@ -7,6 +7,7 @@ import { Crops } from "../fields/crops";
 import type { Point2 } from "../fields/geometry";
 import { Picture, type Shadows } from "../picture";
 import { RtsCamera, snapPose } from "../rts-camera";
+import { SimPlugin } from "../sim";
 import { heightAt, Terrain } from "../terrain";
 import { setVegetation, Vegetation } from "../vegetation";
 import { densestForest, VegetationView } from "../vegetation/view";
@@ -73,9 +74,23 @@ function views(world: World): View[] {
     return list;
 }
 
+/** The names the profiler has for all systems a plugin runs, its own and those of what it depends on. */
+function systemsOf(plugin: Plugin, seen = new Set<Plugin>()): Set<string> {
+    if (seen.has(plugin)) return new Set();
+    seen.add(plugin);
+    return new Set([...(plugin.systems ?? []).map((system) => `${plugin.name}/${system.name}`), ...(plugin.dependencies ?? []).flatMap((other) => [...systemsOf(other, seen)])]);
+}
+
+/** What holds the frames back, of the milliseconds each side takes in one. The processor does the rules and the picture in turn, the graphics card works beside it. */
+export function bottleneck({ rules, picture, gpu }: { rules: number; picture: number; gpu: number }): string {
+    if (gpu > rules + picture) return "the graphics card";
+    return rules > picture ? "the rules of the game, on the processor" : "drawing, on the processor";
+}
+
 const ms = (value: number) => value.toFixed(1).padStart(6);
 
-/** Go through the views, one frame at a time. `speed` is how fast time really went, `step` the milliseconds that 0.1 seconds of driving took. */
+/** Go through the views, one frame at a time. `speed` is how fast time really went, `step` the milliseconds that 0.1 seconds of driving took,
+ * `rules` and `picture` what the processor spends in a frame on the game itself and on showing it. */
 function* measure(world: World): Generator<void> {
     const { settle, count } = world.resource(Bench);
     const camera = world.resource(RtsCamera);
@@ -96,37 +111,47 @@ function* measure(world: World): Generator<void> {
         else Object.assign(weather, { on: before.on, forced: before.forced });
     };
     const passes = new Map<string, number>();
+    const ofRules = systemsOf(SimPlugin);
+    /** milliseconds in all the views together, and their frames */
+    const total = { rules: 0, picture: 0, gpu: 0, frames: 0 };
     try {
         const { width, height } = typeof document === "undefined" ? { width: 0, height: 0 } : (document.querySelector("canvas") ?? { width: 0, height: 0 });
         const day = Math.floor((world.resource(Clock).elapsed / MONTH) * 10) / 10;
         print(world, "output", `${width}x${height}, ${world.resource(Vehicles).list.length} machines, ${world.resource(Fields).list.length} fields, map ${world.resource(Terrain).map?.settings.size} m, month ${day}, speed ${world.resource(Clock).speed}`);
-        print(world, "output", `${"view".padEnd(38)}   fps   mean   1%   speed   step${timed ? "    gpu" : ""}    ms`);
+        print(world, "output", `${"view".padEnd(38)}   fps   mean   1%   speed   step${timed ? "  rules picture    gpu" : ""}    ms`);
         for (const view of views(world)) {
             switches(view);
             Object.assign(camera, { focusX: view.at[0], focusZ: view.at[1], distance: view.distance });
             snapPose(world);
             for (let i = 0; i < settle; i++) yield;
             const times: number[] = [];
-            let gpu = 0;
+            const spent = { rules: 0, picture: 0, gpu: 0 };
             const from = shownTime(world);
             passes.clear();
             for (let i = 0; i < count; i++) {
                 yield;
                 times.push(world.time.rawDeltaTime * 1000);
                 if (!timed) continue;
-                gpu += store.get("frame/elapsed_gpu")?.value() ?? 0;
+                spent.gpu += store.get("frame/elapsed_gpu")?.value() ?? 0;
                 for (const { path, value } of timings(store, "/elapsed_gpu")) passes.set(path, (passes.get(path) ?? 0) + value);
+                for (const { path, now } of outermost(timings(store, "/elapsed_cpu"))) spent[ofRules.has(path) ? "rules" : "picture"] += now;
             }
+            for (const side of ["rules", "picture", "gpu"] as const) total[side] += spent[side];
+            total.frames += count;
             times.sort((a, b) => a - b);
             const mean = times.reduce((sum, t) => sum + t, 0) / count;
             const pace = (shownTime(world) - from) / ((mean * count) / 1000 || 1);
             const name = `${view.name} ${Math.round(view.distance)} m${view.rain ? ", rain" : ""}${view.shadows ? `, ${view.shadows} shadows` : ""}${view.without ? `, no ${view.without}` : ""}`;
             const most = [...passes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([path, sum]) => `${path} ${(sum / count).toFixed(1)}`);
-            print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)} ${pace.toFixed(0).padStart(6)}× ${world.resource(Clock).stepCost.toFixed(2).padStart(6)}${timed ? ` ${ms(gpu / count)}  ${most.join(", ")}` : ""}`);
+            print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)} ${pace.toFixed(0).padStart(6)}× ${world.resource(Clock).stepCost.toFixed(2).padStart(6)}${timed ? ` ${ms(spent.rules / count)}  ${ms(spent.picture / count)} ${ms(spent.gpu / count)}  ${most.join(", ")}` : ""}`);
         }
         const parts = [...timings(store, "/elapsed_cpu")];
         const slow = [...parts].sort((a, b) => b.value - a.value).slice(0, 8);
-        if (slow.length) print(world, "output", `On the processor, ${parts.reduce((sum, { value }) => sum + value, 0).toFixed(1)} ms a frame in all, and ${(store.get("frame/fence_wait")?.smoothed() ?? 0).toFixed(1)} ms waiting for the graphics card: ${slow.map(({ path, value }) => `${path} ${value.toFixed(2)}`).join(", ")}`);
+        if (slow.length) print(world, "output", `On the processor, ${outermost(parts).reduce((sum, { value }) => sum + value, 0).toFixed(1)} ms a frame in all, and ${(store.get("frame/fence_wait")?.smoothed() ?? 0).toFixed(1)} ms waiting for the graphics card: ${slow.map(({ path, value }) => `${path} ${value.toFixed(2)}`).join(", ")}`);
+        if (timed) {
+            const [rules, picture, gpu] = [total.rules, total.picture, total.gpu].map((sum) => sum / total.frames) as [number, number, number];
+            print(world, "output", `In a frame the rules take ${rules.toFixed(1)} ms, drawing ${picture.toFixed(1)} ms on the processor and ${gpu.toFixed(1)} ms on the graphics card. What takes longest is ${bottleneck({ rules, picture, gpu })}.`);
+        }
         print(world, "output", timed ? "Done: select the lines above and copy them." : "Done. For times on the graphics card, load the page with ?profile in the address.");
     } finally {
         switches();
@@ -134,12 +159,22 @@ function* measure(world: World): Generator<void> {
     }
 }
 
-/** What the profiler has of one kind, each by its short name, smoothed. */
-function* timings(store: DiagnosticsStore, kind: "/elapsed_gpu" | "/elapsed_cpu"): Generator<{ path: string; value: number }> {
+/** What the profiler has of one kind, each by its short name: smoothed, and in the last frame. */
+function* timings(store: DiagnosticsStore, kind: "/elapsed_gpu" | "/elapsed_cpu"): Generator<{ path: string; value: number; now: number }> {
     for (const diagnostic of store.iter()) {
         const { path } = diagnostic.path;
-        if (path.startsWith("render/") && path.endsWith(kind)) yield { path: path.slice(7, -kind.length).replaceAll("%2F", "/"), value: diagnostic.smoothed() ?? 0 };
+        if (path.startsWith("render/") && path.endsWith(kind)) yield { path: path.slice(7, -kind.length).replaceAll("%2F", "/"), value: diagnostic.smoothed() ?? 0, now: diagnostic.value() ?? 0 };
     }
+}
+
+/** Those that are no part of another, whose time holds theirs: "Sky/Draw/clouds" is part of "Sky/Draw". */
+export function outermost<T extends { path: string }>(all: Iterable<T>): T[] {
+    const list = [...all];
+    const paths = new Set(list.map(({ path }) => path));
+    return list.filter(({ path }) => {
+        for (let end = path.lastIndexOf("/"); end > 0; end = path.lastIndexOf("/", end - 1)) if (paths.has(path.slice(0, end))) return false;
+        return true;
+    });
 }
 
 /** Start measuring, or stop. */
