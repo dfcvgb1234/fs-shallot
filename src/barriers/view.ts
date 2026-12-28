@@ -8,6 +8,7 @@ import { heightAt, type Heightmap, shownMap, Terrain } from "../terrain";
 import { axisAngle, multiply } from "../vehicles/rig";
 import { drapedLine, post, postSize } from "../view/ground";
 import { Barriers, BarriersPlugin, gateEnds, planGate } from ".";
+import { BarrierDraft } from "./draft";
 import { barrierReach, snapBarrierPoint } from "./input";
 import { gateMesh, PaintedMaterial, PaintedMaterialPlugin, panelMesh, postMesh } from "./meshes";
 import { BARRIER_TYPE_LIST, BARRIER_TYPES, GATE_LENGTH, type Piece, piecesOf, segmentLength } from "./pieces";
@@ -151,8 +152,8 @@ export const BarriersViewPlugin: Plugin = {
                         drapedLine(world, map, points[i]!, points[i + 1]!, HIGHLIGHT, selected ? 4 : 2);
                     if (selected) for (const p of points) post(world, map, p, HIGHLIGHT, Math.max(height, 2), 2);
                 }
-                const { cursor, draft } = state;
-                if (state.gating && cursor) {
+                const { drawing, gating, cursor, draft } = world.resource(BarrierDraft);
+                if (gating && cursor) {
                     const plan = planGate(world, cursor[0], cursor[2], barrierReach(world));
                     if (typeof plan === "string") post(world, map, [cursor[0], cursor[2]], REFUSED, height * 0.7, 2);
                     else {
@@ -161,7 +162,7 @@ export const BarriersViewPlugin: Plugin = {
                         for (const p of [a, b]) post(world, map, p, SNAPPED, Math.max(height, 1.8), 3);
                     }
                 }
-                if (!state.drawing) return;
+                if (!drawing) return;
                 for (let i = 0; i + 1 < draft.length; i++) drapedLine(world, map, draft[i]!, draft[i + 1]!, 0xffffff, 3);
                 for (const p of draft) post(world, map, p, 0xffffff, height, 3);
                 if (!cursor) return;

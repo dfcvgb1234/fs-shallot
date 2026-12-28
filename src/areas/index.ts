@@ -1,8 +1,7 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { FieldsPlugin } from "../fields";
 import { bounds, type Point2, pointInPolygon, polygonArea } from "../fields/geometry";
-import { addOutlineCorner, outlineArea, outlineProblem } from "../fields/outline";
-import type { Vec3 } from "../picking";
+import { outlineProblem } from "../fields/outline";
 import { planned } from "../planning/intake";
 import { landProblem } from "../countryside/land";
 import { Ground, type Surface, Terrain, TerrainPlugin } from "../terrain";
@@ -35,13 +34,6 @@ export const Areas = {
         /** in the order they were made: a later one covers those under it */
         list: [] as Area[],
         nextId: 1,
-        /** the surface being drawn, or null */
-        drawing: null as Surface | null,
-        draft: [] as Point2[],
-        /** where the next corner would go, or null */
-        cursor: null as Vec3 | null,
-        message: "",
-        lastClick: { time: -1, x: 0, y: 0 },
         /** bumped on any change the UI should show */
         version: 0,
         /** ground that has to be drawn again */
@@ -52,41 +44,6 @@ export const Areas = {
 
 function changed(world: World): void {
     world.resource(Areas).version++;
-}
-
-/** Draw areas of a surface; switching surface keeps the corners placed so far. */
-export function startArea(world: World, surface: Surface): void {
-    const state = world.resource(Areas);
-    if (!state.drawing) state.draft = [];
-    state.drawing = surface;
-    state.message = "";
-    changed(world);
-}
-
-export function cancelArea(world: World): void {
-    const state = world.resource(Areas);
-    state.drawing = null;
-    state.draft = [];
-    state.message = "";
-    changed(world);
-}
-
-export function addAreaCorner(world: World, x: number, z: number): boolean {
-    const state = world.resource(Areas);
-    if (!state.drawing) return false;
-    const problem = landProblem(world, [...state.draft.slice(-1), [x, z]]);
-    const added = !problem && addOutlineCorner(state, x, z);
-    if (problem) state.message = problem;
-    changed(world);
-    return added;
-}
-
-export function undoAreaCorner(world: World): void {
-    const state = world.resource(Areas);
-    if (!state.drawing || state.draft.length === 0) return;
-    state.draft.pop();
-    state.message = "";
-    changed(world);
 }
 
 /** Make an area. Of overlapping ones, that with the highest id shows. */
@@ -100,19 +57,19 @@ export function createArea(world: World, surface: Surface, points: Point2[], id 
     return area;
 }
 
-/** Close the outline into an area. Returns it, or null with `message` saying why not, or when it was planned. */
-export function finishArea(world: World): Area | null {
-    const state = world.resource(Areas);
-    if (!state.drawing) return null;
-    state.message = outlineProblem(state.draft, "An area", MIN_AREA) || landProblem(world, state.draft, true);
-    if (!state.message && polygonArea(state.draft) > MAX_AREA) state.message = `Too large: an area can be at most ${MAX_AREA / 10000} ha`;
-    changed(world);
-    if (state.message) return null;
-    const id = state.nextId++;
-    const { drawing: surface, draft: points } = state;
-    cancelArea(world);
-    if (planned(world, { kind: "area", id, surface, points })) return null;
-    return createArea(world, surface, points, id);
+/** Why an outline can't become an area, or "". */
+export function areaProblem(world: World, points: Point2[]): string {
+    const problem = outlineProblem(points, "An area", MIN_AREA) || landProblem(world, points, true);
+    return !problem && polygonArea(points) > MAX_AREA ? `Too large: an area can be at most ${MAX_AREA / 10000} ha` : problem;
+}
+
+/** Make an area of what the player drew, or put it into the plan. Returns why it can't be, or "". */
+export function layArea(world: World, surface: Surface, points: Point2[]): string {
+    const problem = areaProblem(world, points);
+    if (problem) return problem;
+    const id = world.resource(Areas).nextId++;
+    if (!planned(world, { kind: "area", id, surface, points })) createArea(world, surface, points, id);
+    return "";
 }
 
 export function renameArea(world: World, id: number, name: string): void {
@@ -146,12 +103,6 @@ export function deleteArea(world: World, id: number): void {
 /** The area seen at a ground point: the last one made there. */
 export function areaAt(world: World, x: number, z: number): Area | null {
     return world.resource(Areas).list.findLast((a) => pointInPolygon(x, z, a.points)) ?? null;
-}
-
-/** Size of the outline being drawn, for the live readout, in m². */
-export function draftSurface(world: World): number {
-    const state = world.resource(Areas);
-    return outlineArea(state.draft, state.cursor);
 }
 
 export const AreasPlugin: Plugin = {

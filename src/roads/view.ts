@@ -2,11 +2,12 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
 import type { Point2 } from "../fields/geometry";
 import type { Vec3 } from "../picking";
-import { heightAt, type Heightmap, shownMap } from "../terrain";
-import { choosingBend, planLeg, Roads, RoadsPlugin, snapBend } from ".";
+import { heightAt, type Heightmap } from "../terrain";
+import { Roads, RoadsPlugin } from ".";
 import { bridgeBetween, joinPieces } from "./crossing";
+import { choosingBend, planLeg, RoadDraft, snapBend } from "./draft";
 import { type Bridge, deckHeight, ROAD_TYPES, roadOutline, type RoadType } from "./graph";
-import { drapedLine, post, postSize } from "../view/ground";
+import { drapedLine, groundMap, post, postSize } from "../view/ground";
 import { syncBridges, warmBridges } from "./bridge-view";
 import { picked, pointedAt } from "../selection";
 
@@ -53,10 +54,10 @@ export const RoadsViewPlugin: Plugin = {
         {
             name: "Roads/Draw",
             update(world) {
-                const state = world.resource(Roads);
-                const map = shownMap(world);
+                const state = world.resource(RoadDraft);
+                const map = groundMap(world);
                 if (!map) return;
-                const graph = state.graph;
+                const { graph } = world.resource(Roads);
                 // Outline the selected or hovered road at its full width.
                 const selected = picked(world, "road");
                 for (const id of new Set([selected, pointedAt(world, "road")])) {

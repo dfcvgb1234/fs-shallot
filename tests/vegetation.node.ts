@@ -2,9 +2,9 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport, Transform } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { addCorner, deleteField, Fields, finishField, startDrawing } from "../src/fields";
+import { deleteField, Fields } from "../src/fields";
 import { GamePlugin } from "../src/game";
-import { addRoadPoint, deleteRoad, finishRoad, startRoad } from "../src/roads";
+import { deleteRoad, Roads } from "../src/roads";
 import { RtsCamera } from "../src/rts-camera";
 import { pick } from "../src/selection";
 import {
@@ -23,6 +23,8 @@ import { placeBarnNear } from "../src/sim/places";
 import { setMonth, startInSummer } from "../src/sim/dates";
 import { VegetationView } from "../src/vegetation/view";
 import { restDrawing, takePicture } from "./picture";
+import { addCorner, finishField, startDrawing } from "../src/fields/draft";
+import { addRoadPoint, finishRoad, startRoad } from "../src/roads/draft";
 
 // Trees, bushes and grass in the full renderer: that they show, make way for fields, roads and buildings,
 // and follow terrain edits. Run by path: `bun test ./tests/vegetation.node.ts`.
@@ -146,7 +148,8 @@ test("a field and a road clear the plants in their way, and they grow back", asy
     expect(before).toBeGreaterThan(2);
     startDrawing(world);
     for (const [u, v] of [[-15, -15], [15, -15], [15, 15], [-15, 15]] as const) addCorner(world, spot[0] + u, spot[1] + v);
-    const field = finishField(world)!;
+    finishField(world);
+    const field = world.resource(Fields).list.at(-1)!;
     pick(world, null);
     look(spot[0], spot[1], 45);
     const cleared = await frame("vegetation-field");
@@ -164,7 +167,8 @@ test("a field and a road clear the plants in their way, and they grow back", asy
     startRoad(world, "dirt-road");
     addRoadPoint(world, spot[0] - 14, spot[1]);
     addRoadPoint(world, spot[0] + 14, spot[1]);
-    const road = finishRoad(world);
+    finishRoad(world);
+    const road = [...world.resource(Roads).graph.roads.keys()].at(-1)!;
     expect(road).toBeGreaterThan(0);
     world.step(0);
     for (const p of near(spot[0], spot[1], 12)) expect(Math.abs(p.z - spot[1])).toBeGreaterThan(4);

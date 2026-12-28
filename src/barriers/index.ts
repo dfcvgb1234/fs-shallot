@@ -2,7 +2,6 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { AreasPlugin } from "../areas";
 import { FieldsPlugin } from "../fields";
 import type { Point2 } from "../fields/geometry";
-import type { Vec3 } from "../picking";
 import { Intake, planned } from "../planning/intake";
 import { landProblem } from "../countryside/land";
 import { RoadsPlugin } from "../roads";
@@ -16,15 +15,6 @@ export const Barriers = {
     create: () => ({
         list: [] as Barrier[],
         nextId: 1,
-        /** type being drawn, or null */
-        drawing: null as BarrierType | null,
-        draft: [] as Point2[],
-        /** where the next point, or the gate being placed, would go */
-        cursor: null as Vec3 | null,
-        /** whether the gate tool is active */
-        gating: false,
-        message: "",
-        lastClick: { time: -1, x: 0, z: 0 },
         /** bumped on any change the UI should show */
         version: 0,
         /** bumped when a barrier or gate comes, goes or changes */
@@ -36,76 +26,24 @@ function changed(world: World): void {
     world.resource(Barriers).version++;
 }
 
-/** Draw barriers of a type; switching type keeps the points placed so far. */
-export function startBarrier(world: World, type: BarrierType): void {
-    const state = world.resource(Barriers);
-    if (!state.drawing) state.draft = [];
-    state.drawing = type;
-    state.message = "";
-    changed(world);
-}
-
-export function cancelBarrier(world: World): void {
-    const state = world.resource(Barriers);
-    state.drawing = null;
-    clearBarrierDraft(world);
-}
-
-/** Drop the points drawn so far, keeping the tool. */
-export function clearBarrierDraft(world: World): void {
-    const state = world.resource(Barriers);
-    state.draft = [];
-    state.message = "";
-    changed(world);
-}
-
-/** Start or stop placing gates. */
-export function setGating(world: World, on: boolean): void {
-    const state = world.resource(Barriers);
-    if (state.gating === on) return;
-    state.gating = on;
-    state.message = "";
-    changed(world);
-}
-
-/** Add a point to the line being drawn. */
-export function addBarrierPoint(world: World, x: number, z: number): boolean {
-    const state = world.resource(Barriers);
+/** Why a line can't go on from one point to the next, or start at one, or "". */
+export function stretchProblem(world: World, points: Point2[]): string {
     const map = shownMap(world);
-    if (!state.drawing || !map) return false;
-    const last = state.draft[state.draft.length - 1];
-    if (last && segmentLength(last, [x, z]) < 0.3) return false;
-    state.message = heightAt(map, x, z) < 0 ? "That is under water" : landProblem(world, last ? [last, [x, z]] : [[x, z]]);
-    if (!state.message) state.draft.push([x, z]);
-    changed(world);
-    return !state.message;
+    if (!map) return "No terrain";
+    return points.some(([x, z]) => heightAt(map, x, z) < 0) ? "That is under water" : landProblem(world, points);
 }
 
-export function undoBarrierPoint(world: World): void {
-    const state = world.resource(Barriers);
-    if (!state.drawing || state.draft.length === 0) return;
-    state.draft.pop();
-    state.message = "";
-    changed(world);
-}
+/** Why a drawn line can't be put up, or "". */
+export const barrierProblem = (world: World, type: BarrierType, points: Point2[]): string =>
+    points.length < 2 || barrierLength(points) < 1 ? `A ${BARRIER_TYPES[type].label.toLowerCase()} needs at least 2 points` : stretchProblem(world, points);
 
-/** Build the drawn line. Returns it, or null with `message` saying why not, or when it was planned. Stays in drawing mode. */
-export function finishBarrier(world: World): Barrier | null {
-    const state = world.resource(Barriers);
-    if (!state.drawing) return null;
-    const points = state.draft;
-    let length = 0;
-    for (let i = 0; i + 1 < points.length; i++) length += segmentLength(points[i]!, points[i + 1]!);
-    if (points.length < 2 || length < 1) {
-        state.message = `A ${BARRIER_TYPES[state.drawing].label.toLowerCase()} needs at least 2 points`;
-        changed(world);
-        return null;
-    }
-    const barrier: Barrier = { id: state.nextId++, type: state.drawing, points, gates: [] };
-    clearBarrierDraft(world);
-    if (planned(world, { kind: "barrier", barrier })) return null;
-    addBarrier(world, barrier);
-    return barrier;
+/** Put up what the player drew, or put it into the plan. Returns why it can't be, or "". */
+export function layBarrier(world: World, type: BarrierType, points: Point2[]): string {
+    const problem = barrierProblem(world, type, points);
+    if (problem) return problem;
+    const barrier: Barrier = { id: world.resource(Barriers).nextId++, type, points, gates: [] };
+    if (!planned(world, { kind: "barrier", barrier })) addBarrier(world, barrier);
+    return "";
 }
 
 /** Put a barrier on the map. */
@@ -152,17 +90,13 @@ export function planGate(world: World, x: number, z: number, slack = 0.5): { bar
     return spot === null ? `A gate needs a free, straight ${GATE_LENGTH} m` : { barrier: hit.barrier, segment, along: spot };
 }
 
-/** Open a gap in the hedge or fence at a ground point and hang a gate in it. */
-export function placeGate(world: World, x: number, z: number, slack = 0.5): Gate | null {
-    const state = world.resource(Barriers);
+/** Open a gap in the hedge or fence at a ground point and hang a gate in it, or plan to. Returns why it can't be, or "". */
+export function hangGate(world: World, x: number, z: number, slack = 0.5): string {
     const plan = planGate(world, x, z, slack);
-    state.message = typeof plan === "string" ? plan : "";
-    changed(world);
-    if (typeof plan === "string") return null;
-    const gate: Gate = { id: state.nextId++, segment: plan.segment, along: plan.along };
-    if (planned(world, { kind: "gate", barrier: plan.barrier.id, gate })) return null;
-    addGate(world, plan.barrier.id, gate);
-    return gate;
+    if (typeof plan === "string") return plan;
+    const gate: Gate = { id: world.resource(Barriers).nextId++, segment: plan.segment, along: plan.along };
+    if (!planned(world, { kind: "gate", barrier: plan.barrier.id, gate })) addGate(world, plan.barrier.id, gate);
+    return "";
 }
 
 /** Remove a barrier and its gates. */
@@ -201,8 +135,3 @@ export function gateEnds(points: readonly Point2[], segment: number, along: numb
     return [at(along - GATE_LENGTH / 2), at(along + GATE_LENGTH / 2)];
 }
 
-/** Length of the line being drawn, through the cursor, for the live readout. */
-export function barrierDraftLength(world: World): number {
-    const { draft, cursor } = world.resource(Barriers);
-    return barrierLength(cursor && draft.length > 0 ? [...draft, [cursor[0], cursor[2]]] : draft);
-}

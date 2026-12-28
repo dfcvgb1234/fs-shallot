@@ -1,9 +1,9 @@
 import type { Plugin } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { picked, pointedAt } from "../selection";
-import { shownMap } from "../terrain";
 import { Areas, AreasPlugin } from ".";
-import { drapedLine, drawDraft, post, postSize } from "../view/ground";
+import { AreaDraft } from "./draft";
+import { drapedLine, drawDraft, groundMap, post, postSize } from "../view/ground";
 
 export const AreasViewPlugin: Plugin = {
     name: "AreasView",
@@ -13,7 +13,7 @@ export const AreasViewPlugin: Plugin = {
             name: "Areas/Draw",
             update(world) {
                 const state = world.resource(Areas);
-                const map = shownMap(world);
+                const map = groundMap(world);
                 if (!map) return;
                 // An area shows as what it is; only the selected or hovered one is outlined.
                 const [picks, hovers] = [picked(world, "area"), pointedAt(world, "area")];
@@ -25,7 +25,8 @@ export const AreasViewPlugin: Plugin = {
                         if (selected) post(world, map, p, 0xf2c14e, postSize(world), 2);
                     }
                 }
-                if (state.drawing) drawDraft(world, map, state.draft, state.cursor);
+                const { drawing, draft, cursor } = world.resource(AreaDraft);
+                if (drawing) drawDraft(world, map, draft, cursor);
             },
         },
     ],

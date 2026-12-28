@@ -358,7 +358,7 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 
 The rules and the drawing are apart. `SimPlugin` (`src/sim/`) is the game's rules and all they keep, as plain data, and runs without a graphics device. `ViewPlugin` (`src/view/`) reads that data and draws it, and has the keys and mouse. `GamePlugin` is the two together. In each folder, `index.ts` and most files are rules, `view.ts` (or `…-view.ts`) draws them, and `input.ts` has their keys and clicks. `src/sim/imports.test.ts` fails when a rule imports what draws.
 
-The page and the picture are being moved off the rules' own objects, so that the rules can run on another thread. They have things done with `send(world, { type: "payOff", loan: 3 })`, answered with why it can't be or `null`, and ask what a panel shows with `look(world, "bank")`: plain data, copied, or `null` while there is nothing yet. What is large and seldom changes, as the map of who owns what, comes with `latest(world, "land")`, which copies it again only once it is another. `src/protocol/view.test.ts` lists the files that still reach into the rules, and fails when another does.
+The page and the picture are being moved off the rules' own objects, so that the rules can run on another thread. They have things done with `send(world, { type: "payOff", loan: 3 })`, answered with why it can't be or `null`, and ask what a panel shows with `look(world, "bank")`: plain data, copied, or `null` while there is nothing yet. What is large and seldom changes, as the map of who owns what, comes with `latest(world, "land")`, which copies it again only once it is another. A build tool keeps what is being drawn to itself (`draft.ts`), and tells at once how it would fit from `src/protocol/fits.ts`, which reads the page's copy of the map and changes nothing. What is finished goes to the rules as `send(world, { type: "build", drawn })`, where it is looked at once more. For now that copy is the rules' own map. `src/protocol/view.test.ts` lists the files that still reach into the rules, and fails when another does.
 
 | file | what |
 | --- | --- |
@@ -366,6 +366,8 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/protocol/index.ts` | `send`, `look` and `latest`: how the page and the picture reach the rules |
 | `src/sim/commands.ts` | `COMMANDS`: all a player can have done, by name; `createSim` takes the same ones |
 | `src/sim/panels.ts` | `PANELS`: all that can be looked up, by name; each is made in a `panels.ts` beside its rules |
+| `src/protocol/fits.ts` | how what is being drawn would fit on the map |
+| `src/drawing.ts` | `build`: hands over what a build tool made |
 | `src/sim/serve.ts` | `inProcess`: the rules' end of the protocol, on the same thread |
 | `src/sim/chance.ts` | what the rules leave to chance, from the map's seed |
 | `src/sim/hash.ts` | `hashSim`: a hash of each part of the game's state, to tell whether two runs went the same |
@@ -389,7 +391,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/fields/outline.ts` | an outline drawn by its corners, shared by fields and ground areas: adding one, and why it can't be closed |
 | `src/fields/index.ts` | `FieldsPlugin`: drawing, renaming and deleting fields, and their crops growing |
 | `src/fields/panels.ts`, `src/fields/status.ts` | the data for the list and the card of fields and for the rotations, and what is said of the work on a field |
-| `src/fields/input.ts`, `view.ts` | the field tool's keys and clicks; the outlines |
+| `src/fields/draft.ts`, `input.ts`, `view.ts` | the field being drawn; the field tool's keys and clicks; the outlines |
 | `src/fields/cover.ts` | writes fields and their crops into the ground cover, and counts cells sown or cut |
 | `src/fields/crop-types.ts` | the grain crops and grass: months, yields, prices, colours, and how they grow, ripen and are lost by date |
 | `src/fields/crops.ts` | `CropsPlugin`: keeps shared tiles of crop tufts laid out around the camera |
@@ -433,7 +435,8 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/animals/spots.ts`, `outside.ts`, `view.ts` | where animals stand and walk in a barn and on the free grass around it, and drawing them |
 | `src/ui-animals.ts` | the cards of barns and manure stores |
 | `src/vehicles/livestock.ts` | feed mixer, straw blower, milk tanker, livestock trailer and manure spreader |
-| `src/planning/intake.ts` | `Intake`: where the tools hand over what was drawn, and what later drawings have to fit in with; the sandbox switch |
+| `src/planning/drawn.ts` | `Drawn` and `layDown`: what comes from the build tools, built or planned |
+| `src/planning/intake.ts` | `Intake`: where what was drawn is put into the plan, and what later drawings have to fit in with; the sandbox switch |
 | `src/planning/jobs.ts` | turns a plan into priced jobs, and which of them stand on moved ground |
 | `src/planning/index.ts` | `PlanningPlugin`: the plan, confirming it, construction, sending a new field to be ploughed, cancelling and refunds |
 | `src/planning/panels.ts` | what the plan, what is being built and the dock's buttons show |
@@ -483,7 +486,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/ui-weather.ts` | the report, the top bar's weather, and the weather on a field's card |
 | `src/sound/rain.ts` | the sound of rain |
 | `src/areas/index.ts` | `AreasPlugin`: drawing, selecting, resurfacing and deleting ground areas |
-| `src/areas/input.ts`, `view.ts` | the area tool's keys, clicks and snapping; the outlines |
+| `src/areas/draft.ts`, `input.ts`, `view.ts` | the area being drawn; the area tool's keys, clicks and snapping; the outlines |
 | `src/areas/surface.ts` | writes the areas' edge distances into the ground, one per surface |
 | `src/vehicles/vehicle.ts` | `Vehicle`: the base class, with standard values, path driving, fuel, terrain tilt, and how the parts of its model are turned and moved |
 | `src/vehicles/rig.ts` | quaternion and pose helpers for posing a model's nodes |
@@ -501,7 +504,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/roads/route.ts` | `route`: a path over roads plus off-road links, to a point or a field's edge, quickest or keeping to the roads, as waypoints with speed limits |
 | `src/roads/index.ts` | `RoadsPlugin`: drawing, selecting and deleting roads, and keeping the road distances up to date |
 | `src/roads/panels.ts`, `src/areas/panels.ts`, `src/barriers/panels.ts` | the data for the cards of roads, areas, hedges and fences |
-| `src/roads/input.ts`, `view.ts` | the road tool's keys and clicks; the outlines of the road being drawn |
+| `src/roads/draft.ts`, `input.ts`, `view.ts` | the road being drawn; the road tool's keys and clicks; the outlines of the road being drawn |
 | `src/structures/structure.ts` | `Structure`: the building base class, with footprint, floor height, parts and ghost colours |
 | `src/structures/parking.ts` | `Parking`: bays, aprons, and the paths out of and back into a bay; the open and covered parking spaces |
 | `src/structures/filter.ts` | what a bay is for: filters by model, the tree they are chosen from, and what fits where |
@@ -523,16 +526,16 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/structures/market.ts` | `Market`: its building, and its price and sell order for each grain, straw and hay |
 | `src/structures/index.ts` | `StructuresPlugin`: placing and deleting buildings, ordering, delivering and parking vehicles |
 | `src/structures/panels.ts` | the data for the cards of buildings and their bays, and for the shop |
-| `src/structures/input.ts` | the keys that turn, delete and leave a building, and Ctrl+wheel |
+| `src/structures/placing.ts`, `input.ts` | the building being placed; the keys that turn, delete and leave a building, and Ctrl+wheel |
 | `src/barriers/pieces.ts` | splits a hedge or fence line into pieces, with its gates and the gaps at roads and buildings |
 | `src/barriers/meshes.ts` | the hedge, fence and gate meshes |
 | `src/barriers/index.ts` | `BarriersPlugin`: drawing, selecting and deleting hedges, fences and gates |
-| `src/barriers/input.ts`, `view.ts` | their tools' keys, clicks and snapping; their pieces, seated on the ground, and the outlines |
+| `src/barriers/draft.ts`, `input.ts`, `view.ts` | the hedge or fence being drawn, and the gate being placed; their tools' keys, clicks and snapping; their pieces, seated on the ground, and the outlines |
 | `src/vegetation/placement.ts` | `placePlants`: where each tree and bush grows, decided per grid cell from the seed |
 | `src/vegetation/meshes.ts` | the low-poly tree and bush meshes, and the grass patch |
 | `src/vegetation/materials.ts` | shaders (TypeGPU): plants with wind and a tint each; grass that reads the ground, fields and roads from the terrain's textures |
 | `src/vegetation/obstacles.ts` | `Obstacles`: which ground everything built keeps clear of trees and bushes |
-| `src/vegetation/planted.ts`, `planted-view.ts` | `Planted`: trees and bushes planted by hand; drawing them |
+| `src/vegetation/planted.ts`, `planting.ts`, `planted-view.ts` | `Planted`: trees and bushes planted by hand; the one in hand; drawing them |
 | `src/vegetation/index.ts` | `VegetationPlugin`: how much grows, what is cleared, and what is built that keeps plants away |
 | `src/vegetation/view.ts` | `VegetationViewPlugin`: draws plants in step with the terrain, fields, roads and buildings, and lays the grass around the camera |
 | `src/picking.ts` | where a ray meets the terrain or a box |

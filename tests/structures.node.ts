@@ -4,7 +4,7 @@ import { pointerMove, pointerWheel, pressButton, pressKey, releaseButton, releas
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Build, setTool, vehicleAt } from "../src/build";
-import { addCorner, Fields, finishField, setCrop } from "../src/fields";
+import { Fields, setCrop } from "../src/fields";
 import type { Point2 } from "../src/fields/geometry";
 import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { GamePlugin } from "../src/game";
@@ -19,6 +19,9 @@ import { startInSummer } from "../src/sim/dates";
 import { vehicleView } from "../src/view/vehicles";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
+import { addCorner, finishField } from "../src/fields/draft";
+import { RoadDraft } from "../src/roads/draft";
+import { Placing } from "../src/structures/placing";
 
 // Builds through the build menu's input as a player would: places a barn with clicks, buys a vehicle for
 // each bay, draws every road type, and sends the combine along a road to harvest a field.
@@ -147,7 +150,8 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
     look(spot![0], spot![1], 90);
 
     key("KeyB");
-    const state = world.resource(Structures);
+    const state = world.resource(Placing);
+    const { list } = world.resource(Structures);
     expect(world.resource(Build).tool).toBe("vehicle-barn");
     expect(state.ghost).not.toBeNull();
     for (let i = 0; i < 6; i++) key("KeyR"); // 6 × 15° = facing +x
@@ -180,8 +184,8 @@ test("B opens the barn tool; R turns the ghost; a click places the barn", async 
     await clickGround(spot![0], spot![1]);
     expect(world.resource(Build).tool).toBeNull();
     expect(state.ghost).toBeNull();
-    expect(state.list).toHaveLength(1);
-    barn = state.list[0] as VehicleBarn;
+    expect(list).toHaveLength(1);
+    barn = list[0] as VehicleBarn;
     expect(barn).toBeInstanceOf(VehicleBarn);
     expect(Math.hypot(barn.position[0] - spot![0], barn.position[1] - spot![1])).toBeLessThan(1.5);
     expect(picked(world, "structure")).toBe(barn.id);
@@ -279,9 +283,9 @@ test("G cycles the road tools; clicked points build roads that join and show on 
     for (let i = 0; i < ROAD_TYPE_LIST.indexOf("asphalt-road") + 1; i++) key("KeyG");
     expect(world.resource(Build).tool).toBe("asphalt-road");
     for (const p of [start, middle, end]) await clickGround(p[0], p[1]);
-    expect(roads.draft).toHaveLength(3);
+    expect(world.resource(RoadDraft).draft).toHaveLength(3);
     key("Enter");
-    expect(roads.draft).toHaveLength(0);
+    expect(world.resource(RoadDraft).draft).toHaveLength(0);
     expect(graph.roads.size).toBe(1);
     const main = [...graph.roads.values()][0]!;
     expect(main.type).toBe("asphalt-road");
@@ -307,7 +311,7 @@ test("G cycles the road tools; clicked points build roads that join and show on 
         await clickGround(from[0], from[1]);
         await clickGround(to[0], to[1]);
         key("Enter");
-        expect(roads.message).toBe("");
+        expect(world.resource(RoadDraft).message).toBe("");
         stubs.push([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
     }
     key("Escape");
@@ -353,8 +357,8 @@ test("the combine drives from its bay along the road, harvests the field and par
     const world = app.world;
     setTool(world, "field");
     for (const [x, z] of FIELD) addCorner(world, x, z);
-    const field = finishField(world)!;
-    expect(field).not.toBeNull();
+    finishField(world);
+    const field = world.resource(Fields).list.at(-1)!;
     setCrop(world, field.id, "wheat");
     step(2);
     expect(startHarvest(world, field.id)).toBe(true);
@@ -449,9 +453,9 @@ test("with a road that goes round, the combine still keeps to it, there and back
         }
     console.info("draft outline brightness", brightest);
     expect(brightest).toBeGreaterThan(170);
-    expect(world.resource(Roads).draft).toHaveLength(3);
+    expect(world.resource(RoadDraft).draft).toHaveLength(3);
     await clickGround(corners[3]![0], corners[3]![1]);
-    expect(world.resource(Roads).draft).toHaveLength(4);
+    expect(world.resource(RoadDraft).draft).toHaveLength(4);
     key("Enter");
     key("Escape");
     expect(graph.roads.size).toBe(1);

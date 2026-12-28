@@ -1,33 +1,39 @@
 import { expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
-import { addAreaCorner, Areas, finishArea, startArea } from "../areas";
+import { Areas } from "../areas";
 import { targetAt } from "../build";
 import { Money } from "../economy/money";
-import { addCorner, Fields, finishField, startDrawing } from "../fields";
+import { Fields } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import { Intake } from "../planning/intake";
-import { addRoadPoint, finishRoad, planLeg, Roads, startRoad } from "../roads";
+import { Roads } from "../roads";
 import { makeStructure, placementProblem, type Structure } from "../structures";
 import { DEFAULT_SETTINGS, type Heightmap, RESOLUTION, Terrain } from "../terrain";
 import { applyBrush, startStroke } from "../terrain/deform";
 import { plantProblem } from "../vegetation/planted";
 import { buyPlot, buyProblem, crossingProblem, earthReach, firstPlot, Land, landProblem, ontoLand, PLAYER, type Plot } from "./land";
+import { addAreaCorner, AreaDraft, finishArea, startArea } from "../areas/draft";
+import { addCorner, FieldDraft, finishField, startDrawing } from "../fields/draft";
+import { addRoadPoint, finishRoad, planLeg, RoadDraft, startRoad } from "../roads/draft";
+import { connect } from "../protocol";
+import { inProcess } from "../sim/serve";
 
 const square = (x: number, z: number, size = 100): Point2[] => [[x, z], [x + size, z], [x + size, z + size], [x, z + size]];
 const plot = (id: number, points: Point2[], owner: number | null, price = 100_000): Plot => ({ id, points, field: null, byRoad: true, owner, price, usable: 9_000 });
 
 /** Flat ground with plots 1 and 2 side by side for sale, 3 above them a neighbour's, and a public road along the bottom. */
-async function withLand(check: (world: World, map: Heightmap) => void) {
+async function withLand(check: (world: World, map: Heightmap) => void | Promise<void>) {
     const app = await createApp({ defaults: false, plugins: [] });
     try {
         const { world } = app;
+        connect(world, inProcess(world));
         const map = { settings: { ...DEFAULT_SETTINGS, size: 1024 }, heights: new Float32Array(RESOLUTION * RESOLUTION).fill(5), min: 5, max: 5 } as unknown as Heightmap;
         world.resource(Terrain).map = map;
         Object.assign(world.resource(Land), { enforced: true, neighbours: [{ id: 2, name: "Holt" }], plots: [plot(1, square(0, 0), null), plot(2, square(100, 0), null, 900_000), plot(3, square(0, 100, 200), 2)] });
         const { graph } = world.resource(Roads);
         graph.roads.get(graph.addRoad([[-300, -12], [300, -12]], "asphalt-road"))!.public = true;
         world.resource(Intake).sandbox = true;
-        check(world, map);
+        await check(world, map);
     } finally {
         app.dispose();
     }
@@ -48,30 +54,30 @@ test("land nobody owns is bought at its price, once, and a neighbour's isn't for
     }));
 
 test("everything is built on the player's own land only, and pieces side by side count as one", () =>
-    withLand((world) => {
+    withLand(async (world) => {
         const { plots } = world.resource(Land);
-        const field = (points: Point2[]) => {
+        const field = async (points: Point2[]) => {
             startDrawing(world);
-            for (const p of points) if (!addCorner(world, ...p)) return world.resource(Fields).message;
-            return finishField(world) ? "built" : world.resource(Fields).message;
+            for (const p of points) if (!addCorner(world, ...p)) return world.resource(FieldDraft).message;
+            return (await finishField(world)) || "built";
         };
         const over: Point2[] = [[60, 20], [140, 20], [140, 80], [60, 80]];
-        expect(field(square(20, 20, 50))).toBe("That land isn't yours yet: you can buy it");
-        expect(field(square(-90, 20, 50))).toBe("You need land first: buy some from the Land panel");
+        expect(await field(square(20, 20, 50))).toBe("That land isn't yours yet: you can buy it");
+        expect(await field(square(-90, 20, 50))).toBe("You need land first: buy some from the Land panel");
         plots[0]!.owner = PLAYER;
-        expect(field(square(5, 5, 20))).toBe("built");
-        expect(field(over)).toBe("That land isn't yours yet: you can buy it");
-        expect(field([[50, 80], [90, 80], [90, 130]])).toBe("That land is Holt's");
+        expect(await field(square(5, 5, 20))).toBe("built");
+        expect(await field(over)).toBe("That land isn't yours yet: you can buy it");
+        expect(await field([[50, 80], [90, 80], [90, 130]])).toBe("That land is Holt's");
         plots[1]!.owner = PLAYER;
-        expect(field(over)).toBe("built");
+        expect(await field(over)).toBe("built");
         // All of it can be used: to the very edge.
-        expect(field(square(0, 0))).toBe("built");
+        expect(await field(square(0, 0))).toBe("built");
 
         startArea(world, "gravel");
         expect(addAreaCorner(world, 50, -30)).toBe(false);
-        expect(world.resource(Areas).message).toBe("That is outside your land");
+        expect(world.resource(AreaDraft).message).toBe("That is outside your land");
         for (const p of square(150, 50, 20)) expect(addAreaCorner(world, ...p)).toBe(true);
-        expect(finishArea(world)).not.toBeNull();
+        expect(await finishArea(world)).toBe("");
 
         const shed = (at: Point2): Structure => Object.assign(makeStructure("shed"), { position: at });
         expect(placementProblem(world, shed([170, 20]))).toBeNull();
@@ -82,7 +88,7 @@ test("everything is built on the player's own land only, and pieces side by side
     }));
 
 test("a private road may cross the verge to join a public road, but not run off elsewhere", () =>
-    withLand((world, map) => {
+    withLand(async (world, map) => {
         world.resource(Land).plots[0]!.owner = PLAYER;
         startRoad(world, "dirt-road");
         expect(addRoadPoint(world, 50, 60)).toBe(true);
@@ -90,7 +96,7 @@ test("a private road may cross the verge to join a public road, but not run off 
         expect(planLeg(world, map, 150, 60).problem).toBe("That land isn't yours yet: you can buy it");
         expect(planLeg(world, map, 50, -60).problem).toBe("That is outside your land");
         expect(addRoadPoint(world, 50, -11)).toBe(true);
-        expect(finishRoad(world)).toBeGreaterThan(0);
+        expect(await finishRoad(world)).toBe("");
     }));
 
 test("nothing goes round land that isn't the player's", () =>
@@ -135,52 +141,52 @@ test("the first land shown is near the market, good, and well within the money t
 });
 
 test("a bridge needs the player's land at both ends, and may cross water that is nobody's", () =>
-    withLand((world, map) => {
+    withLand(async (world, map) => {
         const state = world.resource(Land);
         const { graph } = world.resource(Roads);
         // A river 40 m wide between plots 1 and 2, and plot 3 further along it on both sides.
         for (let k = 0; k < map.heights.length; k++) if (Math.abs(((k % RESOLUTION) / (RESOLUTION - 1) - 0.5) * 1024 - 125) < 20) map.heights[k] = -4;
         state.plots = [plot(1, square(5, 0), PLAYER), plot(2, square(145, 0), null), plot(3, [[0, 100], [250, 100], [250, 200], [0, 200]], 2)];
-        const draw = (...points: Point2[]) => {
+        const draw = async (...points: Point2[]) => {
             startRoad(world, "dirt-road");
-            for (const p of points) if (!addRoadPoint(world, ...p)) return world.resource(Roads).message;
-            return finishRoad(world) ? "built" : world.resource(Roads).message;
+            for (const p of points) if (!addRoadPoint(world, ...p)) return world.resource(RoadDraft).message;
+            return (await finishRoad(world)) || "built";
         };
         expect(crossingProblem(world, [100, 50], [150, 50], graph)).toBe("That land isn't yours yet: you can buy it");
-        expect(draw([60, 50], [190, 50])).toBe("That land isn't yours yet: you can buy it");
+        expect(await draw([60, 50], [190, 50])).toBe("That land isn't yours yet: you can buy it");
         state.plots[1]!.owner = PLAYER;
         // The near bank belongs to nobody.
         state.plots[0]!.points = square(-20, 0);
-        expect(draw([60, 50], [190, 50])).toBe("That is outside your land");
+        expect(await draw([60, 50], [190, 50])).toBe("That is outside your land");
         state.plots[0]!.points = square(5, 0);
-        expect(draw([60, 50], [190, 50])).toBe("built");
+        expect(await draw([60, 50], [190, 50])).toBe("built");
         expect([...graph.roads.values()].filter((r) => r.bridge && !r.public)).toHaveLength(1);
         // Over someone else's stretch of the river, from and to the player's own banks.
         state.plots.push(plot(4, [[115, 0], [135, 0], [135, 30], [115, 30]], 2));
-        expect(draw([60, 15], [190, 15])).toBe("That land is Holt's");
+        expect(await draw([60, 15], [190, 15])).toBe("That land is Holt's");
     }));
 
 test("bridges are met only at their ends, and stand once in a place", () =>
-    withLand((world, map) => {
+    withLand(async (world, map) => {
         world.resource(Land).enforced = false;
         for (let k = 0; k < map.heights.length; k++) if (Math.abs(((k % RESOLUTION) / (RESOLUTION - 1) - 0.5) * 1024 - 125) < 20) map.heights[k] = -4;
         const { graph } = world.resource(Roads);
-        const draw = (...points: Point2[]) => {
+        const draw = async (...points: Point2[]) => {
             startRoad(world, "dirt-road");
-            for (const p of points) if (!addRoadPoint(world, ...p)) return world.resource(Roads).message;
-            return finishRoad(world) ? "" : world.resource(Roads).message;
+            for (const p of points) if (!addRoadPoint(world, ...p)) return world.resource(RoadDraft).message;
+            return finishRoad(world);
         };
-        expect(draw([60, 50], [125, 50])).toContain("dry land on the other side");
-        expect(draw([125, 50])).toContain("start on dry land");
-        expect(draw([60, 50], [190, 50])).toBe("");
+        expect(await draw([60, 50], [125, 50])).toContain("dry land on the other side");
+        expect(await draw([125, 50])).toContain("start on dry land");
+        expect(await draw([60, 50], [190, 50])).toBe("");
         const bridge = [...graph.roads.values()].find((r) => r.bridge)!;
-        expect(draw([60, 30], [190, 70])).toBe("A bridge can't cross another road");
+        expect(await draw([60, 30], [190, 70])).toBe("A bridge can't cross another road");
         // From end to end of the one there is.
-        expect(draw(bridge.points[0]!, bridge.points[1]!)).toBe("There is a bridge here already");
+        expect(await draw(bridge.points[0]!, bridge.points[1]!)).toBe("There is a bridge here already");
         // A road along the bank joins at its end, and so does a second bridge that starts there.
         const [x, z] = bridge.points[1]!;
-        expect(draw([x, z + 60], [x, z])).toBe("");
-        expect(draw([x, z], [70, z + 60])).toBe("");
+        expect(await draw([x, z + 60], [x, z])).toBe("");
+        expect(await draw([x, z], [70, z + 60])).toBe("");
         expect([...graph.roads.values()].filter((r) => r.bridge)).toHaveLength(2);
         const node = [...graph.nodes.values()].find((n) => Math.hypot(n.x - x, n.z - z) < 0.01)!;
         expect(graph.edgesAt(node.id)).toHaveLength(4);

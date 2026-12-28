@@ -26,15 +26,18 @@ import { switchSprinkler } from "../fields/sprinkling";
 import { ploughUp, ploughUpProblem } from "../fields/sward";
 import { cancelTilling, startTilling, tillProblem } from "../fields/tillage";
 import { cancelTreatment, startTreatment, treatProblem } from "../fields/treatment";
+import type { Point2 } from "../fields/geometry";
 import type { Good, MarketGood } from "../goods";
 import { shortage } from "../economy/money";
-import { cancelProject, confirmPlan, confirmProblem, discardPlan, Planning, planSurface, removeItems, setPlanning, undoPlan } from "../planning";
+import { cancelProject, confirmPlan, confirmProblem, discardPlan, Intake, Planning, planSurface, removeItems, setPlanning, undoPlan } from "../planning";
+import { type Drawn, layDown } from "../planning/drawn";
 import { bring, bringProblem, Production, SeedPlant, setSupplied, setSwitched, setTakes, stopBringing } from "../production";
 import { deleteRoad } from "../roads";
 import {
     deleteProblem, deleteStructure, Housing, type Liquid, LiquidTank, Market, modelNamed, orderProblem, orderVehicle, Parking, renameStructure, type SeasonalStep, setFilter, Sprinkler, Structure, SupplyStore, type WorkerKind,
 } from "../structures";
 import type { Surface } from "../terrain";
+import { clearPlants, restorePlants, undoPlant } from "../vegetation";
 import type { TillageCategory, Treatment } from "../vehicles";
 import { dismiss, hire, hireProblem, workers } from "../workers";
 import { setWanted } from "../workers/seasonal";
@@ -156,6 +159,26 @@ export const COMMANDS = {
     },
 
     // The plan, and what is being built.
+    /** Build what a tool made, or plan it while the plan is open. */
+    build: (world: World, { drawn }: { drawn: Drawn }) => layDown(world, drawn) || null,
+    /** Clear the plants around a point, or plan to. What one `sweep` of the brush clears is planned as one thing. */
+    clearPlants(world: World, { at: point, radius, sweep }: { at: Point2; radius: number; sweep: number }) {
+        world.resource(Intake).gesture = sweep;
+        clearPlants(world, point, radius);
+        return null;
+    },
+    /** Let the plants that were cleared grow back. */
+    restorePlants(world: World) {
+        restorePlants(world);
+        return null;
+    },
+    /** Take back the last plant, if nothing else was planned since. */
+    undoPlant(world: World) {
+        const { active, items } = world.resource(Planning);
+        if (!active) undoPlant(world);
+        else if (items.at(-1)?.spec.kind === "plant") undoPlan(world);
+        return null;
+    },
     /** Open the plan or close it. What is in it stays. */
     openPlan(world: World, { open }: { open: boolean }) {
         setPlanning(world, open);

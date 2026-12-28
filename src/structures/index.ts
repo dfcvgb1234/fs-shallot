@@ -50,21 +50,10 @@ export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
 /** The kinds that machines are kept in, in the order B steps through them. */
 export const PARKING_KINDS: readonly StructureKind[] = [VehicleBarn, ...PARKING_SPACES].map((Type) => new Type().kind);
 
-/** Radians a press of R turns the structure being placed. */
-export const ROTATE_STEP = Math.PI / 12;
-
 export const Structures = {
     create: () => ({
         list: [] as Structure[],
         nextId: 1,
-        /** the structure being placed, drawn as a ghost under the cursor */
-        ghost: null as Structure | null,
-        /** heading the next structure is placed at */
-        heading: 0,
-        /** radians the wheel has still to turn the ghost, eased into `heading` */
-        turning: 0,
-        /** why the ghost can't be placed where it is, or "" */
-        problem: "",
         /** the bay that the last machine was ordered for */
         orderedFor: null as BayRef | null,
         /** bumped on any change the UI should show */
@@ -82,28 +71,6 @@ function changed(world: World): void {
 export function makeStructure(kind: StructureKind): Structure {
     const Type = STRUCTURE_TYPES.find((T) => new T().kind === kind)!;
     return new Type();
-}
-
-/** Start placing a structure: a ghost follows the cursor until a click places it. */
-export function startPlacing(world: World, kind: StructureKind): void {
-    cancelPlacing(world);
-    const state = world.resource(Structures);
-    const ghost = makeStructure(kind);
-    ghost.ghost = { valid: true };
-    ghost.heading = state.heading;
-    ghost.position = [0, -1e4];
-    ghost.settle(world);
-    state.ghost = ghost;
-    changed(world);
-}
-
-export function cancelPlacing(world: World): void {
-    const state = world.resource(Structures);
-    if (!state.ghost) return;
-    state.ghost = null;
-    state.turning = 0;
-    state.problem = "";
-    changed(world);
 }
 
 /** Why a structure can't stand where it is, or null if it can. */
@@ -143,7 +110,7 @@ export function placementProblem(world: World, structure: Structure): string | n
 const SNAP = 3.5;
 
 /** Where a parking space near `at` would stand in line with one that is there already, or null. */
-function besideSpace(world: World, space: ParkingSpace, at: Point2): { position: Point2; heading: number } | null {
+export function besideSpace(world: World, space: ParkingSpace, at: Point2): { position: Point2; heading: number } | null {
     const spaces = [...world.resource(Structures).list, ...world.resource(Intake).structures].filter((s) => s instanceof ParkingSpace);
     let best: { position: Point2; heading: number } | null = null;
     let nearest = SNAP;
@@ -157,23 +124,6 @@ function besideSpace(world: World, space: ParkingSpace, at: Point2): { position:
             best = { position, heading: other.heading };
         }
     return best;
-}
-
-/** Move the ghost to a ground point and check it. A parking space joins the row it is next to. */
-export function moveGhost(world: World, at: Point2 | null): void {
-    const state = world.resource(Structures);
-    const ghost = state.ghost;
-    if (!ghost) return;
-    const row = at && ghost instanceof ParkingSpace ? besideSpace(world, ghost, at) : null;
-    ghost.heading = row?.heading ?? state.heading;
-    ghost.position = row?.position ?? at ?? [0, -1e4];
-    const problem = at ? placementProblem(world, ghost) : "Point at the ground";
-    ghost.ghost!.valid = problem === null;
-    ghost.settle(world);
-    if ((problem ?? "") !== state.problem) {
-        state.problem = problem ?? "";
-        changed(world);
-    }
 }
 
 /** Put a structure on the map: finished, or with `construction` a building site. */
@@ -192,38 +142,20 @@ export function addStructure(world: World, kind: StructureKind, position: Point2
     return structure;
 }
 
+/** Put up a building where the player placed it, or put it into the plan. Returns why it can't be, or "". */
+export function layStructure(world: World, kind: StructureKind, position: Point2, heading: number): string {
+    const structure = Object.assign(makeStructure(kind), { position, heading });
+    const problem = placementProblem(world, structure);
+    if (problem) return problem;
+    if (!planned(world, { kind: "structure", structure: kind, position, heading })) addStructure(world, kind, position, heading);
+    return "";
+}
+
 /** Show how far a building site has come; null finishes it. */
 export function setConstruction(world: World, structure: Structure, construction: number | null): void {
     structure.construction = construction;
     structure.settle(world);
     if (construction === null) changed(world);
-}
-
-/**
- * Build the ghost where it stands. Returns the new structure, or null (see `problem`), also when it went into the
- * plan. Placing ends.
- */
-export function placeStructure(world: World): Structure | null {
-    const state = world.resource(Structures);
-    const ghost = state.ghost;
-    if (!ghost) return null;
-    const problem = placementProblem(world, ghost);
-    if (problem) {
-        state.problem = problem;
-        changed(world);
-        return null;
-    }
-    const { kind, position, heading } = ghost;
-    cancelPlacing(world);
-    if (planned(world, { kind: "structure", structure: kind, position, heading })) return null;
-    const structure = addStructure(world, kind, position, heading);
-    return structure;
-}
-
-export function rotatePlacing(world: World, steps = 1): void {
-    const state = world.resource(Structures);
-    state.heading = (state.heading + steps * ROTATE_STEP) % (Math.PI * 2);
-    if (state.ghost) moveGhost(world, state.ghost.position[1] < -1e3 ? null : state.ghost.position);
 }
 
 export function structureAt(world: World, x: number, z: number): Structure | null {

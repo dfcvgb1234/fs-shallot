@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { resizeViewport } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { addCorner, Fields, finishField, setCrop } from "../src/fields";
+import { Fields, setCrop } from "../src/fields";
 import { advanceHarvest, Harvest, harvestStatus, startHarvest } from "../src/fields/harvest";
 import { setTool } from "../src/build";
 import { GamePlugin } from "../src/game";
@@ -11,22 +11,14 @@ import { Haul, haulProblem, waitingText } from "../src/haul";
 import { PathDebug } from "../src/path-debug";
 import { look } from "../src/protocol";
 import { RtsCamera, snapPose } from "../src/rts-camera";
-import {
-    buyVehicle,
-    deleteStructure,
-    moveGhost,
-    placeStructure,
-    rotatePlacing,
-    Silo,
-    startPlacing,
-    Structures,
-    type VehicleBarn,
-} from "../src/structures";
+import { buyVehicle, deleteStructure, Silo, Structures, type VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { CombineHarvester, GrainTrailer, GrainTruck, type Tractor, UtilityTractor } from "../src/vehicles";
 import { placeBarnNear } from "../src/sim/places";
 import { startInSummer } from "../src/sim/dates";
 import { restDrawing, takePicture } from "./picture";
+import { addCorner, finishField } from "../src/fields/draft";
+import { moveGhost, placeStructure, Placing, rotatePlacing, startPlacing } from "../src/structures/placing";
 
 // Grain from the field to the silo, in the full game: the combine fills its tank and waits, the tractor and
 // trailer pull up beside it, take the load, reverse to a silo, tip, and park again.
@@ -97,7 +89,7 @@ function until(done: () => boolean, limit = 1500): number {
 
 function placeSilo(near: readonly [number, number]): Silo {
     startPlacing(app.world, "silo");
-    const state = app.world.resource(Structures);
+    const state = app.world.resource(Placing);
     for (let radius = 45; radius < 160; radius += 8)
         for (let a = 0; a < 16; a++) {
             const angle = (a / 16) * Math.PI * 2;
@@ -109,8 +101,8 @@ function placeSilo(near: readonly [number, number]): Silo {
             const ghost = state.ghost!;
             const strip = Array.from({ length: 12 }, (_, i) => ghost.toWorld(0, i * 4));
             if (strip.some((p) => barn.contains(...p, 6) || Math.max(Math.abs(p[0]), Math.abs(p[1])) < 40)) continue;
-            const placed = placeStructure(app.world);
-            if (placed instanceof Silo) return placed;
+            placeStructure(app.world);
+            return app.world.resource(Structures).list.at(-1) as Silo;
         }
     throw new Error("no place for a silo");
 }
@@ -121,7 +113,8 @@ test("a trailer is a machine of its own, with its own bay", () => {
     const { world } = app;
     setTool(world, "field");
     for (const [x, z] of [[-35, -30], [35, -30], [35, 30], [-35, 30]] as const) addCorner(world, x, z);
-    field = finishField(world)!.id;
+    finishField(world);
+    field = world.resource(Fields).list.at(-1)!.id;
     setCrop(world, field, "wheat");
     world.step(1 / 60);
     barn = placeBarnNear(world, [0, 0], 70);

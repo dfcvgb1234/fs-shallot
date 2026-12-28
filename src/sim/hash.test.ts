@@ -3,11 +3,12 @@ import { createApp, type World } from "@dylanebert/shallot";
 import { bareMap, buildFarms, STRESS_LAND } from "../bench/farms";
 import { Clock, MONTH } from "../economy/clock";
 import { Money } from "../economy/money";
-import { Fields, startDrawing } from "../fields";
+import { Fields } from "../fields";
 import { DEFAULT_SETTINGS, regenerate } from "../terrain";
 import { Vehicles } from "../vehicles";
 import { hashSim } from "./hash";
 import { SimPlugin } from ".";
+import { startDrawing } from "../fields/draft";
 
 /** A farm of 16 machines after some seconds of game time: `skip` more in each frame than it takes. */
 async function farm<T>(seconds: number, look: (world: World) => T, { fps = 60, skip = 0, seed = 1234 } = {}): Promise<T> {

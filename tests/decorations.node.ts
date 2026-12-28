@@ -11,10 +11,10 @@ import type { Point2 } from "../src/fields/geometry";
 import { GamePlugin } from "../src/game";
 import { Picture } from "../src/picture";
 import { Intake } from "../src/planning/intake";
-import { addRoadPoint, deleteRoad, finishRoad, Roads } from "../src/roads";
+import { deleteRoad, Roads } from "../src/roads";
 import { pick, picked, pickedGate } from "../src/selection";
 import { RtsCamera } from "../src/rts-camera";
-import { deleteStructure, moveGhost, placeStructure, type StructureKind, Structures } from "../src/structures";
+import { deleteStructure, type StructureKind, Structures } from "../src/structures";
 import { DEFAULT_SETTINGS, Ground, heightAt, PRESETS, regenerate, type Surface, Terrain } from "../src/terrain";
 import { Planted, type PlantedPlant, restorePlants, setVegetation, Vegetation } from "../src/vegetation";
 import { startInSummer } from "../src/sim/dates";
@@ -23,6 +23,11 @@ import { BarrierViews } from "../src/barriers/view";
 import { PlantedView } from "../src/vegetation/planted-view";
 import { VegetationView } from "../src/vegetation/view";
 import { restDrawing, takePicture } from "./picture";
+import { AreaDraft } from "../src/areas/draft";
+import { BarrierDraft } from "../src/barriers/draft";
+import { addRoadPoint, finishRoad } from "../src/roads/draft";
+import { moveGhost, placeStructure, Placing } from "../src/structures/placing";
+import { Planting } from "../src/vegetation/planting";
 
 // Builds a farmyard as a player would, with clicks and keys: ground areas, farm buildings, a hedge, fences, a
 // gate, trees and bushes; then clears plants and takes everything away again.
@@ -129,7 +134,7 @@ function click(x: number, z: number, quick = false) {
     step();
     if (quick) return;
     // As if the double-click window had passed.
-    app.world.resource(Areas).lastClick.time = app.world.resource(Barriers).lastClick.time = -1;
+    app.world.resource(AreaDraft).lastClick.time = app.world.resource(BarrierDraft).lastClick.time = -1;
 }
 
 function key(code: string) {
@@ -145,16 +150,17 @@ function drawArea(surface: Surface, corners: Point2[]) {
     setTool(app.world, surface);
     for (const c of corners) click(...c);
     key("Enter");
-    expect(app.world.resource(Areas).message).toBe("");
+    expect(app.world.resource(AreaDraft).message).toBe("");
     return app.world.resource(Areas).list.at(-1)!;
 }
 
 function build(kind: StructureKind, x: number, z: number, heading = 0) {
     setTool(app.world, kind);
-    app.world.resource(Structures).heading = heading;
+    app.world.resource(Placing).heading = heading;
     moveGhost(app.world, at(x, z));
-    expect(app.world.resource(Structures).problem).toBe("");
-    const structure = placeStructure(app.world)!;
+    expect(app.world.resource(Placing).problem).toBe("");
+    placeStructure(app.world);
+    const structure = app.world.resource(Structures).list.at(-1)!;
     setTool(app.world, null);
     return structure;
 }
@@ -172,11 +178,13 @@ test("P steps through the surfaces; clicks outline an area, and a click on the f
     const before = await frame("bare");
     key("KeyP");
     for (const c of [[-28, -8], [8, -8], [8, 26], [-28, 26]] as Point2[]) click(...c);
-    expect(app.world.resource(Areas).draft).toHaveLength(4);
+    expect(app.world.resource(AreaDraft).draft).toHaveLength(4);
     click(-28, -8);
     expect(tool()).toBeNull();
     const [yard] = app.world.resource(Areas).list;
     expect(yard!.points).toHaveLength(4);
+    // It is picked once the rules have answered.
+    await Bun.sleep(0);
     expect(picked(app.world, "area")).toBe(yard!.id);
     expect(surface(-10, 10)).toBe("asphalt");
     pick(app.world, null);
@@ -250,7 +258,7 @@ test("every farm building can be placed on the areas", async () => {
     // Buildings don't overlap.
     setTool(app.world, "shed");
     moveGhost(app.world, at(-31, -30));
-    expect(app.world.resource(Structures).problem).toBe("Overlaps another building");
+    expect(app.world.resource(Placing).problem).toBe("Overlaps another building");
     setTool(app.world, null);
 });
 
@@ -288,7 +296,7 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
     expect(hedge!.gates).toHaveLength(1);
     expect(panels()).toBeLessThan(whole);
     click(0, 5);
-    expect(barriers.message).toBe("Point at a hedge or fence");
+    expect(app.world.resource(BarrierDraft).message).toBe("Point at a hedge or fence");
     key("Escape");
     expect(tool()).toBeNull();
     expect(difference(before, await frame("fences"))).toBeGreaterThan(0.01);
@@ -307,7 +315,8 @@ test("hedges and fences are drawn with clicks; a gate opens one, and a road goes
     setTool(app.world, "dirt-road");
     addRoadPoint(app.world, ...at(-20, 26));
     addRoadPoint(app.world, ...at(-20, 58));
-    const road = finishRoad(app.world);
+    finishRoad(app.world);
+    const [road = 0] = app.world.resource(Roads).graph.roads.keys();
     setTool(app.world, null);
     expect(road).toBeGreaterThan(0);
     step();
@@ -332,7 +341,7 @@ test("N plants a tree per click and Backspace takes it back; nothing is planted 
     for (const c of [[-46, -44], [-18, -20], [-44, -18]] as Point2[]) click(...c);
     expect(planted.list).toHaveLength(3);
     click(-31, -30);
-    expect(planted.problem).toBe("A building is in the way");
+    expect(app.world.resource(Planting).problem).toBe("A building is in the way");
     expect(planted.list).toHaveLength(3);
     key("Backspace");
     expect(planted.list).toHaveLength(2);

@@ -1,24 +1,29 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
-import { areaAt, Areas, cancelArea, startArea } from "./areas";
+import { areaAt, Areas } from "./areas";
+import { AreaDraft, cancelArea, startArea } from "./areas/draft";
 import { areaClick, AreasInputPlugin } from "./areas/input";
-import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierAt, Barriers, type BarrierType, cancelBarrier, clearBarrierDraft, placeGate, setGating, startBarrier } from "./barriers";
+import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierAt, Barriers, type BarrierType } from "./barriers";
+import { BarrierDraft, cancelBarrier, clearBarrierDraft, placeGate, setGating, startBarrier } from "./barriers/draft";
 import { barrierClick, barrierReach, BarriersInputPlugin } from "./barriers/input";
-import { buildsMarkets } from "./countryside";
 import { earthReach, Land, plotAt } from "./countryside/land";
-import { cancelDrawing, fieldAt, Fields, startDrawing } from "./fields";
+import { fieldAt, Fields } from "./fields";
+import { cancelDrawing, FieldDraft, startDrawing } from "./fields/draft";
 import { click as fieldClick, FieldsInputPlugin } from "./fields/input";
-import { Intake, keepStroke, Planning, PlanningPlugin, setPlanning, undoPlan } from "./planning";
-import { cancelRoad, choosingBend, clearDraft, ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType, setRoadShape, startRoad } from "./roads";
+import { Intake, keepStroke, PlanningPlugin } from "./planning";
+import { look, send } from "./protocol";
+import { ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType } from "./roads";
+import { cancelRoad, choosingBend, clearDraft, RoadDraft, setRoadShape, startRoad } from "./roads/draft";
 import { roadClick, RoadsInputPlugin } from "./roads/input";
-import { send } from "./protocol";
 import { RtsCamera } from "./rts-camera";
 import { pick, picked, pointedAt, Selection, type Target } from "./selection";
-import { cancelPlacing, PARKING_KINDS, placeStructure, startPlacing, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
+import { PARKING_KINDS, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
 import { StructuresInputPlugin } from "./structures/input";
+import { cancelPlacing, Placing, placeStructure, startPlacing } from "./structures/placing";
 import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, deformTerrain, heightAt, settleTerrain, shownMap, startStroke, type Stroke, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
-import { aimPlant, clearPlants, plantAt, setPlanting, SPECIES, type Species, SPECIES_LIST, undoPlant, VegetationPlugin } from "./vegetation";
+import { SPECIES, type Species, SPECIES_LIST, VegetationPlugin } from "./vegetation";
+import { aimPlant, plantAt, setPlanting } from "./vegetation/planting";
 import { type Vehicle, vehicleOnRay, Vehicles } from "./vehicles";
 import { compose, IDENTITY, type Vec3 } from "./vehicles/rig";
 import { shownVehicle } from "./view/between";
@@ -59,6 +64,8 @@ export const Build = {
         stroke: null as Stroke | null,
         /** whether the left button is held on the brush that clears plants */
         clearing: false,
+        /** counts presses of the left button: what a brush does in one go belongs together */
+        presses: 0,
     }),
 };
 
@@ -146,16 +153,17 @@ export function brushStroke(world: World, at: [number, number], dt: number, lowe
  */
 export function setTool(world: World, tool: Tool): void {
     const build = world.resource(Build);
-    const next = tool === build.tool || (tool === "market" && !buildsMarkets(world)) ? null : tool;
+    const next = tool === build.tool || (tool === "market" && !look(world, "buildMenu")?.markets) ? null : tool;
     endStroke(world);
-    if (next !== null && !world.resource(Intake).sandbox) setPlanning(world, true);
+    // In the sandbox there is no plan.
+    if (next !== null) send(world, { type: "openPlan", open: true });
     build.brushAt = null;
     build.clearing = false;
-    if (next !== "field" && world.resource(Fields).mode === "drawing") cancelDrawing(world);
-    if (!isRoadTool(next) && world.resource(Roads).drafting) cancelRoad(world);
-    if (!isStructureTool(next) && world.resource(Structures).ghost) cancelPlacing(world);
-    if (!isAreaTool(next) && world.resource(Areas).drawing) cancelArea(world);
-    if (!isBarrierTool(next) && world.resource(Barriers).drawing) cancelBarrier(world);
+    if (next !== "field" && world.resource(FieldDraft).drawing) cancelDrawing(world);
+    if (!isRoadTool(next) && world.resource(RoadDraft).drafting) cancelRoad(world);
+    if (!isStructureTool(next) && world.resource(Placing).ghost) cancelPlacing(world);
+    if (!isAreaTool(next) && world.resource(AreaDraft).drawing) cancelArea(world);
+    if (!isBarrierTool(next) && world.resource(BarrierDraft).drawing) cancelBarrier(world);
     setGating(world, next === "gate");
     setPlanting(world, isPlantTool(next) ? next : null);
     if (next !== null) pick(world, null);
@@ -164,7 +172,7 @@ export function setTool(world: World, tool: Tool): void {
     else if (isAreaTool(next)) startArea(world, next);
     else if (isBarrierTool(next)) startBarrier(world, next);
     else if (isRoadTool(next)) {
-        const roads = world.resource(Roads);
+        const roads = world.resource(RoadDraft);
         // Switching road type keeps the points drawn so far.
         const { draft, bend } = roads;
         startRoad(world, next);
@@ -252,20 +260,18 @@ export function buildClick(world: World, x: number, y: number): void {
         return;
     }
     if (isStructureTool(tool)) {
-        const built = placeStructure(world);
-        if (world.resource(Structures).ghost) return;
+        placeStructure(world);
+        // It can't be there.
+        if (world.resource(Placing).ghost) return;
         // Parking spaces are built in rows: the next one is in hand at once.
         if (tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)) startPlacing(world, tool);
-        else {
-            setTool(world, null);
-            if (built) pick(world, { kind: "structure", id: built.id });
-        }
+        else setTool(world, null);
         return;
     }
     const hit = pickAt(world, x, y);
     if (isRoadTool(tool)) {
         if (!hit) return;
-        const roads = world.resource(Roads);
+        const roads = world.resource(RoadDraft);
         // A curve's bend isn't on the road, so it can be anywhere.
         const { structures } = world.resource(Intake);
         if (!choosingBend(world) && (structureAt(world, hit[0], hit[2]) || structures.some((s) => s.contains(hit[0], hit[2])))) {
@@ -299,11 +305,11 @@ export const BuildPlugin: Plugin = {
             name: "Build/Input",
             update(world) {
                 const build = world.resource(Build);
-                const roads = world.resource(Roads);
+                const roads = world.resource(RoadDraft);
                 const { keys, pointer } = world.resource(Devices);
                 // A field or area closed (or cancelled with Esc) ends its tool.
-                if (build.tool === "field" && world.resource(Fields).mode !== "drawing") setTool(world, null);
-                if (isAreaTool(build.tool) && !world.resource(Areas).drawing) setTool(world, null);
+                if (build.tool === "field" && !world.resource(FieldDraft).drawing) setTool(world, null);
+                if (isAreaTool(build.tool) && !world.resource(AreaDraft).drawing) setTool(world, null);
 
                 if (keys.pressed.has("KeyF")) setTool(world, "field");
                 // These step through a kind of tool, then put it away.
@@ -328,23 +334,19 @@ export const BuildPlugin: Plugin = {
                     if (keys.pressed.has("BracketRight")) setBrush(world, { radius: brushRadius(world) * 1.25 });
                 }
                 if (keys.pressed.has("Escape")) {
-                    const barriers = world.resource(Barriers);
+                    const barriers = world.resource(BarrierDraft);
                     if (isRoadTool(build.tool) && roads.draft.length > 0) clearDraft(world);
                     else if (isBarrierTool(build.tool) && barriers.draft.length > 0) clearBarrierDraft(world);
                     else if (build.tool !== null) setTool(world, null);
                     else if (picked(world, "vehicle") || picked(world, "plot")) pick(world, null);
                 }
-                if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) {
-                    const { active, items } = world.resource(Planning);
-                    if (!active) undoPlant(world);
-                    else if (items.at(-1)?.spec.kind === "plant") undoPlan(world);
-                }
+                if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) send(world, { type: "undoPlant" });
                 if (keys.pressed.has("KeyL")) {
-                    if (world.resource(Planning).active) leavePlanning(world);
-                    else setPlanning(world, true);
+                    if (look(world, "dock")?.planning) leavePlanning(world);
+                    else send(world, { type: "openPlan", open: true });
                 }
 
-                if (pointer.buttonEvents.some((e) => e.button === "left" && e.pressed)) world.resource(Intake).gesture++;
+                if (pointer.buttonEvents.some((e) => e.button === "left" && e.pressed)) build.presses++;
 
                 // What is under the cursor: the road being drawn follows it, and roads and buildings light up.
                 const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
@@ -361,7 +363,7 @@ export const BuildPlugin: Plugin = {
                 } else if (build.tool === "clear-plants") {
                     build.brushAt = cursor ? [cursor[0], cursor[2]] : null;
                     if (pointer.buttonEvents.some((e) => e.button === "left" && e.pressed)) build.clearing = true;
-                    if (build.clearing && build.brushAt) clearPlants(world, build.brushAt, build.clearRadius);
+                    if (build.clearing && build.brushAt) send(world, { type: "clearPlants", at: build.brushAt, radius: build.clearRadius, sweep: build.presses });
                     if (!pointer.left) build.clearing = false;
                 } else {
                     for (const event of pointer.buttonEvents)
@@ -369,7 +371,7 @@ export const BuildPlugin: Plugin = {
                 }
 
                 roads.cursor = isRoadTool(build.tool) ? cursor : null;
-                const barriers = world.resource(Barriers);
+                const barriers = world.resource(BarrierDraft);
                 barriers.cursor = isBarrierTool(build.tool) || build.tool === "gate" ? cursor : null;
                 if (isPlantTool(build.tool)) aimPlant(world, cursor ? [cursor[0], cursor[2]] : null);
                 world.resource(Selection).hovered = build.tool === null && pointer.hover ? pickTarget(world, pointer.x, pointer.y) : null;

@@ -1,6 +1,8 @@
 import type { World } from "@dylanebert/shallot";
-import { Areas, draftSurface, SURFACE_LABELS } from "./areas";
-import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierDraftLength, Barriers } from "./barriers";
+import { SURFACE_LABELS } from "./areas";
+import { AreaDraft, draftSurface } from "./areas/draft";
+import { BARRIER_TYPE_LIST, BARRIER_TYPES } from "./barriers";
+import { BarrierDraft, barrierDraftLength } from "./barriers/draft";
 import {
     brushRadius,
     brushRange,
@@ -15,33 +17,25 @@ import {
     setTool,
     type Tool,
 } from "./build";
-import { buildsMarkets } from "./countryside";
-import { landProblem, mayChange } from "./countryside/land";
 import { Dock } from "./dock";
-import { draftArea, Fields } from "./fields";
-import { ploughProblem } from "./fields/tillage";
-import {
-    choosingBend,
-    draftLength,
-    draftPieces,
-    ROAD_SHAPE_LIST,
-    ROAD_TYPE_LIST,
-    ROAD_TYPES,
-    type RoadShape,
-    Roads,
-    setRoadShape,
-} from "./roads";
+import { draftArea, FieldDraft } from "./fields/draft";
+import { ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, type RoadShape } from "./roads";
+import { choosingBend, draftLength, draftPieces, RoadDraft, setRoadShape } from "./roads/draft";
 import { durationText } from "./economy/clock";
 import { formatMoney } from "./economy/money";
 import { areaPrice, barrierPrice, bridgePrice, CLEAR_COST, earthworksPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
-import { Intake, lineLength, plannedVolume, Planning, removeItems } from "./planning";
-import { PARKING_KINDS, STRUCTURE_LIST, type StructureKind, Structures } from "./structures";
+import { lineLength } from "./planning";
+import { latest, look, send } from "./protocol";
+import { landProblem, mayChange } from "./protocol/fits";
+import { PARKING_KINDS, STRUCTURE_LIST, type StructureKind } from "./structures";
+import { Placing } from "./structures/placing";
 import { ANIMAL_KINDS } from "./animals/buildings";
 import { PRODUCTION_KINDS } from "./production/buildings";
-import { SURFACES, Terrain } from "./terrain";
+import { SURFACES } from "./terrain";
 import { element, formatArea } from "./ui-fields";
 import { icon, type IconName, TOOL_ICONS } from "./ui-icons";
-import { Planted, restorePlants, SPECIES, SPECIES_LIST, Vegetation } from "./vegetation";
+import { SPECIES, SPECIES_LIST } from "./vegetation";
+import { Planting } from "./vegetation/planting";
 
 interface ToolButton {
     tool: Exclude<Tool, null>;
@@ -128,7 +122,7 @@ const SHAPES: Record<RoadShape, { label: string; title: string }> = {
 
 /** What the next click does while drawing a road. */
 function roadStep(world: World): string {
-    const { shape, draft, bend } = world.resource(Roads);
+    const { shape, draft, bend } = world.resource(RoadDraft);
     if (draft.length === 0) return "click to start the road (it joins nearby roads)";
     if (choosingBend(world)) return "click where the road should bend";
     if (bend) return "click where the curve ends";
@@ -145,7 +139,7 @@ const TERRAIN_HINTS = {
 
 /** What the road being drawn costs with its bridges, how long the slowest part of it takes, and how much of it is bridge. */
 function roadDraft(world: World): Price & { bridges: number } {
-    const type = world.resource(Roads).drafting;
+    const type = world.resource(RoadDraft).drafting;
     const sum = { cost: 0, months: 0, bridges: 0 };
     if (!type) return sum;
     for (const { points, bridge } of draftPieces(world)) {
@@ -229,15 +223,10 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
     strength.addEventListener("input", () => setBrush(world, { strength: Number(strength.value) / 100 }));
     const sizeLabel = element("span", { className: "brush-value" });
     const strengthLabel = element("span", { className: "brush-value" });
-    const planning = world.resource(Planning);
-    const strokes = () => planning.items.filter(({ spec }) => spec.kind === "stroke");
     const reset = element("button", { className: "button reset-edits", title: "Take every terrain stroke out of the plan" }, "Reset planned earthworks");
-    reset.addEventListener("click", () => removeItems(world, strokes()));
+    reset.addEventListener("click", () => send(world, { type: "unplan", items: look(world, "buildMenu")?.strokes ?? [] }));
     const restore = element("button", { className: "button restore-plants", title: "Let what you cleared grow back" }, "Restore natural plants");
-    restore.addEventListener("click", () => {
-        restorePlants(world);
-        shown = "";
-    });
+    restore.addEventListener("click", () => send(world, { type: "restorePlants" }));
     const strengthControl = element("label", {}, "Strength", strength, strengthLabel);
     const brushControls = element(
         "div",
@@ -258,23 +247,24 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
         element("div", { className: "build-tabs" }, ...tabs.map((t) => t.tab)),
     );
     let shown = "";
-    const intake = world.resource(Intake);
     const dock = world.resource(Dock);
     /** m³ the plan moves, as last added up */
-    let measured = { shape: -1, at: 0, volume: 0 };
+    let measured = { at: 0, volume: 0 };
     return {
         node,
         update() {
             node.hidden = dock.panel !== "build";
             if (node.hidden) return;
             const tool = build.tool;
-            const fields = world.resource(Fields);
-            const roads = world.resource(Roads);
-            const structures = world.resource(Structures);
-            const areas = world.resource(Areas);
-            const barriers = world.resource(Barriers);
-            const planted = world.resource(Planted);
-            const cleared = world.resource(Vegetation).cleared.size;
+            const menu = look(world, "buildMenu");
+            if (!menu) return;
+            const { sandbox, markets, plough, strokes, cleared } = menu;
+            const fields = world.resource(FieldDraft);
+            const roads = world.resource(RoadDraft);
+            const structures = world.resource(Placing);
+            const areas = world.resource(AreaDraft);
+            const barriers = world.resource(BarrierDraft);
+            const planted = world.resource(Planting);
             const length = isRoadTool(tool)
                 ? Math.round(draftLength(world))
                 : isBarrierTool(tool)
@@ -283,23 +273,21 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const road = roadDraft(world);
             const area = isAreaTool(tool) ? formatArea(draftSurface(world)) : "";
             const field = tool === "field" ? Math.round(draftArea(world)) : 0;
-            const terrain = world.resource(Terrain);
-            // Adding up a million samples is not for every frame.
+            // Adding up the earth is not for every frame.
             const now = performance.now();
-            if (isTerrainTool(tool) && terrain.shape !== measured.shape && now - measured.at > 150)
-                measured = { shape: terrain.shape, at: now, volume: Math.round(plannedVolume(world)) };
+            if (isTerrainTool(tool) && now - measured.at > 150) measured = { at: now, volume: latest(world, "earthworks")?.volume ?? 0 };
             const volume = isTerrainTool(tool) ? measured.volume : 0;
             const { brushAt } = build;
             const outside = brushAt && !mayChange(world, ...brushAt) ? landProblem(world, [brushAt]) : "";
-            const missing = tool === "field" && !intake.sandbox ? (ploughProblem(world) ?? "") : "";
-            const key = `${outside}:${missing}:${build.version}:${fields.version}:${roads.version}:${structures.version}:${length}:${road.cost}:${terrain.edited}:${terrain.version}:${areas.version}:${barriers.version}:${planted.version}:${cleared}:${area}:${planning.version}:${field}:${volume}:${buildsMarkets(world)}`;
+            const missing = tool === "field" ? plough : "";
+            const key = [outside, missing, build.version, fields.version, roads.version, structures.version, areas.version, barriers.version, planted.version, length, road.cost, area, field, volume, JSON.stringify(menu), ...brushRange(world)].join(":");
             if (key === shown) return;
             shown = key;
             // A tool picked up any other way (a key, the Fields panel) opens its tab.
             if (tool !== lastTool && tool) open = tabs.findIndex((t) => t.buttons.some((b) => b.tool === tool));
             lastTool = tool;
             for (const [i, { tab, row, buttons }] of tabs.entries()) {
-                tab.hidden = TABS[i]!.title === "Markets" && !buildsMarkets(world);
+                tab.hidden = TABS[i]!.title === "Markets" && !markets;
                 tab.classList.toggle("active", i === open);
                 row.hidden = i !== open;
                 for (const { tool: t, button } of buttons) button.classList.toggle("active", t === tool);
@@ -350,7 +338,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                     (road.bridges > 0 ? `, bridge ${Math.round(road.bridges)} m` : "");
                 problem = roads.message;
             }
-            const price = intake.sandbox ? "" : draftPrice(tool, { length, road, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
+            const price = sandbox ? "" : draftPrice(tool, { length, road, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
             if (price) text = `${price} · ${text}`;
             message.textContent = problem;
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));
@@ -359,13 +347,13 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             brushControls.hidden = !isTerrainTool(tool) && !clearing;
             strengthControl.hidden = reset.hidden = clearing;
             restore.hidden = !clearing;
-            restore.disabled = cleared === 0;
+            restore.disabled = !cleared;
             [size.min, size.max] = brushRange(world).map(String) as [string, string];
             size.value = String(Math.round(brushRadius(world)));
             sizeLabel.textContent = `${Math.round(brushRadius(world))} m`;
             strength.value = String(Math.round(build.brush.strength * 100));
             strengthLabel.textContent = `${Math.round(build.brush.strength * 100)}%`;
-            reset.disabled = strokes().length === 0;
+            reset.disabled = strokes.length === 0;
         },
     };
 }

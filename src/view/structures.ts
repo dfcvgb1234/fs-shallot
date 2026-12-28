@@ -2,6 +2,7 @@ import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "
 import { loadModels, ModelAssets } from "../assets";
 import { boxMaterial, type Color, setMaterial } from "../boxes";
 import { Intake } from "../planning/intake";
+import { Placing } from "../structures/placing";
 import { type PartShape, STRUCTURE_TYPES, type Structure, type StructurePart, Structures, StructuresPlugin } from "../structures";
 import { compose, IDENTITY, multiply, type Pose } from "../vehicles/rig";
 import { buildRig, type Rig } from "../vehicles/vehicle";
@@ -125,7 +126,8 @@ export function structureNode(world: World, structure: Structure, name: string):
 
 /** Draw every structure there is, those in the plan and the one being placed, and nothing else. */
 export function drawStructures(world: World): void {
-    const { list, ghost } = world.resource(Structures);
+    const { list } = world.resource(Structures);
+    const { ghost } = world.resource(Placing);
     const shown = new Set([...list, ...world.resource(Intake).structures]);
     if (ghost) shown.add(ghost);
     const views = world.resource(StructureViews);

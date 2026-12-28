@@ -10,7 +10,7 @@ import { bridgePrice } from "../src/economy/prices";
 import type { Point2 } from "../src/fields/geometry";
 import { GamePlugin } from "../src/game";
 import { confirmPlan, lineLength, planCost, planJobs, Planning, undoPlan } from "../src/planning";
-import { deckHeight, deleteRoad, draftPieces, finishRoad, type Road, route, Roads, splitAtWater } from "../src/roads";
+import { deckHeight, deleteRoad, type Road, route, Roads, splitAtWater } from "../src/roads";
 import { RtsCamera, snapPose } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
@@ -20,6 +20,7 @@ import { poseVehicle } from "../src/view/vehicles";
 import { Bridges } from "../src/roads/bridge-view";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
+import { draftPieces, finishRoad, RoadDraft } from "../src/roads/draft";
 
 // The player draws a road over a river, pays for the bridge, waits for it and drives over it, in the full game.
 // Run by path: `bun test ./tests/bridges.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -121,7 +122,7 @@ test("a road drawn over a river is planned with a bridge in it, and is undone as
     expect(draftPieces(world).map((p) => p.bridge !== null)).toEqual([false, true, false]);
     await frame("bridge-draft");
     click(east);
-    expect(world.resource(Roads).message).toBe("");
+    expect(world.resource(RoadDraft).message).toBe("");
     finishRoad(world);
     const jobs = planJobs(world);
     expect(jobs.map((j) => j.label)).toEqual(["Asphalt road", "Bridge (asphalt road)", "Asphalt road"]);

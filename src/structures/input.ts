@@ -4,7 +4,8 @@ import { confirmRemoval } from "../removal";
 import { RtsCamera } from "../rts-camera";
 import { pick, picked } from "../selection";
 import { pickAt } from "../view/ground";
-import { deleteStructure, moveGhost, rotatePlacing, Structures, StructuresPlugin } from ".";
+import { send } from "../protocol";
+import { moveGhost, Placing, rotatePlacing } from "./placing";
 
 /** Radians a pixel of Ctrl+wheel turns the structure being placed: about 5° a notch. */
 const WHEEL_TURN = Math.PI / 36 / 100;
@@ -14,12 +15,12 @@ const TURN_SMOOTHING = 0.25;
 /** Whether the wheel turns the structure being placed (Ctrl held) rather than zooming the camera. */
 export function wheelTurnsStructure(world: World): boolean {
     const { held } = world.resource(Devices).keys;
-    return world.resource(Structures).ghost !== null && (held.has("ControlLeft") || held.has("ControlRight"));
+    return world.resource(Placing).ghost !== null && (held.has("ControlLeft") || held.has("ControlRight"));
 }
 
 /** Take this frame's Ctrl+wheel and ease the heading by it. Scrolling up turns the way R does. */
 export function turnWithWheel(world: World, dt: number): void {
-    const state = world.resource(Structures);
+    const state = world.resource(Placing);
     if (wheelTurnsStructure(world)) state.turning -= world.resource(Devices).pointer.scroll * WHEEL_TURN;
     if (state.turning === 0) return;
     const left = state.turning * (1 - TURN_SMOOTHING) ** (dt * 60);
@@ -30,7 +31,6 @@ export function turnWithWheel(world: World, dt: number): void {
 
 export const StructuresInputPlugin: Plugin = {
     name: "StructuresInput",
-    dependencies: [StructuresPlugin],
     initialize(world) {
         world.resource(RtsCamera).wheelClaims.push(wheelTurnsStructure);
     },
@@ -38,7 +38,7 @@ export const StructuresInputPlugin: Plugin = {
         {
             name: "Structures/Input",
             update(world) {
-                const state = world.resource(Structures);
+                const state = world.resource(Placing);
                 const { keys, pointer } = world.resource(Devices);
                 const selected = picked(world, "structure");
                 if (state.ghost) {
@@ -47,7 +47,7 @@ export const StructuresInputPlugin: Plugin = {
                     const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
                     moveGhost(world, cursor ? [cursor[0], cursor[2]] : null);
                 } else if (selected && keys.pressed.has("Delete")) {
-                    if (confirmRemoval(world, `structure ${selected}`)) deleteStructure(world, selected);
+                    if (confirmRemoval(world, `structure ${selected}`)) send(world, { type: "demolish", building: selected });
                 } else if (selected && keys.pressed.has("Escape")) pick(world, null);
             },
         },

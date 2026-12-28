@@ -14,6 +14,7 @@ import { Irrigating, IrrigationPlugin } from "./irrigation";
 import type { Point2 } from "./geometry";
 import { drapedLine } from "../view/ground";
 import { picked } from "../selection";
+import { Placing } from "../structures/placing";
 
 /** Draws water: under a tanker's boom, out of a sprinkler's gun, and the circle a sprinkler reaches. */
 
@@ -155,7 +156,7 @@ export function drawWatering(world: World, jobs: readonly { field: number; tool:
             bits.drop.push(...drop);
         }
     }
-    const { ghost } = structures;
+    const { ghost } = world.resource(Placing);
     if (ghost instanceof Sprinkler && ghost.position[1] > -1e3) reachRing(world, ghost);
     const any = bits.spray.length > 0 || bits.drop.length > 0;
     if (any || view.shown || !view.pools.size) draw(world, bits);
