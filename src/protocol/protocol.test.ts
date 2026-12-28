@@ -14,7 +14,7 @@ import { createField, Fields, plant, setCrop, sowing } from "../fields";
 import { Areas, createArea } from "../areas";
 import { addBarrier, Barriers } from "../barriers";
 import type { LiquidTank } from "../structures";
-import { Terrain } from "../terrain";
+import { heightAt, Terrain } from "../terrain";
 import { GrainTruck, UtilityTractor } from "../vehicles";
 import { Weather } from "../weather";
 import { Intake } from "../planning";
@@ -467,4 +467,22 @@ test("every panel gets plain data, with nothing of the rules in it", async () =>
         expect(data, `${name} shows nothing here: give it something to look at`).not.toBeNull();
         expect(notPlain(data, name)).toEqual([]);
     }
+});
+
+test("the ground is shaped a stroke at a time, by a brush no larger than there is", async () => {
+    const { world } = await farm();
+    const map = world.resource(Terrain).map!;
+    const { settled } = world.resource(Terrain);
+    const [near, far] = [heightAt(map, 0, 0), heightAt(map, 900, 0)];
+    const stroke = { type: "shapeGround", tool: "raise", at: [0, 0], brush: { radius: 1e6, strength: 1 }, seconds: 0.1 } as const;
+    expect(await send(world, { ...stroke, lower: false })).toBeNull();
+    const raised = heightAt(map, 0, 0);
+    expect(raised).toBeGreaterThan(near);
+    expect(heightAt(map, 900, 0)).toBe(far);
+    await send(world, { ...stroke, lower: true });
+    expect(heightAt(map, 0, 0)).toBeLessThan(raised);
+    // The rest of the game sees the new ground once the stroke is over.
+    expect(world.resource(Terrain).settled).toBe(settled);
+    await send(world, { type: "endShaping" });
+    expect(world.resource(Terrain).settled).toBeGreaterThan(settled);
 });

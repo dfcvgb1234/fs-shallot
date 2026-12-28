@@ -71,14 +71,16 @@ export abstract class BarnWagon extends Implement {
     private readonly flow = new Flow();
     /** 1 while it is loaded, -1 while it is emptied, else 0 */
     protected handling = 0;
-    private held: Hold | null = null;
+    /** what is in it: see `holdOf` */
+    abstract readonly hold: Hold;
 
     get use(): BarnUse {
         return BARN_WAGONS[this.category];
     }
 
-    get hold(): Hold {
-        return (this.held ??= new Hold(Object.keys(this.carries)[0] as Good, (good) => this.carries[good] ?? 0, this.use));
+    /** The hold of a model that `carries` something, once it says what. */
+    protected holdOf(): Hold {
+        return new Hold(Object.keys(this.carries)[0] as Good, (good) => this.carries[good] ?? 0, this.use);
     }
 
     override get grossMass(): number {
