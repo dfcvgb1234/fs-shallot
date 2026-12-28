@@ -6,7 +6,7 @@ import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
 // tests/hauling.node.ts, and what workers do in src/workers/workers.test.ts.
 test.use(pipelineWarnings);
 
-test("a silo shows what it holds, a seed silo sells seed, a market takes an order, and a cabin a worker", async ({ page }) => {
+test("a silo shows what it holds, a market takes an order, and a cabin a worker", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);
     await page.setViewportSize({ width: 900, height: 540 });
     const frames = await holdFrames(page, ".build-bar");
@@ -59,11 +59,18 @@ test("a silo shows what it holds, a seed silo sells seed, a market takes an orde
     await click(page, ".hire-worker", "Hire");
     await until(frames, () => texts(page, ".worker-status")).toEqual(["Free · 3 months left"]);
     expect(await page.locator(".decor-card .delete").isDisabled()).toBe(true);
+});
 
-    // A seed silo sells every crop's seed, in stock at once. In the sandbox it is free.
+// A seed silo sells every crop's seed, in stock at once. In the sandbox it is free.
+test("a seed silo sells seed until it is full", async ({ page }) => {
+    test.setTimeout(TIMEOUT.browser * 3);
+    await page.setViewportSize({ width: 900, height: 540 });
+    const frames = await holdFrames(page, ".build-bar");
+    await open(page, frames, "/?sandbox");
+    await click(page, ".build-tab", "Buildings");
     await click(page, ".build-tool", "Seed silo");
     await frames.run();
-    await place(".supply-row", [[540, 220], [400, 300], [640, 330], [300, 200], [460, 330], [680, 200], [380, 160], [520, 400]]);
+    await clickSpots(page, frames, [[540, 220], [400, 300], [640, 330], [300, 200], [460, 330], [680, 200], [380, 160], [520, 400]], async () => (await texts(page, ".supply-row")).length > 0);
     const seeds = await texts(page, ".supply-row");
     expect(seeds.slice(0, 5).map((row) => row.split(" ")[0])).toEqual(["Wheat", "Rye", "Barley", "Oat", "Maize"]);
     await click(page, ".supply-row", "Rye seed");

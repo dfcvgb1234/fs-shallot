@@ -171,7 +171,7 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
         name.addEventListener("keydown", (event) => {
             if (event.key === "Enter") name.blur();
         });
-        const bale = element("input", { type: "checkbox", className: "tick rotation-bale", checked: rotation.bale });
+        const bale = element("input", { type: "checkbox", className: "rotation-bale", checked: rotation.bale });
         bale.addEventListener("change", () => setBaling(world, id, bale.checked));
         const straw = element("label", { className: "tick-label", title: "Before the soil is worked, if there is time: with a baler, a self-loading bale trailer and a hay shelter. Maize leaves no straw to bale. Hay is always baled" }, bale, "Bale straw after each harvest");
         return [
