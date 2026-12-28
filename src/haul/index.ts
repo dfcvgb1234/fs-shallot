@@ -5,7 +5,7 @@ import { CROP_TYPES, Fields, type Grain, GRAINS, isGrain } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Berth } from "../fields/field-work";
 import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, returnImplement, shelve, unhitch } from "../hitching";
-import { DREGS, type GrainDock, Market, parkVehicle, Silo, Structures, StructuresPlugin } from "../structures";
+import { DREGS, finished, type GrainDock, Market, parkVehicle, Silo, type Structure, StructuresPlugin } from "../structures";
 import { DAYS_PER_MONTH, today } from "../economy/clock";
 import { MarketPlugin, markets } from "../economy/market";
 import { Terrain } from "../terrain";
@@ -13,7 +13,7 @@ import { type Harvester, TippingBed, Tractor, Trailer, Truck, VehicleJobs, Vehic
 import { angleDelta } from "../vehicles/rig";
 import { driverStays, freeDrivers, lentDrivers } from "../workers";
 import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
-import { GoodsHaul, goodsClaimed, keptOf, saleable } from "./goods-jobs";
+import { counting, GoodsHaul, goodsClaimed, keptOf, saleable } from "./goods-jobs";
 import { GrainView, syncGrain } from "./view";
 
 /** A combine this full calls for its tank to be emptied where the hauler can pull up without crushing crop. */
@@ -24,6 +24,8 @@ const LINE_UP = 24;
 const PULL_AWAY = 14;
 /** Meters from a combine that is done with its field at which a hauler is out of its way. */
 const CLEAR_OF = 25;
+/** Seconds between two looks at what grain there is to store and sell. */
+const LOOK_EVERY = 0.5;
 /** Meters straight ahead from a grate before turning off. */
 const LEAVE_GRATE = 7;
 
@@ -57,7 +59,7 @@ interface HaulJob {
 }
 
 export const Haul = {
-    create: () => ({ jobs: [] as HaulJob[], terrainVersion: -1 }),
+    create: () => ({ jobs: [] as HaulJob[], terrainVersion: -1, /** seconds since loads to store and sell were last looked for */ sinceLook: Infinity }),
 };
 
 /** The bed a vehicle hauls grain in, or null. */
@@ -90,7 +92,8 @@ function bedZ({ vehicle, trailer }: HaulJob): number {
     return -vehicle.reachTo(trailer!);
 }
 
-const silos = (world: World) => world.resource(Structures).list.filter((s): s is Silo => s instanceof Silo && s.construction === null);
+const silos = (world: World): readonly Silo[] => finished(world, isSilo);
+const isSilo = (s: Structure): s is Silo => s instanceof Silo;
 /** The silos a grain can go to: with room, and neither holding another grain nor about to be brought some. */
 function openSilos(world: World, crop: Grain): Silo[] {
     const { jobs } = world.resource(Haul);
@@ -276,37 +279,73 @@ interface Sale {
 /** Days before the end of a contract from when any load for it is worth a trip. */
 const LAST_DAYS = 15;
 
-/** A load worth hauling with a bed from where it is, or null. */
-function findSale(world: World, bed: TippingBed, from: Point2): Sale | null {
-    if (bed.load > DREGS) return null;
-    const fetch = (market: Market, crop: Grain, need: number, { contract = 0, worth = bed.capacity / 2, most = Infinity } = {}): Sale | null => {
-        if (need <= DREGS) return null;
-        // The end of an order is worth any trip; otherwise wait until there is half a load.
-        const least = Math.min(need, worth);
-        if (most < least) return null;
-        const silo = nearest(silos(world).filter((s) => s.holds === crop && spare(world, s) >= least), from);
-        return silo && { market, crop, silo, contract, amount: Math.min(need, bed.room, spare(world, silo), most) };
-    };
-    // What was promised goes before what is sold.
-    for (const { id, market, crop, amount, delivered, by } of deliveries(world)) {
-        if (!markets(world).includes(market)) continue;
-        const soon = by - today(world) < LAST_DAYS / DAYS_PER_MONTH;
-        const sale = fetch(market, crop, amount - delivered - onTheWay(world, market, crop, id), { contract: id, worth: soon ? 2 * DREGS : undefined });
-        if (sale) return sale;
+/** What a market is still to be brought, and the silos it can come from. */
+interface Offer {
+    market: Market;
+    crop: Grain;
+    contract: number;
+    /** liters it still takes, and most liters the farm lets go */
+    need: number;
+    most: number;
+    /** whether any load is worth a trip */
+    soon: boolean;
+    /** the silos with that grain, and the liters in each that no hauler is coming for */
+    from: { silo: Silo; spare: number }[];
+}
+
+/**
+ * Everything there is to sell, what was promised first. It is the same for every hauler, so it is worked out once for
+ * all that look for a load: it holds until a hauler is given one or moves grain.
+ */
+const offers = (world: World): Offer[] => counting(world, () => listOffers(world));
+function listOffers(world: World): Offer[] {
+    const stock = new Map<Grain, Offer["from"]>();
+    for (const silo of silos(world)) {
+        const crop = silo.holds;
+        if (!crop) continue;
+        if (!stock.has(crop)) stock.set(crop, []);
+        stock.get(crop)!.push({ silo, spare: spare(world, silo) });
     }
-    for (const market of markets(world))
+    const list: Offer[] = [];
+    const add = (offer: Omit<Offer, "from" | "need">, need: () => number) => {
+        const from = (stock.get(offer.crop) ?? []).filter((source) => source.spare > 0);
+        if (!from.length) return;
+        const left = need();
+        if (left > DREGS) list.push({ ...offer, need: left, from });
+    };
+    if (!stock.size) return list;
+    const all = markets(world);
+    for (const { id, market, crop, amount, delivered, by } of deliveries(world)) {
+        if (!all.includes(market)) continue;
+        const soon = by - today(world) < LAST_DAYS / DAYS_PER_MONTH;
+        add({ market, crop, contract: id, most: Infinity, soon }, () => amount - delivered - onTheWay(world, market, crop, id));
+    }
+    for (const market of all)
         for (const crop of GRAINS) {
             const { order } = market.trade[crop];
-            if (!order) continue;
-            const open = saleable(world, crop, order.left, silos(world).reduce((sum, s) => sum + (s.holds === crop ? spare(world, s) : 0), 0));
-            const sale = fetch(market, crop, order.left - onTheWay(world, market, crop), { most: open });
-            if (sale) return sale;
+            const sources = stock.get(crop);
+            if (!order || !sources) continue;
+            const most = saleable(world, crop, order.left, sources.reduce((sum, source) => sum + source.spare, 0));
+            add({ market, crop, contract: 0, most, soon: false }, () => order.left - onTheWay(world, market, crop));
         }
+    return list;
+}
+
+/** A load worth hauling with a bed from where it is, or null. */
+function findSale(bed: TippingBed, from: Point2, open: readonly Offer[]): Sale | null {
+    if (bed.load > DREGS) return null;
+    for (const { market, crop, contract, need, most, soon, from: sources } of open) {
+        // The end of an order is worth any trip; otherwise wait until there is half a load.
+        const least = Math.min(need, soon ? 2 * DREGS : bed.capacity / 2);
+        if (most < least) continue;
+        const silo = nearest(sources.filter((source) => source.spare >= least).map((source) => source.silo), from);
+        if (silo) return { market, crop, silo, contract, amount: Math.min(need, bed.room, sources.find((source) => source.silo === silo)!.spare, most) };
+    }
     return null;
 }
 
 /** Send a hauler to a silo for a load to sell. Returns false when nothing is to be sold. */
-function fetchSale(world: World, job: HaulJob, sale = findSale(world, job.bed, job.vehicle.position)): boolean {
+function fetchSale(world: World, job: HaulJob, sale = findSale(job.bed, job.vehicle.position, offers(world))): boolean {
     if (!sale) return false;
     driveTo(world, job, sale.silo);
     claim(job, sale);
@@ -397,9 +436,11 @@ function waitingCombines(world: World): Harvester[] {
         .map((job) => job.vehicle);
 }
 
-/** Stop each combine when its tank needs emptying or its field is done, and let it go on when it is empty enough. */
-function directCombines(world: World): void {
+/** Stop each combine when its tank needs emptying or its field is done, and let it go on when it is empty enough. Only with `look` are haulers looked for. */
+function directCombines(world: World, look: boolean): void {
     const { jobs } = world.resource(Haul);
+    /** `lentDrivers`, counted again once a combine has set off. */
+    let drivers: number | null = null;
     for (const { vehicle, crop, contract, workFrom, workTo, done, stage } of world.resource(Harvest).jobs) {
         if (done || stage !== "working") continue;
         const full = vehicle.grain / vehicle.grainTankCapacity;
@@ -412,10 +453,11 @@ function directCombines(world: World): void {
             // Straight along its lane, so a hauler can pull up beside it.
             const straight = Math.abs(angleDelta(vehicle.shownHeading, vehicle.heading)) < 0.02;
             if (!vehicle.working || !straight || full < CALL_AT) continue;
+            if (full >= 1) vehicle.holding = true;
+            if (vehicle.holding || !look) continue;
             const [side, , along] = vehicle.spout;
             const clear = [-12, -4, 4].every((z) => !cropStands(world, ...vehicle.toWorld(side, along + z)));
-            const ready = clear && findHauler(world, vehicle.position, (bed) => fits(bed, vehicle)) !== null;
-            if (full >= 1 || ready) vehicle.holding = true;
+            if (clear && findHauler(world, vehicle.position, (bed) => fits(bed, vehicle))) vehicle.holding = true;
             continue;
         }
         if (vehicle.speed > 0 || jobs.some((job) => job.combine === vehicle)) continue;
@@ -425,15 +467,19 @@ function directCombines(world: World): void {
         const beside = ({ vehicle: hauler }: HaulJob) => hauler.moving && Math.hypot(hauler.position[0] - vehicle.position[0], hauler.position[1] - vehicle.position[1]) < CLEAR_OF;
         if (finished && jobs.some(beside)) continue;
         // Its driver may be out with what emptied it.
-        if (lentDrivers(world) <= 0) continue;
-        if (vehicle.grain <= DREGS || (finished ? !canCollect(world, vehicle) : full < CALL_AT && !mixing)) vehicle.holding = false;
+        drivers ??= lentDrivers(world);
+        if (drivers <= 0) continue;
+        if (!(vehicle.grain <= DREGS || (finished ? look && !canCollect(world, vehicle) : full < CALL_AT && !mixing))) continue;
+        vehicle.holding = false;
+        drivers = null;
     }
 }
 
 /** Move one job along. */
 function advanceJob(world: World, job: HaulJob, seconds: number): void {
     const { vehicle, bed, combine, dock } = job;
-    const docks: GrainDock[] = [...silos(world), ...markets(world)];
+    /** Whether the building it goes to is still there. */
+    const stands = (at: GrainDock | null) => (at instanceof Market ? markets(world).includes(at) : silos(world).includes(at as Silo));
     switch (job.stage) {
         case "hitching": {
             if (vehicle.moving) return;
@@ -471,7 +517,7 @@ function advanceJob(world: World, job: HaulJob, seconds: number): void {
         case "fetching":
         case "delivering": {
             // Its silo or market was pulled down on the way: find something else to do.
-            if (!docks.includes(dock!) && !job.docked) return next(world, job);
+            if (!stands(dock) && !job.docked) return next(world, job);
             if (calledOff(world, job)) return next(world, job);
             reachDock(world, job, vehicle);
             if (vehicle.moving) return;
@@ -483,7 +529,7 @@ function advanceJob(world: World, job: HaulJob, seconds: number): void {
         case "filling": {
             // The order may have been stopped since it set out: what is loaded by then is sold.
             const wanted = job.contract ? deliveryOf(world, job) : job.market?.trade[job.crop].order;
-            const silo = docks.includes(dock!) && wanted && (dock as Silo).holds === job.crop ? (dock as Silo) : null;
+            const silo = stands(dock) && wanted && (dock as Silo).holds === job.crop ? (dock as Silo) : null;
             const amount = silo ? Math.min(silo.loadRate * seconds, silo.grain, job.amount - bed.load) : 0;
             if (amount <= 1e-6) return next(world, job);
             silo!.grain -= amount;
@@ -494,7 +540,7 @@ function advanceJob(world: World, job: HaulJob, seconds: number): void {
         }
         case "tipping": {
             const crop = bed.good as Grain;
-            const open = docks.includes(dock!) && dock!.accepts(crop) && !calledOff(world, job);
+            const open = stands(dock) && dock!.accepts(crop) && !calledOff(world, job);
             // Another grain is still running off the grate.
             if (open && bed.tip === 0 && !dock!.clearFor(crop)) return;
             bed.raised = open && bed.load > 0 && dock!.room > 0;
@@ -549,7 +595,11 @@ export function haulStep(world: World, seconds: number): void {
         haul.jobs = [];
     }
     for (const dock of [...silos(world), ...markets(world)]) dock.drain(seconds);
-    directCombines(world);
+    // Looking through the machines is dear on a large farm, and can wait a moment.
+    haul.sinceLook += seconds;
+    const look = haul.sinceLook >= LOOK_EVERY - 1e-6;
+    if (look) haul.sinceLook = 0;
+    directCombines(world, look);
     /** Give a parked hauler a job. A tractor fetches its trailer first, while `job` keeps what it is for. */
     const start = ({ vehicle, trailer, bed }: Candidate): HaulJob => {
         const job: HaulJob = { vehicle, trailer, bed, berth: null, stage: "returning", combine: null, dock: null, docked: false, market: null, crop: grainIn(bed) ?? "wheat", amount: 0, contract: 0 };
@@ -565,7 +615,7 @@ export function haulStep(world: World, seconds: number): void {
     };
     /** Haulers on their way home that can take something else on. */
     const passing = (suits: (bed: TippingBed) => boolean) => haul.jobs.filter((job) => job.stage === "returning" && canTurnBack(job.vehicle) && driverStays(world, job.vehicle) && suits(job.bed));
-    for (const combine of waitingCombines(world)) {
+    for (const combine of look ? waitingCombines(world) : []) {
         const suits = (bed: TippingBed) => fits(bed, combine);
         const returning = passing(suits);
         const near = nearest(returning.map((job) => job.vehicle), combine.position);
@@ -576,6 +626,13 @@ export function haulStep(world: World, seconds: number): void {
         if (job.stage === "hitching") job.combine = combine;
         else collect(world, job, combine);
     }
+    if (look) findWork(world, passing, start);
+    for (const job of haul.jobs) advanceJob(world, job, seconds);
+    haul.jobs = haul.jobs.filter((job) => job.vehicle.task !== null);
+}
+
+/** Bring in the grain that waits in beds, and send whoever is free to market: `passing` finds those on their way home, `start` has a parked one set out. */
+function findWork(world: World, passing: (suits: (bed: TippingBed) => boolean) => HaulJob[], start: (found: Candidate) => HaulJob): void {
     // Grain brought home for want of a silo goes to one as soon as there is one.
     const full = (bed: TippingBed) => {
         const crop = grainIn(bed);
@@ -586,19 +643,24 @@ export function haulStep(world: World, seconds: number): void {
         const job = start(found);
         if (job.stage !== "hitching") deliver(world, job);
     }
-    // Whoever is left takes grain to market.
-    if (freeDrivers(world) >= 0) for (const job of passing((bed) => bed.load <= DREGS)) fetchSale(world, job);
+    // Whoever is left takes grain to market. What there is to take is looked up first: with nothing to sell, nobody is asked.
+    if (freeDrivers(world) < 0) return;
+    let open = offers(world);
+    for (const job of passing((bed) => bed.load <= DREGS)) {
+        if (!open.length) return;
+        if (fetchSale(world, job, findSale(job.bed, job.vehicle.position, open))) open = offers(world);
+    }
     for (const market of markets(world))
-        for (;;) {
-            const found = findHauler(world, market.position, (bed, at) => findSale(world, bed, at) !== null);
-            if (!found) break;
-            const sale = findSale(world, found.bed, (found.trailer ?? found.vehicle).position)!;
+        while (open.length) {
+            const found = findHauler(world, market.position, (bed, at) => findSale(bed, at, open) !== null);
+            // Whether a load suits a hauler doesn't hang on the market it is looked for from.
+            if (!found) return;
+            const sale = findSale(found.bed, (found.trailer ?? found.vehicle).position, open)!;
             const job = start(found);
             if (job.stage === "hitching") claim(job, sale);
             else fetchSale(world, job, sale);
+            open = offers(world);
         }
-    for (const job of haul.jobs) advanceJob(world, job, seconds);
-    haul.jobs = haul.jobs.filter((job) => job.vehicle.task !== null);
 }
 
 export const HaulPlugin: Plugin = {

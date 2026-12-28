@@ -81,14 +81,21 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
     await until(frames, () => page.evaluate(() => document.querySelector<HTMLInputElement>(".seed")!.value)).toBe("00000abc");
     await click(page, ".settings-tab", "Graphics");
     await page.getByLabel("Depth of field", { exact: true }).evaluate((node: HTMLInputElement) => node.click());
+    await page.getByLabel("Resolution").evaluate((node: HTMLInputElement) => {
+        node.value = "75";
+        node.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.getByLabel("Shadows", { exact: true }).selectOption("soft", { force: true });
     await page.getByLabel("Show frames per second").evaluate((node: HTMLInputElement) => node.click());
     await until(frames, () => texts(page, ".fps")).toHaveLength(1);
     await press("Escape");
     await shows(".settings-window", []);
     await frames.run();
     const stored = await page.evaluate(() => localStorage.getItem("farm-graphics"));
-    expect(JSON.parse(stored!)).toMatchObject({ depthOfField: false, fps: true });
+    expect(JSON.parse(stored!)).toMatchObject({ depthOfField: false, resolution: 0.75, shadows: "soft", fps: true });
     await open(page, frames);
     expect(await texts(page, ".fps")).toHaveLength(1);
     expect(await page.getByLabel("Depth of field", { exact: true }).isChecked()).toBe(false);
+    expect(await page.getByLabel("Resolution").inputValue()).toBe("75");
+    expect(await page.getByLabel("Shadows", { exact: true }).inputValue()).toBe("soft");
 });

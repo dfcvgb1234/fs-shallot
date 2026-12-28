@@ -3,7 +3,7 @@ import { calendarAt, Clock, DAYS_PER_MONTH, MONTH, today } from "../economy/cloc
 import { spend } from "../economy/money";
 import { SPRINKLER_DAY, WATER_PRICE } from "../economy/prices";
 import { Intake } from "../planning/intake";
-import { Sprinkler, Structures, WaterTank } from "../structures";
+import { finished, Sprinkler, type Structure, Structures, WaterTank } from "../structures";
 import { needsWater, water } from "../weather/moisture";
 import { dayOf } from "../weather/spells";
 import { Weather, weatherOn } from "../weather/state";
@@ -32,7 +32,8 @@ export const TANK_FILLS = 10_000;
 export const Sprinkling = { create: () => ({ step: -1 }) };
 
 /** The finished sprinklers. */
-export const sprinklers = (world: World): Sprinkler[] => world.resource(Structures).list.filter((s): s is Sprinkler => s instanceof Sprinkler && s.construction === null);
+export const sprinklers = (world: World): readonly Sprinkler[] => finished(world, isSprinkler);
+const isSprinkler = (s: Structure): s is Sprinkler => s instanceof Sprinkler;
 
 /** The player's fields a sprinkler reaches some of. */
 export const fieldsInReach = (world: World, sprinkler: Sprinkler): Field[] => world.resource(Fields).list.filter((field) => !field.owner && sprinkler.shareOf(field) > 0);

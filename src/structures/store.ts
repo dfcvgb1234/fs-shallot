@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { amountText, type Good, goodName, GOODS, worthOf } from "../goods";
-import { Structures } from ".";
+import { finished } from "./finished";
 import type { BarnUse } from "../vehicles/hold";
 import type { Dock } from "./dock";
 import type { Structure } from "./structure";
@@ -36,10 +36,19 @@ export type StoreDock = Dock & Store;
 export const isStore = (structure: Structure): structure is StoreDock => "stockOf" in structure;
 
 /** Every finished store of the player's. */
-export const stores = (world: World): StoreDock[] => world.resource(Structures).list.filter((s): s is StoreDock => isStore(s) && !s.public && s.construction === null);
+export const stores = (world: World): readonly StoreDock[] => finished(world, isOwnStore);
+const isOwnStore = (structure: Structure): structure is StoreDock => isStore(structure) && !structure.public;
+
+/** What tells the stores that a good can be fetched from, whatever is in them now; one for each good, for `finished` to know it by. */
+const givers = new Map<Good, (structure: Structure) => structure is StoreDock>();
+function giverOf(good: Good) {
+    let known = givers.get(good);
+    if (!known) givers.set(good, (known = (s): s is StoreDock => isOwnStore(s) && s.goods.includes(good) && (s.gives?.(good) ?? true)));
+    return known;
+}
 
 /** The finished stores with at least so much of a good in them to be fetched; by default any at all. */
-export const storesWith = (world: World, good: Good, least = 1e-6): StoreDock[] => stores(world).filter((s) => s.goods.includes(good) && (s.gives?.(good) ?? true) && s.stockOf(good) >= least);
+export const storesWith = (world: World, good: Good, least = 1e-6): StoreDock[] => finished(world, giverOf(good)).filter((s) => s.stockOf(good) >= least);
 
 /** The finished stores with room for so much of a good; by default any at all. */
 export const storesFor = (world: World, good: Good, least = 1e-6): StoreDock[] => stores(world).filter((s) => s.goods.includes(good) && s.spaceFor(good) >= least);

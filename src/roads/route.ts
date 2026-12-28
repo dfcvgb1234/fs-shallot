@@ -6,7 +6,9 @@ import {
     closestOnSegment,
     OFF_ROAD_SPEED,
     ROAD_TYPES,
+    type RoadEdge,
     type RoadGraph,
+    type RoadNode,
     type RoadType,
 } from "./graph";
 
@@ -37,6 +39,111 @@ interface Link {
     /** the kind of road it runs along, or null across country */
     road: RoadType | null;
 }
+
+/** Meters across a square of the grid that edges are looked up in. */
+const SQUARE = 256;
+
+/** A road network ready to be searched: made once for each version of it. */
+interface Network {
+    version: number;
+    nodes: number;
+    size: number;
+    /** the ways on from each node, along the roads */
+    links: Map<number, Link[]>;
+    edges: RoadEdge[];
+    /** the numbers in `edges` of those that touch each square */
+    squares: Map<number, number[]>;
+}
+
+const networks = new WeakMap<RoadGraph, Network>();
+
+const square = (i: number, j: number) => i * 65_536 + j;
+
+/** Seconds at top speed 1 from one place to another. */
+const costOf = (from: Point2, to: Point2, speed: number, penalty: number) => (Math.hypot(to[0] - from[0], to[1] - from[1]) / speed) * penalty;
+
+function networkOf(graph: RoadGraph): Network {
+    const known = networks.get(graph);
+    if (known && known.version === graph.version && known.nodes === graph.nodes.size && known.size === graph.edges.size) return known;
+    const links = new Map<number, Link[]>();
+    const squares = new Map<number, number[]>();
+    const edges = [...graph.edges.values()];
+    const push = (from: RoadNode, to: RoadNode, road: RoadType) => {
+        const { speed } = ROAD_TYPES[road];
+        const link = { to: to.id, speed, cost: costOf([from.x, from.z], [to.x, to.z], speed, 1), road };
+        const there = links.get(from.id);
+        if (there) there.push(link);
+        else links.set(from.id, [link]);
+    };
+    for (const [k, edge] of edges.entries()) {
+        const a = graph.node(edge.a);
+        const b = graph.node(edge.b);
+        push(a, b, edge.type);
+        push(b, a, edge.type);
+        for (let i = Math.floor(Math.min(a.x, b.x) / SQUARE); i <= Math.floor(Math.max(a.x, b.x) / SQUARE); i++)
+            for (let j = Math.floor(Math.min(a.z, b.z) / SQUARE); j <= Math.floor(Math.max(a.z, b.z) / SQUARE); j++) {
+                const there = squares.get(square(i, j));
+                if (there) there.push(k);
+                else squares.set(square(i, j), [k]);
+            }
+    }
+    const network = { version: graph.version, nodes: graph.nodes.size, size: graph.edges.size, links, edges, squares };
+    networks.set(graph, network);
+    return network;
+}
+
+/** The edges that may be within ROAD_REACH of any of these groups of points, in the network's order. */
+function edgesNear({ edges, squares }: Network, groups: readonly (readonly Point2[])[]): RoadEdge[] {
+    const found = new Set<number>();
+    for (const group of groups) {
+        const [xs, zs] = [group.map((p) => p[0]), group.map((p) => p[1])];
+        const from = (values: number[]) => Math.floor((Math.min(...values) - ROAD_REACH) / SQUARE);
+        const to = (values: number[]) => Math.floor((Math.max(...values) + ROAD_REACH) / SQUARE);
+        for (let i = from(xs); i <= to(xs); i++) for (let j = from(zs); j <= to(zs); j++) for (const k of squares.get(square(i, j)) ?? []) found.add(k);
+    }
+    return [...found].sort((a, b) => a - b).map((k) => edges[k]!);
+}
+
+/** Places still to go on from, the soonest reached first; of those reached at the same time, the one found first. */
+class Queue {
+    private readonly heap: { id: number; time: number; order: number }[] = [];
+    private readonly orders = new Map<number, number>();
+
+    add(id: number, time: number): void {
+        let order = this.orders.get(id);
+        if (order === undefined) this.orders.set(id, (order = this.orders.size));
+        const { heap } = this;
+        const item = { id, time, order };
+        let i = heap.length;
+        heap.push(item);
+        for (; i > 0; ) {
+            const parent = (i - 1) >> 1;
+            if (!before(item, heap[parent]!)) break;
+            heap[i] = heap[parent]!;
+            i = parent;
+        }
+        heap[i] = item;
+    }
+
+    take(): { id: number; time: number } | undefined {
+        const { heap } = this;
+        const first = heap[0];
+        const item = heap.pop();
+        if (!first || !item || heap.length === 0) return first;
+        let i = 0;
+        for (;;) {
+            let child = 2 * i + 1;
+            if (child >= heap.length) break;
+            if (child + 1 < heap.length && before(heap[child + 1]!, heap[child]!)) child++;
+            if (!before(heap[child]!, item)) break;
+            heap[i] = heap[child]!;
+            i = child;
+        }
+        heap[i] = item;
+        return first;
+    }
+}
+const before = (a: { time: number; order: number }, b: { time: number; order: number }) => a.time < b.time || (a.time === b.time && a.order < b.order);
 
 /** What a point of a route is for, from the roads its legs in and out run along (`out` undefined at the end). */
 function describe(into: RoadType | null, out: RoadType | null | undefined, arrive = "Arrive"): string {
@@ -70,21 +177,23 @@ export function route(
         [START, from],
         [GOAL, to],
     ]);
-    for (const node of graph.nodes.values()) points.set(node.id, [node.x, node.z]);
+    const network = networkOf(graph);
+    const place = (id: number): Point2 => {
+        const point = points.get(id);
+        if (point) return point;
+        const { x, z } = graph.node(id);
+        return [x, z];
+    };
+    /** the ways on that this route adds to the network's */
     const links = new Map<number, Link[]>();
     const push = (a: number, b: number, speed: number, cost: number, road: RoadType | null) => {
         if (!links.has(a)) links.set(a, []);
         links.get(a)!.push({ to: b, speed, cost, road });
     };
-    const link = (a: number, b: number, road: RoadType | null, both = true) => {
+    const link = (a: number, b: number, road: RoadType | null) => {
         const speed = road ? ROAD_TYPES[road].speed : OFF_ROAD_SPEED;
-        const [ax, az] = points.get(a)!;
-        const [bx, bz] = points.get(b)!;
-        const length = Math.hypot(bx - ax, bz - az);
-        push(a, b, speed, (length / speed) * (road ? 1 : penalty), road);
-        if (both) link(b, a, road, false);
+        push(a, b, speed, costOf(place(a), place(b), speed, road ? 1 : penalty), road);
     };
-    for (const edge of graph.edges.values()) link(edge.a, edge.b, edge.type);
     let next = -3;
     const add = (point: Point2) => {
         const id = next--;
@@ -93,15 +202,15 @@ export function route(
     };
     // The goal: `to`, or the edge of `area`, reached through a point of its own (GOAL is then only a sink).
     const finish = (id: number, point: Point2) => {
-        if (!area) return link(id, GOAL, null, false);
+        if (!area) return link(id, GOAL, null);
         const edge = add(point);
-        link(id, edge, null, false);
+        link(id, edge, null);
         push(edge, GOAL, OFF_ROAD_SPEED, 0, null);
     };
     finish(START, area ? closestOnPolygon(from[0], from[1], area).at : to);
 
     // Where the start and the goal can join each edge: the nearest point on it, as a virtual node.
-    for (const edge of graph.edges.values()) {
+    for (const edge of edgesNear(network, [[from], area ?? [to]])) {
         const a = graph.node(edge.a);
         const b = graph.node(edge.b);
         let start = 0;
@@ -110,9 +219,9 @@ export function route(
         const bridge = graph.bridgeOf(edge) !== undefined;
         if (near.distance <= (bridge ? 1 : ROAD_REACH)) {
             start = add(near.at);
-            link(START, start, null, false);
-            link(start, edge.a, edge.type, false);
-            link(start, edge.b, edge.type, false);
+            link(START, start, null);
+            link(start, edge.a, edge.type);
+            link(start, edge.b, edge.type);
         }
         if (bridge) continue;
         // Where to leave this edge for the goal. For an area: the closest pair, and where each corner of the
@@ -142,37 +251,31 @@ export function route(
             if (leave.distance > ROAD_REACH) continue;
             const goal = add(leave.at);
             finish(goal, leave.target);
-            link(edge.a, goal, edge.type, false);
-            link(edge.b, goal, edge.type, false);
+            link(edge.a, goal, edge.type);
+            link(edge.b, goal, edge.type);
             // Start and goal on the same edge: straight along it.
-            if (start) link(start, goal, edge.type, false);
+            if (start) link(start, goal, edge.type);
         }
     }
 
     // Dijkstra on travel time (seconds at top speed 1).
     const time = new Map<number, number>([[START, 0]]);
     const previous = new Map<number, { from: number; speed: number; road: RoadType | null }>();
-    const open = new Set<number>([START]);
-    while (open.size > 0) {
-        let current = START;
-        let best = Infinity;
-        for (const id of open) {
-            const t = time.get(id)!;
-            if (t < best) {
-                best = t;
-                current = id;
+    const open = new Queue();
+    open.add(START, 0);
+    for (let item = open.take(); item && item.id !== GOAL; item = open.take()) {
+        const { id: current, time: best } = item;
+        // Reached sooner since, and gone on from then.
+        if (best > time.get(current)!) continue;
+        for (const ways of [network.links.get(current), links.get(current)])
+            for (const { to: neighbour, speed, cost, road } of ways ?? []) {
+                const t = best + cost;
+                if (t < (time.get(neighbour) ?? Infinity)) {
+                    time.set(neighbour, t);
+                    previous.set(neighbour, { from: current, speed, road });
+                    open.add(neighbour, t);
+                }
             }
-        }
-        open.delete(current);
-        if (current === GOAL) break;
-        for (const { to: neighbour, speed, cost, road } of links.get(current) ?? []) {
-            const t = best + cost;
-            if (t < (time.get(neighbour) ?? Infinity)) {
-                time.set(neighbour, t);
-                previous.set(neighbour, { from: current, speed, road });
-                open.add(neighbour);
-            }
-        }
     }
 
     const waypoints: Waypoint[] = [];
@@ -182,7 +285,7 @@ export function route(
         const step = previous.get(id)!;
         // With an area, GOAL is only a sink after the edge point.
         if (id !== GOAL || !area) {
-            const [x, z] = points.get(id)!;
+            const [x, z] = place(id);
             waypoints.push({ x, z, maxSpeed: step.speed * topSpeed, why: describe(step.road, after, options.arrive) });
         }
         if (id !== GOAL || !area) after = step.road;

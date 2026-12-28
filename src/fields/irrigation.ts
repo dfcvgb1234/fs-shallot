@@ -3,7 +3,7 @@ import { notAllowed } from "../contracts/state";
 import { today } from "../economy/clock";
 import { isIdle, nearest } from "../hitching";
 import { Intake } from "../planning/intake";
-import { Structures, StructuresPlugin, WaterPump, WaterTank } from "../structures";
+import { finished, type Structure, StructuresPlugin, WaterPump, WaterTank } from "../structures";
 import { Terrain } from "../terrain";
 import { Tractor, Trailer, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, WaterTanker } from "../vehicles";
 import { moistureOf, water } from "../weather/moisture";
@@ -75,7 +75,8 @@ export function irrigating(world: World, id: number): string | null {
 }
 
 /** Finished places to fill a tanker at, with or without water in them. */
-const waterPlaces = (world: World) => world.resource(Structures).list.filter((s): s is WaterTank | WaterPump => (s instanceof WaterTank || s instanceof WaterPump) && s.construction === null);
+const waterPlaces = (world: World): readonly (WaterTank | WaterPump)[] => finished(world, isWaterTankOrWaterPump);
+const isWaterTankOrWaterPump = (s: Structure): s is WaterTank | WaterPump => s instanceof WaterTank || s instanceof WaterPump;
 
 /** Which machine is missing to water fields, or null: in a stamp, and in full. One out working only makes a field wait. */
 function missingMachine(world: World): { short: string; full: string } | null {

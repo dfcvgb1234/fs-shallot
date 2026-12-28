@@ -1,7 +1,7 @@
 import { Transform, type World } from "@dylanebert/shallot";
 import { drawLine } from "@dylanebert/shallot/extras";
 import { pickTerrain, projectToScreen, screenRay, type Vec3 } from "../picking";
-import { RtsCamera } from "../rts-camera";
+import { mayBeSeen, RtsCamera } from "../rts-camera";
 import { heightAt, type Heightmap, RESOLUTION, shownMap } from "../terrain";
 import { type Point2, polygonArea, selfIntersects } from "./geometry";
 
@@ -93,6 +93,9 @@ export function postSize(world: World): number {
  */
 export function drapedLine(world: World, map: Heightmap, a: Point2, b: Point2, color: number, width: number): void {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const middle: Point2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    // The ground in between may be higher or lower.
+    if (!mayBeSeen(world, middle[0], heightAt(map, ...middle), middle[1], length / 2 + 10)) return;
     const camera = world.resource(RtsCamera);
     const eye = world.storage(Transform).translation;
     const away = Math.hypot(

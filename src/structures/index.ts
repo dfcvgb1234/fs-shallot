@@ -32,6 +32,7 @@ export * from "./barn";
 export * from "./dock";
 export * from "./farm";
 export * from "./filter";
+export * from "./finished";
 export * from "./housing";
 export * from "./market";
 export * from "./parking";
@@ -475,15 +476,40 @@ export function homeParking(world: World, vehicle: Vehicle): Parking | null {
     return parking instanceof Parking ? parking : null;
 }
 
+/** Meters across a square of the grid that structures are looked up in by where they stand. */
+const SQUARE = 32;
+const squareOf = (x: number, z: number) => Math.floor(x / SQUARE) * 65_536 + Math.floor(z / SQUARE);
+
+const FloorGrid = { create: () => ({ version: -1, time: -1, list: null as Structure[] | null, count: 0, squares: new Map<number, Structure[]>() }) };
+
+/** The height of the floor at a point, or null where no structure stands. The first one built counts. */
+function floorAt(world: World, x: number, z: number): number | null {
+    const grid = world.resource(FloorGrid);
+    const { list, version } = world.resource(Structures);
+    const time = world.time.realElapsed;
+    if (grid.version !== version || grid.time !== time || grid.list !== list || grid.count !== list.length) {
+        Object.assign(grid, { version, time, list, count: list.length });
+        grid.squares.clear();
+        for (const s of list) {
+            const reach = Math.hypot(s.width, s.depth) / 2 + 1;
+            for (let i = Math.floor((s.position[0] - reach) / SQUARE); i <= Math.floor((s.position[0] + reach) / SQUARE); i++)
+                for (let j = Math.floor((s.position[1] - reach) / SQUARE); j <= Math.floor((s.position[1] + reach) / SQUARE); j++) {
+                    const key = i * 65_536 + j;
+                    const there = grid.squares.get(key);
+                    if (there) there.push(s);
+                    else grid.squares.set(key, [s]);
+                }
+        }
+    }
+    return grid.squares.get(squareOf(x, z))?.find((s) => s.contains(x, z, 0.4))?.floor ?? null;
+}
+
 export const StructuresPlugin: Plugin = {
     name: "Structures",
     dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, RoadsPlugin, VehiclesPlugin],
     initialize(world) {
         // Vehicles stand on structure floors.
-        world.resource(Floors).push((x, z) => {
-            for (const s of world.resource(Structures).list) if (s.contains(x, z, 0.4)) return s.floor;
-            return null;
-        });
+        world.resource(Floors).push((x, z) => floorAt(world, x, z));
         world.resource(RtsCamera).wheelClaims.push(wheelTurnsStructure);
         // Register the materials and meshes now, so their pipelines compile at warm-up rather than when the
         // first building or ghost appears.

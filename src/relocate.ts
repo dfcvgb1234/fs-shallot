@@ -93,8 +93,10 @@ export function relocateStep(world: World): void {
         moves.list = [];
     }
     for (const parking of parkings(world))
-        for (const [bay, vehicle] of parking.bays.entries())
+        for (let bay = 0; bay < parking.bays.length; bay++) {
+            const vehicle = parking.bays[bay];
             if (vehicle && misplaced({ parking, bay }) && isIdle(vehicle)) relocate(world, vehicle);
+        }
     for (const move of moves.list) advance(world, move);
     moves.list = moves.list.filter(({ vehicle, tractor }) => (tractor ?? vehicle).task !== null);
 }

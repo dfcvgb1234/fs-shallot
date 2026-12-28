@@ -282,11 +282,30 @@ export const GrainMaterial = materialType({
         const h2 = hash2(d.vec2f(slot + 17.3, k * 0.37));
         const h3 = hash2(d.vec2f(k * 1.91 + slot, 5.1));
         const h = d.vec3f(h1, h2, h3);
-        const thin = cereal(crop, u, t, h, pixel, grown);
-        const thick = maize(u, t, h, pixel, grown);
-        const wild = weed(u, t, h, pixel, grown);
-        const alpha = std.mix(std.mix(thin.x, thick.x, tallCrop), wild.x, isWeed);
-        const ear = std.mix(thin.y, thick.y, tallCrop);
+        // Whether something is there, and whether that is the ear, the tassel or a weed's flower. Only the plant that stands here is worked out.
+        let alpha = d.f32(0);
+        let ear = d.f32(0);
+        let tassel = d.f32(0);
+        let bloom = d.f32(0);
+        if (isWeed > 0.5) {
+            const wild = weed(u, t, h, pixel, grown);
+            alpha = wild.x;
+            bloom = wild.y;
+        } else if (tallCrop > 0.5) {
+            const thick = maize(u, t, h, pixel, grown);
+            alpha = thick.x;
+            ear = thick.y;
+            tassel = thick.z;
+        } else {
+            const thin = cereal(crop, u, t, h, pixel, grown);
+            alpha = thin.x;
+            ear = thin.y;
+        }
+
+        // Most of a card is gaps, which are thrown away: their color and light would be work for nothing.
+        if (alpha < 0.5) {
+            return d.vec4f(0);
+        }
 
         // Each stalk turns at its own time.
         const ripe = std.saturate(ctx.look.z * 1.5 - h1 * 0.5);
@@ -297,9 +316,9 @@ export const GrainMaterial = materialType({
         const leaf = std.mix(d.vec3f(0.050, 0.155, 0.018), d.vec3f(0.095, 0.215, 0.030), tone).mul(1 - 0.35 * tallCrop);
         const milk = d.vec3f(0.110, 0.220, 0.036);
         let color = std.mix(std.mix(leaf, straw, ripe), std.mix(milk, head, ripe), ear);
-        color = std.mix(color, d.vec3f(0.30, 0.20, 0.07), thick.z * tallCrop);
+        color = std.mix(color, d.vec3f(0.30, 0.20, 0.07), tassel);
         const herb = std.mix(std.mix(d.vec3f(0.045, 0.110, 0.030), d.vec3f(0.085, 0.170, 0.040), tone), d.vec3f(0.150, 0.130, 0.050), ctx.look.z * 0.55);
-        color = std.mix(color, std.mix(herb, d.vec3f(0.780, 0.560, 0.020), wild.y), isWeed);
+        color = std.mix(color, std.mix(herb, d.vec3f(0.780, 0.560, 0.020), bloom), isWeed);
         // Gone over, it turns gray.
         color = std.mix(color, d.vec3f(0.105, 0.085, 0.060), ctx.look.w * 0.85);
         // Darker low in the crop, where little light reaches; seedlings are lit to the ground.

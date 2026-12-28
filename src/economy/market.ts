@@ -2,7 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { isGrain } from "../fields/crop-types";
 import { isBaleGood } from "../bales/stack";
 import { GOODS, lotOf, type MarketGood } from "../goods";
-import { dregsOf, type GoodTrade, Market, MAX_GLUT, Structures, StructuresPlugin } from "../structures";
+import { dregsOf, finished, type GoodTrade, Market, MAX_GLUT, type Structure, Structures, StructuresPlugin } from "../structures";
 import { Clock, ClockPlugin, gameDelta, MONTH } from "./clock";
 import { earn } from "./money";
 
@@ -53,7 +53,8 @@ export function priceTrend(trade: GoodTrade): "rising" | "falling" | "steady" {
     return change > 0.015 ? "rising" : change < -0.015 ? "falling" : "steady";
 }
 
-export const markets = (world: World) => world.resource(Structures).list.filter((s): s is Market => s instanceof Market && s.construction === null);
+export const markets = (world: World): readonly Market[] => finished(world, isMarket);
+const isMarket = (s: Structure): s is Market => s instanceof Market;
 
 export const Trade = { create: () => ({ month: 0 }) };
 

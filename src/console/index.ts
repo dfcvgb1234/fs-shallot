@@ -40,7 +40,8 @@ export function register(world: World, ...commands: Command[]): void {
 
 export const usageOf = ({ name, usage }: Command) => (usage ? `${name} ${usage}` : name);
 
-function print(world: World, kind: ConsoleLine["kind"], text: string): void {
+/** Add lines to what the console shows. */
+export function print(world: World, kind: ConsoleLine["kind"], text: string): void {
     const state = world.resource(Console);
     state.lines.push(...text.split("\n").map((line) => ({ kind, text: line })));
     state.lines.splice(0, state.lines.length - MOST_LINES);

@@ -12,7 +12,7 @@ import { AlphaMode, type MaterialHandle } from "@dylanebert/shallot/standard/ren
 import * as d from "typegpu/data";
 import { RoadsPlugin } from "../roads";
 import { RtsCamera } from "../rts-camera";
-import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, shownMap, Terrain } from "../terrain";
+import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, PAGE, shownMap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { FieldsPlugin } from ".";
 import { CROP_WIND, GrainMaterial, GrainMaterialPlugin } from "./grain-material";
@@ -30,6 +30,42 @@ export const TILE_SIZES = [16, 32, 64] as const;
 export const TILE_TUFTS = 32;
 /** Meters from the camera within which each finer level is used. */
 const LEVEL_DISTANCE = [72, 144] as const;
+/**
+ * The graphics card skips a pixel that something nearer already covers, so crops are quickest to draw from near to far.
+ * It draws one mesh after the other, but the tiles of one mesh in any order: finest tiles take a mesh by how many meters
+ * off they are, in steps up to these, and one more past the last.
+ */
+const RINGS = [12, 28, 48] as const;
+/** Meshes a tile can have by its level and distance, from the nearest on. */
+const RANKS = [...RINGS, Infinity].map(() => 0).concat(1, 2);
+/** Orders a tile's tufts come in, each from near to far for a camera on another side of it. */
+export const SIDES = 8;
+
+/** Which mesh a tile takes so many meters from the camera. */
+export function tileRank(level: number, distance: number): number {
+    if (level > 0) return RINGS.length + level;
+    const ring = RINGS.findIndex((far) => distance < far);
+    return ring < 0 ? RINGS.length : ring;
+}
+
+/** On which side of a tile the camera is, with the way from the camera to the tile. */
+export function tileSide(dx: number, dz: number): number {
+    return (Math.round((Math.atan2(dz, dx) / (2 * Math.PI)) * SIDES) + SIDES) % SIDES;
+}
+
+/** The same triangles of a tile, with the tufts nearest to a camera on that side first. */
+export function nearFirst(tile: { vertices: Float32Array; indices: Uint32Array; root: Float32Array }, side: number): Uint32Array {
+    const angle = (side / SIDES) * 2 * Math.PI;
+    const [ax, az] = [Math.cos(angle), Math.sin(angle)];
+    const tufts = Array.from({ length: TILE_TUFTS * TILE_TUFTS }, (_, tuft) => {
+        const v = tuft * 8;
+        return { tuft, along: (tile.vertices[v * 8]! + tile.root[v * 2]!) * ax + (tile.vertices[v * 8 + 2]! + tile.root[v * 2 + 1]!) * az };
+    }).sort((a, b) => a.along - b.along);
+    const indices = new Uint32Array(tile.indices.length);
+    for (const [i, { tuft }] of tufts.entries()) indices.set(tile.indices.subarray(tuft * 12, tuft * 12 + 12), i * 12);
+    return indices;
+}
+
 /** How far above and below its center a tile's culling bounds reach: farmable slopes across the largest tile. */
 const TILE_RELIEF = 12;
 
@@ -99,10 +135,28 @@ export interface Tile {
     z: number;
 }
 
-/** Whether any crop still stands on a page of the cover grid. */
-function standing(page: Page<Uint16Array>): boolean {
-    for (const value of page.data) if ((value & (CROP | CUT)) === CROP) return true;
-    return false;
+/** Squares along a side of a page that are told apart by whether crop stands on them: as wide as the finest tiles. */
+const PARTS = PAGE / TILE_SIZES[0];
+const EVERYWHERE = 0xffff;
+
+const stood = new WeakMap<Page<Uint16Array>, { version: number; parts: number }>();
+
+/** On which of the 4 × 4 squares of a page of the cover grid crop still stands, a bit for each. Kept until the page changes. */
+export function standing(page: Page<Uint16Array>): number {
+    const known = stood.get(page);
+    if (known?.version === page.version) return known.parts;
+    let parts = 0;
+    for (let j = 0; j < PAGE && parts !== EVERYWHERE; j++)
+        for (let i = 0; i < PAGE; i++) if ((page.data[j * PAGE + i]! & (CROP | CUT)) === CROP) parts |= 1 << (Math.floor(j / (PAGE / PARTS)) * PARTS + Math.floor(i / (PAGE / PARTS)));
+    stood.set(page, { version: page.version, parts });
+    return parts;
+}
+
+/** The bits of `standing` for `across` × `across` squares from square (i, j) on. */
+function partsOf(i: number, j: number, across: number): number {
+    let bits = 0;
+    for (let b = j; b < j + across; b++) for (let a = i; a < i + across; a++) bits |= 1 << (b * PARTS + a);
+    return bits;
 }
 
 /** The crop tiles to draw for a camera at `eye`: fine ones near it, coarser ones out to CROP_DISTANCE. */
@@ -119,10 +173,13 @@ export function cropTiles(world: World, eye: readonly [number, number, number]):
         );
     const page = TILE_SIZES[2];
     const index = (v: number) => Math.max(0, Math.min(cover.size - 1, cover.cell(v))) >> 6;
-    const add = (level: number, x: number, z: number) => {
+    /** Add a tile, or finer ones in its place, from square (i, j) of a page on; not where nothing of `parts` stands. */
+    const add = (level: number, x: number, z: number, parts: number, i = 0, j = 0) => {
         const side = TILE_SIZES[level]!;
+        const across = side / TILE_SIZES[0];
+        if (!(parts & partsOf(i, j, across))) return;
         if (level > 0 && distance(x, z, side) < LEVEL_DISTANCE[level - 1]!) {
-            for (const dx of [-1, 1]) for (const dz of [-1, 1]) add(level - 1, x + (dx * side) / 4, z + (dz * side) / 4);
+            for (const dx of [0, 1]) for (const dz of [0, 1]) add(level - 1, x + ((dx - 0.5) * side) / 2, z + ((dz - 0.5) * side) / 2, parts, i + (dx * across) / 2, j + (dz * across) / 2);
         } else tiles.push({ level, x, z });
     };
     for (let pz = index(eye[2] - CROP_DISTANCE); pz <= index(eye[2] + CROP_DISTANCE); pz++)
@@ -131,7 +188,7 @@ export function cropTiles(world: World, eye: readonly [number, number, number]):
             if (!found) continue;
             const x = (px + 0.5) * page - cover.size / 2;
             const z = (pz + 0.5) * page - cover.size / 2;
-            if (distance(x, z, page) < CROP_DISTANCE && standing(found)) add(2, x, z);
+            if (distance(x, z, page) < CROP_DISTANCE) add(2, x, z, standing(found));
         }
     return tiles;
 }
@@ -139,17 +196,23 @@ export function cropTiles(world: World, eye: readonly [number, number, number]):
 export const Crops = {
     create: () => ({
         material: null as MaterialHandle | null,
-        meshes: [] as MeshHandle[],
+        /** by rank, and by the side the camera is on */
+        meshes: [] as MeshHandle[][],
         /** tile entities per level, reused as the camera moves */
         pool: TILE_SIZES.map(() => [] as number[]),
         /** how many of each pool are placed */
         used: TILE_SIZES.map(() => 0),
+        /** where each tile's entity was last put, and with which mesh */
+        placed: new Map<number, { x: number; y: number; z: number; mesh: MeshHandle }>(),
         /** what the tiles were last laid for */
         eye: [Infinity, 0, 0] as [number, number, number],
         coverVersion: -1,
         terrainVersion: -1,
         terrainSettled: -1,
         planned: false,
+        /** draw none, to measure what they cost */
+        hidden: false,
+        shown: true,
     }),
 };
 
@@ -160,7 +223,7 @@ function tileEntity(world: World, level: number): number {
     const crops = world.resource(Crops);
     const entity = world.create();
     world.add(entity, Transform, { translation: [0, PARKED, 0] });
-    world.add(entity, MeshInstance, { mesh: crops.meshes[level]! });
+    world.add(entity, MeshInstance, { mesh: crops.meshes[tileRank(level, 0)]![0]! });
     world.add(entity, MeshMaterial, crops.material!);
     // Stalks this far off cast shadows finer than the shadow map.
     if (level > 0) world.add(entity, NotShadowCaster);
@@ -176,11 +239,13 @@ function layTiles(world: World): void {
     const map = shownMap(world);
     if (!map) return;
     const at = world.storage(Transform).translation;
+    const shape = world.storage(MeshInstance).mesh;
     const camera = world.resource(RtsCamera).camera;
     const eye: [number, number, number] = [at.x.get(camera), at.y.get(camera), at.z.get(camera)];
     const moved = Math.hypot(eye[0] - crops.eye[0], eye[1] - crops.eye[1], eye[2] - crops.eye[2]);
     if (
         moved < 4 &&
+        crops.shown === !crops.hidden &&
         crops.coverVersion === cover.version &&
         crops.terrainVersion === terrain.version &&
         crops.terrainSettled === terrain.settled &&
@@ -190,6 +255,7 @@ function layTiles(world: World): void {
     if (crops.terrainVersion !== terrain.version)
         world.resource(GrainMaterial).update(crops.material!, { mapSize: map.settings.size });
     crops.eye = eye;
+    crops.shown = !crops.hidden;
     crops.coverVersion = cover.version;
     crops.terrainVersion = terrain.version;
     crops.terrainSettled = terrain.settled;
@@ -197,12 +263,20 @@ function layTiles(world: World): void {
 
     const before = crops.used;
     crops.used = TILE_SIZES.map(() => 0);
-    for (const { level, x, z } of cropTiles(world, eye)) {
+    for (const { level, x, z } of crops.hidden ? [] : cropTiles(world, eye)) {
         const entity = crops.pool[level]![crops.used[level]!++] ?? tileEntity(world, level);
-        at.set(entity, x, heightAt(map, x, z), z);
+        const y = heightAt(map, x, z);
+        const mesh = crops.meshes[tileRank(level, Math.hypot(x - eye[0], y - eye[1], z - eye[2]))]![tileSide(x - eye[0], z - eye[2])]!;
+        const placed = crops.placed.get(entity);
+        if (placed?.mesh !== mesh) shape.set(entity, mesh);
+        if (!placed || placed.x !== x || placed.y !== y || placed.z !== z) at.set(entity, x, y, z);
+        crops.placed.set(entity, { x, y, z, mesh });
     }
     for (let level = 0; level < TILE_SIZES.length; level++)
-        for (let i = crops.used[level]!; i < before[level]!; i++) at.set(crops.pool[level]![i]!, 0, PARKED, 0);
+        for (let i = crops.used[level]!; i < before[level]!; i++) {
+            crops.placed.delete(crops.pool[level]![i]!);
+            at.set(crops.pool[level]![i]!, 0, PARKED, 0);
+        }
 }
 
 export const CropsPlugin: Plugin = {
@@ -216,17 +290,22 @@ export const CropsPlugin: Plugin = {
             { time: 0, wind: CROP_WIND, mapSize: 4096 },
             { alphaMode: AlphaMode.Mask(0.5), cullMode: "none" },
         );
-        for (let level = 0; level < TILE_SIZES.length; level++) {
-            const { root, ...mesh } = tuftTile(level);
+        // In the order they are to be drawn.
+        const tiles = TILE_SIZES.map((_, level) => tuftTile(level));
+        for (const [rank, level] of RANKS.entries()) {
+            const { root, ...mesh } = tiles[level]!;
             crops.meshes.push(
-                world.resource(Meshes).add({
-                    name: `crop ${TILE_SIZES[level]} m`,
-                    ...mesh,
-                    attributes: { root: { element: d.vec2f, data: root } },
-                }),
+                Array.from({ length: SIDES }, (_, side) =>
+                    world.resource(Meshes).add({
+                        name: `crop ${TILE_SIZES[level]} m ${rank}.${side}`,
+                        ...mesh,
+                        indices: nearFirst(tiles[level]!, side),
+                        attributes: { root: { element: d.vec2f, data: root } },
+                    }),
+                ),
             );
-            tileEntity(world, level);
         }
+        for (let level = 0; level < TILE_SIZES.length; level++) tileEntity(world, level);
     },
     systems: [
         { name: "Crops/Tiles", update: layTiles },

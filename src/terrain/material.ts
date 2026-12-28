@@ -324,6 +324,18 @@ const detail = tgpu.fn(
     );
 });
 
+/** Detail finer than from afar can be seen, fading to its mean as `near` goes from 1 to 0, where it isn't worked out at all. */
+const closeUp = tgpu.fn(
+    [d.vec2f, d.f32],
+    d.f32,
+)((p, near) => {
+    "use gpu";
+    if (near <= 0) {
+        return 0.5;
+    }
+    return std.mix(0.5, detail(p), near);
+});
+
 /** Material parameters for a set of terrain settings: band heights in meters and the sample spacing. */
 export function terrainParameters(s: TerrainSettings) {
     return {
@@ -399,7 +411,7 @@ export const TerrainMaterial = materialType({
         const near = 1 - std.smoothstep(0.3, 1.6, pixel);
 
         // Surface "textures": a base color per band, broken up by multi-scale noise.
-        const fine = std.mix(0.5, detail(xz.mul(0.9)), near);
+        const fine = closeUp(xz.mul(0.9), near);
         // Patches tens and hundreds of meters across, so open country doesn't look like one lawn from above.
         const broad = detail(xz.mul(0.006));
         const coarse = detail(xz.mul(0.08));
@@ -446,24 +458,27 @@ export const TerrainMaterial = materialType({
         const areaAt = areaDistance(xz, mapSize);
         const areaOn = d.vec4f(1).sub(std.smoothstep(d.vec4f(-areaSoft), d.vec4f(areaSoft), areaAt));
         const areaSum = areaOn.x + areaOn.y + areaOn.z + areaOn.w;
-        const chips = std.mix(0.5, detail(xz.mul(4.3)), near);
-        const wear = detail(xz.mul(0.35));
-        // Asphalt: dark, with paler worn patches.
-        const tarmac = std.mix(d.vec3f(0.030, 0.031, 0.033), d.vec3f(0.062, 0.063, 0.065), chips * 0.5 + wear * 0.5);
-        // Gravel: gray stones of many shades, with gaps between them.
-        const stones = std.mix(0.5, valueNoise(xz.mul(7.3)) * 0.6 + valueNoise(xz.mul(13.1)) * 0.4, near);
-        const gravel = std.mix(d.vec3f(0.105, 0.098, 0.088), d.vec3f(0.345, 0.325, 0.290), stones * 0.75 + wear * 0.25);
-        // Dirt: packed, with darker damp patches.
-        const earth = std.mix(d.vec3f(0.098, 0.064, 0.034), d.vec3f(0.200, 0.142, 0.080), chips * 0.45 + wear * 0.55);
-        // Mown grass: even and a little lighter than the meadow.
-        const lawn = std.mix(d.vec3f(0.030, 0.088, 0.009), d.vec3f(0.066, 0.142, 0.016), chips * 0.5 + wear * 0.3 + broad * 0.2);
-        const surface = tarmac
-            .mul(areaOn.x)
-            .add(gravel.mul(areaOn.y))
-            .add(earth.mul(areaOn.z))
-            .add(lawn.mul(areaOn.w))
-            .div(std.max(areaSum, 0.001));
-        color = std.mix(color, surface, std.min(areaSum, 1) * std.smoothstep(p.seaLevel, p.seaLevel + 0.3, y));
+        // Each surface is only worked out where it is: patterns are most of what a pixel costs.
+        if (areaSum > 0) {
+            const chips = closeUp(xz.mul(4.3), near);
+            const wear = detail(xz.mul(0.35));
+            // Asphalt: dark, with paler worn patches.
+            const tarmac = std.mix(d.vec3f(0.030, 0.031, 0.033), d.vec3f(0.062, 0.063, 0.065), chips * 0.5 + wear * 0.5);
+            // Gravel: gray stones of many shades, with gaps between them.
+            const stones = std.mix(0.5, valueNoise(xz.mul(7.3)) * 0.6 + valueNoise(xz.mul(13.1)) * 0.4, near);
+            const gravel = std.mix(d.vec3f(0.105, 0.098, 0.088), d.vec3f(0.345, 0.325, 0.290), stones * 0.75 + wear * 0.25);
+            // Dirt: packed, with darker damp patches.
+            const earth = std.mix(d.vec3f(0.098, 0.064, 0.034), d.vec3f(0.200, 0.142, 0.080), chips * 0.45 + wear * 0.55);
+            // Mown grass: even and a little lighter than the meadow.
+            const lawn = std.mix(d.vec3f(0.030, 0.088, 0.009), d.vec3f(0.066, 0.142, 0.016), chips * 0.5 + wear * 0.3 + broad * 0.2);
+            const surface = tarmac
+                .mul(areaOn.x)
+                .add(gravel.mul(areaOn.y))
+                .add(earth.mul(areaOn.z))
+                .add(lawn.mul(areaOn.w))
+                .div(std.max(areaSum, 0.001));
+            color = std.mix(color, surface, std.min(areaSum, 1) * std.smoothstep(p.seaLevel, p.seaLevel + 0.3, y));
+        }
 
         // Fields: tilled brown soil with lighter furrow ridges, and a warm highlight on the selected one.
         const cover = coverAt(xz, mapSize, p.selectedField);
@@ -471,98 +486,103 @@ export const TerrainMaterial = materialType({
         const cropped = std.smoothstep(0.35, 0.65, cover.y);
         const harvested = std.smoothstep(0.35, 0.65, cover.z);
         const selected = cover.w;
-        // Furrows are 2 m apart; from further off only their mean shade is left.
-        const furrows = 1 - std.smoothstep(0.35, 1.1, pixel);
-        const wave = std.sin(xz.x * 3.1 + (valueNoise(xz.mul(0.05)) - 0.5) * 0.6);
-        const ridge = std.mix(0.5, std.smoothstep(-0.1, 0.7, wave), furrows);
-        const groove = std.mix(0.25, 1 - std.smoothstep(-1, -0.6, wave), furrows);
-        const clods = std.mix(0.5, detail(xz.mul(2.7)), near);
-        const damp = coarse;
-        const loam = std.mix(d.vec3f(0.050, 0.028, 0.013), d.vec3f(0.034, 0.020, 0.010), damp);
-        const ridgeColor = std.mix(d.vec3f(0.150, 0.098, 0.052), d.vec3f(0.115, 0.075, 0.040), damp);
-        let soil = std.mix(loam, ridgeColor, ridge * (0.7 + clods * 0.3));
-        soil = soil.mul(1 - groove * 0.35).mul(0.85 + clods * 0.3);
-        // A seedbed is crumbled and leveled: paler and even, with the faint lines of its many tines.
-        const tines = std.mix(0.5, std.smoothstep(-0.6, 0.6, std.sin(xz.x * 20.9)), 1 - std.smoothstep(0.04, 0.16, pixel));
-        const crumbs = std.mix(0.5, detail(xz.mul(7.1)), near);
-        const seedbed = std.mix(d.vec3f(0.082, 0.053, 0.029), d.vec3f(0.128, 0.086, 0.048), crumbs * 0.6 + tines * 0.25 + (1 - damp) * 0.15);
-        soil = std.mix(soil, seedbed, harvested * (1 - cropped));
-        let look = d.vec4f(0);
-        if (cover.x > 0) {
-            look = lookNear(xz, mapSize);
+        let ridge = d.f32(0);
+        if (inField > 0) {
+            // Furrows are 2 m apart; from further off only their mean shade is left.
+            const furrows = 1 - std.smoothstep(0.35, 1.1, pixel);
+            const wave = std.sin(xz.x * 3.1 + (valueNoise(xz.mul(0.05)) - 0.5) * 0.6);
+            ridge = std.mix(0.5, std.smoothstep(-0.1, 0.7, wave), furrows);
+            const groove = std.mix(0.25, 1 - std.smoothstep(-1, -0.6, wave), furrows);
+            const clods = closeUp(xz.mul(2.7), near);
+            const damp = coarse;
+            const loam = std.mix(d.vec3f(0.050, 0.028, 0.013), d.vec3f(0.034, 0.020, 0.010), damp);
+            const ridgeColor = std.mix(d.vec3f(0.150, 0.098, 0.052), d.vec3f(0.115, 0.075, 0.040), damp);
+            let soil = std.mix(loam, ridgeColor, ridge * (0.7 + clods * 0.3));
+            soil = soil.mul(1 - groove * 0.35).mul(0.85 + clods * 0.3);
+            // A seedbed is crumbled and leveled: paler and even, with the faint lines of its many tines.
+            const tines = std.mix(0.5, std.smoothstep(-0.6, 0.6, std.sin(xz.x * 20.9)), 1 - std.smoothstep(0.04, 0.16, pixel));
+            const crumbs = closeUp(xz.mul(7.1), near);
+            const seedbed = std.mix(d.vec3f(0.082, 0.053, 0.029), d.vec3f(0.128, 0.086, 0.048), crumbs * 0.6 + tines * 0.25 + (1 - damp) * 0.15);
+            soil = std.mix(soil, seedbed, harvested * (1 - cropped));
+            const look = lookNear(xz, mapSize);
+            const weediness = std.floor(look.x / CROP_SLOTS);
+            const crop = look.x - weediness * CROP_SLOTS;
+            const grassy = std.step(GRASS - 0.5, crop) * cropped;
+            // Freshly drilled ground is dark, its furrows leveled to fine rows; then the plants close over it.
+            const rows = std.mix(0.5, std.smoothstep(-0.4, 0.4, std.sin(xz.x * 15.7)), 1 - std.smoothstep(0.05, 0.2, pixel));
+            const drilled = std.mix(d.vec3f(0.040, 0.024, 0.012), d.vec3f(0.068, 0.043, 0.023), rows * 0.6 + clods * 0.4);
+            soil = std.mix(soil, drilled, 0.85 * cropped * (1 - harvested) * (1 - std.smoothstep(0, 0.1, look.y)));
+            // Grass covers the ground however short it is.
+            const closed = cropped * std.smoothstep(0.01, std.mix(0.3, 0.12, grassy), look.y);
+            const leaves = std.mix(d.vec3f(0.028, 0.075, 0.010), d.vec3f(0.050, 0.120, 0.016), ridge * clods);
+            // Grass is an even green, with no furrows to be seen under it.
+            const turf = std.mix(d.vec3f(0.048, 0.112, 0.018), d.vec3f(0.078, 0.158, 0.030), clods * 0.6 + (1 - damp) * 0.4);
+            soil = std.mix(soil, std.mix(leaves, turf, grassy), closed * (1 - harvested) * std.mix(0.75, 0.95, grassy));
+            // Under a tall crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
+            const straw = std.mix(d.vec3f(0.060, 0.042, 0.014), d.vec3f(0.120, 0.085, 0.030), ridge * clods);
+            soil = std.mix(soil, straw, cropped * std.max(look.z, harvested));
+            // Harvested ground: pale cut stubble with scattered chaff.
+            const chaff = closeUp(xz.mul(6.3), near);
+            const stubble = std.mix(d.vec3f(0.15, 0.12, 0.065), d.vec3f(0.30, 0.25, 0.13), chaff * (0.6 + ridge * 0.4));
+            // Under cut grass it is a pale green.
+            const sward = std.mix(d.vec3f(0.085, 0.140, 0.032), d.vec3f(0.150, 0.200, 0.062), chaff * (0.6 + ridge * 0.4));
+            soil = std.mix(soil, std.mix(stubble, sward, grassy), cropped * harvested);
+            // Straw in rows behind the combine, or hay behind the mower, which the grass grows on under: a loose golden heap, lit on the side to the sun and shaded on the other.
+            if (cover.y * std.max(cover.z, grassy) > 0) {
+                const ragged = (closeUp(xz.mul(1.9), near) - 0.5) * 0.5;
+                const heap = strawAt(xz, mapSize);
+                const sunward = strawAt(xz.add(d.vec2f(0.45, 0.33)), mapSize);
+                const stalks = closeUp(xz.mul(9.7), near);
+                const lit = std.clamp(0.78 + (heap - sunward) * 0.7, 0.35, 1.25);
+                const golds = std.mix(d.vec3f(0.36, 0.23, 0.065), d.vec3f(0.68, 0.49, 0.19), stalks);
+                const hays = std.mix(d.vec3f(0.17, 0.18, 0.055), d.vec3f(0.40, 0.38, 0.15), stalks);
+                const straws = std.mix(golds, hays, grassy).mul(lit);
+                soil = std.mix(soil, straws, std.smoothstep(0.35, 0.6, heap + ragged) * std.smoothstep(0.1, 0.3, heap));
+            }
+            // Too far off for stalks: the ground takes on the color of the standing crop.
+            const away = std.distance(ctx.world, d.vec3f(p.eyeX, p.eyeY, p.eyeZ));
+            // Tufts get sparser on the way there, so the ground between them starts to turn earlier.
+            const sparse = 0.65 * std.smoothstep(p.cropDistance * 0.15, p.cropDistance * 0.45, away);
+            const distant = std.max(sparse, std.smoothstep(p.cropDistance * 0.6, p.cropDistance * 0.9, away));
+            const golden = DISTANT.$[d.i32(crop)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
+            const green = std.mix(d.vec3f(0.052, 0.140, 0.018), d.vec3f(0.078, 0.185, 0.026), coarse * 0.6 + fine * 0.4);
+            // The same patches as its tufts have, yellow once the weeds flower.
+            const patch = weedPatches(xz);
+            const weedy = std.smoothstep(patch * 0.62, patch * 0.62 + 0.38, (weediness / WEED_STEPS) * 0.95) * std.step(0.5, weediness);
+            const wild = std.mix(d.vec3f(0.050, 0.110, 0.022), d.vec3f(0.120, 0.150, 0.025), std.smoothstep(0.55, 1, look.y));
+            const grain = std.mix(std.mix(green, golden, look.z), wild, weedy * 0.8);
+            const standing = std.mix(grain, d.vec3f(0.100, 0.080, 0.055), look.w * 0.85);
+            soil = std.mix(soil, standing, closed * (1 - harvested) * distant);
+            color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
         }
-        const weediness = std.floor(look.x / CROP_SLOTS);
-        const crop = look.x - weediness * CROP_SLOTS;
-        const grassy = std.step(GRASS - 0.5, crop) * cropped;
-        // Freshly drilled ground is dark, its furrows leveled to fine rows; then the plants close over it.
-        const rows = std.mix(0.5, std.smoothstep(-0.4, 0.4, std.sin(xz.x * 15.7)), 1 - std.smoothstep(0.05, 0.2, pixel));
-        const drilled = std.mix(d.vec3f(0.040, 0.024, 0.012), d.vec3f(0.068, 0.043, 0.023), rows * 0.6 + clods * 0.4);
-        soil = std.mix(soil, drilled, 0.85 * cropped * (1 - harvested) * (1 - std.smoothstep(0, 0.1, look.y)));
-        // Grass covers the ground however short it is.
-        const closed = cropped * std.smoothstep(0.01, std.mix(0.3, 0.12, grassy), look.y);
-        const leaves = std.mix(d.vec3f(0.028, 0.075, 0.010), d.vec3f(0.050, 0.120, 0.016), ridge * clods);
-        // Grass is an even green, with no furrows to be seen under it.
-        const turf = std.mix(d.vec3f(0.048, 0.112, 0.018), d.vec3f(0.078, 0.158, 0.030), clods * 0.6 + (1 - damp) * 0.4);
-        soil = std.mix(soil, std.mix(leaves, turf, grassy), closed * (1 - harvested) * std.mix(0.75, 0.95, grassy));
-        // Under a tall crop the ground is shaded and littered with straw, so gaps between stalks stay dark.
-        const straw = std.mix(d.vec3f(0.060, 0.042, 0.014), d.vec3f(0.120, 0.085, 0.030), ridge * clods);
-        soil = std.mix(soil, straw, cropped * std.max(look.z, harvested));
-        // Harvested ground: pale cut stubble with scattered chaff.
-        const chaff = std.mix(0.5, detail(xz.mul(6.3)), near);
-        const stubble = std.mix(d.vec3f(0.15, 0.12, 0.065), d.vec3f(0.30, 0.25, 0.13), chaff * (0.6 + ridge * 0.4));
-        // Under cut grass it is a pale green.
-        const sward = std.mix(d.vec3f(0.085, 0.140, 0.032), d.vec3f(0.150, 0.200, 0.062), chaff * (0.6 + ridge * 0.4));
-        soil = std.mix(soil, std.mix(stubble, sward, grassy), cropped * harvested);
-        // Straw in rows behind the combine, or hay behind the mower, which the grass grows on under: a loose golden heap, lit on the side to the sun and shaded on the other.
-        if (cover.y * std.max(cover.z, grassy) > 0) {
-            const ragged = (std.mix(0.5, detail(xz.mul(1.9)), near) - 0.5) * 0.5;
-            const heap = strawAt(xz, mapSize);
-            const sunward = strawAt(xz.add(d.vec2f(0.45, 0.33)), mapSize);
-            const stalks = std.mix(0.5, detail(xz.mul(9.7)), near);
-            const lit = std.clamp(0.78 + (heap - sunward) * 0.7, 0.35, 1.25);
-            const golds = std.mix(d.vec3f(0.36, 0.23, 0.065), d.vec3f(0.68, 0.49, 0.19), stalks);
-            const hays = std.mix(d.vec3f(0.17, 0.18, 0.055), d.vec3f(0.40, 0.38, 0.15), stalks);
-            const straws = std.mix(golds, hays, grassy).mul(lit);
-            soil = std.mix(soil, straws, std.smoothstep(0.35, 0.6, heap + ragged) * std.smoothstep(0.1, 0.3, heap));
-        }
-        // Too far off for stalks: the ground takes on the color of the standing crop.
-        const away = std.distance(ctx.world, d.vec3f(p.eyeX, p.eyeY, p.eyeZ));
-        // Tufts get sparser on the way there, so the ground between them starts to turn earlier.
-        const sparse = 0.65 * std.smoothstep(p.cropDistance * 0.15, p.cropDistance * 0.45, away);
-        const distant = std.max(sparse, std.smoothstep(p.cropDistance * 0.6, p.cropDistance * 0.9, away));
-        const golden = DISTANT.$[d.i32(crop)].mul(0.885 + 0.23 * (coarse * 0.6 + fine * 0.4));
-        const green = std.mix(d.vec3f(0.052, 0.140, 0.018), d.vec3f(0.078, 0.185, 0.026), coarse * 0.6 + fine * 0.4);
-        // The same patches as its tufts have, yellow once the weeds flower.
-        const patch = weedPatches(xz);
-        const weedy = std.smoothstep(patch * 0.62, patch * 0.62 + 0.38, (weediness / WEED_STEPS) * 0.95) * std.step(0.5, weediness);
-        const wild = std.mix(d.vec3f(0.050, 0.110, 0.022), d.vec3f(0.120, 0.150, 0.025), std.smoothstep(0.55, 1, look.y));
-        const grain = std.mix(std.mix(green, golden, look.z), wild, weedy * 0.8);
-        const standing = std.mix(grain, d.vec3f(0.100, 0.080, 0.055), look.w * 0.85);
-        soil = std.mix(soil, standing, closed * (1 - harvested) * distant);
-        color = std.mix(color, soil, inField * 0.95 * toGrass * (1 - toStone));
 
         // Roads: distances to the nearest asphalt and dirt road edges, negative on the road.
         // Edges are at least about a pixel soft.
         const soft = std.max(0.15, pixel * 0.6);
         const road = roadDistance(xz, mapSize);
         const nearest = std.min(road.x, road.y);
-        // Worn verge alongside any road.
-        const verge = (1 - std.smoothstep(0, 1.4, nearest)) * std.step(0, nearest);
-        color = std.mix(color, color.mul(d.vec3f(0.85, 0.8, 0.7)), verge * 0.6);
-        // Packed dirt, with darker wheel ruts about 2 m in from the edges of wide roads.
-        const dirtOn = 1 - std.smoothstep(-soft, soft, road.y);
-        const grit = std.mix(0.5, detail(xz.mul(1.7)), near);
-        let dirt = std.mix(d.vec3f(0.135, 0.092, 0.050), d.vec3f(0.200, 0.145, 0.080), grit * 0.7 + coarse * 0.3);
-        const rut = std.smoothstep(-2.5, -2.1, road.y) * (1 - std.smoothstep(-1.7, -1.3, road.y));
-        dirt = dirt.mul(1 - rut * 0.3 * near);
-        color = std.mix(color, dirt, dirtOn);
-        // Asphalt: dark, lightly speckled, with a faded line along each edge.
-        const asphaltOn = 1 - std.smoothstep(-soft, soft, road.x);
-        const speck = std.mix(0.5, detail(xz.mul(4.3)), near);
-        let asphalt = std.mix(d.vec3f(0.028, 0.029, 0.031), d.vec3f(0.050, 0.052, 0.055), speck * 0.6 + coarse * 0.4);
-        const edgeLine = std.smoothstep(-0.7, -0.6, road.x) * (1 - std.smoothstep(-0.45, -0.35, road.x));
-        asphalt = std.mix(asphalt, d.vec3f(0.42, 0.42, 0.40), edgeLine * 0.55 * near);
-        color = std.mix(color, asphalt, asphaltOn);
+        let dirtOn = d.f32(0);
+        let asphaltOn = d.f32(0);
+        let rut = d.f32(0);
+        if (nearest < std.max(1.4, soft)) {
+            // Worn verge alongside any road.
+            const verge = (1 - std.smoothstep(0, 1.4, nearest)) * std.step(0, nearest);
+            color = std.mix(color, color.mul(d.vec3f(0.85, 0.8, 0.7)), verge * 0.6);
+            // Packed dirt, with darker wheel ruts about 2 m in from the edges of wide roads.
+            dirtOn = 1 - std.smoothstep(-soft, soft, road.y);
+            const grit = closeUp(xz.mul(1.7), near);
+            let dirt = std.mix(d.vec3f(0.135, 0.092, 0.050), d.vec3f(0.200, 0.145, 0.080), grit * 0.7 + coarse * 0.3);
+            rut = std.smoothstep(-2.5, -2.1, road.y) * (1 - std.smoothstep(-1.7, -1.3, road.y));
+            dirt = dirt.mul(1 - rut * 0.3 * near);
+            color = std.mix(color, dirt, dirtOn);
+            // Asphalt: dark, lightly speckled, with a faded line along each edge.
+            asphaltOn = 1 - std.smoothstep(-soft, soft, road.x);
+            const speck = closeUp(xz.mul(4.3), near);
+            let asphalt = std.mix(d.vec3f(0.028, 0.029, 0.031), d.vec3f(0.050, 0.052, 0.055), speck * 0.6 + coarse * 0.4);
+            const edgeLine = std.smoothstep(-0.7, -0.6, road.x) * (1 - std.smoothstep(-0.45, -0.35, road.x));
+            asphalt = std.mix(asphalt, d.vec3f(0.42, 0.42, 0.40), edgeLine * 0.55 * near);
+            color = std.mix(color, asphalt, asphaltOn);
+        }
 
         // Winter: snow comes and goes in patches, lies thinner where there is traffic, and slides off steep slopes.
         if (p.snow > 0) {
@@ -570,6 +590,10 @@ export const TerrainMaterial = materialType({
             const lies = std.smoothstep(patches, patches + 0.25, p.snow * 1.25) * (1 - std.smoothstep(0.45, 0.65, slope));
             const hard = std.max(std.max(dirtOn, asphaltOn), std.min(areaOn.x + areaOn.y + areaOn.z, 1));
             // Tracks and lumps show through on hard ground, and the furrows on a field.
+            let wear = d.f32(0);
+            if (hard > 0) {
+                wear = detail(xz.mul(0.35));
+            }
             const thin = hard * (0.45 + 0.3 * std.max(rut * dirtOn, wear)) + inField * (1 - hard) * 0.35 * (1 - ridge);
             const ashore = std.smoothstep(p.seaLevel + 0.1, p.seaLevel + 0.7, y);
             color = std.mix(color, snow.mul(0.9 + 0.1 * coarse), lies * (1 - thin) * ashore);

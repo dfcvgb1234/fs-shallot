@@ -1,4 +1,5 @@
 import type { World } from "@dylanebert/shallot";
+import { toggleBench } from "../bench";
 import { DepthOfField } from "../depth-of-field";
 import { Clock, SPEEDS } from "../economy/clock";
 import { BEST_SCORE, WORST_SCORE } from "../economy/credit";
@@ -54,6 +55,15 @@ const COMMANDS: Command[] = [
         (world) => world.resource(FrameStats).shown,
         (world, on) => (world.resource(FrameStats).shown = on),
     ),
+    {
+        name: "bench",
+        usage: "",
+        help: "Measures how fast the game draws in a row of views, and prints a table to copy; ?profile in the address adds the graphics card's times",
+        run(world, args) {
+            if (args.length) throw new CommandError("It takes nothing after it.");
+            return toggleBench(world);
+        },
+    },
     {
         name: "newmap",
         usage: "[seed]",

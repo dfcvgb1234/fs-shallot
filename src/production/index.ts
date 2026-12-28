@@ -1,13 +1,14 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
 import { MarketPlugin, markets } from "../economy/market";
-import { spend, spendable } from "../economy/money";
+import { Money, spend, spendable } from "../economy/money";
 import { type Grain, isGrain } from "../fields/crop-types";
 import { type Good, goodName, GOODS, type MarketGood } from "../goods";
 import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, keptOf, requestProblem, sellProblem } from "../haul/goods";
+import { fetchable, summed } from "../haul/goods-jobs";
 import { nearest } from "../hitching";
 import { Intake } from "../planning/intake";
-import { Market, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
+import { finished, Market, type StoreDock, storesFor, storesWith, type Structure, Structures, StructuresPlugin } from "../structures";
 import { SeedPlant } from "./buildings";
 import { Production } from "./production";
 import { gainOf } from "./recipes";
@@ -32,7 +33,8 @@ const TINY = 1e-6;
 const AT_HAND = 1 / 30;
 
 /** Every finished production. */
-export const productions = (world: World): Production[] => world.resource(Structures).list.filter((s): s is Production => s instanceof Production && s.construction === null);
+export const productions = (world: World): readonly Production[] => finished(world, isProduction);
+const isProduction = (s: Structure): s is Production => s instanceof Production;
 
 const changed = (world: World) => void world.resource(Structures).version++;
 
@@ -52,7 +54,10 @@ export function standstill(world: World, production: Production): Standstill | n
 /** Months of a production's work there is money for. */
 function affordable(world: World, production: Production): number {
     const cost = runningCost(world, production);
-    return cost > 0 ? Math.max(0, spendable(world) / cost - AT_HAND) : Infinity;
+    if (cost <= 0) return Infinity;
+    // With cash for a month and more the credit line, which takes looking at the whole farm, doesn't matter.
+    const cash = world.resource(Money).balance / cost - AT_HAND;
+    return cash >= 1 ? cash : Math.max(0, spendable(world) / cost - AT_HAND);
 }
 
 /** Euros a month that all productions cost that work now. */
@@ -84,7 +89,7 @@ const ordered = (world: World, good: Good): number => markets(world).reduce((sum
 
 /** How much of a good in the stores that give it nobody is coming for. */
 function unclaimed(world: World, good: Good): number {
-    const there = storesWith(world, good).reduce((sum, store) => sum + store.stockOf(good), 0);
+    const there = fetchable(world, good);
     const claims = world.resource(GoodsHaul).jobs.map((job) => {
         // Those for a market that was asked for an amount are in that order already.
         const inOrder = job.to instanceof Market && orderedAt(job.to, good) > 0;
@@ -94,7 +99,7 @@ function unclaimed(world: World, good: Good): number {
 }
 
 /** How much of a good in store may be taken for the farm's own use: nobody is coming for it, and no market is to buy that amount. */
-export const freeStock = (world: World, good: Good): number => Math.max(0, unclaimed(world, good) - ordered(world, good));
+export const freeStock = (world: World, good: Good): number => summed(world, `free ${good}`, () => Math.max(0, unclaimed(world, good) - ordered(world, good)));
 
 /** How much of an input a production wants now, what is on its way included. */
 function wanted(world: World, production: Production, good: Good): number {
@@ -105,7 +110,7 @@ function wanted(world: World, production: Production, good: Good): number {
     if (!production.on || production.unsupplied.has(good)) return 0;
     const all = production.capacityOf(good);
     // What was sold already stays for the market, and what the animals need for them.
-    const more = room - coming < all * REFILL_AT ? 0 : Math.min(room - coming, unclaimed(world, good) - ordered(world, good) - keptOf(world, good));
+    const more = room - coming < all * REFILL_AT ? 0 : Math.min(room - coming, summed(world, `unsold ${good}`, () => unclaimed(world, good) - ordered(world, good)) - keptOf(world, good));
     return coming + (more >= all * LEAST_IN ? more : 0);
 }
 

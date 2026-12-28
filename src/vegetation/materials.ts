@@ -177,6 +177,9 @@ export const GrassMaterial = materialType({
             cleared: world.resource(ClearedTexture).texture!,
         };
     },
+    // Depth of field would have every blade drawn twice; it takes the ground a blade stands on for its distance instead.
+    // Patches cast no shadows, so there is nothing to draw for those either.
+    depthPass: { prepass: false, shadows: false },
     varyings: { shade: d.vec3f },
     vertex: (input) => {
         "use gpu";

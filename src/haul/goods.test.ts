@@ -201,6 +201,30 @@ test("a store that asks is served from another by a truck, grain out of a silo a
         expect(requestProblem(world, wanted.at(-1)!)).toBe("There is no wheat in store");
     }));
 
+test("parked haulers don't each look through the silos while there is nothing to sell, and set out once there is", async () => {
+    const looks: number[] = [];
+    for (const count of [2, 12])
+        await onFarm(Array.from({ length: count }, () => new GrainTruck()), ({ world, put, until }) => {
+            const silo = put(new Silo(), [40, 0]);
+            const market = put(new Market(), [140, 0]);
+            for (const crop of ["wheat", "barley"] as const) setSellOrder(world, market, crop, Infinity);
+            // Less than is worth a trip.
+            silo.putIn("wheat", 500);
+            let asked = 0;
+            const { holds } = Object.getOwnPropertyDescriptors(Silo.prototype);
+            Object.defineProperty(silo, "holds", { configurable: true, get: () => (asked++, holds.get!.call(silo)) });
+            let steps = 0;
+            until(() => ++steps > 100);
+            looks.push(asked);
+            expect(world.resource(Vehicles).list.every((v) => v.task === null)).toBe(true);
+            silo.putIn("wheat", 60_000);
+            until(() => comingTo(world, market, "wheat") > 0, 2);
+            until(() => market.trade.wheat.unpaid > 0);
+        });
+    expect(looks[0]).toBeGreaterThan(0);
+    expect(looks[1]).toBe(looks[0]!);
+});
+
 test("two haulers don't come for the same load", () =>
     onFarm([new GrainTruck(), new GrainTruck()], ({ world, wanted, put, until }) => {
         const heap = put(new Works({ manure: 50_000 }), [40, 0]);

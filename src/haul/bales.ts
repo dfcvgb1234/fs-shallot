@@ -6,7 +6,7 @@ import { Fields, FieldsPlugin } from "../fields";
 import { baleStatus, BalingPlugin } from "../fields/baling";
 import { center, type Point2 } from "../fields/geometry";
 import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, type Rig, returnImplement, shelve, unhitch } from "../hitching";
-import { avoidBuildings, type Dock, DREGS, HayShelter, type Market, parkVehicle, Structures, StructuresPlugin } from "../structures";
+import { avoidBuildings, type Dock, DREGS, finished, HayShelter, type Market, parkVehicle, type Structure, Structures, StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
 import { BaleTrailer, SelfLoadingBaleTrailer, Tractor, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
@@ -60,7 +60,8 @@ interface BaleJob {
 
 export const BaleHaul = { create: () => ({ jobs: [] as BaleJob[], terrainVersion: -1 }) };
 
-const shelters = (world: World) => world.resource(Structures).list.filter((s): s is HayShelter => s instanceof HayShelter && s.construction === null);
+const shelters = (world: World): readonly HayShelter[] => finished(world, isHayShelter);
+const isHayShelter = (s: Structure): s is HayShelter => s instanceof HayShelter;
 const isLoader = (v: Vehicle): v is SelfLoadingBaleTrailer => v instanceof SelfLoadingBaleTrailer;
 const isFlatbed = (v: Vehicle): v is BaleTrailer => v instanceof BaleTrailer && !v.selfLoading;
 

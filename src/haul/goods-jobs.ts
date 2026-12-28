@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import type { Berth } from "../fields/field-work";
 import type { Good } from "../goods";
-import type { Market, StoreDock } from "../structures";
+import { type Market, type StoreDock, storesWith } from "../structures";
 import type { Cargo, Implement, Tractor, Truck } from "../vehicles";
 import type { DockUser } from "./trips";
 
@@ -31,7 +31,34 @@ export interface GoodsJob extends DockUser {
     ready: number;
 }
 
-export const GoodsHaul = { create: () => ({ jobs: [] as GoodsJob[], terrainVersion: -1 }) };
+export const GoodsHaul = { create: () => ({ jobs: [] as GoodsJob[], terrainVersion: -1, /** seconds since work was last looked for */ sinceLook: Infinity }) };
+
+const Counting = { create: () => ({ sums: null as Map<string, number> | null }) };
+
+/** Do something that only looks at the farm, during which each sum (see `summed`) is worked out once. */
+export function counting<T>(world: World, look: () => T): T {
+    const state = world.resource(Counting);
+    if (state.sums) return look();
+    state.sums = new Map();
+    try {
+        return look();
+    } finally {
+        state.sums = null;
+    }
+}
+
+/** A sum over the whole farm, by name: from before if it was asked for in the same count. */
+export function summed(world: World, name: string, sum: () => number): number {
+    const { sums } = world.resource(Counting);
+    const known = sums?.get(name);
+    if (known !== undefined) return known;
+    const value = sum();
+    sums?.set(name, value);
+    return value;
+}
+
+/** How much of a good there is to be fetched in all the stores together. */
+export const fetchable = (world: World, good: Good): number => summed(world, `stored ${good}`, () => storesWith(world, good).reduce((sum, store) => sum + store.stockOf(good), 0));
 
 /** How much of a good in a store the haulers of goods are still to fetch. */
 export const goodsClaimed = (world: World, store: unknown, good: Good): number =>
@@ -39,7 +66,7 @@ export const goodsClaimed = (world: World, store: unknown, good: Good): number =
 
 /** What the farm keeps of a good in its stores for itself, as feed for its animals: a market that is to buy all there is leaves that, and so does what works it up. Push your own in a plugin's `initialize`. */
 export const KeptGoods = { create: () => [] as ((world: World, good: Good) => number)[] };
-export const keptOf = (world: World, good: Good): number => world.resource(KeptGoods).reduce((sum, kept) => sum + kept(world, good), 0);
+export const keptOf = (world: World, good: Good): number => summed(world, `kept ${good}`, () => world.resource(KeptGoods).reduce((sum, kept) => sum + kept(world, good), 0));
 
 /** How much of what is in store for sale an order takes: one for an amount all of it, one for all there is leaves what is kept. */
 export const saleable = (world: World, good: Good, order: number, there: number): number => (Number.isFinite(order) ? there : Math.max(0, there - keptOf(world, good)));
