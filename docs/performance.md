@@ -2,7 +2,7 @@
 
 ## Measuring
 
-- `bench` in the console goes through fixed views and prints frames per second, the mean frame and the slowest 1%, with blur, grass and shadows switched off in turn. Compare runs at the same window size and on the same map.
+- `bench` in the console goes through fixed views and prints frames per second, the mean frame and the slowest 1%, with blur, grass, crops and shadows switched off in turn, and crops with the quicker shadows. Compare runs at the same window size and on the same map.
 - `?profile` in the address adds the engine's profiler (F3), and time on the graphics card to what `bench` prints.
 - `?stress=500` starts on an 8 km map with that many machines and their fields, at work.
 - `bun test ./tests/scale.node.ts` prints the processor time of every system. `SCALE_MACHINES` sets how many machines there are.
@@ -12,6 +12,9 @@
 - **What the camera sees**: grass, crops, trees, bales, animals and the parts of machines are only laid out near the camera, and what is built is only looked at again when its version changes.
 - **What is at work**: machines drive in every step but are posed once a frame, and those that rest in their bay only now and then. Haulers look for new loads every half second of game time. A round of all rotations is spread over frames on farms with more than 40 fields.
 - **What a pixel shows**: the ground's shader works out fields, yards and roads only where they are, and the crop's only the plant that stands there. A new surface or crop belongs in a branch of its own, with `fwidth` outside it.
+
+- **What hides what**: a crop pixel is dear, because the engine reads the shadow maps before the crop's shader can tell that it is a gap. So crops are drawn from near to far, for the graphics card to skip what is hidden. The engine draws meshes in the order they were added but the copies of one mesh in any order, so each distance has a mesh of its own, with its tufts sorted for each side the camera can be on (`nearFirst` in `src/fields/crops.ts`).
+- **Shadows**: three maps up close and two from about 70 m up. The quicker setting reads them once a pixel, the sharp one nine times.
 
 All levels of a mesh whose shader hangs on exact positions, such as the grass, need the same bounds: the engine stores positions as fractions of them.
 

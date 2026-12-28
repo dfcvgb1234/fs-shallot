@@ -200,9 +200,10 @@ test("grass thins out with distance, and shadows reach past what is looked at", 
     expect(grassShare(10)).toBe(1);
     expect(grassShare(180)).toBeCloseTo(0.125, 3);
     for (let distance = 12; distance < 8000; distance *= 1.13) {
-        const { range, first } = shadowReach(distance);
+        const { range, first, maps } = shadowReach(distance);
         expect(range).toBeGreaterThanOrEqual(distance * 2.4);
         expect(first).toBeGreaterThanOrEqual(distance);
         expect(first).toBeLessThan(range);
+        expect(maps).toBe(distance < 69 ? 3 : 2);
     }
 });

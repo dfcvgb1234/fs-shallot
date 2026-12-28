@@ -3,8 +3,9 @@ import { print } from "../console";
 import { DepthOfField } from "../depth-of-field";
 import { Clock, MONTH } from "../economy/clock";
 import { center, Fields, pointInPolygon } from "../fields";
+import { Crops } from "../fields/crops";
 import type { Point2 } from "../fields/geometry";
-import { Picture } from "../picture";
+import { Picture, type Shadows } from "../picture";
 import { RtsCamera, snapPose } from "../rts-camera";
 import { heightAt, Terrain } from "../terrain";
 import { densestForest, setVegetation, Vegetation } from "../vegetation";
@@ -33,7 +34,8 @@ interface View {
     name: string;
     at: Point2;
     distance: number;
-    without?: "blur" | "grass" | "shadows" | "blur, grass and shadows";
+    without?: "blur" | "grass" | "crops" | "shadows" | "blur, grass and shadows";
+    shadows?: Shadows;
     rain?: boolean;
 }
 
@@ -64,6 +66,8 @@ function views(world: World): View[] {
     for (const [name, at] of places) if (at) for (const distance of [15, 40, 100, 260]) list.push({ name, at, distance });
     list.push({ name: "map", at: [0, 0], distance: world.resource(RtsCamera).maxDistance });
     for (const [name, at] of places.slice(1)) if (at) for (const without of ["blur", "grass", "shadows", "blur, grass and shadows"] as const) list.push({ name, at, distance: 40, without });
+    if (field) for (const distance of [15, 40]) list.push({ name: "crop", at: field, distance, shadows: "soft" });
+    if (field) list.push({ name: "crop", at: field, distance: 40, without: "crops" });
     list.push({ name: "meadow", at: places[2]![1]!, distance: 40, rain: true });
     return list;
 }
@@ -81,11 +85,12 @@ function* measure(world: World): Generator<void> {
     const store = world.resource(DiagnosticsStore);
     const timed = store.get("render/timestamp_query")?.value() === 1;
     const before = { focusX: camera.focusX, focusZ: camera.focusZ, distance: camera.distance, blur: blur.enabled, grass: vegetation.grass, shadows: picture.shadows, on: weather.on, forced: weather.forced };
-    const switches = (without: View["without"] = undefined, rain = false) => {
+    const switches = ({ without, shadows = before.shadows, rain }: Partial<View> = {}) => {
         const off = (what: string) => without?.includes(what) ?? false;
         blur.enabled = before.blur && !off("blur");
         setVegetation(world, { grass: off("grass") ? 0 : before.grass });
-        picture.shadows = off("shadows") ? "off" : before.shadows;
+        picture.shadows = off("shadows") ? "off" : shadows;
+        world.resource(Crops).hidden = off("crops");
         if (rain) setWeather(world, "rain");
         else Object.assign(weather, { on: before.on, forced: before.forced });
     };
@@ -96,7 +101,7 @@ function* measure(world: World): Generator<void> {
         print(world, "output", `${width}x${height}, ${world.resource(Vehicles).list.length} machines, ${world.resource(Fields).list.length} fields, map ${world.resource(Terrain).map?.settings.size} m, month ${day}, speed ${world.resource(Clock).speed}`);
         print(world, "output", `${"view".padEnd(38)}   fps   mean   1%${timed ? "    gpu" : ""}    ms`);
         for (const view of views(world)) {
-            switches(view.without, view.rain);
+            switches(view);
             Object.assign(camera, { focusX: view.at[0], focusZ: view.at[1], distance: view.distance });
             snapPose(world);
             for (let i = 0; i < settle; i++) yield;
@@ -112,7 +117,7 @@ function* measure(world: World): Generator<void> {
             }
             times.sort((a, b) => a - b);
             const mean = times.reduce((sum, t) => sum + t, 0) / count;
-            const name = `${view.name} ${Math.round(view.distance)} m${view.rain ? ", rain" : ""}${view.without ? `, no ${view.without}` : ""}`;
+            const name = `${view.name} ${Math.round(view.distance)} m${view.rain ? ", rain" : ""}${view.shadows ? `, ${view.shadows} shadows` : ""}${view.without ? `, no ${view.without}` : ""}`;
             const most = [...passes].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([path, sum]) => `${path} ${(sum / count).toFixed(1)}`);
             print(world, "output", `${name.padEnd(38)}${(1000 / mean).toFixed(0).padStart(6)} ${ms(mean)} ${ms(times.at(-2)!)}${timed ? ` ${ms(gpu / count)}  ${most.join(", ")}` : ""}`);
         }

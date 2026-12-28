@@ -302,6 +302,11 @@ export const GrainMaterial = materialType({
             ear = thin.y;
         }
 
+        // Most of a card is gaps, which are thrown away: their color and light would be work for nothing.
+        if (alpha < 0.5) {
+            return d.vec4f(0);
+        }
+
         // Each stalk turns at its own time.
         const ripe = std.saturate(ctx.look.z * 1.5 - h1 * 0.5);
         const tone = hash2(d.vec2f(k * 0.13, 3.7));

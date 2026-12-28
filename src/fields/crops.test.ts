@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, generateHeightmap, heightAt, PRESETS, RESOLUTION, SEA
 import { CROP, CUT, FIELD_ID, Ground } from "../terrain/ground";
 import type { Field } from ".";
 import { countCells, coverField, cropGrows, regrowField, uncoverField } from "./cover";
-import { cardWidth, standing, TILE_SIZES, TILE_TUFTS, tuftTile } from "./crops";
+import { cardWidth, nearFirst, SIDES, standing, TILE_SIZES, TILE_TUFTS, tileRank, tileSide, tuftTile } from "./crops";
 import { type Point2, pointInPolygon, polygonArea } from "./geometry";
 
 const map = generateHeightmap({ ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
@@ -145,6 +145,32 @@ test("wheat tiles hold two cards per tuft, inside the tile, each leading back to
             }
         }
     }
+});
+
+test("the tufts of a tile come from near to far, whatever side the camera is on", () => {
+    const tile = tuftTile(1);
+    const triangles = (indices: Uint32Array) => Array.from({ length: indices.length / 3 }, (_, i) => indices.slice(i * 3, i * 3 + 3).join()).sort();
+    const all = triangles(tile.indices);
+    for (let i = 0; i < 24; i++) {
+        const angle = (i / 24) * 2 * Math.PI;
+        // From a camera 200 m off to the tile.
+        const [dx, dz] = [Math.cos(angle) * 200, Math.sin(angle) * 200];
+        const side = tileSide(dx, dz);
+        expect(side).toBeWithin(0, SIDES);
+        const indices = nearFirst(tile, side);
+        expect(triangles(indices)).toEqual(all);
+        // How far the tufts are, over the first and the last eighth of the order.
+        const far = (from: number, to: number) => {
+            let sum = 0;
+            for (let at = from; at < to; at++) sum += Math.hypot(tile.vertices[indices[at]! * 8]! + dx, tile.vertices[indices[at]! * 8 + 2]! + dz);
+            return sum / (to - from);
+        };
+        const eighth = indices.length / 8;
+        expect(far(indices.length - eighth, indices.length) - far(0, eighth)).toBeGreaterThan(TILE_SIZES[1] * 0.7);
+    }
+    // Nearer tiles come first, and finer ones before coarser.
+    const ranks = [tileRank(0, 5), tileRank(0, 20), tileRank(0, 40), tileRank(0, 90), tileRank(1, 60), tileRank(2, 150)];
+    expect(ranks).toEqual([0, 1, 2, 3, 4, 5]);
 });
 
 test("editing the ground moves the crop with it, inside the edit only, and leaves cut wheat cut", () => {

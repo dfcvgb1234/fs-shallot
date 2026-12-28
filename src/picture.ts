@@ -1,4 +1,4 @@
-import { DirectionalLight, type Plugin, Resolution, type World } from "@dylanebert/shallot";
+import { DirectionalLight, type Plugin, Resolution, ShadowFilteringMethod, ShadowFilteringMethodMode, type World } from "@dylanebert/shallot";
 import { Views } from "@dylanebert/shallot/rendering";
 import { DirectionalLightShadowMap } from "@dylanebert/shallot/standard/rendering";
 import { lightDrawing } from "./light-drawing";
@@ -26,22 +26,24 @@ export const Picture = {
 /** The sun entity, and how far from the camera it casts shadows. */
 export const Sun = { create: () => ({ entity: 0, range: 0 }) };
 
-/** Shadow maps, each for a stretch of the way from the camera: past the first, each covers a few times more than the one before. */
-const SHADOW_MAPS = 3;
 /** Meters shadows reach at least. */
 const LEAST_RANGE = 300;
 const STEP = 1.5;
+/** Meters the first shadow map reaches from which on two maps do, rather than three. */
+const FAR_UP = 100;
 
 /**
- * How far from the camera shadows reach, and how far the first and finest shadow map does, when the camera looks at something so
- * many meters away. Both go in steps, so shadows don't shimmer while zooming.
+ * How far from the camera shadows reach, how far the first and finest shadow map does, and into how many maps the way is split,
+ * when the camera looks at something so many meters away. All go in steps, so shadows don't shimmer while zooming.
  */
-export function shadowReach(distance: number): { range: number; first: number } {
+export function shadowReach(distance: number): { range: number; first: number; maps: number } {
     // A little past what the camera looks at: a range for the whole map would leave machines up close without any.
     const range = Math.max(LEAST_RANGE, LEAST_RANGE * STEP ** Math.ceil(Math.log((distance * 2.5) / LEAST_RANGE) / Math.log(STEP)));
     // The first map covers what is looked at. Nothing is much nearer to a camera that looks down from above.
     const first = Math.min(range / STEP, 10 * STEP ** Math.max(0, Math.ceil(Math.log((distance * 1.1) / 10) / Math.log(STEP))));
-    return { range, first };
+    // Everything near the edge of a map is drawn into the next as well. From high up the first does most of the way,
+    // and one more is enough for the rest.
+    return { range, first, maps: first > FAR_UP ? 2 : 3 };
 }
 
 function castShadows(world: World): void {
@@ -53,12 +55,17 @@ function castShadows(world: World): void {
     if (light.shadowMapsEnabled.get(sun.entity) !== enabled) light.shadowMapsEnabled.set(sun.entity, enabled);
     const map = world.resource(DirectionalLightShadowMap);
     if (map.size !== SHADOW_SIZE[shadows]) map.size = SHADOW_SIZE[shadows];
-    const { range, first } = shadowReach(world.resource(RtsCamera).shownDistance);
+    const { camera, shownDistance } = world.resource(RtsCamera);
+    // One sample a pixel rather than nine. The texels are twice as large, which keeps the edges soft.
+    const method = shadows === "sharp" ? ShadowFilteringMethodMode.Gaussian : ShadowFilteringMethodMode.Hardware2x2;
+    if (!world.has(camera, ShadowFilteringMethod)) world.add(camera, ShadowFilteringMethod, { method });
+    else if (world.storage(ShadowFilteringMethod).method.get(camera) !== method) world.storage(ShadowFilteringMethod).method.set(camera, method);
+    const { range, first, maps } = shadowReach(shownDistance);
     if (sun.range === range && light.firstCascadeFarBound.get(sun.entity) === Math.fround(first)) return;
     sun.range = range;
     light.maximumDistance.set(sun.entity, range);
     light.firstCascadeFarBound.set(sun.entity, first);
-    light.numCascades.set(sun.entity, SHADOW_MAPS);
+    light.numCascades.set(sun.entity, maps);
 }
 
 function sizePicture(world: World): void {
