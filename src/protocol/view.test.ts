@@ -12,10 +12,8 @@ const STILL_TO_DO: string[] = [
     "animals/outside.ts",
     "animals/view.ts",
     "app.ts",
-    "areas/input.ts",
     "areas/view.ts",
     "bales/view.ts",
-    "barriers/input.ts",
     "barriers/view.ts",
     "build.ts",
     "console/commands.ts",
@@ -37,17 +35,19 @@ const STILL_TO_DO: string[] = [
     "sound/engines.ts",
     "sound/rain.ts",
     "terrain/textures.ts",
-    "ui-build.ts",
+    "terrain/view.ts",
     "ui-overlays.ts",
     "ui-settings.ts",
     "vegetation/planted-view.ts",
     "vegetation/view.ts",
     "view/between.ts",
-    "view/ground.ts",
     "view/structures.ts",
     "view/vehicles.ts",
     "weather/look.ts",
 ];
+
+/** How something would fit where the player points can't wait for an answer: it is worked out from the page's copy of the map. */
+const PREVIEWS = "protocol/fits.ts";
 
 const SRC = join(import.meta.dir, "..");
 const name = (file: string) => relative(SRC, file).replaceAll("\\", "/");
@@ -55,7 +55,7 @@ const name = (file: string) => relative(SRC, file).replaceAll("\\", "/");
 /** Each value a file imports from our own files, by the name it has here, and the file it is from. */
 function importsOf(file: string): { names: string[]; from: string }[] {
     const code = readFileSync(file, "utf8");
-    return [...code.matchAll(/^(?:import|export)\s+(?:(type\s+)?(\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+)?"(\.[^"]+)";/gm)]
+    return [...code.matchAll(/^(?:import|export)\s+(?:(type\s+)?(\*(?:\s+as\s+\w+)?|\{[^}]*\})\s+from\s+)?"(\.[^"]*)";/gm)]
         .filter(([, type]) => !type)
         .map(([, , list = "", module]) => {
             const path = join(dirname(file), module!);
@@ -76,7 +76,7 @@ function madeOf(...start: string[]): Set<string> {
 test("the page and the picture leave the rules to the protocol, but for what is still to do", () => {
     const rules = madeOf("sim/index.ts", "sim/serve.ts");
     const reaching = [...madeOf("app.ts", "ui.ts")]
-        .filter((file) => !rules.has(file) && !name(file).startsWith("bench/"))
+        .filter((file) => !rules.has(file) && !name(file).startsWith("bench/") && name(file) !== PREVIEWS)
         .filter((file) => {
             const code = readFileSync(file, "utf8");
             const theirs = importsOf(file).filter(({ from }) => rules.has(from)).flatMap(({ names }) => names);

@@ -74,20 +74,12 @@ export const Fields = {
     create: () => ({
         list: [] as Field[],
         nextId: 1,
-        mode: "idle" as "idle" | "drawing",
-        /** corners placed so far while drawing */
-        draft: [] as Point2[],
-        /** terrain point under the cursor, or null */
-        cursor: null as Vec3 | null,
-        /** why the last attempt to close a field was refused; cleared on the next change */
-        message: "",
         /** bumped on any change the UI should show */
         version: 0,
         /** where each field was in the list when it was last looked up, by id */
         places: new Map<number, number>(),
         /** stats cache keyed by field id; cleared when the terrain or a field changes */
         stats: new Map<number, FieldStats>(),
-        lastClick: { time: -1, x: 0, y: 0 },
         /** Terrain.version the id texture was last rasterized for */
         terrainVersion: -1,
         terrainSettled: -1,
@@ -121,41 +113,6 @@ function changed(state: FieldsState, raster = false): void {
     }
 }
 
-export function startDrawing(world: World): void {
-    const state = world.resource(Fields);
-    state.mode = "drawing";
-    state.draft = [];
-    state.message = "";
-    changed(state);
-}
-
-export function cancelDrawing(world: World): void {
-    const state = world.resource(Fields);
-    state.mode = "idle";
-    state.draft = [];
-    state.message = "";
-    changed(state);
-}
-
-/** Add a corner while drawing. Refuses one that would make the outline cross itself, or off the player's land. */
-export function addCorner(world: World, x: number, z: number): boolean {
-    const state = world.resource(Fields);
-    if (state.mode !== "drawing") return false;
-    const problem = landProblem(world, [...state.draft.slice(-1), [x, z]]);
-    const added = !problem && addOutlineCorner(state, x, z);
-    if (problem) state.message = problem;
-    changed(state);
-    return added;
-}
-
-export function undoCorner(world: World): void {
-    const state = world.resource(Fields);
-    if (state.mode !== "drawing" || state.draft.length === 0) return;
-    state.draft.pop();
-    state.message = "";
-    changed(state);
-}
-
 /** Make a field of an outline: the player's, or that of a neighbour with an id of its own. It can be sown, unless its `soil` is still unbroken. */
 export function createField(world: World, points: readonly Point2[], { id = 0, owner = 0, soil = "worked" }: Partial<Pick<Field, "id" | "owner" | "soil">> = {}): Field {
     const state = world.resource(Fields);
@@ -186,24 +143,14 @@ export function createField(world: World, points: readonly Point2[], { id = 0, o
     return field;
 }
 
-/**
- * Close the outline into a field. Returns the new field, or null with `message` saying why not; also null when
- * it went into the plan.
- */
-export function finishField(world: World): Field | null {
-    const state = world.resource(Fields);
-    if (state.mode !== "drawing") return null;
-    const points = state.draft;
-    state.message = outlineProblem(points, "A field", MIN_FIELD_AREA) || landProblem(world, points, true);
-    if (!state.message) {
-        state.mode = "idle";
-        state.draft = [];
-        const field = planned(world, { kind: "field", points }) ? null : createField(world, points);
-        changed(state);
-        return field;
-    }
-    changed(state);
-    return null;
+/** Why an outline can't become a field, or "". */
+export const fieldProblem = (world: World, points: Point2[]): string => outlineProblem(points, "A field", MIN_FIELD_AREA) || landProblem(world, points, true);
+
+/** Make a field of what the player drew, or put it into the plan. Returns why it can't be, or "". */
+export function layOutField(world: World, points: Point2[]): string {
+    const problem = fieldProblem(world, points);
+    if (!problem && !planned(world, { kind: "field", points })) createField(world, points);
+    return problem;
 }
 
 /** The fields the player farms. */
@@ -409,8 +356,3 @@ export const FieldsPlugin: Plugin = {
     ],
 };
 
-/** Area of the draft outline closed through the cursor, for the live readout. */
-export function draftArea(world: World): number {
-    const state = world.resource(Fields);
-    return outlineArea(state.draft, state.cursor);
-}

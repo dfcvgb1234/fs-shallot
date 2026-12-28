@@ -10,13 +10,15 @@ import { makeOffers } from "../contracts";
 import { announce, Auctions, holdAuction, makeAuction } from "../countryside/auction";
 import { Land, type Plot } from "../countryside/land";
 import { today } from "../economy/clock";
-import { createField, plant, setCrop, sowing } from "../fields";
-import { createArea } from "../areas";
-import { addBarrier } from "../barriers";
+import { createField, Fields, plant, setCrop, sowing } from "../fields";
+import { Areas, createArea } from "../areas";
+import { addBarrier, Barriers } from "../barriers";
 import type { LiquidTank } from "../structures";
 import { GrainTruck, UtilityTractor } from "../vehicles";
 import { Weather } from "../weather";
 import { Intake } from "../planning";
+import type { Drawn } from "../planning/drawn";
+import { Planted } from "../vegetation";
 import { connect, latest, look, send } from ".";
 
 let sim: Sim | null = null;
@@ -357,6 +359,43 @@ test("a plan is priced, taken back in parts, confirmed and stopped", async () =>
     expect(await send(world, { type: "cancelProject", project: site!.id })).toBe("It is finished");
 });
 
+test("what the build tools made is looked at once more, then stands, or is planned while the plan is open", async () => {
+    const { world } = await farm();
+    const square = (x: number, z: number, size: number): [number, number][] => [[x, z], [x + size, z], [x + size, z + size], [x, z + size]];
+    const build = (drawn: Drawn) => send(world, { type: "build", drawn });
+    const made: Drawn[] = [
+        { kind: "field", points: square(-300, 400, 60) },
+        { kind: "area", surface: "gravel", points: square(-200, 400, 20) },
+        { kind: "barrier", type: "wood-fence", points: [[-300, 360], [-260, 360]] },
+        { kind: "structure", structure: "shed", position: [-150, 410], heading: 0 },
+        { kind: "plant", species: "oak", x: -120, z: 410, angle: 0, scale: 1 },
+    ];
+    const count = () => [Fields, Areas, Barriers, Planted].map((kind) => world.resource(kind as typeof Areas).list.length);
+    const before = count();
+    for (const drawn of made) expect(await build(drawn)).toBeNull();
+    expect(count()).toEqual(before.map((n) => n + 1));
+    expect(look(world, "newest", { kind: "area" })).toBe(world.resource(Areas).list.at(-1)!.id);
+    // A gate goes in what is there by then.
+    expect(await build({ kind: "gate", at: [-280, 360], slack: 0.5 })).toBeNull();
+    expect(world.resource(Barriers).list.at(-1)!.gates).toHaveLength(1);
+    // Whatever the page thought of it, the rules have the last word.
+    expect(await build({ kind: "field", points: square(-300, 400, 1) })).toContain("small");
+    expect(await build({ kind: "gate", at: [0, 900], slack: 0.5 })).toBe("Point at a hedge or fence");
+    expect(await build({ kind: "structure", structure: "shed", position: [-150, 410], heading: 0 })).toBe("Overlaps another building");
+    await send(world, { type: "undoPlant" });
+    expect(world.resource(Planted).list).toHaveLength(before[3]!);
+
+    world.resource(Intake).sandbox = false;
+    await send(world, { type: "openPlan", open: true });
+    expect(await build({ kind: "area", surface: "dirt", points: square(-200, 480, 20) })).toBeNull();
+    expect(await build({ kind: "plant", species: "oak", x: -120, z: 490, angle: 0, scale: 1 })).toBeNull();
+    expect(look(world, "dock")!.planned).toBe(2);
+    expect(count()[1]).toBe(before[1]! + 1);
+    // Only a plant is taken back this way.
+    for (let i = 0; i < 2; i++) await send(world, { type: "undoPlant" });
+    expect(look(world, "dock")!.planned).toBe(1);
+});
+
 test("what is gone, or is something else, is said to be gone and shows nothing", async () => {
     const { world, market, house } = await farm();
     expect(await send(world, { type: "sell", market: house, good: "rye", amount: 5 })).toBe("It is no longer there");
@@ -387,7 +426,7 @@ test("every panel gets plain data, with nothing of the rules in it", async () =>
     const subjects: Partial<Record<PanelName, object>> = {
         market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house }, machine: { id: tractor!.id },
         building: mill, production: mill, barn: { ...pigs, count: Infinity }, manure: heap, water: sprinkler, parking: { id: barn.id }, shop: { model: tractor!.model, bay: { parking: barn.id, bay: 0 } },
-        field: { id: land.id, crop: null }, sample: { plot: 1 }, land: { since: "" }, plot: { id: 1 }, planMap: { since: "" }, contracts: { state: "offered" },
+        field: { id: land.id, crop: null }, sample: { plot: 1 }, land: { since: "" }, plot: { id: 1 }, planMap: { since: "" }, earthworks: { since: "" }, newest: { kind: "field" }, contracts: { state: "offered" },
         loanOffers: { purchase: { what: "plan" }, every: 3 }, road: { id: laid.road }, area: { id: laid.area }, barrier: { id: laid.barrier },
     };
     for (const [name, panel] of Object.entries(PANELS)) {

@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src
 import { startInSummer } from "../src/sim/dates";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
+import { RoadDraft } from "../src/roads/draft";
 
 // Draws curved roads through the build menu's input as a player would, and checks them in the frame.
 // Run by path: `bun test ./tests/curved-roads.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -108,7 +109,8 @@ function greenness({ rgba }: { rgba: Uint8ClampedArray }, x: number, z: number):
 
 test("C cycles the shapes; curved takes a bend and an end, and smooth flows on from it", async () => {
     const world = app.world;
-    const roads = world.resource(Roads);
+    const roads = world.resource(RoadDraft);
+    const { graph } = world.resource(Roads);
     setTool(world, "asphalt-road");
     expect(roads.shape).toBe("straight");
     key("KeyC");
@@ -142,7 +144,7 @@ test("C cycles the shapes; curved takes a bend and an end, and smooth flows on f
     expect(roads.draft).toHaveLength(3);
     key("Enter");
     expect(roads.message).toBe("");
-    expect(roads.graph.roads.size).toBe(1);
+    expect(graph.roads.size).toBe(1);
 
     pointerMove(world, { x: 0, y: 0, hover: false });
     const shot = await frame("curve-built");
@@ -152,7 +154,7 @@ test("C cycles the shapes; curved takes a bend and an end, and smooth flows on f
     const quarter = 25 * Math.SQRT1_2;
     for (const [x, z] of [[-28.75, -13.75], [5 + quarter, -quarter]] as const) {
         expect(greenness(shot, x, z)).toBeLessThan(grass / 3);
-        expect(roads.graph.edgeAt(origin[0] + x, origin[1] + z)).not.toBeNull();
+        expect(graph.edgeAt(origin[0] + x, origin[1] + z)).not.toBeNull();
     }
     expect(greenness(shot, -17.5, -2.5)).toBeGreaterThan(grass / 2);
 
@@ -169,13 +171,14 @@ test("C cycles the shapes; curved takes a bend and an end, and smooth flows on f
 
     // The curve is selected and outlined as one road.
     await click(-28.75, -13.75);
-    expect(picked(world, "road")).toBe([...roads.graph.roads.keys()][0]!);
+    expect(picked(world, "road")).toBe([...graph.roads.keys()][0]!);
     await frame("curve-selected");
 });
 
 test("a double-click in curved mode ends the road there, straight", async () => {
     const world = app.world;
-    const roads = world.resource(Roads);
+    const roads = world.resource(RoadDraft);
+    const { graph } = world.resource(Roads);
     setTool(world, "dirt-path");
     roads.shape = "curved";
     await click(-30, 35);
@@ -187,7 +190,7 @@ test("a double-click in curved mode ends the road there, straight", async () => 
         step();
     }
     expect(roads.draft).toHaveLength(0);
-    expect(roads.graph.roads.size).toBe(2);
-    expect([...roads.graph.roads.values()][1]!.points).toHaveLength(2);
+    expect(graph.roads.size).toBe(2);
+    expect([...graph.roads.values()][1]!.points).toHaveLength(2);
     setTool(world, null);
 });

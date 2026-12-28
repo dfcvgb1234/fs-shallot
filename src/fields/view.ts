@@ -2,11 +2,11 @@ import type { Plugin } from "@dylanebert/shallot";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { RtsCamera } from "../rts-camera";
 import { picked, pointedAt } from "../selection";
-import { shownMap } from "../terrain";
 import { TerrainMaterial } from "../terrain/material";
 import { TerrainView, TerrainViewPlugin } from "../terrain/view";
 import { Fields, FieldsPlugin } from ".";
-import { drapedLine, drawDraft, post, postSize } from "../view/ground";
+import { FieldDraft } from "./draft";
+import { drapedLine, drawDraft, groundMap, post, postSize } from "../view/ground";
 
 export const FieldsView = {
     create: () => ({
@@ -30,7 +30,7 @@ export const FieldsViewPlugin: Plugin = {
                     world.resource(TerrainMaterial).update(material, { selectedField: selected });
                     view.selected = selected;
                 }
-                const map = shownMap(world);
+                const map = groundMap(world);
                 if (!map) return;
                 const postHeight = postSize(world);
                 // From high up, thick outlines would hide small fields.
@@ -45,7 +45,8 @@ export const FieldsViewPlugin: Plugin = {
                         drapedLine(world, map, field.points[i]!, field.points[(i + 1) % field.points.length]!, color, width);
                     if (active) for (const p of field.points) post(world, map, p, field.color, postHeight, 2);
                 }
-                if (state.mode === "drawing") drawDraft(world, map, state.draft, state.cursor);
+                const { drawing, draft, cursor } = world.resource(FieldDraft);
+                if (drawing) drawDraft(world, map, draft, cursor);
             },
         },
     ],

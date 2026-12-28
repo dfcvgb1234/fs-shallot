@@ -3,7 +3,7 @@ import type { Point2 } from "../fields/geometry";
 import type { Good } from "../goods";
 import { Terrain } from "../terrain";
 import { hire, Workers } from "../workers";
-import { addStructure, type Housing, type Liquid, LiquidTank, moveGhost, type Parking, placementProblem, placeStructure, rotatePlacing, startPlacing, type Structure, type StructureKind, Structures, type SupplyStore, VehicleBarn } from "../structures";
+import { addStructure, type Housing, type Liquid, LiquidTank, makeStructure, type Parking, placementProblem, type Structure, type StructureKind, Structures, type SupplyStore, VehicleBarn } from "../structures";
 
 export { buyVehicle, deleteStructure } from "../structures";
 
@@ -12,42 +12,38 @@ export { buyVehicle, deleteStructure } from "../structures";
  * each heading, as a player would by moving the ghost. Throws if none is found.
  */
 export function placeBarnNear(world: World, near: Point2, from = 45): VehicleBarn {
-    startPlacing(world, "vehicle-barn");
-    const state = world.resource(Structures);
     for (let radius = from; radius < from + 120; radius += 10)
         for (let a = 0; a < 16; a++) {
             const angle = (a / 16) * Math.PI * 2;
             const at: Point2 = [near[0] + Math.sin(angle) * radius, near[1] + Math.cos(angle) * radius];
+            // Face the barn's front toward `near`, then try the other sides.
             for (let turn = 0; turn < 4; turn++) {
-                // Face the barn's front toward `near`, then try the other sides.
-                state.heading = 0;
-                rotatePlacing(world, Math.round((angle + Math.PI) / (Math.PI / 12)) + turn * 6);
-                moveGhost(world, at);
-                if (!state.problem) {
-                    const barn = placeStructure(world);
-                    if (barn instanceof VehicleBarn) return barn;
-                }
+                const spot = tryPlace(world, "vehicle-barn", at, Math.round((angle + Math.PI) / TURN) + turn * 6);
+                if (spot) return addStructure(world, spot.kind, spot.position, spot.heading) as VehicleBarn;
             }
         }
     throw new Error("no place for a barn");
 }
 
+/** Radians a building is turned by at a time, as a press of R does. */
+const TURN = Math.PI / 12;
+
+/** A building of a kind at a point, turned so many times, or null where it can't stand. */
+function tryPlace(world: World, kind: StructureKind, position: Point2, turns: number): Structure | null {
+    const spot = Object.assign(makeStructure(kind), { position, heading: (turns * TURN) % (Math.PI * 2) });
+    return placementProblem(world, spot) ? null : spot;
+}
+
 /** Place a silo, market or another building that vehicles back up to around a field, clear of a barn, with room in front of it to line up and reverse in. */
 export function placeNear(world: World, kind: StructureKind, near: Point2, barn: Pick<Structure, "contains">, keepOff = 60): Structure {
-    startPlacing(world, kind);
-    const state = world.resource(Structures);
     for (let radius = keepOff; radius < keepOff + 140; radius += 8)
         for (let a = 0; a < 16; a++) {
             const angle = (a / 16) * Math.PI * 2;
-            state.heading = 0;
-            rotatePlacing(world, a * 1.5);
-            moveGhost(world, [near[0] + Math.sin(angle) * radius, near[1] + Math.cos(angle) * radius]);
-            if (state.problem) continue;
-            const ghost = state.ghost!;
-            const strip = Array.from({ length: 12 }, (_, i) => ghost.toWorld(0, i * 4));
+            const spot = tryPlace(world, kind, [near[0] + Math.sin(angle) * radius, near[1] + Math.cos(angle) * radius], a * 1.5);
+            if (!spot) continue;
+            const strip = Array.from({ length: 12 }, (_, i) => spot.toWorld(0, i * 4));
             if (strip.some((p) => barn.contains(...p, 6) || Math.max(Math.abs(p[0] - near[0]), Math.abs(p[1] - near[1])) < keepOff - 5)) continue;
-            const placed = placeStructure(world);
-            if (placed) return placed;
+            return addStructure(world, kind, spot.position, spot.heading);
         }
     throw new Error(`no place for a ${kind}`);
 }

@@ -4,12 +4,13 @@ import { attachTexture, captureTexture, detachView, EffectPasses } from "@dylane
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { DepthOfField } from "../src/depth-of-field";
-import { addCorner, finishField, setCrop, startDrawing } from "../src/fields";
+import { setCrop, Fields } from "../src/fields";
 import { GamePlugin } from "../src/game";
 import { RtsCamera } from "../src/rts-camera";
 import { pick } from "../src/selection";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { startInSummer } from "../src/sim/dates";
+import { addCorner, finishField, startDrawing } from "../src/fields/draft";
 
 // Renders the same view with depth of field on and off and compares their detail.
 // Run by path: `bun test ./tests/depth-of-field.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -106,7 +107,8 @@ test("up close over wheat, the focus stays sharp and the distance and foreground
     // A field deep enough that wheat fills the frame from bottom to top.
     startDrawing(world);
     for (const [x, z] of [[-35, -35], [35, -35], [35, 35], [-35, 35]] as const) addCorner(world, x, z);
-    setCrop(world, finishField(world)!.id, "wheat");
+    finishField(world);
+    setCrop(world, world.resource(Fields).list.at(-1)!.id, "wheat");
     pick(world, null);
     look(5, 5, 22);
     // At this small frame size the default blur is only a pixel or two wide.

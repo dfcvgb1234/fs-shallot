@@ -1,12 +1,19 @@
 import type { World } from "@dylanebert/shallot";
+import { Areas } from "../areas";
 import { newOffers } from "../contracts";
+import { buildsMarkets } from "../countryside";
 import { Land } from "../countryside/land";
 import { durationText } from "../economy/clock";
 import { Money, spendable } from "../economy/money";
+import { Fields } from "../fields";
 import type { Point2 } from "../fields/geometry";
+import { ploughProblem } from "../fields/tillage";
 import type { RoadType } from "../roads/graph";
+import { Structures } from "../structures";
+import { Terrain } from "../terrain";
+import { Vegetation } from "../vegetation";
 import { Weather } from "../weather/state";
-import { barrierOf, confirmProblem, linesOf, planCost, planJobs, Planning, planProblem, refundFor, waitingFor, type Work } from ".";
+import { barrierOf, confirmProblem, linesOf, planCost, planJobs, plannedVolume, Planning, planProblem, refundFor, waitingFor, type Work } from ".";
 import { Intake } from "./intake";
 
 /** What the player is shown of the plan and of what is being built, as plain data (see ../sim/panels). */
@@ -26,6 +33,34 @@ export function dock(world: World) {
         weather: world.resource(Weather).on,
         offers: newOffers(world),
     };
+}
+
+/** The last field, area or building there is, by its id: after building one at once, that one. 0 for none. */
+export function newest(world: World, { kind }: { kind: "field" | "area" | "structure" }): number {
+    const list: readonly { id: number }[] = world.resource({ field: Fields, area: Areas, structure: Structures }[kind] as typeof Areas).list;
+    return list.at(-1)?.id ?? 0;
+}
+
+/** What the build menu needs to know besides what is in hand. */
+export function buildMenu(world: World) {
+    const { sandbox } = world.resource(Intake);
+    return {
+        sandbox,
+        /** whether markets can be built, which most maps come with */
+        markets: buildsMarkets(world),
+        /** why a new field can't be ploughed, or "" */
+        plough: sandbox ? "" : (ploughProblem(world) ?? ""),
+        /** the terrain strokes in the plan */
+        strokes: world.resource(Planning).items.flatMap(({ id, spec }) => (spec.kind === "stroke" ? [id] : [])),
+        /** whether any plants that grow by themselves were cleared */
+        cleared: world.resource(Vegetation).cleared.size > 0,
+    };
+}
+
+/** How much earth the plan moves, in m³: null while the ground is as at version `since`. Adding up a million samples is not for every frame. */
+export function earthworks(world: World, { since }: { since: string }) {
+    const version = [world.resource(Terrain).shape, world.resource(Planning).version].join();
+    return version === since ? null : { version, volume: Math.round(plannedVolume(world)) };
 }
 
 /** The plan in hand with its prices, or null while it is closed. */

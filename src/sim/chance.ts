@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 
 /** What the rules leave to chance. Each has numbers of its own, so that one more draw for one leaves the others as they were. */
-const USES = ["auction", "bays", "market", "planting"] as const;
+const USES = ["auction", "bays", "market"] as const;
 export type Use = (typeof USES)[number];
 
 /** Where each use's row of random numbers has come to, a whole number each. The same seed and the same game give the same luck. */

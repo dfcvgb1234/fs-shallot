@@ -22,6 +22,7 @@ import { poseVehicle, vehicleView } from "../src/view/vehicles";
 import { ModelAssets } from "../src/assets";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
+import { FieldDraft } from "../src/fields/draft";
 
 // Draws a field through real pointer input on the rendered terrain, then checks the tint, the selection
 // and the stats. Run by path: `bun test ./tests/fields.node.ts`. SHALLOT_CAPTURE_DIR also writes PPM frames.
@@ -108,9 +109,9 @@ test("clicking four corners and the first again creates a field", async () => {
     setTool(app.world, "field");
     for (const [x, z] of CORNERS) await clickGround(x, z);
     const state = app.world.resource(Fields);
-    expect(state.draft.length).toBe(4);
+    expect(app.world.resource(FieldDraft).draft.length).toBe(4);
     await clickGround(CORNERS[0]![0], CORNERS[0]![1]);
-    expect(state.mode).toBe("idle");
+    expect(app.world.resource(FieldDraft).drawing).toBe(false);
     expect(state.list.length).toBe(1);
     const field = state.list[0]!;
     // Picking lands within a fraction of a cell of the intended corners.

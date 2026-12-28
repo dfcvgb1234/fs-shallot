@@ -2,14 +2,15 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { confirmRemoval } from "../removal";
 import { pick, picked } from "../selection";
-import { addRoadPoint, deleteRoad, finishRoad, Roads, RoadsPlugin, undoRoadPoint } from ".";
+import { look, send } from "../protocol";
+import { addRoadPoint, finishRoad, RoadDraft, undoRoadPoint } from "./draft";
 
 /** Seconds between two clicks that make a double-click. */
 const DOUBLE_CLICK = 0.35;
 
 /** A left click while drawing a road: add a point; a double-click finishes the road. */
 export function roadClick(world: World, x: number, z: number): void {
-    const state = world.resource(Roads);
+    const state = world.resource(RoadDraft);
     const now = world.time.realElapsed;
     const last = state.lastClick;
     const isDouble = now - last.time < DOUBLE_CLICK && Math.hypot(x - last.x, z - last.z) < 3;
@@ -25,19 +26,18 @@ export function roadClick(world: World, x: number, z: number): void {
 
 export const RoadsInputPlugin: Plugin = {
     name: "RoadsInput",
-    dependencies: [RoadsPlugin],
     systems: [
         {
             name: "Roads/Input",
             update(world) {
-                const state = world.resource(Roads);
+                const state = world.resource(RoadDraft);
                 const { keys } = world.resource(Devices);
                 const selected = picked(world, "road");
                 if (state.drafting) {
                     if (keys.pressed.has("Backspace")) undoRoadPoint(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishRoad(world);
-                } else if (selected && keys.pressed.has("Delete") && !state.graph.roads.get(selected)?.public) {
-                    if (confirmRemoval(world, `road ${selected}`)) deleteRoad(world, selected);
+                } else if (selected && keys.pressed.has("Delete") && look(world, "road", { id: selected })?.public === false) {
+                    if (confirmRemoval(world, `road ${selected}`)) send(world, { type: "removeRoad", road: selected });
                 } else if (selected && keys.pressed.has("Escape")) pick(world, null);
             },
         },

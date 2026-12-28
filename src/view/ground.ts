@@ -1,11 +1,11 @@
 import { Transform, type World } from "@dylanebert/shallot";
 import { drawLine } from "@dylanebert/shallot/extras";
-import { ontoLand } from "../countryside/land";
 import type { Point2 } from "../fields/geometry";
 import { DOUBLE_CLICK, type Outline } from "../fields/outline";
 import { pickTerrain, type Vec3 } from "../picking";
 import { mayBeSeen, RtsCamera } from "../rts-camera";
-import { heightAt, type Heightmap, RESOLUTION, shownMap } from "../terrain";
+import { groundNow, ontoLand } from "../protocol/fits";
+import { heightAt, type Heightmap, RESOLUTION } from "../terrain";
 import { projectToScreen, screenRay } from "./screen";
 
 /** Pixels: a click this close to the first corner closes the outline. */
@@ -26,7 +26,7 @@ export function outlineClick(world: World, outline: Outline, x: number, y: numbe
 
 /** The terrain point under a canvas position (CSS pixels), or null. */
 export function pickAt(world: World, x: number, y: number): Vec3 | null {
-    const map = shownMap(world);
+    const map = groundNow(world);
     const camera = world.resource(RtsCamera).camera;
     if (!map || !camera) return null;
     const ray = screenRay(world, camera, x, y);
@@ -35,7 +35,7 @@ export function pickAt(world: World, x: number, y: number): Vec3 | null {
 
 /** Whether a canvas position is within CLOSE_RADIUS pixels of the first draft corner on screen. */
 function nearFirstCorner(world: World, draft: readonly Point2[], x: number, y: number): boolean {
-    const map = shownMap(world);
+    const map = groundNow(world);
     const first = draft[0];
     if (!first || !map) return false;
     const corner: Vec3 = [first[0], Math.max(heightAt(map, first[0], first[1]), 0), first[1]];
@@ -44,7 +44,7 @@ function nearFirstCorner(world: World, draft: readonly Point2[], x: number, y: n
 }
 
 /** The ground that is drawn, or null before there is any. */
-export const groundMap = (world: World): Heightmap | null => shownMap(world);
+export const groundMap = (world: World): Heightmap | null => groundNow(world);
 
 /** How high the ground that is drawn lies at a point, or the water over it. */
 export function groundAt(world: World, x: number, z: number): number {

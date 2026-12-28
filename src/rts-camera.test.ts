@@ -4,6 +4,7 @@ import { Devices, pointerWheel, pressKey, releaseKey } from "@dylanebert/shallot
 import { applyInput, pitchFor, RtsCamera } from "./rts-camera";
 import { Structures, VehicleBarn } from "./structures";
 import { turnWithWheel, wheelTurnsStructure } from "./structures/input";
+import { Placing } from "./structures/placing";
 
 async function world() {
     const app = await createApp({ defaults: false, plugins: [] });
@@ -54,7 +55,7 @@ test("Ctrl+wheel turns the building being placed, smoothly, instead of zooming",
     const app = await world();
     try {
         const camera = app.world.resource(RtsCamera);
-        const state = app.world.resource(Structures);
+        const state = app.world.resource(Placing);
         camera.wheelClaims.push(wheelTurnsStructure);
         const distance = camera.distance;
         const wheel = (delta: number) => {

@@ -7,26 +7,14 @@ import type { Point2 } from "../src/fields/geometry";
 import { cancelSowing, sowProblem, sowStatus, startSowing } from "../src/fields/sowing";
 import { findRig } from "../src/hitching";
 import { misplaced } from "../src/relocate";
-import {
-    buyVehicle,
-    cancelPlacing,
-    FILTER_TREE,
-    moveGhost,
-    orderProblem,
-    orderVehicle,
-    type Parking,
-    pickBay,
-    placeStructure,
-    setFilter,
-    startPlacing,
-    type StructureKind,
-    Structures,
-    withNode,
-} from "../src/structures";
+import { buyVehicle, FILTER_TREE, orderProblem, orderVehicle, type Parking, pickBay, setFilter, type StructureKind, Structures, withNode } from "../src/structures";
 import { CombineHarvester, GrainTrailer, Implement, SmallSeedDrill, type Vehicle, UtilityTractor } from "../src/vehicles";
 import { setMonth } from "../src/sim/dates";
 import { placeSupplies } from "../src/sim/places";
 import { type Farm, openFarm } from "./farm";
+import { cancelPlacing, moveGhost, placeStructure, Placing, startPlacing } from "../src/structures/placing";
+import { connect } from "../src/protocol";
+import { inProcess } from "../src/sim/serve";
 
 // Parking spaces, their filters, and tractors that pick up implements.
 // Run by path: `bun test ./tests/parking.test.ts`. With SHALLOT_CAPTURE_DIR set it draws the game too, and writes PPM frames.
@@ -37,6 +25,7 @@ let fields: Field[];
 
 beforeAll(async () => {
     sim = await openFarm({ month: 5, money: 5_000_000 });
+    connect(sim.world, inProcess(sim.world));
 });
 afterAll(() => sim?.dispose());
 
@@ -60,8 +49,9 @@ function build(kind: StructureKind, at: Point2): Parking {
     const { world } = sim;
     startPlacing(world, kind);
     moveGhost(world, at);
-    expect(world.resource(Structures).problem).toBe("");
-    return placeStructure(world) as Parking;
+    expect(world.resource(Placing).problem).toBe("");
+    placeStructure(world);
+    return world.resource(Structures).list.at(-1) as Parking;
 }
 
 test("spaces join up in a row, open and covered, small and large, with their fronts in line", async () => {
@@ -74,7 +64,7 @@ test("spaces join up in a row, open and covered, small and large, with their fro
             const at: Point2 = [Math.sin(a * 0.39) * r, Math.cos(a * 0.39) * r];
             // Room for the whole row and for the machines in front of it.
             startPlacing(world, "vehicle-barn");
-            const state = world.resource(Structures);
+            const state = world.resource(Placing);
             const free = [-20, 0, 20, 40, 60].every((dx) => [0, 25].every((dz) => (moveGhost(world, [at[0] + dx, at[1] + dz]), !state.problem)));
             if (free) first = build(kinds[0]!, at);
         }
@@ -94,7 +84,7 @@ test("spaces join up in a row, open and covered, small and large, with their fro
     // On top of another there is no room.
     startPlacing(world, "parking-large");
     moveGhost(world, spaces[1]!.position);
-    expect(world.resource(Structures).problem).not.toBe("");
+    expect(world.resource(Placing).problem).not.toBe("");
     cancelPlacing(world);
     await sim.picture("parking-row", spaces[2]!.toWorld(0, 4), 60, spaces[2]!.heading + 0.5);
 });

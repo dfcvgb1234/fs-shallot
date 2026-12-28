@@ -3,6 +3,7 @@ import type { MaterialHandle } from "@dylanebert/shallot/standard/rendering";
 import { heightAt, type Heightmap, Terrain } from "../terrain";
 import type { Species } from "./placement";
 import { Planted, type PlantedPlant } from "./planted";
+import { Planting } from "./planting";
 
 /** Meters from the camera past which the simpler mesh is used. */
 const FAR = 350;
@@ -74,8 +75,8 @@ export function drawPlanted(world: World, map: Heightmap, eye: [number, number, 
         }
     }
     const { ghost } = view;
-    const { planting, at, next } = state;
-    const shown = planting && at && !state.problem;
+    const { planting, at, next, problem } = world.resource(Planting);
+    const shown = planting && at && !problem;
     transform.translation.set(ghost, at?.[0] ?? 0, shown ? heightAt(map, at[0], at[1]) : -1e4, at?.[1] ?? 0);
     if (!shown) return;
     transform.rotation.set(ghost, ...eulerToQuat(0, next.angle, 0));

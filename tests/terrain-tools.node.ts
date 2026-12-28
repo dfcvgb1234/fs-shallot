@@ -4,7 +4,7 @@ import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from "@
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
 import { Build, setBrush, setTool } from "../src/build";
-import { addCorner, finishField, setCrop, statsFor } from "../src/fields";
+import { setCrop, statsFor, Fields } from "../src/fields";
 import { CROP, Ground } from "../src/terrain/ground";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
@@ -23,6 +23,7 @@ import { placeBarnNear } from "../src/sim/places";
 import { startInSummer } from "../src/sim/dates";
 import { projectToScreen } from "../src/view/screen";
 import { restDrawing, takePicture } from "./picture";
+import { addCorner, finishField } from "../src/fields/draft";
 
 // Shapes the ground through the build menu as a player would: T for the terrain tools, the left button
 // held over the ground, Shift to lower. Checks the edits land in the deformation layer, keep soft edges,
@@ -270,8 +271,8 @@ test("buildings settle onto edited ground, and field statistics follow the edits
         [-20, 20],
     ] as const)
         addCorner(world, spot[0] + u, spot[1] + v);
-    const field = finishField(world)!;
-    expect(field).not.toBeNull();
+    finishField(world);
+    const field = world.resource(Fields).list.at(-1)!;
     const before = statsFor(world, field.id)!;
     const peak = Math.max(...[0, 5, -5].map((d) => ground(spot[0] + d, spot[1])));
     setTool(world, "raise");
@@ -349,7 +350,8 @@ test("on a full-size map, the brush grows to suit it, mountains keep their heigh
     const spot = findSpot(0, 30, 3);
     setTool(world, "field");
     for (const [u, v] of [[-40, -40], [40, -40], [40, 40], [-40, 40]] as const) addCorner(world, spot[0] + u, spot[1] + v);
-    const field = finishField(world)!;
+    finishField(world);
+    const field = world.resource(Fields).list.at(-1)!;
     setTool(world, null);
     setCrop(world, field.id, "wheat");
     step(2);

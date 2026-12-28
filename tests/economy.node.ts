@@ -2,8 +2,8 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { Transform } from "@dylanebert/shallot";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { openGpuApp } from "@dylanebert/shallot/testing/gpu";
-import { addAreaCorner, Areas, finishArea } from "../src/areas";
-import { addBarrierPoint, Barriers, finishBarrier, placeGate } from "../src/barriers";
+import { Areas } from "../src/areas";
+import { Barriers } from "../src/barriers";
 import { brushStroke, Build, endStroke, leavePlanning, setTool } from "../src/build";
 import { Clock, MONTH } from "../src/economy/clock";
 import { priceNow, setSellOrder } from "../src/economy/market";
@@ -11,7 +11,7 @@ import { makeOffer } from "../src/economy/credit";
 import { buyOnLoan, Loans } from "../src/economy/loans";
 import { Money } from "../src/economy/money";
 import { earthworksPrice, STARTING_MONEY, STRUCTURE_PRICES, VEHICLE_PRICES } from "../src/economy/prices";
-import { addCorner, Fields, finishField, setCrop } from "../src/fields";
+import { Fields, setCrop } from "../src/fields";
 import { harvestStatus, startHarvest } from "../src/fields/harvest";
 import { tillStatus } from "../src/fields/tillage";
 import { GamePlugin } from "../src/game";
@@ -31,27 +31,21 @@ import {
 } from "../src/planning";
 import { Intake } from "../src/planning/intake";
 import { confirmRemoval } from "../src/removal";
-import { addRoadPoint, finishRoad, Roads } from "../src/roads";
-import {
-    deleteStructure,
-    Market,
-    moveGhost,
-    orderProblem,
-    orderVehicle,
-    placementProblem,
-    placeStructure,
-    Silo,
-    type StructureKind,
-    Structures,
-    VehicleBarn,
-} from "../src/structures";
+import { Roads } from "../src/roads";
+import { deleteStructure, Market, orderProblem, orderVehicle, placementProblem, Silo, type StructureKind, Structures, VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, shownMap, Terrain } from "../src/terrain";
 import { CombineHarvester, FourFurrowPlough, GrainTrailer, GrainTruck, removeVehicle, SmallSeedDrill, UtilityTractor, Vehicles } from "../src/vehicles";
-import { clearPlants, Planted, plantAt, Vegetation } from "../src/vegetation";
+import { clearPlants, Planted, Vegetation } from "../src/vegetation";
 import { withoutWeather } from "../src/weather";
 import { buyVehicle, placeSpaceNear } from "../src/sim/places";
 import { structureView } from "../src/view/structures";
 import { restDrawing } from "./picture";
+import { addAreaCorner, finishArea } from "../src/areas/draft";
+import { addBarrierPoint, finishBarrier, placeGate } from "../src/barriers/draft";
+import { addCorner, finishField } from "../src/fields/draft";
+import { addRoadPoint, finishRoad } from "../src/roads/draft";
+import { moveGhost, placeStructure, Placing } from "../src/structures/placing";
+import { plantAt } from "../src/vegetation/planting";
 
 // Planning, paying, waiting and selling, in the full game with its own clock.
 // Run by path: `bun test ./tests/economy.node.ts`.
@@ -87,9 +81,9 @@ function pass(months: number, until: () => boolean = () => false): void {
 function place(kind: StructureKind, x: number, z: number, heading = 0): void {
     const { world } = app;
     setTool(world, kind);
-    world.resource(Structures).heading = heading;
+    world.resource(Placing).heading = heading;
     moveGhost(world, [x, z]);
-    expect(world.resource(Structures).problem).toBe("");
+    expect(world.resource(Placing).problem).toBe("");
     placeStructure(world);
     setTool(world, null);
 }
@@ -163,7 +157,7 @@ test("a plan of things that build on each other is paid at once and built in ord
     setTool(world, "shed");
     for (const [z, problem] of [[0, "Overlaps another building"], [30, "Overlaps a road"]] as const) {
         moveGhost(world, [2, z]);
-        expect(world.resource(Structures).problem).toBe(problem);
+        expect(world.resource(Placing).problem).toBe(problem);
     }
     setTool(world, null);
     world.step(1 / 60);
@@ -245,13 +239,13 @@ test("everything else that can be drawn is planned too, and stands when it is do
     const { world } = app;
     setTool(world, "field");
     for (const [x, z] of [[-35, -80], [35, -80], [35, -20], [-35, -20]] as const) addCorner(world, x, z);
-    expect(finishField(world)).toBeNull();
+    finishField(world);
     setTool(world, "gravel");
     for (const [x, z] of [[60, 40], [80, 40], [80, 60], [60, 60]] as const) addAreaCorner(world, x, z);
-    expect(finishArea(world)).toBeNull();
+    finishArea(world);
     setTool(world, "wood-fence");
     for (const [x, z] of [[60, 70], [90, 70]] as const) addBarrierPoint(world, x, z);
-    expect(finishBarrier(world)).toBeNull();
+    finishBarrier(world);
     setTool(world, "gate");
     placeGate(world, 75, 70);
     setTool(world, "birch");
@@ -366,9 +360,9 @@ test("wheat goes from the field to the silo and to the market, and every liter i
             for (let a = 0; a < 12; a++) {
                 const at: [number, number] = [x + Math.sin(a / 6 * Math.PI) * r, z + Math.cos(a / 6 * Math.PI) * r];
                 moveGhost(world, at);
-                const ghost = world.resource(Structures).ghost!;
+                const ghost = world.resource(Placing).ghost!;
                 const front = [20, 35].map((d) => ghost.toWorld(0, d));
-                if (world.resource(Structures).problem || front.some((p) => world.resource(Structures).list.some((s) => s.contains(...p, 8)))) continue;
+                if (world.resource(Placing).problem || front.some((p) => world.resource(Structures).list.some((s) => s.contains(...p, 8)))) continue;
                 placeStructure(world);
                 setTool(world, null);
                 return;
