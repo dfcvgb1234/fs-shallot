@@ -87,6 +87,12 @@ function look(x: number, z: number, distance: number, yaw = 0.5) {
     camera.distance = camera.shownDistance = distance;
     camera.yaw = camera.shownYaw = yaw;
     step();
+    // Plants further off come and go over the next frames.
+    const vegetation = app.world.resource(Vegetation);
+    for (let i = 0; vegetation.recheck; i++) {
+        if (i > 1000) throw new Error("the plants never settle");
+        step();
+    }
 }
 
 /** Render a frame; time stands still, so two frames differ only by what changed. */

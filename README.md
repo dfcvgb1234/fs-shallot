@@ -97,7 +97,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 - **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Contracts**, **Bank**, **Weather**, **Shop** (**V**) and **Plan**. The first eight open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
 - **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
-  - **Graphics**: depth of field, how thick the grass is, and the FPS counter (off to begin with). These are kept for the next visit.
+  - **Graphics**: depth of field, how thick the grass is, how sharp shadows are, the resolution the world is drawn at, and the FPS counter (off to begin with). These are kept for the next visit.
   - **Controls**: every shortcut.
   - **New map**: size, preset, seed, trees, bushes and all the terrain sliders. Nothing changes until you press **Create map**, twice. This starts a new game on the new land: the farm you have is lost. Not while a plan is open.
   - **Main menu**, pressed twice, leaves the farm. There is no saving yet, so it is lost.
@@ -347,7 +347,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   }
   ```
 - **RTS camera**: pan with WASD, the arrow keys or the screen edges; right-drag to drag the map; rotate with Q/E or middle-drag; zoom with the wheel or +/−.
-- **Depth of field**: the point the camera looks at stays sharp, while the distance and the foreground blur. It is strongest within 25 m and fades out by 160 m, so the overview stays readable. **Graphics** in the menu switches it on or off and sets its strength. While it shows, the scene is drawn once more for depth; switched off or zoomed out, it costs nothing.
+- **Depth of field**: the point the camera looks at stays sharp, while the distance and the foreground blur. It is strongest within 25 m and fades out by 160 m, so the overview stays readable. **Graphics** in the menu switches it on or off and sets its strength. While it shows, the scene but for the grass is drawn once more for depth; switched off or zoomed out, it costs nothing.
 
 ```bash
 bun install
