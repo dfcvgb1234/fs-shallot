@@ -10,7 +10,7 @@ import { countCells } from "../src/fields/cover";
 import { mowingProblem, mowingStatus, startMowing } from "../src/fields/mowing";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
-import { RtsCamera } from "../src/rts-camera";
+import { RtsCamera, snapPose } from "../src/rts-camera";
 import { buyVehicle, type HayShelter } from "../src/structures";
 import { CROP, CUT, DEFAULT_SETTINGS, Ground, PRESETS, regenerate, STRAW } from "../src/terrain";
 import { DiscMower, MediumBaler, SelfLoadingBaleTrailer, TrackedTractor, Vehicles } from "../src/vehicles";
@@ -57,7 +57,8 @@ const cells = (bit: number) => countCells(app.world.resource(Ground).cover, fiel
 async function shown(name: string, distance = 60, [x, z]: readonly [number, number] = [0, 0], yaw = 0.7): Promise<[number, number, number]> {
     const { world } = app;
     const camera = world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
+    Object.assign(camera, { focusX: x, focusZ: z, distance, yaw });
+    snapPose(world);
     world.resource(Clock).paused = true;
     for (let i = 0; i < 3; i++) world.step(1 / 60);
     world.resource(Clock).paused = false;

@@ -10,7 +10,7 @@ import { Clock } from "../src/economy/clock";
 import { Money } from "../src/economy/money";
 import { GamePlugin } from "../src/game";
 import { distance } from "../src/hitching";
-import { RtsCamera } from "../src/rts-camera";
+import { RtsCamera, snapPose } from "../src/rts-camera";
 import { deleteStructure, type Structure, type VehicleBarn } from "../src/structures";
 import { DEFAULT_SETTINGS, PRESETS, regenerate } from "../src/terrain";
 import { startInSummer } from "../src/sim/dates";
@@ -44,7 +44,8 @@ afterAll(() => app?.dispose());
 
 /** Have the camera look at a place. */
 function look([x, z]: readonly [number, number], away: number, yaw: number): void {
-    Object.assign(app.world.resource(RtsCamera), { focusX: x, shownX: x, focusZ: z, shownZ: z, distance: away, shownDistance: away, yaw, shownYaw: yaw });
+    Object.assign(app.world.resource(RtsCamera), { focusX: x, focusZ: z, distance: away, yaw });
+    snapPose(app.world);
 }
 
 /** Draw a place, for the pictures alone: drawing is slow without a GPU. */

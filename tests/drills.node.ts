@@ -10,7 +10,7 @@ import { FieldWorks } from "../src/fields/crew";
 import { Sowing, sowStatus, startSowing } from "../src/fields/sowing";
 import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
-import { RtsCamera } from "../src/rts-camera";
+import { RtsCamera, snapPose } from "../src/rts-camera";
 import { addStructure, buyVehicle, type Parking, placementProblem, type StructureKind, Structures } from "../src/structures";
 import { CROP, DEFAULT_SETTINGS, Ground, PRESETS, regenerate } from "../src/terrain";
 import { type Drill, LargeSeedDrill, MediumSeedDrill, RowCropTractor, SmallSeedDrill, type Tractor, TrackedTractor, UtilityTractor, Vehicles } from "../src/vehicles";
@@ -34,7 +34,8 @@ async function frame(name: string, [x, z]: Point2, distance: number, yaw: number
     const dir = process.env.SHALLOT_CAPTURE_DIR;
     if (!dir) return;
     const camera = app.world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
+    Object.assign(camera, { focusX: x, focusZ: z, distance, yaw });
+    snapPose(app.world);
     app.world.resource(Clock).paused = true;
     for (let i = 0; i < 3; i++) app.world.step(0.05);
     app.world.resource(Clock).paused = false;

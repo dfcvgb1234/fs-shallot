@@ -9,7 +9,7 @@ import { GamePlugin } from "../src/game";
 import { Intake } from "../src/planning/intake";
 import { Haul, haulProblem, waitingText } from "../src/haul";
 import { drivers, PathDebug, pathSteps } from "../src/path-debug";
-import { RtsCamera } from "../src/rts-camera";
+import { RtsCamera, snapPose } from "../src/rts-camera";
 import {
     buyVehicle,
     deleteStructure,
@@ -58,7 +58,8 @@ afterAll(() => app?.dispose());
 /** Draw the game from close by, and count the pixels the color of wheat grain. */
 async function frame(name: string, [x, z]: readonly [number, number], distance: number, yaw: number) {
     const camera = app.world.resource(RtsCamera);
-    Object.assign(camera, { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
+    Object.assign(camera, { focusX: x, focusZ: z, distance, yaw });
+    snapPose(app.world);
     // A moment for the camera to settle.
     for (let i = 0; i < 8; i++) app.world.step(0.05);
     const image = await takePicture(app.world, { width: WIDTH, height: HEIGHT }, name);

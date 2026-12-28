@@ -11,7 +11,7 @@ import type { Point2 } from "../src/fields/geometry";
 import { GamePlugin } from "../src/game";
 import { confirmPlan, lineLength, planCost, planJobs, Planning, undoPlan } from "../src/planning";
 import { deckHeight, deleteRoad, draftPieces, finishRoad, type Road, route, Roads, splitAtWater } from "../src/roads";
-import { RtsCamera } from "../src/rts-camera";
+import { RtsCamera, snapPose } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { addVehicle, GrainTruck, removeVehicle } from "../src/vehicles";
 import { standingHeight } from "../src/vehicles/vehicle";
@@ -65,7 +65,8 @@ function step(frames = 1) {
 }
 
 function look([x, z]: Point2, distance: number, yaw: number) {
-    Object.assign(app.world.resource(RtsCamera), { focusX: x, shownX: x, focusZ: z, shownZ: z, distance, shownDistance: distance, yaw, shownYaw: yaw });
+    Object.assign(app.world.resource(RtsCamera), { focusX: x, focusZ: z, distance, yaw });
+    snapPose(app.world);
     step(3);
 }
 
