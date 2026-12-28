@@ -1,11 +1,11 @@
 import type { World } from "@dylanebert/shallot";
 import { formatMoney } from "./economy/money";
 import { SPRINKLER_DAY, WATER_PRICE } from "./economy/prices";
-import { type Field, Fields } from "./fields";
+import type { Field } from "./fields";
 import { cancelIrrigation, canIrrigate, irrigateProblem, irrigating, irrigationStatus, startIrrigation, type WaterStatus } from "./fields/irrigation";
-import { fieldsInReach, sprinkled, sprinklerText, switchSprinkler, TANK_FILLS } from "./fields/sprinkling";
+import { sprinkled, TANK_FILLS } from "./fields/sprinkling";
 import { Intake } from "./planning/intake";
-import { Sprinkler, type Structure, WaterPump, WaterTank } from "./structures";
+import { look, send } from "./protocol";
 import { element, row } from "./ui-fields";
 import { moistureOf, needsWater } from "./weather/moisture";
 
@@ -54,32 +54,31 @@ export function irrigationRows(world: World, field: Field): HTMLElement[] {
     return [button, ...(problem ? [hint(`Water: ${problem.replace(/^./, (c) => c.toLowerCase())}.`, dry)] : [])];
 }
 
-export type WaterBuilding = WaterTank | WaterPump | Sprinkler;
-export const isWaterBuilding = (structure: Structure | undefined): structure is WaterBuilding => structure instanceof WaterTank || structure instanceof WaterPump || structure instanceof Sprinkler;
-
 const liters = (v: number) => `${Math.round(v).toLocaleString("en")} L`;
 
-/** Rows of the card of a water tank, a pump or a sprinkler. `update` keeps the live figures current. */
-export function waterRows(world: World, structure: WaterBuilding): { rows: HTMLElement[]; update(): void } {
-    const sandbox = world.resource(Intake).sandbox;
-    if (structure instanceof WaterPump)
-        return { rows: [row("Water", "As much as you need, for nothing"), element("div", { className: "field-hint muted" }, "Water tankers fill up here.")], update() {} };
+/** Rows of the card of a water tank, a pump or a sprinkler. `update` keeps the live figures current. Null while nothing is known of it. */
+export function waterRows(world: World, id: number): { rows: HTMLElement[]; update(): void } | null {
+    const first = look(world, "water", { id });
+    if (!first) return null;
+    if (first.kind === "pump") return { rows: [row("Water", "As much as you need, for nothing"), element("div", { className: "field-hint muted" }, "Water tankers fill up here.")], update() {} };
     const live = element("span", { className: "water-status" });
-    const write = (text: string) => {
-        if (live.textContent !== text) live.textContent = text;
+    const write = (node: HTMLElement, text: string) => {
+        if (node.textContent !== text) node.textContent = text;
     };
-    if (structure instanceof WaterTank) {
+    if (first.kind === "tank") {
         const unpaid = element("div", { className: "field-hint harvest-hint" }, "You can't afford the water to fill it.");
         const update = () => {
-            write(`${liters(structure.stockOf("water"))} of ${liters(structure.capacityOf("water"))}`);
-            unpaid.hidden = !structure.unpaid;
+            const tank = look(world, "water", { id });
+            if (tank?.kind !== "tank") return;
+            write(live, `${liters(tank.there)} of ${liters(tank.room)}`);
+            unpaid.hidden = !tank.unpaid;
         };
         update();
         return {
             rows: [
                 row("Water", live),
                 row("Fills up", `${liters(TANK_FILLS)} a day`),
-                ...(sandbox ? [] : [row("Price", `${formatMoney(WATER_PRICE)} for 1,000 L`)]),
+                ...(first.sandbox ? [] : [row("Price", `${formatMoney(WATER_PRICE)} for 1,000 L`)]),
                 unpaid,
                 element("div", { className: "field-hint muted" }, "Water tankers fill up here."),
             ],
@@ -88,23 +87,23 @@ export function waterRows(world: World, structure: WaterBuilding): { rows: HTMLE
     }
     const reached = element("span", {});
     const button = element("button", { className: "button sprinkler-switch" });
-    button.addEventListener("click", () => switchSprinkler(world, structure, !structure.on));
-    const fields = world.resource(Fields);
-    let known = -1;
+    let { on } = first;
+    button.addEventListener("click", () => send(world, { type: "switchSprinkler", building: id, on: !on }));
     const update = () => {
-        write(sprinklerText(world, structure));
-        button.textContent = structure.on ? "Switch off" : "Switch on";
-        if (known === fields.version) return;
-        known = fields.version;
-        reached.textContent = fieldsInReach(world, structure).map((field) => `${field.name} (${Math.max(1, Math.round(structure.shareOf(field) * 100))}%)`).join(", ") || "No field";
+        const sprinkler = look(world, "water", { id });
+        if (sprinkler?.kind !== "sprinkler") return;
+        on = sprinkler.on;
+        write(live, sprinkler.status);
+        write(button, on ? "Switch off" : "Switch on");
+        write(reached, sprinkler.fields.map(({ name, share }) => `${name} (${Math.max(1, Math.round(share * 100))}%)`).join(", ") || "No field");
     };
     update();
     return {
         rows: [
             row("Now", live),
             row("Waters", reached, "The share of each field that it reaches"),
-            row("Reach", `${structure.reach} m`),
-            ...(sandbox ? [] : [row("Cost", `${formatMoney(SPRINKLER_DAY)} a day while it runs`)]),
+            row("Reach", `${first.reach} m`),
+            ...(first.sandbox ? [] : [row("Cost", `${formatMoney(SPRINKLER_DAY)} a day while it runs`)]),
             button,
             element("div", { className: "field-hint muted" }, "It runs by itself when a crop in reach is dry, and stops when it has enough."),
         ],

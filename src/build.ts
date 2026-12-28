@@ -1,20 +1,20 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { drawLine, LinesPlugin } from "@dylanebert/shallot/extras";
 import { Devices } from "@dylanebert/shallot/input";
-import { areaAt, Areas, cancelArea, selectArea, startArea } from "./areas";
+import { areaAt, Areas, cancelArea, startArea } from "./areas";
 import { areaClick, AreasInputPlugin } from "./areas/input";
-import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierAt, Barriers, type BarrierType, cancelBarrier, clearBarrierDraft, placeGate, selectBarrier, setGating, startBarrier } from "./barriers";
+import { BARRIER_TYPE_LIST, BARRIER_TYPES, barrierAt, Barriers, type BarrierType, cancelBarrier, clearBarrierDraft, placeGate, setGating, startBarrier } from "./barriers";
 import { barrierClick, barrierReach, BarriersInputPlugin } from "./barriers/input";
 import { buildsMarkets } from "./countryside";
 import { earthReach, Land, plotAt, selectPlot } from "./countryside/land";
 import { cancelDrawing, fieldAt, Fields, selectField, startDrawing } from "./fields";
 import { click as fieldClick, FieldsInputPlugin } from "./fields/input";
 import { Intake, keepStroke, Planning, PlanningPlugin, setPlanning, undoPlan } from "./planning";
-import { cancelRoad, choosingBend, clearDraft, ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType, selectRoad, setRoadShape, startRoad } from "./roads";
+import { cancelRoad, choosingBend, clearDraft, ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType, setRoadShape, startRoad } from "./roads";
 import { roadClick, RoadsInputPlugin } from "./roads/input";
 import { RtsCamera } from "./rts-camera";
-import { Selection, selectVehicle } from "./selection";
-import { cancelPlacing, PARKING_KINDS, placeStructure, selectStructure, startPlacing, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
+import { pick, picked, pointedAt, Selection, type Target } from "./selection";
+import { cancelPlacing, PARKING_KINDS, placeStructure, startPlacing, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
 import { StructuresInputPlugin } from "./structures/input";
 import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, deformTerrain, heightAt, settleTerrain, shownMap, startStroke, type Stroke, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
 import { aimPlant, clearPlants, plantAt, setPlanting, SPECIES, type Species, SPECIES_LIST, undoPlant, VegetationPlugin } from "./vegetation";
@@ -173,21 +173,24 @@ export function setTool(world: World, tool: Tool): void {
     build.version++;
 }
 
-/** Something on the map that can be selected; a barrier with the id of one of its gates, or 0. */
-export type Target =
-    | { kind: "field" | "road" | "structure" | "area" | "vehicle" | "plot"; id: number }
-    | { kind: "barrier"; id: number; gate: number };
-
 /** Select one thing on the map (or nothing), and clear every other selection. */
 export function select(world: World, target: Target | null): void {
-    selectField(world, target?.kind === "field" ? target.id : 0);
-    selectRoad(world, target?.kind === "road" ? target.id : 0);
-    selectStructure(world, target?.kind === "structure" ? target.id : 0);
-    selectArea(world, target?.kind === "area" ? target.id : 0);
-    selectVehicle(world, target?.kind === "vehicle" ? target.id : 0);
-    selectPlot(world, target?.kind === "plot" ? target.id : 0);
-    if (target?.kind === "barrier") selectBarrier(world, target.id, target.gate);
-    else selectBarrier(world, 0);
+    const field = target?.kind === "field" ? target.id : 0;
+    const plot = target?.kind === "plot" ? target.id : 0;
+    selectField(world, field);
+    selectPlot(world, plot);
+    pick(world, field || plot ? null : target);
+}
+
+/** Whether what was picked is still there. */
+function isThere(world: World, target: Target): boolean {
+    const has = (list: readonly { id: number }[]) => list.some(({ id }) => id === target.id);
+    if (target.kind === "vehicle") return has(world.resource(Vehicles).list);
+    if (target.kind === "structure") return has(world.resource(Structures).list);
+    if (target.kind === "area") return has(world.resource(Areas).list);
+    if (target.kind === "road") return world.resource(Roads).graph.roads.has(target.id);
+    if (target.kind === "barrier") return world.resource(Barriers).list.some((b) => b.id === target.id && (!target.gate || b.gates.some((g) => g.id === target.gate)));
+    return true;
 }
 
 /** What stands or lies at a ground point: a building first, then a hedge or fence, a road, a field, an area, and the piece of land itself. */
@@ -255,11 +258,14 @@ export function buildClick(world: World, x: number, y: number): void {
         return;
     }
     if (isStructureTool(tool)) {
-        placeStructure(world);
+        const built = placeStructure(world);
         if (world.resource(Structures).ghost) return;
         // Parking spaces are built in rows: the next one is in hand at once.
         if (tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)) startPlacing(world, tool);
-        else setTool(world, null);
+        else {
+            setTool(world, null);
+            if (built) pick(world, { kind: "structure", id: built.id });
+        }
         return;
     }
     const hit = pickAt(world, x, y);
@@ -333,7 +339,7 @@ export const BuildPlugin: Plugin = {
                     else if (isBarrierTool(build.tool) && barriers.draft.length > 0) clearBarrierDraft(world);
                     else if (build.tool !== null) setTool(world, null);
                     else {
-                        selectVehicle(world, 0);
+                        if (picked(world, "vehicle")) pick(world, null);
                         selectPlot(world, 0);
                     }
                 }
@@ -376,25 +382,19 @@ export const BuildPlugin: Plugin = {
                 barriers.cursor = isBarrierTool(build.tool) || build.tool === "gate" ? cursor : null;
                 if (isPlantTool(build.tool)) aimPlant(world, cursor ? [cursor[0], cursor[2]] : null);
                 const target = build.tool === null && pointer.hover ? pickTarget(world, pointer.x, pointer.y) : null;
-                const hovered = (kind: Target["kind"]) => (target?.kind === kind ? target.id : 0);
-                world.resource(Selection).hoveredVehicle = hovered("vehicle");
-                world.resource(Structures).hovered = hovered("structure");
-                barriers.hovered = hovered("barrier");
-                roads.hovered = hovered("road");
-                world.resource(Areas).hovered = hovered("area");
-                world.resource(Land).hovered = hovered("plot");
+                world.resource(Selection).hovered = target;
+                world.resource(Land).hovered = target?.kind === "plot" ? target.id : 0;
             },
         },
         {
-            name: "Build/Vehicles",
+            name: "Build/Selection",
             update(world) {
-                const selection = world.resource(Selection);
-                const { list } = world.resource(Vehicles);
-                // It may have gone since it was picked.
-                if (selection.vehicle && !list.some((v) => v.id === selection.vehicle)) selection.vehicle = 0;
-                for (const vehicle of list)
-                    if (vehicle.id === selection.vehicle || vehicle.id === selection.hoveredVehicle)
-                        outlineVehicle(world, vehicle, vehicle.id === selection.vehicle ? 4 : 2);
+                const { target } = world.resource(Selection);
+                if (target && !isThere(world, target)) pick(world, null);
+                const [selected, hovered] = [picked(world, "vehicle"), pointedAt(world, "vehicle")];
+                for (const vehicle of selected || hovered ? world.resource(Vehicles).list : [])
+                    if (vehicle.id === selected || vehicle.id === hovered)
+                        outlineVehicle(world, vehicle, vehicle.id === selected ? 4 : 2);
             },
         },
         {

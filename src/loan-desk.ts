@@ -1,18 +1,13 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
-import type { Every, LoanKind, Offer } from "./economy/credit";
-import { borrowProblem, buyOnLoan } from "./economy/loans";
+import type { Every } from "./economy/credit";
+import type { Purchase } from "./economy/purchases";
+import { send } from "./protocol";
 
-/** Something the player wants to buy on a loan. */
+/** Something the player wants to buy on a loan, and what is to happen on the page once it is bought. */
 export interface LoanRequest {
-    /** what it is, as in "Your loan for the shed" */
-    label: string;
-    kind: LoanKind;
-    cost(): number;
-    /** why it can't be bought whatever it costs, or null */
-    problem(): string | null;
-    /** pays for it, and marks it with the loan */
-    buy(loan: number): boolean;
+    purchase: Purchase;
+    bought?(): void;
 }
 
 /** The window where a loan is chosen. */
@@ -30,19 +25,13 @@ export function askForLoan(world: World, request: LoanRequest | null): void {
     desk.version++;
 }
 
-/** Why the loan asked for can't be had, or null. */
-export function requestProblem(world: World): string | null {
-    const { request } = world.resource(LoanDesk);
-    return request && (request.problem() ?? borrowProblem(world, request.cost()));
-}
-
-/** Sign for one of the offers. Returns whether it was bought. */
-export function takeOffer(world: World, offer: Offer): boolean {
-    const { request } = world.resource(LoanDesk);
-    // The price may have changed since the offer was made.
-    if (!request || requestProblem(world) || offer.principal !== request.cost() || !buyOnLoan(world, offer, request.label, request.buy)) return false;
-    askForLoan(world, null);
-    return true;
+/** Sign for the loan of so many years, with the installment it was offered at. */
+export async function takeOffer(world: World, { years, payment }: { years: number; payment: number }): Promise<void> {
+    const { request, every } = world.resource(LoanDesk);
+    if (!request || (await send(world, { type: "borrow", purchase: request.purchase, every, years, payment })) !== null) return;
+    // The player may have gone on to something else.
+    if (world.resource(LoanDesk).request === request) askForLoan(world, null);
+    request.bought?.();
 }
 
 export const LoanDeskPlugin: Plugin = {

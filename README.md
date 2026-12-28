@@ -414,16 +414,19 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/economy/credit.ts` | the bank's rules: credit score, how much it lends, interest rates and installments |
 | `src/economy/net-worth.ts` | what everything the player has is worth |
 | `src/economy/loans.ts` | `LoansPlugin`: loans, their installments and misses, and interest below zero |
+| `src/economy/purchases.ts` | all that can be bought on a loan, the offers for it, and buying it |
 | `src/economy/repossession.ts` | what the bank takes back, and what that pays |
 | `src/economy/prices.ts` | what everything costs and how long it takes |
 | `src/economy/market.ts` | `MarketPlugin`: how a market's price drifts, falls and recovers, sell orders and payment |
 | `src/production/recipes.ts` | what each production makes of what, how fast and at what cost, and the reckoning behind it |
 | `src/production/production.ts`, `buildings.ts` | `Production`: a store that works up what is in it; and the five of them |
 | `src/production/index.ts` | `ProductionPlugin`: when they work and what that costs, and what is brought to them and taken away |
+| `src/production/panels.ts` | the data for the card of a mill or the like |
 | `src/ui-production.ts` | a production's card |
 | `src/animals/herds.ts` | what each kind of animal needs and gives, and the reckoning behind it |
 | `src/animals/barn.ts`, `buildings.ts` | `AnimalBarn`: animals, their care and what is in store for them; the three barns and the manure store |
 | `src/animals/index.ts` | `AnimalsPlugin`: time in the barns, what is brought to them and kept for them, buying and selling animals |
+| `src/animals/panels.ts` | the data for the cards of barns with animals and manure stores |
 | `src/animals/spots.ts`, `outside.ts`, `view.ts` | where animals stand and walk in a barn and on the free grass around it, and drawing them |
 | `src/ui-animals.ts` | the cards of barns and manure stores |
 | `src/vehicles/livestock.ts` | feed mixer, straw blower, milk tanker, livestock trailer and manure spreader |
@@ -484,7 +487,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/vehicles/models.ts` | concrete models (`CombineHarvester`, `CompactCombine`, `MediumCombine`, `LargeCombine`, `UtilityTractor`, `RowCropTractor`, `TrackedTractor`, `GrainTruck`, `GrainTrailer`, `SmallSeedDrill`, `MediumSeedDrill`, `LargeSeedDrill`, the twelve soil tools, `GrainHeader`, `DraperHeader`) and `VEHICLE_MODELS` |
 | `src/vehicles/stats.ts` | what a vehicle's card says about it |
 | `src/vehicles/panels.ts` | the data for the machines list, a vehicle's card and the vehicle paths |
-| `src/selection.ts` | which machine the player has picked |
+| `src/selection.ts` | what the player has picked, and what is under the cursor |
 | `src/vehicles/index.ts` | `VehiclesPlugin`: the vehicle list, `addVehicle` / `removeVehicle`, and the system that drives them |
 | `src/build.ts` | `BuildPlugin`: the build tool, its keys and clicks, the terrain and clearing brushes, and the selection |
 | `src/boxes.ts` | cached box materials for box-drawn vehicles, buildings and ghosts |
@@ -492,6 +495,7 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/roads/curve.ts` | road shapes: bends and arcs, as centerline points close enough to look smooth, with their tightest radius |
 | `src/roads/route.ts` | `route`: a path over roads plus off-road links, to a point or a field's edge, quickest or keeping to the roads, as waypoints with speed limits |
 | `src/roads/index.ts` | `RoadsPlugin`: drawing, selecting and deleting roads, and keeping the road distances up to date |
+| `src/roads/panels.ts`, `src/areas/panels.ts`, `src/barriers/panels.ts` | the data for the cards of roads, areas, hedges and fences |
 | `src/roads/input.ts`, `view.ts` | the road tool's keys and clicks; the outlines of the road being drawn |
 | `src/structures/structure.ts` | `Structure`: the building base class, with footprint, floor height, parts and ghost colours |
 | `src/structures/parking.ts` | `Parking`: bays, aprons, and the paths out of and back into a bay; the open and covered parking spaces |
@@ -512,7 +516,8 @@ The page and the picture are being moved off the rules' own objects, so that the
 | `src/ui-water.ts` | their cards, and watering on a field's card |
 | `src/structures/dock.ts` | `Dock`: what vehicles back up to; `GrainDock`: the grate in front of a silo or market, and tipping at it |
 | `src/structures/market.ts` | `Market`: its building, and its price and sell order for each grain, straw and hay |
-| `src/structures/index.ts` | `StructuresPlugin`: placing, selecting and deleting buildings, ordering, delivering and parking vehicles |
+| `src/structures/index.ts` | `StructuresPlugin`: placing and deleting buildings, ordering, delivering and parking vehicles |
+| `src/structures/panels.ts` | the data for the cards of buildings and their bays, and for the shop |
 | `src/structures/input.ts` | the keys that turn, delete and leave a building, and Ctrl+wheel |
 | `src/barriers/pieces.ts` | splits a hedge or fence line into pieces, with its gates and the gaps at roads and buildings |
 | `src/barriers/meshes.ts` | the hedge, fence and gate meshes |

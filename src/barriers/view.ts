@@ -11,6 +11,7 @@ import { Barriers, BarriersPlugin, gateEnds, planGate } from ".";
 import { barrierReach, snapBarrierPoint } from "./input";
 import { gateMesh, PaintedMaterial, PaintedMaterialPlugin, panelMesh, postMesh } from "./meshes";
 import { BARRIER_TYPE_LIST, BARRIER_TYPES, GATE_LENGTH, type Piece, piecesOf, segmentLength } from "./pieces";
+import { picked, pickedGate, pointedAt } from "../selection";
 
 /** Shapes per hedge, so its pieces don't all look alike. */
 const VARIANTS = 3;
@@ -134,11 +135,12 @@ export const BarriersViewPlugin: Plugin = {
                 const map = shownMap(world);
                 if (!map) return;
                 const height = postSize(world);
+                const [picks, hovers] = [picked(world, "barrier"), pointedAt(world, "barrier")];
                 for (const barrier of state.list) {
-                    const selected = barrier.id === state.selected;
-                    if (!selected && barrier.id !== state.hovered) continue;
+                    const selected = barrier.id === picks;
+                    if (!selected && barrier.id !== hovers) continue;
                     const { points } = barrier;
-                    const gate = selected ? barrier.gates.find((g) => g.id === state.selectedGate) : undefined;
+                    const gate = selected ? barrier.gates.find((g) => g.id === pickedGate(world)) : undefined;
                     if (gate) {
                         const [a, b] = gateEnds(points, gate.segment, gate.along);
                         drapedLine(world, map, a, b, HIGHLIGHT, 4);

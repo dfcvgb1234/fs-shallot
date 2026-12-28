@@ -57,10 +57,6 @@ export const Structures = {
     create: () => ({
         list: [] as Structure[],
         nextId: 1,
-        /** id of the selected structure, or 0 */
-        selected: 0,
-        /** id of the structure under the cursor, or 0 */
-        hovered: 0,
         /** the structure being placed, drawn as a ghost under the cursor */
         ghost: null as Structure | null,
         /** heading the next structure is placed at */
@@ -69,6 +65,8 @@ export const Structures = {
         turning: 0,
         /** why the ghost can't be placed where it is, or "" */
         problem: "",
+        /** the bay that the last machine was ordered for */
+        orderedFor: null as BayRef | null,
         /** bumped on any change the UI should show */
         version: 0,
         terrainVersion: -1,
@@ -96,7 +94,6 @@ export function startPlacing(world: World, kind: StructureKind): void {
     ghost.position = [0, -1e4];
     ghost.settle(world);
     state.ghost = ghost;
-    state.selected = 0;
     changed(world);
 }
 
@@ -220,8 +217,6 @@ export function placeStructure(world: World): Structure | null {
     cancelPlacing(world);
     if (planned(world, { kind: "structure", structure: kind, position, heading })) return null;
     const structure = addStructure(world, kind, position, heading);
-    state.selected = structure.id;
-    changed(world);
     return structure;
 }
 
@@ -233,13 +228,6 @@ export function rotatePlacing(world: World, steps = 1): void {
 
 export function structureAt(world: World, x: number, z: number): Structure | null {
     return world.resource(Structures).list.find((s) => s.contains(x, z)) ?? null;
-}
-
-export function selectStructure(world: World, id: number): void {
-    const state = world.resource(Structures);
-    if (state.selected === id) return;
-    state.selected = id;
-    changed(world);
 }
 
 export function renameStructure(world: World, id: number, name: string): void {
@@ -271,7 +259,6 @@ export function deleteStructure(world: World, id: number): boolean {
         for (const order of structure.orders) if (order) refund(world, order.cost, order.loan);
     }
     state.list = state.list.filter((s) => s !== structure);
-    if (state.selected === id) state.selected = 0;
     changed(world);
     return true;
 }
@@ -419,6 +406,7 @@ export function orderVehicle(world: World, Model: Model, bay: BayRef | null = nu
     if (!ref || !spend(world, cost)) return null;
     const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH, loan };
     ref.parking.orders[ref.bay] = order;
+    world.resource(Structures).orderedFor = ref;
     changed(world);
     return ref;
 }

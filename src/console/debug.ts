@@ -25,6 +25,7 @@ import { Baler, BaleTrailer, Harvester, Implement, Trailer, Truck, vehicleActivi
 import { setWeather, Weather, WEATHER_KINDS, weatherNow, withoutWeather } from "../weather";
 import { type Command, CommandError, toggleCommand } from ".";
 import { pickAt } from "../view/ground";
+import { picked } from "../selection";
 
 /** Most ticks `step` goes on for. */
 const MOST_STEPS = 600;
@@ -249,7 +250,7 @@ export const DEBUG_COMMANDS: Command[] = [
         help: "Fills the selected grain silo, or hay shelter with bales of a size, of straw or hay, in place of what is in it; or a seed silo, fertilizer silo or liquid tank; a mill or the like with what it takes in; a barn with animals, feed and straw; or a manure store",
         run(world, args) {
             const state = world.resource(Structures);
-            const silo = state.list.find((s) => s.id === state.selected);
+            const silo = state.list.find((s) => s.id === picked(world, "structure"));
             if (args.length > (silo instanceof HayShelter ? 2 : 1)) throw new CommandError("Name one crop.");
             if (silo instanceof HayShelter) {
                 const words = args.map((word) => word.toLowerCase());

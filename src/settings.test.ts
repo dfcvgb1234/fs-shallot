@@ -38,7 +38,7 @@ test("Esc is for what is in hand first, then the open panel, and opens the menu 
         const shop = world.resource(Shop);
         frame();
         for (const [take, drop] of [
-            [() => (selection.vehicle = 3), () => (selection.vehicle = 0)],
+            [() => (selection.target = { kind: "vehicle", id: 3 }), () => (selection.target = null)],
             [() => (shop.open = true), () => (shop.open = false)],
         ] as const) {
             take();

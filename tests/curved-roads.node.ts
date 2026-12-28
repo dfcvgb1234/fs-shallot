@@ -8,6 +8,7 @@ import type { Point2 } from "../src/fields/geometry";
 import { Intake } from "../src/planning/intake";
 import { GamePlugin } from "../src/game";
 import { Roads } from "../src/roads";
+import { picked } from "../src/selection";
 import { RtsCamera } from "../src/rts-camera";
 import { DEFAULT_SETTINGS, heightAt, PRESETS, regenerate, Terrain } from "../src/terrain";
 import { startInSummer } from "../src/sim/dates";
@@ -168,7 +169,7 @@ test("C cycles the shapes; curved takes a bend and an end, and smooth flows on f
 
     // The curve is selected and outlined as one road.
     await click(-28.75, -13.75);
-    expect(roads.selected).toBe([...roads.graph.roads.keys()][0]!);
+    expect(picked(world, "road")).toBe([...roads.graph.roads.keys()][0]!);
     await frame("curve-selected");
 });
 

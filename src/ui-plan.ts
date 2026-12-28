@@ -48,18 +48,7 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
     });
     const loan = loanButton(world, () => {
         setTool(world, null);
-        const jobs = planJobs(world);
-        return {
-            label: jobs.length === 1 ? `the ${jobs[0]!.label.toLowerCase()}` : `a plan of ${jobs.length} jobs`,
-            kind: "property",
-            cost: () => planCost(world),
-            problem: () => (planning.active ? planProblem(world) : "The plan is closed"),
-            buy(id) {
-                const built = confirmPlan(world, id);
-                if (built) leavePlanning(world);
-                return built;
-            },
-        };
+        return { purchase: { what: "plan" }, bought: () => leavePlanning(world) };
     });
     const plan = element(
         "div",

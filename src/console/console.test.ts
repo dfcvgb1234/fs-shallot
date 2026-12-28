@@ -9,6 +9,7 @@ import { createField, Fields, plant, sowing } from "../fields";
 import { FrameStats } from "../frame-stats";
 import { MapDebug } from "../map-debug";
 import { PathDebug } from "../path-debug";
+import { pick } from "../selection";
 import { Planning } from "../planning";
 import { GrainMill } from "../production";
 import { RtsCamera } from "../rts-camera";
@@ -183,7 +184,7 @@ test("fill works on the selected silo, and keeps grains apart on its grate", () 
         const silo = Object.assign(new Silo(), { id: 3, name: "Grain silo 1" });
         const state = world.resource(Structures);
         state.list.push(silo);
-        state.selected = 3;
+        pick(world, { kind: "structure", id: 3 });
         expect(run("fill rye")).toBe("output: Grain silo 1: 300,000 L. Rye");
         expect([silo.holds, silo.room]).toEqual(["rye", 0]);
         silo.grain = 10;
@@ -200,7 +201,7 @@ test("fill stacks a hay shelter with bales of one size", () =>
         const shelter = Object.assign(new HayShelter(), { id: 4, name: "Hay shelter 1" });
         const state = world.resource(Structures);
         state.list.push(shelter);
-        state.selected = 4;
+        pick(world, { kind: "structure", id: 4 });
         expect(run("fill large")).toBe("output: Hay shelter 1: 198 large bales");
         expect(run("fill")).toBe("output: Hay shelter 1: 225 medium bales");
         expect([shelter.holds("large"), shelter.roomFor("medium")]).toEqual([0, 0]);
@@ -216,7 +217,7 @@ test("fill gives a mill what it takes in", () =>
         const mill = Object.assign(new GrainMill(), { id: 5, name: "Grain mill 1" });
         const state = world.resource(Structures);
         state.list.push(mill);
-        state.selected = 5;
+        pick(world, { kind: "structure", id: 5 });
         expect(run("fill rye")).toBe("output: Grain mill 1: 40,000 L rye");
         expect([mill.stockOf("rye"), mill.stockOf("wheat")]).toEqual([40_000, 0]);
         expect(run("fill maize")).toContain("error: It takes in wheat, rye, oats.");

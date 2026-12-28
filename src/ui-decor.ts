@@ -1,24 +1,18 @@
 import type { World } from "@dylanebert/shallot";
-import { AnimalBarn, ManureStore } from "./animals";
-import { type Area, Areas, deleteArea, renameArea, SURFACE_LABELS } from "./areas";
-import { BALE_GOODS, BALE_KINDS, balesText } from "./bales";
-import { type Barrier, BARRIER_TYPES, barrierLength, Barriers, deleteBarrier, deleteGate } from "./barriers";
+import { SURFACE_LABELS } from "./areas";
+import { BARRIER_TYPES } from "./barriers";
 import { select } from "./build";
-import { GOODS } from "./goods";
-import { perimeter, polygonArea } from "./fields/geometry";
-import { contentsText, deleteProblem, deleteStructure, HayShelter, Housing, isStore, Market, Parking, renameStructure, Silo, type Structure, Structures, SupplyStore } from "./structures";
-import { SURFACES } from "./terrain";
-import { Planning, planSurface, plannedSurface } from "./planning";
-import { deleteButton, element, formatArea, row, tonnes } from "./ui-fields";
-import { Production } from "./production";
+import { look, type PanelData, send } from "./protocol";
 import { removalAsked } from "./removal";
+import { picked, pickedGate } from "./selection";
+import { SURFACES } from "./terrain";
 import { barnRows, manureRows } from "./ui-animals";
+import { deleteButton, element, formatArea, row } from "./ui-fields";
 import { marketRows } from "./ui-market";
-import { isWaterBuilding, waterRows } from "./ui-water";
 import { productionRows } from "./ui-production";
 import { supplyRows } from "./ui-supplies";
+import { waterRows } from "./ui-water";
 import { housingRows } from "./ui-workers";
-import { Workers } from "./workers";
 
 /** A card's top line: a name (editable with `rename`), Delete for what can be removed, and close. */
 function head(world: World, subject: string, name: string, remove: (() => void) | null, rename?: (name: string) => void): HTMLElement {
@@ -36,138 +30,98 @@ function head(world: World, subject: string, name: string, remove: (() => void) 
     return element("div", { className: "card-head" }, title, ...(remove ? [deleteButton(world, subject, "Delete", remove)] : []), close);
 }
 
-function areaRows(world: World, area: Area): HTMLElement[] {
-    const chosen = plannedSurface(world, area.id, area.surface);
+function areaRows(world: World, { id, name, surface: now, planned, size, perimeter }: PanelData<"area">): HTMLElement[] {
     const surfaces = SURFACES.map((surface) => {
-        const button = element("button", { className: `button${surface === chosen ? " active" : ""}` }, SURFACE_LABELS[surface]);
-        button.addEventListener("click", () => planSurface(world, area.id, surface));
+        const button = element("button", { className: `button${surface === planned ? " active" : ""}` }, SURFACE_LABELS[surface]);
+        button.addEventListener("click", () => send(world, { type: "resurface", area: id, surface }));
         return button;
     });
     return [
-        head(world, `area ${area.id}`, area.name, () => deleteArea(world, area.id), (name) => renameArea(world, area.id, name)),
+        head(world, `area ${id}`, name, () => send(world, { type: "removeArea", area: id }), (name) => send(world, { type: "renameArea", area: id, name })),
         element("div", { className: "surface-row" }, ...surfaces),
-        ...(chosen === area.surface ? [] : [element("div", { className: "field-hint muted" }, `Now ${SURFACE_LABELS[area.surface].toLowerCase()}; ${SURFACE_LABELS[chosen].toLowerCase()} is planned.`)]),
-        row("Size", formatArea(polygonArea(area.points))),
-        row("Perimeter", `${Math.round(perimeter(area.points))} m`),
+        ...(planned === now ? [] : [element("div", { className: "field-hint muted" }, `Now ${SURFACE_LABELS[now].toLowerCase()}; ${SURFACE_LABELS[planned].toLowerCase()} is planned.`)]),
+        row("Size", formatArea(size)),
+        row("Perimeter", `${Math.round(perimeter)} m`),
     ];
 }
 
-function barrierRows(world: World, barrier: Barrier, gate: number): HTMLElement[] {
-    const { label } = BARRIER_TYPES[barrier.type];
-    if (gate)
-        return [head(world, `barrier ${gate}`, "Gate", () => deleteGate(world, gate)), row("In", label)];
+function barrierRows(world: World, { id, type, length, gates }: PanelData<"barrier">, gate: number): HTMLElement[] {
+    const { label } = BARRIER_TYPES[type];
+    if (gate) return [head(world, `barrier ${gate}`, "Gate", () => send(world, { type: "removeGate", gate })), row("In", label)];
     return [
-        head(world, `barrier ${barrier.id}`, label, () => deleteBarrier(world, barrier.id)),
-        row("Length", `${Math.round(barrierLength(barrier.points))} m`),
-        row("Gates", String(barrier.gates.length)),
+        head(world, `barrier ${id}`, label, () => send(world, { type: "removeBarrier", barrier: id })),
+        row("Length", `${Math.round(length)} m`),
+        row("Gates", String(gates)),
     ];
 }
 
-function siloLevel(silo: Silo): string {
-    const amount = `${Math.round(silo.grain + silo.heap).toLocaleString("en")} of ${silo.capacity.toLocaleString("en")} L`;
-    return silo.holds ? `${GOODS[silo.holds].name} · ${amount}` : amount;
-}
+type Building = PanelData<"building">;
 
-/** What is in a hay shelter: how many bales of each size and good, and how full it is. */
-function shelterLevel(shelter: HayShelter): string {
-    const goods = BALE_GOODS.flatMap((good) => {
-        const bales = BALE_KINDS.filter((kind) => shelter.holds(kind, good) > 0).map((kind) => balesText(shelter.holds(kind, good), { kind, good }));
-        return bales.length ? [`${bales.join(", ")} · ${tonnes(shelter.stockOf(good))}`] : [];
-    });
-    return goods.join(" · ") || "Empty";
-}
-
-const levelOf = (structure: Structure | undefined) => (structure instanceof Silo ? siloLevel(structure) : structure instanceof HayShelter ? shelterLevel(structure) : null);
-
-function structureRows(world: World, structure: Structure): HTMLElement[] {
-    const own = !structure.public;
-    const top = head(world, `structure ${structure.id}`, structure.name, own ? () => deleteStructure(world, structure.id) : null, own ? (name) => renameStructure(world, structure.id, name) : undefined);
-    const problem = deleteProblem(world, structure.id);
+function buildingHead(world: World, { id, name, own, problem }: Building): HTMLElement {
+    const top = head(world, `structure ${id}`, name, own ? () => send(world, { type: "demolish", building: id }) : null, own ? (name) => send(world, { type: "renameBuilding", building: id, name }) : undefined);
     const remove = top.querySelector<HTMLButtonElement>(".delete");
     if (remove && problem) Object.assign(remove, { disabled: true, title: problem });
-    return [
-        top,
-        row("Type", structure.label),
-        ...(structure.construction === null ? [] : [row("Status", "Under construction")]),
-        row("Footprint", `${structure.width} × ${structure.depth} m`),
-        ...(structure instanceof Silo ? [row("In store", element("span", { className: "silo-level" }, siloLevel(structure)), "A silo holds one grain at a time, until it is empty")] : []),
-        ...(structure instanceof HayShelter ? [row("In store", element("span", { className: "silo-level" }, shelterLevel(structure)), "Each of its three bays holds bales of one size, until it is empty")] : []),
-    ];
+    return top;
 }
+
+const buildingRows = ({ label, unfinished, width, depth, level, bales }: Building): HTMLElement[] => [
+    row("Type", label),
+    ...(unfinished ? [row("Status", "Under construction")] : []),
+    row("Footprint", `${width} × ${depth} m`),
+    ...(level === null ? [] : [row("In store", element("span", { className: "silo-level" }, level), bales ? "Each of its three bays holds bales of one size, until it is empty" : "A silo holds one grain at a time, until it is empty")]),
+];
+
+/** What the card of each kind of building shows below its name, once it is finished. */
+const USES = { market: marketRows, supplies: supplyRows, production: productionRows, barn: barnRows, manure: manureRows, housing: housingRows, water: waterRows };
 
 /** The card for a selected ground area, hedge, fence, gate or farm building. */
 export function decorCard(world: World): { node: HTMLElement; update(): void } {
-    const areas = world.resource(Areas);
-    const barriers = world.resource(Barriers);
-    const structures = world.resource(Structures);
     const node = element("div", { className: "field-card decor-card" });
     node.hidden = true;
-    const planning = world.resource(Planning);
-    const staff = world.resource(Workers);
     let shown = "";
     let live: (() => void) | null = null;
     // Said when Delete has been pressed once: what is in a store goes with it.
     const loss = element("div", { className: "field-hint problem removal-loss" });
-    const warn = () => {
-        const selected = structures.list.find((s) => s.id === structures.selected);
-        const lost = selected && isStore(selected) && removalAsked(world, `structure ${selected.id}`) ? contentsText(selected) : null;
+    const warn = (building: Building | null) => {
+        const lost = building?.contents && removalAsked(world, `structure ${building.id}`) ? building.contents : null;
         if (!lost || node.hidden) return loss.remove();
         const text = `What is in it is lost too: ${lost}`;
         if (loss.textContent !== text) loss.textContent = text;
         if (loss.parentNode !== node) node.firstElementChild?.after(loss);
     };
-    /** Show what a building's own panel has to say below its name. When that isn't known yet it is tried again. */
-    const put = (structure: Structure, part: { rows: HTMLElement[]; update(): void } | null) => {
-        if (!part) shown = "";
-        live = part?.update ?? null;
-        node.replaceChildren(structureRows(world, structure)[0]!, ...(part?.rows ?? []));
-    };
-    const show = () => {
-        const selected = structures.list.find((s) => s.id === structures.selected);
-        const text = levelOf(selected);
-        const level = text === null ? null : node.querySelector(".silo-level");
+    const show = (building: Building | null) => {
+        const ids = { area: picked(world, "area"), barrier: picked(world, "barrier") };
+        const gate = pickedGate(world);
+        const area = ids.area ? look(world, "area", { id: ids.area }) : null;
+        const barrier = ids.barrier ? look(world, "barrier", { id: ids.barrier }) : null;
         // Written in place, so the card's buttons stay put while grain or bales come in.
-        if (level && level.textContent !== text) level.textContent = text;
-        const key = `${areas.version}:${barriers.version}:${structures.version}:${planning.version}:${staff.version}`;
+        const level = building?.level ? node.querySelector(".silo-level") : null;
+        if (level && level.textContent !== building!.level) level.textContent = building!.level;
+        const { level: _, contents, ...lasting } = building ?? {};
+        const key = JSON.stringify([area, barrier, gate, lasting]);
         if (key === shown) return live?.();
         shown = key;
-        const area = areas.list.find((a) => a.id === areas.selected);
-        const barrier = barriers.list.find((b) => b.id === barriers.selected);
-        // What machines are kept in has a card of its own.
-        const structure = selected instanceof Parking ? undefined : selected;
-        node.hidden = !area && !barrier && !structure;
+        node.hidden = !area && !barrier && !building;
         live = null;
         if (area) node.replaceChildren(...areaRows(world, area));
-        else if (barrier) node.replaceChildren(...barrierRows(world, barrier, barriers.selectedGate));
-        else if (structure instanceof Market && structure.construction === null) {
-            put(structure, marketRows(world, structure.id));
-        } else if (structure instanceof SupplyStore && structure.construction === null) {
-            put(structure, supplyRows(world, structure.id));
-        } else if (structure instanceof Production && structure.construction === null) {
-            const { rows, update } = productionRows(world, structure);
-            live = update;
-            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
-        } else if (structure instanceof AnimalBarn && structure.construction === null) {
-            const { rows, update } = barnRows(world, structure);
-            live = update;
-            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
-        } else if (structure instanceof ManureStore && structure.construction === null) {
-            const { rows, update } = manureRows(world, structure);
-            live = update;
-            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
-        } else if (structure instanceof Housing && structure.construction === null) {
-            put(structure, housingRows(world, structure.id));
-        } else if (isWaterBuilding(structure) && structure.construction === null) {
-            const { rows, update } = waterRows(world, structure);
-            live = update;
-            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
-        } else if (structure) node.replaceChildren(...structureRows(world, structure));
+        else if (barrier) node.replaceChildren(...barrierRows(world, barrier, gate));
+        else if (building?.use && building.use !== "parking" && !building.unfinished) {
+            const part = USES[building.use](world, building.id);
+            // When that isn't known yet it is tried again.
+            if (!part) shown = "";
+            live = part?.update ?? null;
+            node.replaceChildren(buildingHead(world, building), ...(part?.rows ?? []));
+        } else if (building) node.replaceChildren(buildingHead(world, building), ...buildingRows(building));
     };
     return {
         node,
         update() {
-            show();
-            warn();
+            const id = picked(world, "structure");
+            const building = id ? look(world, "building", { id }) : null;
+            // What machines are kept in has a card of its own.
+            const own = building?.use === "parking" ? null : building;
+            show(own);
+            warn(own);
         },
     };
 }

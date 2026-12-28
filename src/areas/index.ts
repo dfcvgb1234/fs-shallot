@@ -35,10 +35,6 @@ export const Areas = {
         /** in the order they were made: a later one covers those under it */
         list: [] as Area[],
         nextId: 1,
-        /** id of the selected area, or 0 */
-        selected: 0,
-        /** id of the area under the cursor, or 0 */
-        hovered: 0,
         /** the surface being drawn, or null */
         drawing: null as Surface | null,
         draft: [] as Point2[],
@@ -63,7 +59,6 @@ export function startArea(world: World, surface: Surface): void {
     const state = world.resource(Areas);
     if (!state.drawing) state.draft = [];
     state.drawing = surface;
-    state.selected = 0;
     state.message = "";
     changed(world);
 }
@@ -117,16 +112,7 @@ export function finishArea(world: World): Area | null {
     const { drawing: surface, draft: points } = state;
     cancelArea(world);
     if (planned(world, { kind: "area", id, surface, points })) return null;
-    const area = createArea(world, surface, points, id);
-    state.selected = id;
-    return area;
-}
-
-export function selectArea(world: World, id: number): void {
-    const state = world.resource(Areas);
-    if (state.selected === id) return;
-    state.selected = id;
-    changed(world);
+    return createArea(world, surface, points, id);
 }
 
 export function renameArea(world: World, id: number, name: string): void {
@@ -154,7 +140,6 @@ export function deleteArea(world: World, id: number): void {
     if (!area) return;
     state.list = state.list.filter((a) => a !== area);
     state.stale.push(bounds(area.points));
-    if (state.selected === id) state.selected = 0;
     changed(world);
 }
 
