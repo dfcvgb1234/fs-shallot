@@ -2,25 +2,17 @@ import { createApp, type World } from "@dylanebert/shallot";
 import { bareMap } from "../bench/farms";
 import { Countryside } from "../countryside";
 import { Clock, MONTH, nextMonth, today } from "../economy/clock";
-import { setSellOrder } from "../economy/market";
 import { Money } from "../economy/money";
 import { createField, type Crop, type Field, Fields, setCrop } from "../fields";
-import { baleProblem, startBaling } from "../fields/baling";
 import type { Point2 } from "../fields/geometry";
-import { harvestProblem, startHarvest } from "../fields/harvest";
-import { irrigateProblem, startIrrigation } from "../fields/irrigation";
-import { mowingProblem, startMowing } from "../fields/mowing";
-import { assignRotation, createRotation, type Step } from "../fields/rotation";
-import { sowProblem, startSowing } from "../fields/sowing";
-import { startTilling, tillProblem } from "../fields/tillage";
-import { startTreatment, treatProblem } from "../fields/treatment";
-import type { Good, MarketGood } from "../goods";
+import type { Good } from "../goods";
 import { Intake } from "../planning/intake";
-import { buyVehicle, Market, type Model, stockOf, type Structure, type StructureKind, Structures, type SupplyStore, type VehicleBarn } from "../structures";
+import { buyVehicle, type Model, stockOf, type Structure, type StructureKind, Structures, type SupplyStore, type VehicleBarn } from "../structures";
 import { DEFAULT_SETTINGS, generateHeightmap, type Heightmap, PRESETS, regenerate, Terrain, type TerrainSettings } from "../terrain";
-import { type TillageCategory, type Treatment, type Vehicle, Vehicles } from "../vehicles";
+import { type Vehicle, Vehicles } from "../vehicles";
 import { withoutWeather } from "../weather";
 import { SimPlugin } from ".";
+import { type Command, perform } from "./commands";
 import { setMonth } from "./dates";
 import { hashSim } from "./hash";
 import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies, staff } from "./places";
@@ -34,6 +26,8 @@ import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies, staff } from "
  *     sim.send({ type: "harvest", field: field.id });
  *     sim.until(() => sim.stock("wheat") > 0);
  */
+
+export type { Command };
 
 export interface SimOptions {
     seed?: number;
@@ -50,46 +44,6 @@ export interface SimOptions {
     money?: number;
     /** everything is built and delivered at once and for free */
     sandbox?: boolean;
-}
-
-/** What a player can order. */
-export type Command =
-    | { type: "harvest" | "mow" | "bale" | "irrigate"; field: number }
-    | { type: "sow"; field: number; crop: Crop }
-    | { type: "till"; field: number; tool: TillageCategory }
-    | { type: "treat"; field: number; treatment: Treatment }
-    | { type: "rotate"; fields: number[]; steps: Step[] }
-    | { type: "sell"; good: MarketGood; amount: number };
-
-/** The first reason something can't be done, or null once it was. */
-const attempt = (problem: string | null, start: () => boolean): string | null => problem ?? (start() ? null : "It can't be done now");
-
-function order(world: World, command: Command): string | null {
-    switch (command.type) {
-        case "harvest":
-            return attempt(harvestProblem(world, command.field), () => startHarvest(world, command.field));
-        case "mow":
-            return attempt(mowingProblem(world, command.field), () => startMowing(world, command.field));
-        case "bale":
-            return attempt(baleProblem(world, command.field), () => startBaling(world, command.field));
-        case "irrigate":
-            return attempt(irrigateProblem(world, command.field), () => startIrrigation(world, command.field));
-        case "sow":
-            return attempt(sowProblem(world, command.field, command.crop), () => startSowing(world, command.field, command.crop));
-        case "till":
-            return attempt(tillProblem(world, command.field, command.tool), () => startTilling(world, command.field, command.tool));
-        case "treat":
-            return attempt(treatProblem(world, command.field, command.treatment), () => startTreatment(world, command.field, command.treatment));
-        case "rotate":
-            assignRotation(world, command.fields, createRotation(world, command.steps).id);
-            return null;
-        case "sell": {
-            const market = world.resource(Structures).list.find((s): s is Market => s instanceof Market && s.construction === null);
-            if (!market) return "There is no market";
-            setSellOrder(world, market, command.good, command.amount);
-            return null;
-        }
-    }
 }
 
 export interface FarmOptions {
@@ -159,7 +113,7 @@ export class Sim {
 
     /** Give an order. Returns why it can't be, or null. */
     send(command: Command): string | null {
-        return order(this.world, command);
+        return perform(this.world, command);
     }
 
     /** Let game time pass, `stride` seconds of it a frame, until something is so; `each` looks at every frame. Returns the seconds it took. */

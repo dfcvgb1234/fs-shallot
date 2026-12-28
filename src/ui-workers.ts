@@ -1,13 +1,11 @@
 import type { World } from "@dylanebert/shallot";
 import { select } from "./build";
-import { Clock, durationText, MONTH } from "./economy/clock";
+import { durationText } from "./economy/clock";
 import { formatMoney } from "./economy/money";
 import { SEASONAL_TERM } from "./economy/prices";
-import { Intake } from "./planning/intake";
-import { type FarmWorker, type Housing, Structures, type WorkerKind } from "./structures";
+import { look, type PanelData, send } from "./protocol";
 import { deleteButton, element } from "./ui-fields";
-import { dismiss, freeDrivers, hire, hireProblem, houses, wageBill, wageOf, Workers, workers } from "./workers";
-import { SEASONAL_STEPS, setWanted } from "./workers/seasonal";
+import { SEASONAL_STEPS } from "./workers/seasonal";
 
 const STEP_NAMES = { cultivating: "Cultivating", sowing: "Sowing", treating: "Crop care", harvesting: "Harvesting" };
 const STEP_HELP = {
@@ -18,36 +16,34 @@ const STEP_HELP = {
 };
 
 /** What a worker is doing, and how long a seasonal one stays. */
-function workerStatus(world: World, worker: FarmWorker): string {
-    const { vehicle, until, leaving, unpaidSince } = worker;
-    const left = until === null ? 0 : until - world.resource(Clock).elapsed;
-    const parts = [vehicle?.task ?? (unpaidSince !== null ? `Not paid: ${formatMoney(worker.owed)} owed` : "Free")];
+function workerStatus({ task, unpaid, left, leaving }: PanelData<"housing">["residents"][number] | PanelData<"drivers">["workers"][number]): string {
+    const parts = [task ?? (unpaid !== null ? `Not paid: ${formatMoney(unpaid)} owed` : "Free")];
     if (leaving) parts.push("leaving");
-    else if (left > 0) parts.push(`${durationText(left / MONTH)} left`);
+    else if (left !== null && left > 0) parts.push(`${durationText(left)} left`);
     return parts.join(" · ");
 }
 
-/** The part of a house's card about who lives there. `update` keeps what they do and who can be hired current. */
-export function housingRows(world: World, house: Housing): { rows: HTMLElement[]; update(): void } {
+/** The part of a house's card about who lives there. `update` keeps what they do and who can be hired current. Null while nothing is known of it. */
+export function housingRows(world: World, id: number): { rows: HTMLElement[]; update(): void } | null {
+    const house = look(world, "housing", { id });
+    if (!house) return null;
     const statuses = house.residents.map((worker) => ({ worker, node: element("span", { className: "worker-status" }) }));
     const people = statuses.map(({ worker, node }) => {
-        const wage = `${worker.kind === "permanent" ? "Permanent" : "Seasonal"} · ${formatMoney(wageOf(world, worker.kind))} a month`;
+        const wage = `${worker.kind === "permanent" ? "Permanent" : "Seasonal"} · ${formatMoney(worker.wage)} a month`;
         const line = element("div", { className: "worker-row" }, element("span", { className: "worker-name" }, worker.name), element("span", { className: "worker-wage" }, wage), node);
         if (worker.kind === "permanent" && !worker.leaving) {
-            const button = deleteButton(world, `worker ${worker.id}`, "", () => dismiss(world, worker), "Dismiss");
+            const button = deleteButton(world, `worker ${worker.id}`, "", () => send(world, { type: "dismiss", worker: worker.id }), "Dismiss");
             button.title = "Leaves once the machine is parked, with a month's wage as notice";
             line.append(button);
         }
         return line;
     });
-    const hiring = (["permanent", "seasonal"] as WorkerKind[])
-        .filter((kind) => kind === "seasonal" || !house.seasonalOnly)
-        .map((kind) => {
-            const wage = `${formatMoney(wageOf(world, kind))} a month`;
-            const button = element("button", { className: "button hire-worker" }, kind === "permanent" ? `Hire permanently · ${wage}` : `Hire for ${SEASONAL_TERM} months · ${wage}`);
-            button.addEventListener("click", () => hire(world, house, kind));
-            return { kind, button };
-        });
+    const hiring = house.hiring.map(({ kind, ...terms }) => {
+        const wage = `${formatMoney(terms.wage)} a month`;
+        const button = element("button", { className: "button hire-worker" }, kind === "permanent" ? `Hire permanently · ${wage}` : `Hire for ${SEASONAL_TERM} months · ${wage}`);
+        button.addEventListener("click", () => send(world, { type: "hire", house: id, kind }));
+        return { kind, button };
+    });
     const { wanted } = house;
     const automatic = wanted
         ? [
@@ -55,7 +51,7 @@ export function housingRows(world: World, house: Housing): { rows: HTMLElement[]
               ...SEASONAL_STEPS.map((step) => {
                   const change = (text: string, by: number, title: string) => {
                       const button = element("button", { className: "button", title, disabled: wanted[step] + by < 0 || wanted[step] + by > house.beds }, text);
-                      button.addEventListener("click", () => setWanted(world, house, step, wanted[step] + by));
+                      button.addEventListener("click", () => send(world, { type: "setWanted", house: id, step, count: wanted[step] + by }));
                       return button;
                   };
                   const name = STEP_NAMES[step];
@@ -72,13 +68,17 @@ export function housingRows(world: World, house: Housing): { rows: HTMLElement[]
           ]
         : [];
     const update = () => {
+        const now = look(world, "housing", { id });
+        if (!now) return;
         for (const { worker, node } of statuses) {
-            const text = workerStatus(world, worker);
+            const person = now.residents.find((w) => w.id === worker.id);
+            if (!person) continue;
+            const text = workerStatus(person);
             if (node.textContent !== text) node.textContent = text;
-            node.classList.toggle("unpaid", worker.unpaidSince !== null);
+            node.classList.toggle("unpaid", person.unpaid !== null);
         }
         for (const { kind, button } of hiring) {
-            const problem = hireProblem(world, house, kind);
+            const { problem } = now.hiring.find((h) => h.kind === kind)!;
             button.disabled = problem !== null;
             button.title = problem ?? "Wages are paid on the 1st";
         }
@@ -92,43 +92,38 @@ export function workersList(world: World): { node: HTMLElement; update(): void }
     const title = element("div", { className: "card-section workers-title" });
     const list = element("div", { className: "list-rows worker-list" });
     const node = element("div", { className: "workers" }, title, list);
-    // There a machine drives without anybody.
-    node.hidden = world.resource(Intake).sandbox;
     let shown = "";
-    let rows: { worker: FarmWorker; status: HTMLElement }[] = [];
+    let rows: HTMLElement[] = [];
     let own = element("span", {});
     return {
         node,
         update() {
-            if (node.hidden) return;
-            const key = `${world.resource(Workers).version}:${world.resource(Structures).version}`;
+            const drivers = look(world, "drivers");
+            node.hidden = !drivers;
+            if (!drivers) return;
+            const key = JSON.stringify(drivers.workers.map(({ id, name, house }) => [id, name, house]));
             if (key !== shown) {
                 shown = key;
                 own = element("span", { className: "machine-task" });
                 const you = element("div", { className: "worker-line" }, element("span", {}, "You"), own);
-                rows = [];
-                const lines = houses(world).flatMap((house) =>
-                    house.residents.map((worker) => {
-                        const status = element("span", { className: "machine-task" });
-                        rows.push({ worker, status });
-                        const line = element("button", { className: "field-row worker-line", title: `Lives in ${house.name}` }, element("span", {}, worker.name), status);
-                        line.addEventListener("click", () => select(world, { kind: "structure", id: house.id }));
-                        return line;
-                    }),
-                );
+                rows = drivers.workers.map(() => element("span", { className: "machine-task" }));
+                const lines = drivers.workers.map(({ name, house }, i) => {
+                    const line = element("button", { className: "field-row worker-line", title: `Lives in ${house.name}` }, element("span", {}, name), rows[i]!);
+                    line.addEventListener("click", () => select(world, { kind: "structure", id: house.id }));
+                    return line;
+                });
                 list.replaceChildren(you, ...lines);
             }
-            const free = Math.max(0, freeDrivers(world));
-            const count = 1 + workers(world).length;
-            const bill = wageBill(world);
+            const { free, count, wages: bill } = drivers;
             const heading = `Drivers · ${free} of ${count} free${bill > 0 ? ` · ${formatMoney(bill)} a month` : ""}`;
             if (title.textContent !== heading) title.textContent = heading;
-            const doing = world.resource(Workers).farmer?.task ?? "Free";
+            const doing = drivers.you ?? "Free";
             if (own.textContent !== doing) own.textContent = doing;
-            for (const { worker, status } of rows) {
-                const text = workerStatus(world, worker);
+            for (const [i, worker] of drivers.workers.entries()) {
+                const status = rows[i]!;
+                const text = workerStatus(worker);
                 if (status.textContent !== text) status.textContent = text;
-                status.classList.toggle("unpaid", worker.unpaidSince !== null);
+                status.classList.toggle("unpaid", worker.unpaid !== null);
             }
         },
     };

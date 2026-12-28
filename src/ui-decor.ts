@@ -116,6 +116,12 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
         if (loss.textContent !== text) loss.textContent = text;
         if (loss.parentNode !== node) node.firstElementChild?.after(loss);
     };
+    /** Show what a building's own panel has to say below its name. When that isn't known yet it is tried again. */
+    const put = (structure: Structure, part: { rows: HTMLElement[]; update(): void } | null) => {
+        if (!part) shown = "";
+        live = part?.update ?? null;
+        node.replaceChildren(structureRows(world, structure)[0]!, ...(part?.rows ?? []));
+    };
     const show = () => {
         const selected = structures.list.find((s) => s.id === structures.selected);
         const text = levelOf(selected);
@@ -134,13 +140,9 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
         if (area) node.replaceChildren(...areaRows(world, area));
         else if (barrier) node.replaceChildren(...barrierRows(world, barrier, barriers.selectedGate));
         else if (structure instanceof Market && structure.construction === null) {
-            const { rows, update } = marketRows(world, structure);
-            live = update;
-            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+            put(structure, marketRows(world, structure.id));
         } else if (structure instanceof SupplyStore && structure.construction === null) {
-            const { rows, update } = supplyRows(world, structure);
-            live = update;
-            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+            put(structure, supplyRows(world, structure.id));
         } else if (structure instanceof Production && structure.construction === null) {
             const { rows, update } = productionRows(world, structure);
             live = update;
@@ -154,9 +156,7 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
             live = update;
             node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
         } else if (structure instanceof Housing && structure.construction === null) {
-            const { rows, update } = housingRows(world, structure);
-            live = update;
-            node.replaceChildren(structureRows(world, structure)[0]!, ...rows);
+            put(structure, housingRows(world, structure.id));
         } else if (isWaterBuilding(structure) && structure.construction === null) {
             const { rows, update } = waterRows(world, structure);
             live = update;

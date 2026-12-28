@@ -358,9 +358,15 @@ bun run dev      # open the printed URL in a WebGPU browser (recent Chrome/Edge,
 
 The rules and the drawing are apart. `SimPlugin` (`src/sim/`) is the game's rules and all they keep, as plain data, and runs without a graphics device. `ViewPlugin` (`src/view/`) reads that data and draws it, and has the keys and mouse. `GamePlugin` is the two together. In each folder, `index.ts` and most files are rules, `view.ts` (or `…-view.ts`) draws them, and `input.ts` has their keys and clicks. `src/sim/imports.test.ts` fails when a rule imports what draws.
 
+The page and the picture are being moved off the rules' own objects, so that the rules can run on another thread. They have things done with `send(world, { type: "payOff", loan: 3 })`, answered with why it can't be or `null`, and ask what a panel shows with `look(world, "bank")`: plain data, copied, or `null` while there is nothing yet. `src/protocol/view.test.ts` lists the files that still reach into the rules, and fails when another does.
+
 | file | what |
 | --- | --- |
 | `src/sim/index.ts` | `SimPlugin`: every rule, in the order they run |
+| `src/protocol/index.ts` | `send` and `look`: how the page and the picture reach the rules |
+| `src/sim/commands.ts` | `COMMANDS`: all a player can have done, by name; `createSim` takes the same ones |
+| `src/sim/panels.ts` | `PANELS`: all that can be looked up, by name; each is made in a `panels.ts` beside its rules |
+| `src/sim/serve.ts` | `inProcess`: the rules' end of the protocol, on the same thread |
 | `src/sim/chance.ts` | what the rules leave to chance, from the map's seed |
 | `src/sim/hash.ts` | `hashSim`: a hash of each part of the game's state, to tell whether two runs went the same |
 | `src/view/index.ts` | `ViewPlugin`: everything that draws or listens, in the order it runs, and the lights and sky |

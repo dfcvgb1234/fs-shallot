@@ -1,8 +1,10 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { Clock } from "./economy/clock";
+import { connect } from "./protocol";
 import { lookAtStart } from "./rts-camera";
 import { SimPlugin } from "./sim";
+import { inProcess } from "./sim/serve";
 import { randomSeed, regenerate, requestRegenerate, Terrain } from "./terrain";
 import { ViewPlugin } from "./view";
 
@@ -20,6 +22,9 @@ export function newWorld(world: World, seed = randomSeed(), now = false): void {
 export const GamePlugin: Plugin = {
     name: "Game",
     dependencies: [SimPlugin, ViewPlugin],
+    initialize(world) {
+        connect(world, inProcess(world));
+    },
     systems: [
         {
             name: "Game/Pause",
