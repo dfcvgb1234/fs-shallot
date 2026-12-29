@@ -14,6 +14,8 @@ const post = (message: FromRules, transfer: Transferable[] = []) => (self as unk
 const budgetFor = (seconds: number): number => Math.min(30, Math.max(12, seconds * 800));
 
 let host: Host | null = null;
+/** a limit of its own that it was started with, in place of `budgetFor` */
+let budget: number | undefined;
 let steps = 0;
 /** The panels that are being looked at, by their text, and when they last were. */
 const watched = new Map<string, { ask: Ask; at: number; step: number }>();
@@ -45,7 +47,7 @@ function step(seconds: number, asks: Ask[], timed: boolean): void {
     asks.forEach(watch);
     const timings: Timings = [];
     world.recordSink = timed ? (name, [, ms]) => timings.push([name, ms!]) : undefined;
-    world.resource(Clock).budget = budgetFor(seconds);
+    world.resource(Clock).budget = budget ?? budgetFor(seconds);
     try {
         world.step(seconds);
     } catch (error) {
@@ -66,6 +68,7 @@ function watching(): Shown[] {
 
 self.onmessage = async ({ data }: MessageEvent<ToRules>) => {
     if (data.type === "start") {
+        budget = data.start.budget;
         try {
             host = await Host.start(data.start);
         } catch (error) {

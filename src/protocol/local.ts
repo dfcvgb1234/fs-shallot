@@ -35,7 +35,8 @@ async function startThread(world: World, start: HostStart): Promise<boolean> {
     if (typeof Worker === "undefined") return false;
     let remote: Remote;
     try {
-        remote = await Remote.start(start);
+        // The limit is for sharing this thread; on its own it has another.
+        remote = await Remote.start({ ...start, budget: undefined });
     } catch (error) {
         console.warn("the rules of the game can't have a thread of their own here, and share that of the page:", error);
         return false;

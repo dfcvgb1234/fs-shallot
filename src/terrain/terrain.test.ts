@@ -59,12 +59,14 @@ test("perlin noise is deterministic per seed and bounded", () => {
     expect(a.noise(3, 7)).toBe(0);
 });
 
-test("generation is deterministic and finite", () => {
-    const a = generateHeightmap(settings());
-    const b = generateHeightmap(settings());
-    expect(a.heights).toEqual(b.heights);
-    expect(a.heights.length).toBe(RESOLUTION * RESOLUTION);
-    expect(a.heights.every(Number.isFinite)).toBe(true);
+test("generation is finite everywhere", () => {
+    const { heights } = mapOf(settings());
+    expect(heights.length).toBe(RESOLUTION * RESOLUTION);
+    expect(heights.every(Number.isFinite)).toBe(true);
+});
+
+test("generation is deterministic", () => {
+    expect(generateHeightmap(settings()).heights).toEqual(mapOf(settings()).heights);
 });
 
 test("the mountain controls raise and remove peaks", () => {

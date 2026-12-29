@@ -10,7 +10,8 @@ import { Remote } from "./remote";
 
 /** The rules on a real thread of their own, and the page's side of it without a picture. */
 
-const START: HostStart = { countryside: false, farm: 16, choice: undefined };
+/** Without a limit on the time a step takes, or a busy machine would have the farm go slower than it is asked to. */
+const START: HostStart = { countryside: false, farm: 16, budget: Infinity };
 let remote: Remote | null = null;
 let page: Awaited<ReturnType<typeof createApp>> | null = null;
 let host: Host | null = null;
