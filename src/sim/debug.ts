@@ -19,7 +19,7 @@ import { contentsText, HayShelter, SeedSilo, Silo, Structures, SupplyStore } fro
 import { AnimalBarn, fillBarn, ManureStore } from "../animals";
 import { fertility, slopeAt, soilAt, soilNoise, textureClass } from "../terrain/soil";
 import { heightAt, RESOLUTION, Terrain } from "../terrain";
-import { Baler, BaleTrailer, Harvester, Implement, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
+import { Baler, BaleTrailer, BoxTrailer, Harvester, Implement, Tanker, Trailer, Truck, vehicleActivity, type Vehicle, Vehicles } from "../vehicles";
 import { setWeather, Weather, WEATHER_KINDS, weatherNow, withoutWeather } from "../weather";
 import { BEST_SCORE, WORST_SCORE } from "../economy/credit";
 import { Loans } from "../economy/loans";
@@ -68,6 +68,7 @@ function cropNamed(name: string): Crop {
 /** What is in a vehicle that carries grain or bales, e.g. "wheat 4,200 L"; nothing for the others. */
 function loadText(vehicle: Vehicle): string[] {
     if (vehicle instanceof BaleTrailer) return [vehicle.count ? balesText(vehicle.count, vehicle) : "empty"];
+    if (vehicle instanceof BoxTrailer || vehicle instanceof Tanker) return [vehicle.hold.amount >= 1 ? `${vehicle.hold.good} ${amountText(vehicle.hold.good, vehicle.hold.amount)}` : "empty"];
     if (vehicle instanceof Baler) return [`${vehicle.good} ${whole(vehicle.chamber)} kg`];
     const { liters, crop } =
         vehicle instanceof Harvester

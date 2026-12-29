@@ -1,0 +1,20 @@
+partdown 3
+part "Grain trailer, 18 t: bed, red bed" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#b2321f"
+  made by laser then bend then weld then coat
+
+  // Floor and sides
+  sketch floor_and_sides_plan on xz {
+    s0 = polygon([[-1160 mm, 0], [1160 mm, 0], [1160 mm, 350 mm], [1270 mm, 1370 mm], [1220 mm, 1370 mm], [1110 mm, 370 mm], [1110 mm, 70 mm], [-1110 mm, 70 mm], [-1110 mm, 370 mm], [-1220 mm, 1370 mm], [-1270 mm, 1370 mm], [-1160 mm, 350 mm]])
+  }
+  floor_and_sides = extrude(floor_and_sides_plan, 7800 mm)
+  // Front wall
+  sketch front_wall_plan on xz(7750 mm) {
+    s0 = polygon([[-1160 mm, 0], [1160 mm, 0], [1160 mm, 350 mm], [1270 mm, 1370 mm], [920 mm, 1490 mm], [-920 mm, 1490 mm], [-1270 mm, 1370 mm], [-1160 mm, 350 mm]])
+  }
+  front_wall = extrude(front_wall_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

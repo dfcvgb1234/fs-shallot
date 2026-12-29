@@ -1,0 +1,32 @@
+partdown 3
+part "Grain trailer, 18 t: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Axle
+  axle = tube(along: [[-930 mm, -550 mm, 520 mm], [930 mm, -550 mm, 520 mm]], d: 120 mm)
+  // Axle
+  axle_2 = tube(along: [[-930 mm, 750 mm, 520 mm], [930 mm, 750 mm, 520 mm]], d: 120 mm)
+  // Axle
+  axle_3 = tube(along: [[-930 mm, 2050 mm, 520 mm], [930 mm, 2050 mm, 520 mm]], d: 120 mm)
+  // Spring seats
+  sketch spring_seats_plan on xy(500 mm) {
+    s0 = rect(140 mm, 420 mm, center: [450 mm, -550 mm])
+    s1 = rect(140 mm, 420 mm, center: [-450 mm, -550 mm])
+    s2 = rect(140 mm, 420 mm, center: [450 mm, 750 mm])
+    s3 = rect(140 mm, 420 mm, center: [-450 mm, 750 mm])
+    s4 = rect(140 mm, 420 mm, center: [450 mm, 2050 mm])
+    s5 = rect(140 mm, 420 mm, center: [-450 mm, 2050 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  spring_seats = extrude(spring_seats_plan, 400 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-3920 mm) {
+    s0 = rect(2230 mm, 50 mm, center: [0, 760 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

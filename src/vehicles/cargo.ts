@@ -1,12 +1,12 @@
 import { type Good, GOODS } from "../goods";
-import { BaleTrailer, Implement, Tractor, Trailer, Truck } from "./categories";
+import { BaleTrailer, Carrier, Implement, Trailer, Truck } from "./categories";
 import { type BarnUse, type Cargo, Flow, Hold } from "./hold";
 import { axisAngle, type Quat } from "./rig";
 import type { RigNode, Vehicle, VehicleCategory } from "./vehicle";
 
 /** Something in tow that takes liquids from one store to another. A model gives its sizes, `drawbar`, `axle`, `mass`, `tank` and `parts`. */
 export abstract class Tanker extends Implement {
-    readonly category = "tanker" as const;
+    readonly category: "tanker" | "semi-trailer" = "tanker";
     override readonly color: [number, number, number] = [0.75, 0.77, 0.78];
     /** liters it holds */
     abstract readonly tank: number;
@@ -20,6 +20,18 @@ export abstract class Tanker extends Implement {
     /** a liter weighs about a kilo */
     override get grossMass(): number {
         return this.mass + this.tank;
+    }
+}
+
+/** A closed box on wheels for goods on pallets. A model gives its sizes, `drawbar`, `axle`, `mass`, `cargoCapacity` and `parts`. */
+export abstract class BoxTrailer extends Implement {
+    readonly category = "semi-trailer" as const;
+    /** most cargo it carries, kg */
+    abstract readonly cargoCapacity: number;
+    readonly hold: Hold = new Hold("flour", (good) => (GOODS[good].carried === "pallet" ? this.cargoCapacity : 0));
+
+    override get grossMass(): number {
+        return this.mass + this.cargoCapacity;
     }
 }
 
@@ -93,10 +105,10 @@ export abstract class BarnWagon extends Implement {
     }
 }
 
-/** What a vehicle carries goods in, or what a tractor has in tow does; null for one that carries none. */
+/** What a vehicle carries goods in, or what it has in tow does; null for one that carries none. */
 export function cargoOf(vehicle: Vehicle): Cargo | null {
-    if (vehicle instanceof Tractor) return vehicle.implement && cargoOf(vehicle.implement);
+    if (vehicle instanceof Carrier) return vehicle.implement && cargoOf(vehicle.implement);
     if (vehicle instanceof Truck || vehicle instanceof Trailer) return vehicle.bed;
-    if (vehicle instanceof Tanker || vehicle instanceof LivestockTrailer || vehicle instanceof BarnWagon) return vehicle.hold;
+    if (vehicle instanceof Tanker || vehicle instanceof BoxTrailer || vehicle instanceof LivestockTrailer || vehicle instanceof BarnWagon) return vehicle.hold;
     return vehicle instanceof BaleTrailer ? vehicle.freight : null;
 }

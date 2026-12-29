@@ -11,7 +11,7 @@ import { SPREAD_RATE } from "../goods";
 import { cargoOf } from "../vehicles";
 import { Farmhouse, fitsIn, LargeSpace, Structures, VehicleBarn } from "../structures";
 import { DEFAULT_SETTINGS, Ground, type Heightmap, RESOLUTION, Terrain } from "../terrain";
-import { buildRig, FeedMixer, type Implement, LivestockHauler, MilkTanker, SmallCultivator, SmallSeedDrill, StrawBlower, TrackedTractor, TrailedManureSpreader, UtilityTractor, type Vehicle, Vehicles } from "../vehicles";
+import { buildRig, MediumFeedMixer, type Implement, LivestockHauler, MilkTanker, SmallCultivator, SmallSeedDrill, LargeFeedMixer, MediumStrawBlower, RowCropTractor, SHOP, TrackedTractor, TrailedManureSpreader, UtilityTractor, type Vehicle, Vehicles } from "../vehicles";
 import { axisAngle, compose, type Pose, type Quat } from "../vehicles/rig";
 import type { RigNode } from "../vehicles/vehicle";
 import { hire, Workers } from "../workers";
@@ -150,10 +150,14 @@ test("a crop that was just sown leaves nothing of its season to the crop after i
         expect(field.sowBy ?? null).toBeNull();
     }));
 
-const machines = [new FeedMixer(), new StrawBlower(), new MilkTanker(), new LivestockHauler(), new TrailedManureSpreader()];
+const machines = [new MediumFeedMixer(), new MediumStrawBlower(), new MilkTanker(), new LivestockHauler(), new TrailedManureSpreader()];
+const KINDS = ["feed-mixer", "straw-blower", "tanker", "livestock-trailer", "manure-spreader"];
+const everySize = SHOP.map((Model) => new Model()).filter((v) => KINDS.includes(v.category)) as Implement[];
 
-test("each machine for animals is as big as its model, fits a large space and goes behind any tractor", async () => {
-    for (const tool of machines as Implement[]) {
+test("each machine for animals is as big as its model, fits a large space and goes behind the tractors it should", async () => {
+    // Each comes in three sizes, small to large, and the large one needs a stronger tractor. A load of straw is light.
+    expect(everySize.map((tool) => new UtilityTractor().canTow(tool))).toEqual(everySize.map((tool, i) => i % 3 < 2 || tool.category === "straw-blower"));
+    for (const tool of everySize) {
         const { nodes, meshes, instances } = await loadGltf(new URL(`../../public/${tool.asset}`, import.meta.url));
         const rig = buildRig({ nodes, primitives: [] });
         const poses: Pose[] = [];
@@ -174,13 +178,13 @@ test("each machine for animals is as big as its model, fits a large space and go
         expect(Math.abs(high - tool.height)).toBeLessThan(0.1);
         expect(Math.abs(-2 * back - tool.length)).toBeLessThan(0.1);
         expect(fitsIn(new LargeSpace(), tool)).toBe(true);
-        expect(new UtilityTractor().canTow(tool)).toBe(true);
+        expect(new RowCropTractor().canTow(tool)).toBe(true);
     }
 });
 
 test("what moves on them moves while something goes on or off", () => {
     const turn = (vehicle: Vehicle, name: string) => (vehicle as unknown as { nodeMotion(node: Partial<RigNode>): Quat | null }).nodeMotion({ name })!;
-    const [mixer, blower, , trailer] = machines as [FeedMixer, StrawBlower, MilkTanker, LivestockHauler];
+    const [mixer, blower, , trailer] = machines as [MediumFeedMixer, MediumStrawBlower, MilkTanker, LivestockHauler];
     const still = axisAngle([0, 1, 0], 0);
     for (const [vehicle, name] of [[mixer, "Auger"], [blower, "Chute"], [trailer, "Ramp"]] as const) {
         const { hold } = vehicle;
@@ -196,4 +200,12 @@ test("what moves on them moves while something goes on or off", () => {
         if (name !== "Auger") close(turn(vehicle, name), still);
     }
     expect(cargoOf(mixer)!.use).toBe("feed");
+    // Two augers turn against each other.
+    const twin = new LargeFeedMixer();
+    twin.advance(1);
+    twin.hold.put("hay", 5000);
+    for (let i = 0; i < 9; i++) twin.advance(0.1);
+    const [front, rear] = [turn(twin, "Auger_Front"), turn(twin, "Auger_Rear")];
+    expect(front[1]).not.toBe(0);
+    expect(rear[1]).toBeCloseTo(-front[1], 9);
 });

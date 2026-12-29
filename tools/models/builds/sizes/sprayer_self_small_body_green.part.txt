@@ -1,0 +1,47 @@
+partdown 3
+part "Self-propelled sprayer, 24 m: green bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2f6b45"
+  made by laser then bend then weld then coat
+
+  // Hood
+  sketch hood_0 on xz(1350 mm) {
+    s0 = rect(1020 mm, 780 mm, center: [0, 1860 mm], corner: 140 mm)
+  }
+  sketch hood_1 on xz(3100 mm) {
+    s0 = rect(900 mm, 640 mm, center: [0, 1780 mm], corner: 140 mm)
+  }
+  hood = loft([hood_0, hood_1])
+  // Nose
+  sketch nose_0 on xz(3100 mm) {
+    s0 = rect(900 mm, 640 mm, center: [0, 1780 mm], corner: 140 mm)
+  }
+  sketch nose_1 on xz(3420 mm) {
+    s0 = rect(740 mm, 460 mm, center: [0, 1720 mm], corner: 120 mm)
+  }
+  nose = loft([nose_0, nose_1])
+  // Cab roof
+  sketch cab_roof_0 on xy(3040 mm) {
+    s0 = rect(1520 mm, 1420 mm, center: [0, -630 mm], corner: 180 mm)
+  }
+  sketch cab_roof_1 on xy(3160 mm) {
+    s0 = rect(1580 mm, 1520 mm, center: [0, -650 mm], corner: 200 mm)
+  }
+  cab_roof = loft([cab_roof_0, cab_roof_1])
+  // Cab roof
+  sketch cab_roof_2_0 on xy(3160 mm) {
+    s0 = rect(1580 mm, 1520 mm, center: [0, -650 mm], corner: 200 mm)
+  }
+  sketch cab_roof_2_1 on xy(3250 mm) {
+    s0 = rect(1260 mm, 1200 mm, center: [0, -650 mm], corner: 160 mm)
+  }
+  cab_roof_2 = loft([cab_roof_2_0, cab_roof_2_1])
+  // Cab floor
+  sketch cab_floor_plan on xy(1470 mm) {
+    s0 = rect(1480 mm, 1420 mm, center: [0, -650 mm], corner: 120 mm)
+  }
+  cab_floor = extrude(cab_floor_plan, 160 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

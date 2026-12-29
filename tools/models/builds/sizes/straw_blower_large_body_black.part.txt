@@ -1,0 +1,12 @@
+partdown 3
+part "Straw blower, 8 t: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -2350 mm, 680 mm], [0, -4100 mm, 720 mm]], d: 100 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,56 @@
+partdown 3
+part "Manure spreader, 18,000 L: beater l, dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Spreading disc
+  sketch spreading_disc_plan on xy(30 mm) {
+    s0 = circle(d: 900 mm, center: [0, 0])
+  }
+  spreading_disc = extrude(spreading_disc_plan, 25 mm)
+  // Hub
+  sketch hub_plan on xy(30 mm) {
+    s0 = circle(d: 276 mm, center: [0, 0])
+  }
+  hub = extrude(hub_plan, 170 mm)
+  // Tooth
+  frame tooth_at = place(origin: [175.51 mm, 280.87 mm, 322.64 mm], z: [0.52992, 0.84805, 0], x: [-0.84805, 0.52992, 0])
+  sketch tooth_plan on tooth_at { outline = rect(65 mm, 28 mm) }
+  tooth = extrude(tooth_plan, 147.2 mm)
+  // Tooth
+  frame tooth_2_at = place(origin: [-329.39 mm, 34.62 mm, 507.92 mm], z: [-0.99452, 0.10453, 0], x: [-0.10453, -0.99452, 0])
+  sketch tooth_2_plan on tooth_2_at { outline = rect(65 mm, 28 mm) }
+  tooth_2 = extrude(tooth_2_plan, 147.2 mm)
+  // Tooth
+  frame tooth_3_at = place(origin: [113.28 mm, -311.23 mm, 693.19 mm], z: [0.34202, -0.93969, 0], x: [0.93969, 0.34202, 0])
+  sketch tooth_3_plan on tooth_3_at { outline = rect(65 mm, 28 mm) }
+  tooth_3 = extrude(tooth_3_plan, 147.2 mm)
+  // Tooth
+  frame tooth_4_at = place(origin: [230.07 mm, 238.25 mm, 878.47 mm], z: [0.69466, 0.71934, 0], x: [-0.71934, 0.69466, 0])
+  sketch tooth_4_plan on tooth_4_at { outline = rect(65 mm, 28 mm) }
+  tooth_4 = extrude(tooth_4_plan, 147.2 mm)
+  // Tooth
+  frame tooth_5_at = place(origin: [-314.99 mm, 102.35 mm, 1063.75 mm], z: [-0.95106, 0.30902, 0], x: [-0.30902, -0.95106, 0])
+  sketch tooth_5_plan on tooth_5_at { outline = rect(65 mm, 28 mm) }
+  tooth_5 = extrude(tooth_5_plan, 147.2 mm)
+  // Tooth
+  frame tooth_6_at = place(origin: [46.09 mm, -327.98 mm, 1249.03 mm], z: [0.13917, -0.99027, 0], x: [0.99027, 0.13917, 0])
+  sketch tooth_6_plan on tooth_6_at { outline = rect(65 mm, 28 mm) }
+  tooth_6 = extrude(tooth_6_plan, 147.2 mm)
+  // Tooth
+  frame tooth_7_at = place(origin: [274.58 mm, 185.2 mm, 1434.31 mm], z: [0.82904, 0.55919, 0], x: [-0.55919, 0.82904, 0])
+  sketch tooth_7_plan on tooth_7_at { outline = rect(65 mm, 28 mm) }
+  tooth_7 = extrude(tooth_7_plan, 147.2 mm)
+  // Tooth
+  frame tooth_8_at = place(origin: [-286.83 mm, 165.6 mm, 1619.58 mm], z: [-0.86603, 0.5, 0], x: [-0.5, -0.86603, 0])
+  sketch tooth_8_plan on tooth_8_at { outline = rect(65 mm, 28 mm) }
+  tooth_8 = extrude(tooth_8_plan, 147.2 mm)
+  // Tooth
+  frame tooth_9_at = place(origin: [-23.1 mm, -330.39 mm, 1804.86 mm], z: [-0.06976, -0.99756, 0], x: [0.99756, -0.06976, 0])
+  sketch tooth_9_plan on tooth_9_at { outline = rect(65 mm, 28 mm) }
+  tooth_9 = extrude(tooth_9_plan, 147.2 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

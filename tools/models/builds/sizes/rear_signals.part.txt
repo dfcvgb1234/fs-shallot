@@ -1,0 +1,16 @@
+partdown 3
+part "Turn signals" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#e08a1c"
+  made by injection_mold
+  param width = 2000 mm in 1000..3000 mm "Width over the boards"
+
+  sketch lamps_plan on xz(-50 mm) {
+    lamp = rect(70 mm, 90 mm, center: [width / 2 - 560 mm, 0])
+    outline = lamp + mirror(lamp, across: y)
+  }
+  lamps = extrude(lamps_plan, 60 mm)
+
+  // The middle of the light bar's back
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

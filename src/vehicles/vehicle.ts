@@ -6,7 +6,7 @@ import { Floors } from "./floors";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
-export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "drill" | "header" | "header-wagon" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "mower" | "baler" | "bale-trailer" | "tanker" | "livestock-trailer" | "water-tanker" | "feed-mixer" | "straw-blower" | "manure-spreader";
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "semi-trailer" | "drill" | "header" | "header-wagon" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "mower" | "baler" | "bale-trailer" | "tanker" | "livestock-trailer" | "water-tanker" | "feed-mixer" | "straw-blower" | "manure-spreader";
 
 /** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
 export interface Waypoint {

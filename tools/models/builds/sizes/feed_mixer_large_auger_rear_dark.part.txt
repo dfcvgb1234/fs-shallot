@@ -1,0 +1,34 @@
+partdown 3
+part "Feed mixer wagon, 16 t: auger rear, dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Knife
+  frame knife_at = place(origin: [305.24 mm, -555.23 mm, 146 mm], z: [0.48175, -0.87631, 0], x: [0.87631, 0.48175, 0])
+  sketch knife_plan on knife_at { outline = rect(120 mm, 22 mm) }
+  knife = extrude(knife_plan, 316.4 mm)
+  // Knife
+  frame knife_2_at = place(origin: [-624.5 mm, 106.97 mm, 326.6 mm], z: [-0.98564, 0.16883, 0], x: [-0.16883, -0.98564, 0])
+  sketch knife_2_plan on knife_2_at { outline = rect(120 mm, 22 mm) }
+  knife_2 = extrude(knife_2_plan, 316.4 mm)
+  // Knife
+  frame knife_3_at = place(origin: [231.98 mm, -421.97 mm, 576 mm], z: [0.48175, -0.87631, 0], x: [0.87631, 0.48175, 0])
+  sketch knife_3_plan on knife_3_at { outline = rect(120 mm, 22 mm) }
+  knife_3 = extrude(knife_3_plan, 257.26 mm)
+  // Knife
+  frame knife_4_at = place(origin: [-474.62 mm, 81.3 mm, 756.6 mm], z: [-0.98564, 0.16883, 0], x: [-0.16883, -0.98564, 0])
+  sketch knife_4_plan on knife_4_at { outline = rect(120 mm, 22 mm) }
+  knife_4 = extrude(knife_4_plan, 257.26 mm)
+  // Knife
+  frame knife_5_at = place(origin: [146.51 mm, -266.51 mm, 1006 mm], z: [0.48175, -0.87631, 0], x: [0.87631, 0.48175, 0])
+  sketch knife_5_plan on knife_5_at { outline = rect(120 mm, 22 mm) }
+  knife_5 = extrude(knife_5_plan, 188.27 mm)
+  // Knife
+  frame knife_6_at = place(origin: [-299.76 mm, 51.35 mm, 1186.6 mm], z: [-0.98564, 0.16883, 0], x: [-0.16883, -0.98564, 0])
+  sketch knife_6_plan on knife_6_at { outline = rect(120 mm, 22 mm) }
+  knife_6 = extrude(knife_6_plan, 188.27 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

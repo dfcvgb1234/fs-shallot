@@ -1,0 +1,44 @@
+partdown 3
+part "Manure spreader, 18,000 L: red bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#a3221b"
+  made by laser then bend then weld then coat
+
+  // Tub with flared sides
+  sketch tub_with_flared_sides_plan on xz(-3450 mm) {
+    s0 = polygon([[-720 mm, 980 mm], [720 mm, 980 mm], [720 mm, 1700 mm], [1160 mm, 2030 mm], [1160 mm, 2450 mm], [1115 mm, 2450 mm], [1115 mm, 2050 mm], [675 mm, 1730 mm], [675 mm, 1040 mm], [-675 mm, 1040 mm], [-675 mm, 1730 mm], [-1115 mm, 2050 mm], [-1115 mm, 2450 mm], [-1160 mm, 2450 mm], [-1160 mm, 2030 mm], [-720 mm, 1700 mm]])
+  }
+  tub_with_flared_sides = extrude(tub_with_flared_sides_plan, 7350 mm)
+  // Front wall
+  sketch front_wall_plan on xz(3850 mm) {
+    s0 = polygon([[-720 mm, 980 mm], [720 mm, 980 mm], [720 mm, 1700 mm], [1160 mm, 2030 mm], [1160 mm, 2450 mm], [904.8 mm, 2690 mm], [-904.8 mm, 2690 mm], [-1160 mm, 2450 mm], [-1160 mm, 2030 mm], [-720 mm, 1700 mm]])
+    c0 = rect(1160 mm, 400 mm, center: [0, 2330 mm])
+    outline = s0 - c0
+  }
+  front_wall = extrude(front_wall_plan, 50 mm)
+  // Hood over the beaters
+  sketch hood_over_the_beaters_plan on xy(2830 mm) {
+    s0 = polygon([[-1007.6 mm, 4540 mm], [1007.6 mm, 4540 mm], [1007.6 mm, 3430 mm], [-1007.6 mm, 3430 mm]])
+  }
+  hood_over_the_beaters = extrude(hood_over_the_beaters_plan, 70 mm)
+  // Beater side
+  sketch beater_side_plan on yz(977.6 mm) {
+    s0 = polygon([[3450 mm, 800 mm], [3450 mm, 2870 mm], [4540 mm, 2870 mm], [4540 mm, 2420 mm], [3892 mm, 1330 mm], [3892 mm, 800 mm]])
+  }
+  beater_side = extrude(beater_side_plan, 40 mm)
+  // Beater side
+  sketch beater_side_2_plan on yz(-1017.6 mm) {
+    s0 = polygon([[3450 mm, 800 mm], [3450 mm, 2870 mm], [4540 mm, 2870 mm], [4540 mm, 2420 mm], [3892 mm, 1330 mm], [3892 mm, 800 mm]])
+  }
+  beater_side_2 = extrude(beater_side_2_plan, 40 mm)
+  // Beater side fronts
+  sketch beater_side_fronts_plan on xz(-3470 mm) {
+    s0 = polygon([[700 mm, 820 mm], [1007.6 mm, 820 mm], [1007.6 mm, 2870 mm], [700 mm, 2870 mm]])
+    s1 = polygon([[-700 mm, 2870 mm], [-1007.6 mm, 2870 mm], [-1007.6 mm, 820 mm], [-700 mm, 820 mm]])
+    outline = s0 + s1
+  }
+  beater_side_fronts = extrude(beater_side_fronts_plan, 40 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

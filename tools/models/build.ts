@@ -1,9 +1,10 @@
 import { longHeaderWagon, shortHeaderWagon } from "./header-wagon";
+import { boxTrailer, largeSemiTruck, longTipper, milkTrailer, shortTipper, smallSemiTruck } from "./semis";
 import { glb, type Part } from "./shapes";
 import { largeSpreader, mediumSpreader, smallSpreader } from "./spreaders";
 import { largeSprayer, mediumSprayer, smallSprayer } from "./sprayers";
 
-// Writes the models of the spreaders, the sprayers and the header wagons: `bun tools/models/build.ts`.
+// Writes the models of the spreaders, the sprayers, the header wagons and the semi-trucks with their trailers: `bun tools/models/build.ts`.
 
 const MODELS: [file: string, name: string, make: () => Part][] = [
     ["spreader-small", "Fertilizer spreader, 12 m", smallSpreader],
@@ -14,6 +15,12 @@ const MODELS: [file: string, name: string, make: () => Part][] = [
     ["sprayer-large", "Self-propelled sprayer, 36 m", largeSprayer],
     ["header-wagon-short", "Header wagon, 9 m", shortHeaderWagon],
     ["header-wagon-long", "Header wagon, 12 m", longHeaderWagon],
+    ["semi-small", "Small semi-truck", smallSemiTruck],
+    ["semi-large", "Large semi-truck", largeSemiTruck],
+    ["semi-tipper-short", "Short grain semi-trailer", shortTipper],
+    ["semi-tipper-long", "Long grain semi-trailer", longTipper],
+    ["semi-milk", "Milk semi-trailer", milkTrailer],
+    ["semi-box", "Box semi-trailer", boxTrailer],
 ];
 
 for (const [file, name, make] of MODELS) {

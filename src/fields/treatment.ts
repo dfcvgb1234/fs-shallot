@@ -227,7 +227,7 @@ function isSpare(world: World, vehicle: Vehicle): boolean {
     if (isIdle(vehicle) && freeDrivers(world) <= 1) return false;
     if (!(vehicle instanceof Tractor)) return true;
     const { list } = world.resource(Vehicles);
-    return !list.some((v) => v instanceof Trailer) || list.filter((v) => v instanceof Tractor && isIdle(v)).length > 1;
+    return !list.some((v) => v instanceof Trailer && v.coupling === "drawbar") || list.filter((v) => v instanceof Tractor && isIdle(v)).length > 1;
 }
 
 /** Send machines to the fields that wait, first come first served for each kind of them. */

@@ -1,0 +1,19 @@
+partdown 3
+part "Grain trailer, 6 t: tailgate, dark red parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#7d2417"
+  made by laser then bend then weld then coat
+
+  // Tailgate ribs
+  sketch tailgate_ribs_plan on xz(-20 mm) {
+    s0 = rect(80 mm, 1000 mm, center: [550 mm, -510 mm])
+    s1 = rect(80 mm, 1000 mm, center: [-550 mm, -510 mm])
+    s2 = rect(1910 mm, 90 mm, center: [0, -950 mm])
+    s3 = rect(2090 mm, 90 mm, center: [0, -70 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  tailgate_ribs = extrude(tailgate_ribs_plan, 55 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

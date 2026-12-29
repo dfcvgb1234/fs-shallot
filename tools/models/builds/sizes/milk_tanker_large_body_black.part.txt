@@ -1,0 +1,28 @@
+partdown 3
+part "Milk tanker, 18,000 L: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -3800 mm, 880 mm], [0, -5700 mm, 720 mm]], d: 100 mm)
+  // Door handles
+  sketch door_handles_plan on xz(-4370 mm) {
+    s0 = rect(35 mm, 260 mm, center: [800 mm, 1700 mm])
+    s1 = rect(35 mm, 260 mm, center: [-800 mm, 1700 mm])
+    s2 = rect(300 mm, 35 mm, center: [0, 1040 mm])
+    outline = s0 + s1 + s2
+  }
+  door_handles = extrude(door_handles_plan, 40 mm)
+  // Manhole seals
+  sketch manhole_seals_plan on xy(3010 mm) {
+    s0 = circle(d: 400 mm, center: [0, -2700 mm])
+    s1 = circle(d: 400 mm, center: [0, -200 mm])
+    s2 = circle(d: 400 mm, center: [0, 2300 mm])
+    outline = s0 + s1 + s2
+  }
+  manhole_seals = extrude(manhole_seals_plan, 60 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

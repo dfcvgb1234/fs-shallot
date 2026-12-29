@@ -1,0 +1,15 @@
+partdown 3
+part "Grain trailer, 18 t: tailgate, red bed" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#b2321f"
+  made by laser then bend then weld then coat
+
+  // Tailgate
+  sketch tailgate_plan on xz(30 mm) {
+    s0 = polygon([[-1160 mm, -1290 mm], [1160 mm, -1290 mm], [1160 mm, -970 mm], [1240 mm, 0], [-1240 mm, 0], [-1160 mm, -970 mm]])
+  }
+  tailgate = extrude(tailgate_plan, 45 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

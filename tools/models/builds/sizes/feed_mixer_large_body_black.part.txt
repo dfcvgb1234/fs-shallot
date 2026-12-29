@@ -1,0 +1,24 @@
+partdown 3
+part "Feed mixer wagon, 16 t: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Rubber rim that keeps feed in
+  sketch rubber_rim_that_keeps_feed_in_plan on xy(2720 mm) {
+    s0 = rect(2480 mm, 5660 mm, center: [0, 550 mm], corner: 1180 mm)
+    c0 = rect(2380 mm, 5560 mm, center: [0, 550 mm], corner: 1130 mm)
+    outline = s0 - c0
+  }
+  rubber_rim_that_keeps_feed_in = extrude(rubber_rim_that_keeps_feed_in_plan, 260 mm)
+  // Belt
+  sketch belt_plan on yz(-1160 mm) {
+    s0 = rect(500 mm, 50 mm, center: [-2580 mm, 880 mm])
+  }
+  belt = extrude(belt_plan, 2320 mm)
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -2250 mm, 800 mm], [0, -4200 mm, 720 mm]], d: 100 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

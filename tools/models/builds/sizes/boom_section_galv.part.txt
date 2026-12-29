@@ -1,0 +1,33 @@
+partdown 3
+part "Boom section: galvanized frame" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  param length = 3600 mm in 1000..9000 mm "Length"
+  param start = 500 mm in 100..900 mm "Height at the hinge"
+  param finish = 400 mm in 100..900 mm "Height at the far end"
+  param drop = 250 mm in 50..500 mm "Bottom chord below the hinge's middle"
+  param shift = 0 mm in -200..200 mm "To the left of the hinge"
+  param way: count = 1 in -1..1 "1 runs forward, -1 back"
+  param bays: count = 6 in 2..30 "Struts"
+  let far = -way * length
+
+  // Chords and end posts
+  sketch chords_plan on yz(shift - 28 mm) {
+    bottom_chord = polygon([[0, -drop - 30 mm], [0, -drop + 30 mm], [far, -drop + 30 mm], [far, -drop - 30 mm]])
+    top_chord = polygon([[0, start - drop - 28 mm], [0, start - drop + 28 mm], [far, finish - drop + 28 mm], [far, finish - drop - 28 mm]])
+    near_post = polygon([[0, -drop], [0, start - drop], [-way * 60 mm, start - drop], [-way * 60 mm, -drop]])
+    far_post = polygon([[far, -drop], [far, finish - drop], [far + way * 60 mm, finish - drop], [far + way * 60 mm, -drop]])
+    outline = bottom_chord + top_chord + near_post + far_post
+  }
+  chords = extrude(chords_plan, 56 mm)
+  // Struts between the chords
+  sketch struts_plan on yz(shift - 14 mm) {
+    struts = stroke(plot(i, from: 0, to: bays, count: bays + 1, at: [far * i / bays, -drop + (1 - i + 2 * floor(i / 2 + 0.01)) * (start + (finish - start) * i / bays)]), width: 32 mm)
+  }
+  struts = extrude(struts_plan, 28 mm)
+
+  // The hinge that it turns on
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

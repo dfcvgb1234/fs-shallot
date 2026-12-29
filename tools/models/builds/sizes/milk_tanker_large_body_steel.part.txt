@@ -1,0 +1,90 @@
+partdown 3
+part "Milk tanker, 18,000 L: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Seam
+  sketch seam_plan on xz(-2430 mm) {
+    s0 = ellipse(2470 mm, 1990 mm, center: [0, 1920 mm])
+  }
+  seam = extrude(seam_plan, 60 mm)
+  // Seam
+  sketch seam_2_plan on xz(-630 mm) {
+    s0 = ellipse(2470 mm, 1990 mm, center: [0, 1920 mm])
+  }
+  seam_2 = extrude(seam_2_plan, 60 mm)
+  // Seam
+  sketch seam_3_plan on xz(1170 mm) {
+    s0 = ellipse(2470 mm, 1990 mm, center: [0, 1920 mm])
+  }
+  seam_3 = extrude(seam_3_plan, 60 mm)
+  // Seam
+  sketch seam_4_plan on xz(2970 mm) {
+    s0 = ellipse(2470 mm, 1990 mm, center: [0, 1920 mm])
+  }
+  seam_4 = extrude(seam_4_plan, 60 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -5900 mm])
+    c0 = circle(d: 90 mm, center: [0, -5900 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -5760 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -5030 mm, 100 mm], [-370 mm, -5030 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -5030 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+  // Walkway
+  sketch walkway_plan on xy(2810 mm) {
+    s0 = rect(660 mm, 7000 mm, center: [0, -200 mm])
+  }
+  walkway = extrude(walkway_plan, 120 mm)
+  // Folded hand rail
+  folded_hand_rail = tube(along: [[420 mm, -3500 mm, 2840 mm], [420 mm, -3400 mm, 3020 mm], [420 mm, 2900 mm, 3020 mm], [420 mm, 3000 mm, 2840 mm]], d: 35 mm, bend: 60 mm)
+  // Folded hand rail
+  folded_hand_rail_2 = tube(along: [[-420 mm, -3500 mm, 2840 mm], [-420 mm, -3400 mm, 3020 mm], [-420 mm, 2900 mm, 3020 mm], [-420 mm, 3000 mm, 2840 mm]], d: 35 mm, bend: 60 mm)
+  // Ladder rail
+  ladder_rail = tube(along: [[930 mm, -4420 mm, 950 mm], [710 mm, -4000 mm, 2950 mm]], d: 36 mm)
+  // Ladder rail
+  ladder_rail_2 = tube(along: [[510 mm, -4420 mm, 950 mm], [290 mm, -4000 mm, 2950 mm]], d: 36 mm)
+  // Ladder rung
+  frame ladder_rung_at = place(origin: [483.79 mm, -4390 mm, 1092.86 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_plan on ladder_rung_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung = extrude(ladder_rung_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_2_at = place(origin: [452.36 mm, -4330 mm, 1378.57 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_2_plan on ladder_rung_2_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_2 = extrude(ladder_rung_2_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_3_at = place(origin: [420.93 mm, -4270 mm, 1664.29 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_3_plan on ladder_rung_3_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_3 = extrude(ladder_rung_3_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_4_at = place(origin: [389.5 mm, -4210 mm, 1950 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_4_plan on ladder_rung_4_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_4 = extrude(ladder_rung_4_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_5_at = place(origin: [358.07 mm, -4150 mm, 2235.71 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_5_plan on ladder_rung_5_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_5 = extrude(ladder_rung_5_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_6_at = place(origin: [326.64 mm, -4090 mm, 2521.43 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_6_plan on ladder_rung_6_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_6 = extrude(ladder_rung_6_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_7_at = place(origin: [295.21 mm, -4030 mm, 2807.14 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_7_plan on ladder_rung_7_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_7 = extrude(ladder_rung_7_plan, 441 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

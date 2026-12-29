@@ -1,0 +1,24 @@
+partdown 3
+part "Manure spreader, 18,000 L: beater r, galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Shaft
+  shaft = tube(along: [[0, 0, 0], [0, 0, 1950 mm]], d: 193.2 mm)
+  // Flighting that shreds and lifts the load
+  sketch flighting_plan on xz { blade = rect(368 mm, 20 mm, center: [267 mm, 200 mm]) }
+  flighting = sweep(flighting_plan, along: helix(pitch: 575 mm, turns: 2.9, hand: left))
+  // Throwing vanes
+  sketch throwing_vanes_plan on xy(50 mm) {
+    s0 = polygon([[80.06 mm, -46.88 mm], [393.23 mm, -179.28 mm], [402.57 mm, -157.18 mm], [89.41 mm, -24.77 mm]])
+    s1 = polygon([[-46.88 mm, -80.06 mm], [-179.28 mm, -393.23 mm], [-157.18 mm, -402.57 mm], [-24.77 mm, -89.41 mm]])
+    s2 = polygon([[-80.06 mm, 46.88 mm], [-393.23 mm, 179.28 mm], [-402.57 mm, 157.18 mm], [-89.41 mm, 24.77 mm]])
+    s3 = polygon([[46.88 mm, 80.06 mm], [179.28 mm, 393.23 mm], [157.18 mm, 402.57 mm], [24.77 mm, 89.41 mm]])
+    outline = s0 + s1 + s2 + s3
+  }
+  throwing_vanes = extrude(throwing_vanes_plan, 110 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

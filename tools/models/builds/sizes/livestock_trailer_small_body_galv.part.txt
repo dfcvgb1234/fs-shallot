@@ -1,0 +1,42 @@
+partdown 3
+part "Livestock trailer, 4 cattle: galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Side slats
+  sketch side_slats_plan on yz(935 mm) {
+    s0 = rect(3520 mm, 106.4 mm, center: [0, 1796.8 mm])
+    s1 = rect(3520 mm, 106.4 mm, center: [0, 1986.8 mm])
+    s2 = rect(3520 mm, 106.4 mm, center: [0, 2176.8 mm])
+    s3 = rect(3520 mm, 106.4 mm, center: [0, 2366.8 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  side_slats = extrude(side_slats_plan, 25 mm)
+  // Side slats
+  sketch side_slats_2_plan on yz(-960 mm) {
+    s0 = rect(3520 mm, 106.4 mm, center: [0, 1796.8 mm])
+    s1 = rect(3520 mm, 106.4 mm, center: [0, 1986.8 mm])
+    s2 = rect(3520 mm, 106.4 mm, center: [0, 2176.8 mm])
+    s3 = rect(3520 mm, 106.4 mm, center: [0, 2366.8 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  side_slats_2 = extrude(side_slats_2_plan, 25 mm)
+  // Front slats
+  sketch front_slats_plan on xz(1760 mm) {
+    s0 = rect(1880 mm, 106.4 mm, center: [0, 1796.8 mm])
+    s1 = rect(1880 mm, 106.4 mm, center: [0, 1986.8 mm])
+    s2 = rect(1880 mm, 106.4 mm, center: [0, 2176.8 mm])
+    s3 = rect(1880 mm, 106.4 mm, center: [0, 2366.8 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  front_slats = extrude(front_slats_plan, 25 mm)
+  // Front gable
+  sketch front_gable_plan on xz(1760 mm) {
+    s0 = polygon([[-950 mm, 2400 mm], [-970 mm, 2460 mm], [-698.4 mm, 2560 mm], [-349.2 mm, 2600 mm], [349.2 mm, 2600 mm], [698.4 mm, 2560 mm], [970 mm, 2460 mm], [950 mm, 2400 mm]])
+  }
+  front_gable = extrude(front_gable_plan, 25 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

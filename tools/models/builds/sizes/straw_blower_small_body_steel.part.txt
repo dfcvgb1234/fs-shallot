@@ -1,0 +1,72 @@
+partdown 3
+part "Straw blower, 2 t: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Floor slats
+  sketch floor_slats_plan on xy(600 mm) {
+    s0 = rect(1000 mm, 50 mm, center: [0, 1750 mm])
+    s1 = rect(1000 mm, 50 mm, center: [0, 1470 mm])
+    s2 = rect(1000 mm, 50 mm, center: [0, 1190 mm])
+    s3 = rect(1000 mm, 50 mm, center: [0, 910 mm])
+    s4 = rect(1000 mm, 50 mm, center: [0, 630 mm])
+    s5 = rect(1000 mm, 50 mm, center: [0, 350 mm])
+    s6 = rect(1000 mm, 50 mm, center: [0, 70 mm])
+    s7 = rect(1000 mm, 50 mm, center: [0, -210 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7
+  }
+  floor_slats = extrude(floor_slats_plan, 40 mm)
+  // Shredding drum
+  shredding_drum = tube(along: [[-900 mm, -380 mm, 1020 mm], [900 mm, -380 mm, 1020 mm]], d: 300 mm)
+  // Bale tine
+  bale_tine = tube(along: [[350 mm, 1950 mm, 500 mm], [350 mm, 2650 mm, 360 mm]], d: 50 mm)
+  // Bale tine
+  bale_tine_2 = tube(along: [[-350 mm, 1950 mm, 500 mm], [-350 mm, 2650 mm, 360 mm]], d: 50 mm)
+  // Fork ram
+  fork_ram = tube(along: [[620 mm, 1950 mm, 620 mm], [1000 mm, 1300 mm, 900 mm]], d: 50 mm)
+  // Fork ram
+  fork_ram_2 = tube(along: [[-620 mm, 1950 mm, 620 mm], [-1000 mm, 1300 mm, 900 mm]], d: 50 mm)
+  // Cover bolts
+  sketch cover_bolts_plan on xz(1000 mm) {
+    s0 = circle(d: 40 mm, center: [427.5 mm, 1080 mm])
+    s1 = circle(d: 40 mm, center: [345.85 mm, 1331.28 mm])
+    s2 = circle(d: 40 mm, center: [132.1 mm, 1486.58 mm])
+    s3 = circle(d: 40 mm, center: [-132.1 mm, 1486.58 mm])
+    s4 = circle(d: 40 mm, center: [-345.85 mm, 1331.28 mm])
+    s5 = circle(d: 40 mm, center: [-427.5 mm, 1080 mm])
+    s6 = circle(d: 40 mm, center: [-345.85 mm, 828.72 mm])
+    s7 = circle(d: 40 mm, center: [-132.1 mm, 673.42 mm])
+    s8 = circle(d: 40 mm, center: [132.1 mm, 673.42 mm])
+    s9 = circle(d: 40 mm, center: [345.85 mm, 828.72 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9
+  }
+  cover_bolts = extrude(cover_bolts_plan, 55 mm)
+  // Seat of the ring
+  sketch seat_of_the_ring_plan on xy(1570 mm) {
+    s0 = circle(d: 432 mm, center: [180 mm, -870 mm])
+  }
+  seat_of_the_ring = extrude(seat_of_the_ring_plan, 55 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -2300 mm])
+    c0 = circle(d: 90 mm, center: [0, -2300 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -2160 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -1680 mm, 100 mm], [-370 mm, -1680 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -1680 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

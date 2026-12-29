@@ -50,7 +50,7 @@ test("a market takes an order, and what it is asked about comes with it", async 
     const seen = look(world, "market", { id: market, good: "rye" })!;
     expect(seen.good).toBe("rye");
     expect(seen.goods.find((g) => g.good === "rye")!.order).toBe(Infinity);
-    expect(seen.problem).toContain("Buy a truck");
+    expect(seen.problem).toContain("Buy a grain truck");
     await send(world, { type: "sell", market, good: "rye", amount: 0 });
     expect(look(world, "market", { id: market, good: "rye" })!.goods.every((g) => g.order === null)).toBe(true);
 });

@@ -266,8 +266,14 @@ export abstract class Harvester extends Carrier {
     }
 }
 
+/** What drives off by itself to fetch something in tow, and brings it back: a tractor, or a truck without a bed. */
+export abstract class Puller extends Carrier {
+    /** heaviest load it can tow, kg */
+    abstract readonly towCapacity: number;
+}
+
 /** Pulls and powers implements: ploughs, seed drills, trailers. */
-export abstract class Tractor extends Carrier {
+export abstract class Tractor extends Puller {
     readonly category = "tractor" as const;
     override readonly topSpeed: number = 14;
     override readonly workingSpeed: number = 6;
@@ -292,7 +298,7 @@ export abstract class Tractor extends Carrier {
 
     /** Whether it is strong enough for something. A header is no load, nor is its wagon: only a combine takes those. */
     canTow(implement: Implement): boolean {
-        return !(implement instanceof Header || implement instanceof HeaderWagon) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth && implement.powerNeeded <= this.power;
+        return implement.coupling === "drawbar" && !(implement instanceof Header || implement instanceof HeaderWagon) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth && implement.powerNeeded <= this.power;
     }
 
     /** It works no faster than its implement can. */
@@ -302,6 +308,27 @@ export abstract class Tractor extends Carrier {
         return this.path[i]?.working && (tool instanceof Tillage || tool instanceof CropCare || tool instanceof WaterTanker || tool instanceof Baler || tool instanceof Mower) ? Math.min(speed, tool.workingSpeed) : speed;
     }
 }
+
+/** A truck with a plate over its rear axles for the front of a semi-trailer to rest on. It carries nothing by itself. */
+export abstract class SemiTruck extends Puller {
+    readonly category = "truck" as const;
+    override readonly topSpeed: number = 22;
+    override readonly workingSpeed: number = 4;
+    override readonly acceleration: number = 1.2;
+    override readonly turnSpeed: number = 3;
+    override readonly width: number = 2.5;
+    override readonly fuelCapacity: number = 500;
+
+    /** engine power, horsepower */
+    abstract readonly power: number;
+
+    canTow(implement: Implement): boolean {
+        return implement.coupling === "plate" && implement.grossMass <= this.towCapacity;
+    }
+}
+
+/** Meters the legs a semi-trailer stands on are raised for the road. */
+const LEG_LIFT = 0.4;
 
 /** How high a mounted implement is carried, meters, and how long the tractor's arms take to lift it, seconds. */
 const LINKAGE_LIFT = 0.3;
@@ -330,6 +357,8 @@ export abstract class Implement extends Vehicle {
     /** kg empty */
     abstract readonly mass: number;
     readonly mounted: boolean = false;
+    /** what it is towed by: a tractor's drawbar, or the plate of a semi-truck */
+    readonly coupling: "drawbar" | "plate" = "drawbar";
     /** horsepower the tractor has to have to drive it, for one that takes power from it */
     readonly powerNeeded: number = 0;
 
@@ -403,6 +432,11 @@ export abstract class Implement extends Vehicle {
         this.hang();
     }
 
+    /** The legs a semi-trailer stands on (the `Legs` node) go up once something has it in tow. */
+    override nodeShift(node: RigNode): Vec3 | null {
+        return node.name === "Legs" ? [0, LEG_LIFT * this.lift, 0] : super.nodeShift(node);
+    }
+
     /** On its wheels at the back and on the tractor's pin at the front, or on the tractor's arms. */
     override groundPose(world: World): Pose {
         if (!this.tractor) return super.groundPose(world);
@@ -425,9 +459,9 @@ export abstract class Implement extends Vehicle {
     }
 }
 
-/** Carries grain behind a tractor. */
+/** Carries grain, behind a tractor or a semi-truck. */
 export abstract class Trailer extends Implement {
-    readonly category = "trailer" as const;
+    readonly category: "trailer" | "semi-trailer" = "trailer";
     override readonly width: number = 2.6;
     override readonly length: number = 5.2;
     override readonly height: number = 2.3;
@@ -1141,6 +1175,8 @@ export abstract class Mower extends FieldTool {
     abstract readonly cuttingWidth: number;
     /** z of the cutting bar */
     abstract readonly bar: number;
+    /** meters its reels rise by while it is moved */
+    protected readonly reelLift: number = BAR_LIFT;
     private reelAngle = 0;
 
     override get toolWidth(): number {
@@ -1156,13 +1192,18 @@ export abstract class Mower extends FieldTool {
         if (this.tractor?.working && !this.tractor.heldUp) this.reelAngle += 14 * step;
     }
 
-    /** The reel's fingers sweep the grass back over the bar. */
+    /** The reel's fingers sweep the grass back over the bar. Those on wings stand upright in them until the wings are down. */
     override nodeMotion(node: RigNode): Quat | null {
+        if (node.name === "Reel_L") return axisAngle([0, 1, 0], -this.reelAngle);
+        if (node.name === "Reel_R") return axisAngle([0, 1, 0], this.reelAngle);
         return node.name === "Reel" ? axisAngle([1, 0, 0], -this.reelAngle) : super.nodeMotion(node);
     }
 
     override nodeShift(node: RigNode): Vec3 | null {
-        return node.name === "Reel" ? [0, BAR_LIFT * this.lift, 0] : super.nodeShift(node);
+        const up = this.reelLift * this.lift;
+        if (node.name === "Reel_L") return [-up * this.open, 0, 0];
+        if (node.name === "Reel_R") return [up * this.open, 0, 0];
+        return node.name === "Reel" ? [0, up, 0] : super.nodeShift(node);
     }
 }
 

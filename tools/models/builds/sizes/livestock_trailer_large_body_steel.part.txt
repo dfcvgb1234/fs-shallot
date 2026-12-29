@@ -1,0 +1,86 @@
+partdown 3
+part "Livestock trailer, 18 cattle: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Roof bows
+  sketch roof_bows_plan on xz(-3595 mm) {
+    s0 = stroke([[-1250 mm, 2860 mm], [-900 mm, 2960 mm], [-450 mm, 3000 mm], [450 mm, 3000 mm], [900 mm, 2960 mm], [1250 mm, 2860 mm]], width: 40 mm)
+  }
+  roof_bows = extrude(roof_bows_plan, 50 mm)
+  // Roof bows
+  sketch roof_bows_2_plan on xz(-2405 mm) {
+    s0 = stroke([[-1250 mm, 2860 mm], [-900 mm, 2960 mm], [-450 mm, 3000 mm], [450 mm, 3000 mm], [900 mm, 2960 mm], [1250 mm, 2860 mm]], width: 40 mm)
+  }
+  roof_bows_2 = extrude(roof_bows_2_plan, 50 mm)
+  // Roof bows
+  sketch roof_bows_3_plan on xz(-1215 mm) {
+    s0 = stroke([[-1250 mm, 2860 mm], [-900 mm, 2960 mm], [-450 mm, 3000 mm], [450 mm, 3000 mm], [900 mm, 2960 mm], [1250 mm, 2860 mm]], width: 40 mm)
+  }
+  roof_bows_3 = extrude(roof_bows_3_plan, 50 mm)
+  // Roof bows
+  sketch roof_bows_4_plan on xz(-25 mm) {
+    s0 = stroke([[-1250 mm, 2860 mm], [-900 mm, 2960 mm], [-450 mm, 3000 mm], [450 mm, 3000 mm], [900 mm, 2960 mm], [1250 mm, 2860 mm]], width: 40 mm)
+  }
+  roof_bows_4 = extrude(roof_bows_4_plan, 50 mm)
+  // Roof bows
+  sketch roof_bows_5_plan on xz(1165 mm) {
+    s0 = stroke([[-1250 mm, 2860 mm], [-900 mm, 2960 mm], [-450 mm, 3000 mm], [450 mm, 3000 mm], [900 mm, 2960 mm], [1250 mm, 2860 mm]], width: 40 mm)
+  }
+  roof_bows_5 = extrude(roof_bows_5_plan, 50 mm)
+  // Roof bows
+  sketch roof_bows_6_plan on xz(2355 mm) {
+    s0 = stroke([[-1250 mm, 2860 mm], [-900 mm, 2960 mm], [-450 mm, 3000 mm], [450 mm, 3000 mm], [900 mm, 2960 mm], [1250 mm, 2860 mm]], width: 40 mm)
+  }
+  roof_bows_6 = extrude(roof_bows_6_plan, 50 mm)
+  // Roof bows
+  sketch roof_bows_7_plan on xz(3545 mm) {
+    s0 = stroke([[-1250 mm, 2860 mm], [-900 mm, 2960 mm], [-450 mm, 3000 mm], [450 mm, 3000 mm], [900 mm, 2960 mm], [1250 mm, 2860 mm]], width: 40 mm)
+  }
+  roof_bows_7 = extrude(roof_bows_7_plan, 50 mm)
+  // Gate inside
+  sketch gate_inside_plan on xz(-1620 mm) {
+    s0 = rect(2360 mm, 50 mm, center: [0, 1100 mm])
+    s1 = rect(2360 mm, 50 mm, center: [0, 1400 mm])
+    s2 = rect(2360 mm, 50 mm, center: [0, 1700 mm])
+    s3 = rect(2360 mm, 50 mm, center: [0, 2000 mm])
+    s4 = rect(50 mm, 1300 mm, center: [1130 mm, 1470 mm])
+    s5 = rect(50 mm, 1300 mm, center: [-1130 mm, 1470 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  gate_inside = extrude(gate_inside_plan, 40 mm)
+  // Gate inside
+  sketch gate_inside_2_plan on xz(1580 mm) {
+    s0 = rect(2360 mm, 50 mm, center: [0, 1100 mm])
+    s1 = rect(2360 mm, 50 mm, center: [0, 1400 mm])
+    s2 = rect(2360 mm, 50 mm, center: [0, 1700 mm])
+    s3 = rect(2360 mm, 50 mm, center: [0, 2000 mm])
+    s4 = rect(50 mm, 1300 mm, center: [1130 mm, 1470 mm])
+    s5 = rect(50 mm, 1300 mm, center: [-1130 mm, 1470 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  gate_inside_2 = extrude(gate_inside_2_plan, 40 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -6500 mm])
+    c0 = circle(d: 90 mm, center: [0, -6500 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -6360 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -5630 mm, 100 mm], [-370 mm, -5630 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -5630 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

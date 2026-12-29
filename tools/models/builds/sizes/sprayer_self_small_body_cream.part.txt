@@ -1,0 +1,30 @@
+partdown 3
+part "Self-propelled sprayer, 24 m: white parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e6e6df"
+  made by laser then bend then weld then coat
+
+  // Stripe on the hood
+  sketch stripe_on_the_hood_plan on yz(470 mm) {
+    s0 = rect(720 mm, 60 mm, center: [-1750 mm, 2120 mm])
+  }
+  stripe_on_the_hood = extrude(stripe_on_the_hood_plan, 45 mm)
+  // Stripe on the hood
+  sketch stripe_on_the_hood_2_plan on yz(-515 mm) {
+    s0 = rect(720 mm, 60 mm, center: [-1750 mm, 2120 mm])
+  }
+  stripe_on_the_hood_2 = extrude(stripe_on_the_hood_2_plan, 45 mm)
+  // Stripe on the tank
+  sketch stripe_on_the_tank_plan on yz(790 mm) {
+    s0 = rect(850 mm, 90 mm, center: [1380 mm, 2200 mm])
+  }
+  stripe_on_the_tank = extrude(stripe_on_the_tank_plan, 18 mm)
+  // Stripe on the tank
+  sketch stripe_on_the_tank_2_plan on yz(-808 mm) {
+    s0 = rect(850 mm, 90 mm, center: [1380 mm, 2200 mm])
+  }
+  stripe_on_the_tank_2 = extrude(stripe_on_the_tank_2_plan, 18 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

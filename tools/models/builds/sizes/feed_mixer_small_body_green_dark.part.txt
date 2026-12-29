@@ -1,0 +1,64 @@
+partdown 3
+part "Feed mixer wagon, 5 t: dark green parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#204a31"
+  made by laser then bend then weld then coat
+
+  // Band around the tub
+  sketch band_around_the_tub_plan on xy(1210 mm) {
+    s0 = circle(d: 1881.89 mm, center: [0, 250 mm])
+    c0 = circle(d: 1771.89 mm, center: [0, 250 mm])
+    outline = s0 - c0
+  }
+  band_around_the_tub = extrude(band_around_the_tub_plan, 80 mm)
+  // Band around the tub
+  sketch band_around_the_tub_2_plan on xy(1710 mm) {
+    s0 = circle(d: 2044.05 mm, center: [0, 250 mm])
+    c0 = circle(d: 1934.05 mm, center: [0, 250 mm])
+    outline = s0 - c0
+  }
+  band_around_the_tub_2 = extrude(band_around_the_tub_2_plan, 80 mm)
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-1400 mm) {
+    s0 = rect(100 mm, 200 mm, center: [500 mm, 600 mm])
+    s1 = rect(100 mm, 200 mm, center: [-500 mm, 600 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 2550 mm)
+  // Cross members
+  sketch cross_members_plan on xy(530 mm) {
+    s0 = rect(1000 mm, 100 mm, center: [0, 1350 mm])
+    s1 = rect(1000 mm, 100 mm, center: [0, 860 mm])
+    s2 = rect(1000 mm, 100 mm, center: [0, -1100 mm])
+    outline = s0 + s1 + s2
+  }
+  cross_members = extrude(cross_members_plan, 140 mm)
+  // Plate under the tub
+  sketch plate_under_the_tub_plan on xy(680 mm) {
+    s0 = rect(1200 mm, 1700 mm, center: [0, 250 mm], corner: 50 mm)
+  }
+  plate_under_the_tub = extrude(plate_under_the_tub_plan, 60 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [500 mm, -1000 mm, 600 mm], z: [-0.38647, -0.92226, 0.00878], x: [0.9223, -0.38649, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 170 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 1138.51 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-500 mm, -1000 mm, 600 mm], z: [0.38647, -0.92226, 0.00878], x: [0.9223, 0.38649, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 170 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 1138.51 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -1980 mm, 585 mm], z: [0, -0.9869, -0.16132], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 526.9 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-370 mm, -1880 mm, 640 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 320 mm)
+  // Display post
+  frame display_post_at = place(origin: [-400 mm, -950 mm, 650 mm], z: [0, -0.11502, 0.99336], x: [1, 0, 0])
+  sketch display_post_plan on display_post_at { outline = rect(60 mm, 60 mm) }
+  display_post = extrude(display_post_plan, 956.35 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

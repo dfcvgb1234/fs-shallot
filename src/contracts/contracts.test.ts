@@ -189,11 +189,11 @@ test("an offer can only be taken with the machines for it, and says what is lack
         ripe(farm);
         const { world } = farm;
         const cut = farm.offer("harvest");
-        expect(needsText(cut)).toBe("Combine of 5 m or more, and for the grain a truck, or a tractor with a grain trailer");
-        expect(acceptProblem(world, cut)).toBe("You lack a combine of 5 m or more, and a truck, or a tractor with a grain trailer");
+        expect(needsText(cut)).toBe("Combine of 5 m or more, and for the grain a grain truck, or a tractor or semi-truck with a grain trailer");
+        expect(acceptProblem(world, cut)).toBe("You lack a combine of 5 m or more, and a grain truck, or a tractor or semi-truck with a grain trailer");
         expect(acceptContract(world, cut.id)).toBe(false);
         expect(lacks(world, farm.offer("fertilize"))).toEqual(["a fertilizer spreader or field sprayer of 12 m or more"]);
-        expect(lacks(world, farm.order())).toEqual(["a truck, or a tractor with a grain trailer"]);
+        expect(lacks(world, farm.order())).toEqual(["a grain truck, or a tractor or semi-truck with a grain trailer"]);
     });
     await onFarm([new SmallSeedDrill()], ({ world, offer }) => expect(lacks(world, offer("sow"))).toEqual(["a tractor strong enough for your seed drill 4 m"]));
     await onFarm([new SmallSeedDrill(), new UtilityTractor()], ({ world, offer }) => {

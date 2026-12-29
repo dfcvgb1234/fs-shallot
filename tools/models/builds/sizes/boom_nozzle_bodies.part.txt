@@ -1,0 +1,21 @@
+partdown 3
+part "Boom section: nozzle bodies" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  param length = 3600 mm in 1000..9000 mm "Length of the section"
+  param drop = 250 mm in 50..500 mm "Bottom chord below the hinge's middle"
+  param shift = 0 mm in -200..200 mm "To the left of the hinge"
+  param way: count = 1 in -1..1 "1 runs forward, -1 back"
+  let nozzles = floor((length - 250 mm) / 500 mm) + 1
+
+  // One every half meter
+  sketch row_plan on xy(-drop - 150 mm) {
+    row_of_nozzles = repeat(rect(40 mm, 40 mm), at: row(from: [shift, -way * 250 mm], to: [shift, -way * (500 mm * nozzles - 250 mm)], count: nozzles))
+  }
+  nozzle = extrude(row_plan, 130 mm)
+
+  // The hinge of the boom section
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

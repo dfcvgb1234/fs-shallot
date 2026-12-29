@@ -1,0 +1,92 @@
+partdown 3
+part "Self-propelled sprayer, 24 m: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Mudguard
+  sketch mudguard_plan on yz(815 mm) {
+    s0 = polygon([[-2390.74 mm, 1547.79 mm], [-2280.76 mm, 1635.82 mm], [-2158.87 mm, 1706.42 mm], [-2027.79 mm, 1758.02 mm], [-1890.47 mm, 1789.44 mm], [-1750 mm, 1800 mm], [-1609.53 mm, 1789.44 mm], [-1472.21 mm, 1758.02 mm], [-1341.13 mm, 1706.42 mm], [-1219.24 mm, 1635.82 mm], [-1109.26 mm, 1547.79 mm], [-1129.71 mm, 1525.84 mm], [-1236.18 mm, 1611.06 mm], [-1354.18 mm, 1679.41 mm], [-1481.08 mm, 1729.36 mm], [-1614.01 mm, 1759.78 mm], [-1750 mm, 1770 mm], [-1885.99 mm, 1759.78 mm], [-2018.92 mm, 1729.36 mm], [-2145.82 mm, 1679.41 mm], [-2263.82 mm, 1611.06 mm], [-2370.29 mm, 1525.84 mm]])
+  }
+  mudguard = extrude(mudguard_plan, 370 mm)
+  // Mudguard
+  sketch mudguard_2_plan on yz(-1185 mm) {
+    s0 = polygon([[-2390.74 mm, 1547.79 mm], [-2280.76 mm, 1635.82 mm], [-2158.87 mm, 1706.42 mm], [-2027.79 mm, 1758.02 mm], [-1890.47 mm, 1789.44 mm], [-1750 mm, 1800 mm], [-1609.53 mm, 1789.44 mm], [-1472.21 mm, 1758.02 mm], [-1341.13 mm, 1706.42 mm], [-1219.24 mm, 1635.82 mm], [-1109.26 mm, 1547.79 mm], [-1129.71 mm, 1525.84 mm], [-1236.18 mm, 1611.06 mm], [-1354.18 mm, 1679.41 mm], [-1481.08 mm, 1729.36 mm], [-1614.01 mm, 1759.78 mm], [-1750 mm, 1770 mm], [-1885.99 mm, 1759.78 mm], [-2018.92 mm, 1729.36 mm], [-2145.82 mm, 1679.41 mm], [-2263.82 mm, 1611.06 mm], [-2370.29 mm, 1525.84 mm]])
+  }
+  mudguard_2 = extrude(mudguard_2_plan, 370 mm)
+  // Mudguard
+  sketch mudguard_3_plan on yz(815 mm) {
+    s0 = polygon([[959.26 mm, 1547.79 mm], [1069.24 mm, 1635.82 mm], [1191.13 mm, 1706.42 mm], [1322.21 mm, 1758.02 mm], [1459.53 mm, 1789.44 mm], [1600 mm, 1800 mm], [1740.47 mm, 1789.44 mm], [1877.79 mm, 1758.02 mm], [2008.87 mm, 1706.42 mm], [2130.76 mm, 1635.82 mm], [2240.74 mm, 1547.79 mm], [2220.29 mm, 1525.84 mm], [2113.82 mm, 1611.06 mm], [1995.82 mm, 1679.41 mm], [1868.92 mm, 1729.36 mm], [1735.99 mm, 1759.78 mm], [1600 mm, 1770 mm], [1464.01 mm, 1759.78 mm], [1331.08 mm, 1729.36 mm], [1204.18 mm, 1679.41 mm], [1086.18 mm, 1611.06 mm], [979.71 mm, 1525.84 mm]])
+  }
+  mudguard_3 = extrude(mudguard_3_plan, 370 mm)
+  // Mudguard
+  sketch mudguard_4_plan on yz(-1185 mm) {
+    s0 = polygon([[959.26 mm, 1547.79 mm], [1069.24 mm, 1635.82 mm], [1191.13 mm, 1706.42 mm], [1322.21 mm, 1758.02 mm], [1459.53 mm, 1789.44 mm], [1600 mm, 1800 mm], [1740.47 mm, 1789.44 mm], [1877.79 mm, 1758.02 mm], [2008.87 mm, 1706.42 mm], [2130.76 mm, 1635.82 mm], [2240.74 mm, 1547.79 mm], [2220.29 mm, 1525.84 mm], [2113.82 mm, 1611.06 mm], [1995.82 mm, 1679.41 mm], [1868.92 mm, 1729.36 mm], [1735.99 mm, 1759.78 mm], [1600 mm, 1770 mm], [1464.01 mm, 1759.78 mm], [1331.08 mm, 1729.36 mm], [1204.18 mm, 1679.41 mm], [1086.18 mm, 1611.06 mm], [979.71 mm, 1525.84 mm]])
+  }
+  mudguard_4 = extrude(mudguard_4_plan, 370 mm)
+  // Grille
+  sketch grille_plan on xz(3380 mm) {
+    s0 = rect(500 mm, 45 mm, center: [0, 1580 mm])
+    s1 = rect(500 mm, 45 mm, center: [0, 1670 mm])
+    s2 = rect(500 mm, 45 mm, center: [0, 1760 mm])
+    s3 = rect(500 mm, 45 mm, center: [0, 1850 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  grille = extrude(grille_plan, 70 mm)
+  // Side grilles
+  sketch side_grilles_plan on yz(440 mm) {
+    s0 = rect(1100 mm, 50 mm, center: [-2200 mm, 1660 mm])
+    s1 = rect(1100 mm, 50 mm, center: [-2200 mm, 1760 mm])
+    s2 = rect(1100 mm, 50 mm, center: [-2200 mm, 1860 mm])
+    s3 = rect(1100 mm, 50 mm, center: [-2200 mm, 1960 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  side_grilles = extrude(side_grilles_plan, 60 mm)
+  // Side grilles
+  sketch side_grilles_2_plan on yz(-500 mm) {
+    s0 = rect(1100 mm, 50 mm, center: [-2200 mm, 1660 mm])
+    s1 = rect(1100 mm, 50 mm, center: [-2200 mm, 1760 mm])
+    s2 = rect(1100 mm, 50 mm, center: [-2200 mm, 1860 mm])
+    s3 = rect(1100 mm, 50 mm, center: [-2200 mm, 1960 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  side_grilles_2 = extrude(side_grilles_2_plan, 60 mm)
+  // Air intake
+  air_intake = tube(along: [[-360 mm, -1700 mm, 2100 mm], [-360 mm, -1700 mm, 2650 mm]], d: 150 mm)
+  // Cab post
+  cab_post = tube(along: [[670 mm, -1250 mm, 1620 mm], [730 mm, -1300 mm, 2180.4 mm], [660 mm, -1090 mm, 3080 mm]], d: 60 mm, bend: 300 mm)
+  // Cab post
+  cab_post_2 = tube(along: [[-670 mm, -1250 mm, 1620 mm], [-730 mm, -1300 mm, 2180.4 mm], [-660 mm, -1090 mm, 3080 mm]], d: 60 mm, bend: 300 mm)
+  // Cab post
+  cab_post_3 = tube(along: [[690 mm, -550 mm, 1620 mm], [750 mm, -550 mm, 2180.4 mm], [680 mm, -550 mm, 3080 mm]], d: 60 mm, bend: 300 mm)
+  // Cab post
+  cab_post_4 = tube(along: [[-690 mm, -550 mm, 1620 mm], [-750 mm, -550 mm, 2180.4 mm], [-680 mm, -550 mm, 3080 mm]], d: 60 mm, bend: 300 mm)
+  // Cab post
+  cab_post_5 = tube(along: [[670 mm, -50 mm, 1620 mm], [730 mm, -50 mm, 2180.4 mm], [660 mm, -50 mm, 3080 mm]], d: 60 mm, bend: 300 mm)
+  // Cab post
+  cab_post_6 = tube(along: [[-670 mm, -50 mm, 1620 mm], [-730 mm, -50 mm, 2180.4 mm], [-660 mm, -50 mm, 3080 mm]], d: 60 mm, bend: 300 mm)
+  // Mirror arm
+  mirror_arm = tube(along: [[700 mm, -1230 mm, 2770 mm], [1070 mm, -1400 mm, 2800 mm]], d: 30 mm)
+  // Mirror arm
+  mirror_arm_2 = tube(along: [[-700 mm, -1230 mm, 2770 mm], [-1070 mm, -1400 mm, 2800 mm]], d: 30 mm)
+  // Mirror
+  sketch mirror_plan on xy(2430 mm) {
+    s0 = rect(200 mm, 50 mm, center: [1090 mm, -1400 mm], corner: 20 mm)
+    s1 = rect(200 mm, 50 mm, center: [-1090 mm, -1400 mm], corner: 20 mm)
+    outline = s0 + s1
+  }
+  mirror = extrude(mirror_plan, 380 mm)
+  // Tank lid
+  sketch tank_lid_plan on xy(2700 mm) {
+    s0 = circle(d: 460 mm, center: [0, 1100 mm])
+  }
+  tank_lid = extrude(tank_lid_plan, 140 mm)
+  // Hopper lid
+  sketch hopper_lid_plan on xy(1370 mm) {
+    s0 = circle(d: 450 mm, center: [840 mm, 450 mm])
+  }
+  hopper_lid = extrude(hopper_lid_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

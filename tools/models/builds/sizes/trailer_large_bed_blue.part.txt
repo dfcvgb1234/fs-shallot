@@ -1,0 +1,15 @@
+partdown 3
+part "Grain trailer, 18 t: bed, blue bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2b5f8a"
+  made by laser then bend then weld then coat
+
+  // Rolled-up cover
+  sketch rolled_up_cover_plan on xz(50 mm) {
+    s0 = circle(d: 170 mm, center: [1270 mm, 1470 mm])
+  }
+  rolled_up_cover = extrude(rolled_up_cover_plan, 7700 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

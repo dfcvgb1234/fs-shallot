@@ -2,7 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import type { Berth } from "../fields/field-work";
 import type { Good } from "../goods";
 import { type Market, type StoreDock, storesWith } from "../structures";
-import type { Cargo, Implement, Tractor, Truck } from "../vehicles";
+import type { Cargo, Implement, Puller, Truck } from "../vehicles";
 import type { DockUser } from "./trips";
 
 /** The work of ./goods, apart from it for what only has to know who is out with what. */
@@ -14,8 +14,8 @@ type Stage = "hitching" | "fetching" | "loading" | "delivering" | "unloading" | 
 
 /** One hauler's work: from a store to who asked for the goods, and home. */
 export interface GoodsJob extends DockUser {
-    vehicle: Truck | Tractor;
-    /** what a tractor pulls */
+    vehicle: Truck | Puller;
+    /** what a tractor or semi-truck pulls */
     trailer: Implement | null;
     cargo: Cargo;
     stage: Stage;

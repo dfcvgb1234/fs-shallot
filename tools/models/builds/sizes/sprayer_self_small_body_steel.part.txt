@@ -1,0 +1,43 @@
+partdown 3
+part "Self-propelled sprayer, 24 m: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Suspension strut
+  suspension_strut = tube(along: [[550 mm, -1950 mm, 1000 mm], [550 mm, -1950 mm, 1540 mm]], d: 100 mm)
+  // Suspension strut
+  suspension_strut_2 = tube(along: [[-550 mm, -1950 mm, 1000 mm], [-550 mm, -1950 mm, 1540 mm]], d: 100 mm)
+  // Suspension strut
+  suspension_strut_3 = tube(along: [[550 mm, 1400 mm, 1000 mm], [550 mm, 1400 mm, 1540 mm]], d: 100 mm)
+  // Suspension strut
+  suspension_strut_4 = tube(along: [[-550 mm, 1400 mm, 1000 mm], [-550 mm, 1400 mm, 1540 mm]], d: 100 mm)
+  // Ladder rail
+  ladder_rail = tube(along: [[1000 mm, -660 mm, 550 mm], [860 mm, -660 mm, 1500 mm]], d: 36 mm)
+  // Ladder rail
+  ladder_rail_2 = tube(along: [[1000 mm, -240 mm, 550 mm], [860 mm, -240 mm, 1500 mm]], d: 36 mm)
+  // Ladder rung
+  frame ladder_rung_at = place(origin: [982.5 mm, -229.5 mm, 668.75 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_plan on ladder_rung_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung = extrude(ladder_rung_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_2_at = place(origin: [947.5 mm, -229.5 mm, 906.25 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_2_plan on ladder_rung_2_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_2 = extrude(ladder_rung_2_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_3_at = place(origin: [912.5 mm, -229.5 mm, 1143.75 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_3_plan on ladder_rung_3_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_3 = extrude(ladder_rung_3_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_4_at = place(origin: [877.5 mm, -229.5 mm, 1381.25 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_4_plan on ladder_rung_4_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_4 = extrude(ladder_rung_4_plan, 441 mm)
+  // Step at the door
+  sketch step_at_the_door_plan on xy(1500 mm) {
+    s0 = rect(260 mm, 600 mm, center: [850 mm, -450 mm])
+  }
+  step_at_the_door = extrude(step_at_the_door_plan, 40 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

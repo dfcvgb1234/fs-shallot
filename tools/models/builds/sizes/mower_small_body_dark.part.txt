@@ -1,0 +1,36 @@
+partdown 3
+part "Disc mower, 2.1 m: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Cutter bar
+  sketch cutter_bar_plan on yz(-1050 mm) {
+    s0 = polygon([[-230 mm, 50 mm], [-270 mm, 100 mm], [-150 mm, 140 mm], [170 mm, 140 mm], [170 mm, 50 mm]])
+  }
+  cutter_bar = extrude(cutter_bar_plan, 2100 mm)
+  // Gearbox
+  sketch gearbox_plan on xy(790 mm) {
+    s0 = rect(340 mm, 420 mm, center: [-120 mm, -50 mm], corner: 30 mm)
+  }
+  gearbox = extrude(gearbox_plan, 300 mm)
+  // Drive tube
+  frame drive_tube_at = place(origin: [-250 mm, -50 mm, 940 mm], z: [-1, 0, 0], x: [0, -1, 0])
+  sketch drive_tube_plan on drive_tube_at { outline = rect(90 mm, 90 mm) }
+  drive_tube = extrude(drive_tube_plan, 900 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-1130 mm) {
+    s0 = rect(1860 mm, 50 mm, center: [0, 720 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+  // Light bracket
+  sketch light_bracket_plan on xy(715 mm) {
+    s0 = rect(50 mm, 320 mm, center: [550 mm, 970 mm])
+    s1 = rect(50 mm, 320 mm, center: [-550 mm, 970 mm])
+    outline = s0 + s1
+  }
+  light_bracket = extrude(light_bracket_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

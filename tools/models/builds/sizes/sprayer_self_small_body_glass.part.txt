@@ -1,0 +1,26 @@
+partdown 3
+part "Self-propelled sprayer, 24 m: windows" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#24333a"
+  made by form
+
+  // Windows
+  sketch windows_0 on xy(1600 mm) {
+    s0 = rect(1400 mm, 1280 mm, center: [0, -650 mm], corner: 140 mm)
+  }
+  sketch windows_1 on xy(2180.4 mm) {
+    s0 = rect(1500 mm, 1420 mm, center: [0, -670 mm], corner: 160 mm)
+  }
+  windows = loft([windows_0, windows_1])
+  // Windows
+  sketch windows_2_0 on xy(2180.4 mm) {
+    s0 = rect(1500 mm, 1420 mm, center: [0, -670 mm], corner: 160 mm)
+  }
+  sketch windows_2_1 on xy(3060 mm) {
+    s0 = rect(1380 mm, 1180 mm, center: [0, -600 mm], corner: 140 mm)
+  }
+  windows_2 = loft([windows_2_0, windows_2_1])
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

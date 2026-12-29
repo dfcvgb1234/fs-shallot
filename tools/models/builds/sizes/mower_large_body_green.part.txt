@@ -1,0 +1,25 @@
+partdown 3
+part "Disc mower, 8.7 m: green bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2f6b45"
+  made by laser then bend then weld then coat
+
+  // Hood
+  sketch hood_plan on yz(-1520 mm) {
+    s0 = stroke([[-820 mm, 420 mm], [-700 mm, 660 mm], [-300 mm, 760 mm], [300 mm, 760 mm], [650 mm, 550 mm], [650 mm, 300 mm]], width: 35 mm)
+  }
+  hood = extrude(hood_plan, 3040 mm)
+  // End plate
+  sketch end_plate_plan on yz(-1550 mm) {
+    s0 = polygon([[-820 mm, 160 mm], [-840 mm, 440 mm], [-710 mm, 690 mm], [-300 mm, 790 mm], [310 mm, 790 mm], [680 mm, 560 mm], [680 mm, 220 mm], [200 mm, 120 mm]])
+  }
+  end_plate = extrude(end_plate_plan, 40 mm)
+  // End plate
+  sketch end_plate_2_plan on yz(1510 mm) {
+    s0 = polygon([[-820 mm, 160 mm], [-840 mm, 440 mm], [-710 mm, 690 mm], [-300 mm, 790 mm], [310 mm, 790 mm], [680 mm, 560 mm], [680 mm, 220 mm], [200 mm, 120 mm]])
+  }
+  end_plate_2 = extrude(end_plate_2_plan, 40 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

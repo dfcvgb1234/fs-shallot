@@ -1,0 +1,17 @@
+partdown 3
+part "Grain trailer, 6 t: tailgate, bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Grain hatch
+  sketch grain_hatch_plan on xz(-40 mm) {
+    s0 = rect(500 mm, 360 mm, center: [0, -690 mm])
+  }
+  grain_hatch = extrude(grain_hatch_plan, 80 mm)
+  // Tailgate hinge
+  tailgate_hinge = tube(along: [[-1070 mm, -20 mm, 0], [1070 mm, -20 mm, 0]], d: 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

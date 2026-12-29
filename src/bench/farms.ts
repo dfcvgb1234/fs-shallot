@@ -14,7 +14,7 @@ import { addStructure, buyVehicle, HayShelter, type Housing, Market, type Model,
 import { PRESETS, Terrain, type TerrainSettings } from "../terrain";
 import {
     CombineHarvester,
-    FeedMixer,
+    MediumFeedMixer,
     FlatBaleTrailer,
     GrainTrailer,
     GrainTruck,
@@ -24,7 +24,7 @@ import {
     RowCropTractor,
     SmallCultivator,
     SmallSeedDrill,
-    StrawBlower,
+    MediumStrawBlower,
     TrailedManureSpreader,
     UtilityTractor,
 } from "../vehicles";
@@ -42,9 +42,9 @@ export const STRESS_LAND: Partial<TerrainSettings> = { ...PRESETS.Farmland, seed
 /** Machines of a farmstead: half of them grow grain, and the others keep animals too. */
 const GRAIN: readonly Model[] = [CombineHarvester, GrainTruck, RowCropTractor, SmallSeedDrill, UtilityTractor, SmallCultivator, RowCropTractor, GrainTrailer];
 const ANIMALS: readonly (readonly Model[])[] = [
-    [CombineHarvester, GrainTruck, RowCropTractor, FeedMixer, UtilityTractor, StrawBlower, RowCropTractor, MilkTanker],
+    [CombineHarvester, GrainTruck, RowCropTractor, MediumFeedMixer, UtilityTractor, MediumStrawBlower, RowCropTractor, MilkTanker],
     [CombineHarvester, GrainTrailer, RowCropTractor, FlatBaleTrailer, UtilityTractor, LivestockHauler, RowCropTractor, TrailedManureSpreader],
-    [CombineHarvester, GrainTruck, RowCropTractor, FeedMixer, UtilityTractor, MediumSpreader, RowCropTractor, FlatBaleTrailer],
+    [CombineHarvester, GrainTruck, RowCropTractor, MediumFeedMixer, UtilityTractor, MediumSpreader, RowCropTractor, FlatBaleTrailer],
 ];
 const A_FARM = GRAIN.length;
 /** Meters from one farmstead to the next. */

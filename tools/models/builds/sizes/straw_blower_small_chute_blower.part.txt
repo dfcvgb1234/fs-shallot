@@ -1,0 +1,16 @@
+partdown 3
+part "Straw blower, 2 t: chute, yellow bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#d08a1b"
+  made by laser then bend then weld then coat
+
+  // Chute
+  chute = tube(along: [[0, 0, 50 mm], [0, 0, 432 mm], [0, -702 mm, 526.5 mm]], d: 270 mm, bend: 283.5 mm)
+  // Flap at the end
+  frame flap_at_the_end_at = place(origin: [0, -648 mm, 634.5 mm], z: [0, -0.98287, -0.18429], x: [1, 0, 0])
+  sketch flap_at_the_end_plan on flap_at_the_end_at { outline = rect(256.5 mm, 30 mm) }
+  flap_at_the_end = extrude(flap_at_the_end_plan, 439.53 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

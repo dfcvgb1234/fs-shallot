@@ -17,7 +17,7 @@ test("a space is built and set to tractors, and the shop shows a tractor and par
 
     // Without anywhere to keep it, nothing can be bought.
     await press("v");
-    await until(frames, () => texts(page, ".shop-tile")).toHaveLength(22);
+    await until(frames, () => texts(page, ".shop-tile")).toHaveLength(23);
     expect((await texts(page, ".shop-tile")).slice(0, 2)).toEqual(["Combines 3 machines", "Tractors 3 machines"]);
     // Each has its picture: more than the empty backdrop.
     await until(frames, () =>
@@ -27,14 +27,14 @@ test("a space is built and set to tractors, and the shop shows a tractor and par
                 return new Set(new Uint32Array(data.buffer)).size > 60;
             }).length,
         ),
-    ).toBe(22);
+    ).toBe(23);
     await shot("shop-categories");
     await click(page, ".shop-tile", "Combines");
     await until(frames, () => texts(page, ".shop-item")).toHaveLength(3);
     await until(frames, () => texts(page, ".shop-problem")).toEqual(["Build a parking space or a vehicle barn first."]);
     // Esc goes back to the categories, and closes the shop from there.
     await press("Escape");
-    await until(frames, () => texts(page, ".shop-tile")).toHaveLength(22);
+    await until(frames, () => texts(page, ".shop-tile")).toHaveLength(23);
     expect(await texts(page, ".shop-item, .shop-order")).toEqual([]);
     await press("Escape");
     await until(frames, () => texts(page, ".shop-window")).toEqual([]);
@@ -58,7 +58,7 @@ test("a space is built and set to tractors, and the shop shows a tractor and par
     await click(page, ".bay-filter", "For");
     await until(frames, () => texts(page, ".filter-row")).toContain("Tractors");
     // What is too big for it can't be ticked.
-    expect((await texts(page, ".filter-row.too-big")).sort()).toEqual(["Bale trailer", "Bale trailers", "Combine harvester", "Combines", "Disc harrow 12 m", "Draper header", "Fertilizer spreader 36 m", "Field sprayer 24 m", "Grain header", "Headers", "Large baler", "Large combine", "Livestock trailers", "Manure spreaders", "Medium baler", "Medium combine", "Seed drill 15 m", "Seed drill 8 m", "Seedbed cultivator 12 m", "Self-loading bale trailer", "Stubble cultivator 6 m", "Stubble cultivator 9 m", "Tankers", "Trucks", "Twelve-furrow plough", "Water tankers"]);
+    expect((await texts(page, ".filter-row.too-big")).sort()).toEqual(["Bale trailer", "Bale trailers", "Box semi-trailer", "Combine harvester", "Combines", "Disc harrow 12 m", "Draper header", "Fertilizer spreader 36 m", "Field sprayer 24 m", "Grain header", "Grain truck", "Headers", "Large baler", "Large combine", "Livestock trailers", "Long grain semi-trailer", "Manure spreaders", "Medium baler", "Medium combine", "Milk semi-trailer", "Seed drill 15 m", "Seed drill 8 m", "Seedbed cultivator 12 m", "Self-loading bale trailer", "Semi-trailers", "Short grain semi-trailer", "Stubble cultivator 6 m", "Stubble cultivator 9 m", "Tankers", "Twelve-furrow plough", "Water tankers"]);
     const tick = (label: string) =>
         page.evaluate((l) => [...document.querySelectorAll<HTMLElement>(".filter-row")].find((n) => n.textContent === l)!.querySelector("input")!.click(), label);
     await tick("Anything");

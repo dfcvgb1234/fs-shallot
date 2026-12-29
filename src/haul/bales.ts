@@ -417,7 +417,7 @@ export function haulBales(world: World, seconds: number): void {
         state.jobs = [];
     }
     /** Send a parked tractor for a trailer; the job keeps what it is for. */
-    const start = ({ tractor, implement }: Rig<BaleTrailer>, task: string): BaleJob => {
+    const start = ({ tractor, implement }: Rig<BaleTrailer, Tractor>, task: string): BaleJob => {
         const job: BaleJob = { vehicle: tractor, trailer: implement, stage: "hitching", field: null, passes: [], dock: null, docked: false, market: null, kind: implement.kind, good: implement.good, amount: 0, handled: 0, inBay: false };
         state.jobs.push(job);
         fetchImplement(world, { tractor, implement }, task);

@@ -123,7 +123,7 @@ test("a trailer is a machine of its own, with its own bay", () => {
     world.step(1 / 60);
     barn = placeBarnNear(rules, [0, 0], 70);
     combine = buyVehicle(rules, barn, CombineHarvester) as CombineHarvester;
-    expect(haulProblem(rules, "wheat")).toContain("Buy a truck, or a grain trailer");
+    expect(haulProblem(rules, "wheat")).toContain("Buy a grain truck, or a grain trailer");
     tractor = buyVehicle(rules, barn, UtilityTractor) as Tractor;
     trailer = buyVehicle(rules, barn, GrainTrailer) as GrainTrailer;
     expect(barn.bays.indexOf(trailer)).toBe(2);

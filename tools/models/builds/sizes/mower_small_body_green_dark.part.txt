@@ -1,0 +1,73 @@
+partdown 3
+part "Disc mower, 2.1 m: dark green parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#204a31"
+  made by laser then bend then weld then coat
+
+  // Hood ribs
+  sketch hood_ribs_plan on yz(-790 mm) {
+    s0 = stroke([[-470 mm, 440 mm], [-350 mm, 680 mm], [50 mm, 780 mm], [650 mm, 780 mm], [1000 mm, 570 mm]], width: 50 mm)
+  }
+  hood_ribs = extrude(hood_ribs_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_2_plan on yz(-40 mm) {
+    s0 = stroke([[-470 mm, 440 mm], [-350 mm, 680 mm], [50 mm, 780 mm], [650 mm, 780 mm], [1000 mm, 570 mm]], width: 50 mm)
+  }
+  hood_ribs_2 = extrude(hood_ribs_2_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_3_plan on yz(710 mm) {
+    s0 = stroke([[-470 mm, 440 mm], [-350 mm, 680 mm], [50 mm, 780 mm], [650 mm, 780 mm], [1000 mm, 570 mm]], width: 50 mm)
+  }
+  hood_ribs_3 = extrude(hood_ribs_3_plan, 80 mm)
+  // Headstock cheek
+  sketch headstock_cheek_plan on yz(400 mm) {
+    s0 = polygon([[-1010 mm, 300 mm], [-1320 mm, 380 mm], [-1320 mm, 600 mm], [-1150 mm, 980 mm], [-1010 mm, 980 mm]])
+  }
+  headstock_cheek = extrude(headstock_cheek_plan, 50 mm)
+  // Headstock cheek
+  sketch headstock_cheek_2_plan on yz(-450 mm) {
+    s0 = polygon([[-1010 mm, 300 mm], [-1320 mm, 380 mm], [-1320 mm, 600 mm], [-1150 mm, 980 mm], [-1010 mm, 980 mm]])
+  }
+  headstock_cheek_2 = extrude(headstock_cheek_2_plan, 50 mm)
+  // Headstock foot
+  frame headstock_foot_at = place(origin: [-440 mm, -1080 mm, 400 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch headstock_foot_plan on headstock_foot_at { outline = rect(100 mm, 100 mm) }
+  headstock_foot = extrude(headstock_foot_plan, 880 mm)
+  // Headstock beam
+  frame headstock_beam_at = place(origin: [-600 mm, -1060 mm, 940 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch headstock_beam_plan on headstock_beam_at { outline = rect(100 mm, 120 mm) }
+  headstock_beam = extrude(headstock_beam_plan, 1200 mm)
+  // Mast
+  frame mast_at = place(origin: [380 mm, -1090 mm, 940 mm], z: [-0.68957, -0.13347, 0.71181], x: [0.19002, -0.98178, 0])
+  sketch mast_plan on mast_at { outline = rect(70 mm, 70 mm) }
+  mast = extrude(mast_plan, 449.56 mm)
+  // Mast
+  frame mast_2_at = place(origin: [-380 mm, -1090 mm, 940 mm], z: [0.68957, -0.13347, 0.71181], x: [0.19002, 0.98178, 0])
+  sketch mast_2_plan on mast_2_at { outline = rect(70 mm, 70 mm) }
+  mast_2 = extrude(mast_2_plan, 449.56 mm)
+  // Top link lug
+  sketch top_link_lug_plan on yz(55 mm) {
+    s0 = rect(200 mm, 170 mm, center: [-1190 mm, 1240 mm])
+  }
+  top_link_lug = extrude(top_link_lug_plan, 25 mm)
+  // Top link lug
+  sketch top_link_lug_2_plan on yz(-80 mm) {
+    s0 = rect(200 mm, 170 mm, center: [-1190 mm, 1240 mm])
+  }
+  top_link_lug_2 = extrude(top_link_lug_2_plan, 25 mm)
+  // Arm to the unit
+  frame arm_to_the_unit_at = place(origin: [550 mm, -1050 mm, 940 mm], z: [0, 0.99682, -0.07975], x: [-1, 0, 0])
+  sketch arm_to_the_unit_plan on arm_to_the_unit_at { outline = rect(90 mm, 100 mm) }
+  arm_to_the_unit = extrude(arm_to_the_unit_plan, 1504.79 mm)
+  // Arm to the unit
+  frame arm_to_the_unit_2_at = place(origin: [-550 mm, -1050 mm, 940 mm], z: [0, 0.99682, -0.07975], x: [-1, 0, 0])
+  sketch arm_to_the_unit_2_plan on arm_to_the_unit_2_at { outline = rect(90 mm, 100 mm) }
+  arm_to_the_unit_2 = extrude(arm_to_the_unit_2_plan, 1504.79 mm)
+  // Beam on the hood
+  frame beam_on_the_hood_at = place(origin: [-950 mm, 300 mm, 820 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch beam_on_the_hood_plan on beam_on_the_hood_at { outline = rect(100 mm, 80 mm) }
+  beam_on_the_hood = extrude(beam_on_the_hood_plan, 1900 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

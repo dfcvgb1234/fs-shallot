@@ -1,0 +1,30 @@
+partdown 3
+part "Straw blower, 2 t: yellow bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#d08a1b"
+  made by laser then bend then weld then coat
+
+  // Cradle
+  sketch cradle_plan on xz(-1900 mm) {
+    s0 = polygon([[-550 mm, 560 mm], [550 mm, 560 mm], [980 mm, 950 mm], [980 mm, 1500 mm], [930 mm, 1500 mm], [930 mm, 980 mm], [530 mm, 610 mm], [-530 mm, 610 mm], [-930 mm, 980 mm], [-930 mm, 1500 mm], [-980 mm, 1500 mm], [-980 mm, 950 mm]])
+  }
+  cradle = extrude(cradle_plan, 2550 mm)
+  // Front wall
+  sketch front_wall_plan on xz(600 mm) {
+    s0 = polygon([[-550 mm, 560 mm], [550 mm, 560 mm], [980 mm, 950 mm], [980 mm, 1500 mm], [700 mm, 1850 mm], [-700 mm, 1850 mm], [-980 mm, 1500 mm], [-980 mm, 950 mm]])
+  }
+  front_wall = extrude(front_wall_plan, 50 mm)
+  // Fan housing
+  sketch fan_housing_plan on xz(720 mm) {
+    s0 = circle(d: 950 mm, center: [0, 1080 mm])
+  }
+  fan_housing = extrude(fan_housing_plan, 300 mm)
+  // Fan outlet
+  sketch fan_outlet_plan on xy(1080 mm) {
+    s0 = rect(324 mm, 240 mm, center: [180 mm, -870 mm])
+  }
+  fan_outlet = extrude(fan_outlet_plan, 540 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,34 @@
+partdown 3
+part "Straw blower, 8 t: yellow bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#d08a1b"
+  made by laser then bend then weld then coat
+
+  // Long chamber
+  sketch long_chamber_plan on xz(-3600 mm) {
+    s0 = polygon([[-780 mm, 760 mm], [780 mm, 760 mm], [780 mm, 1100 mm], [1200 mm, 1420 mm], [1200 mm, 2300 mm], [1150 mm, 2300 mm], [1150 mm, 1450 mm], [730 mm, 1130 mm], [730 mm, 810 mm], [-730 mm, 810 mm], [-730 mm, 1130 mm], [-1150 mm, 1450 mm], [-1150 mm, 2300 mm], [-1200 mm, 2300 mm], [-1200 mm, 1420 mm], [-780 mm, 1100 mm]])
+  }
+  long_chamber = extrude(long_chamber_plan, 5400 mm)
+  // Front wall
+  sketch front_wall_plan on xz(1750 mm) {
+    s0 = polygon([[-780 mm, 760 mm], [780 mm, 760 mm], [780 mm, 1100 mm], [1200 mm, 1420 mm], [1200 mm, 2300 mm], [950 mm, 2550 mm], [-950 mm, 2550 mm], [-1200 mm, 2300 mm], [-1200 mm, 1420 mm], [-780 mm, 1100 mm]])
+  }
+  front_wall = extrude(front_wall_plan, 50 mm)
+  // Tailgate
+  frame tailgate_at = place(origin: [0, 3600 mm, 800 mm], z: [0, 0.84227, 0.53905], x: [-1, 0, 0])
+  sketch tailgate_plan on tailgate_at { outline = rect(1520 mm, 50 mm) }
+  tailgate = extrude(tailgate_plan, 890.45 mm)
+  // Fan housing
+  sketch fan_housing_plan on xz(1900 mm) {
+    s0 = circle(d: 1380 mm, center: [0, 1450 mm])
+  }
+  fan_housing = extrude(fan_housing_plan, 460 mm)
+  // Fan outlet
+  sketch fan_outlet_plan on xy(1450 mm) {
+    s0 = rect(432 mm, 400 mm, center: [260 mm, -2130 mm])
+  }
+  fan_outlet = extrude(fan_outlet_plan, 850 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

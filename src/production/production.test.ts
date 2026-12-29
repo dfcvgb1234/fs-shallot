@@ -199,7 +199,7 @@ test("a month is paid for by the time it works, and it says why it stands still"
         expect([standstill(world, mill), statusText(world, mill), productionBill(world)]).toEqual(["full", "Full of flour: have a market buy it", 0]);
         const market = put(new Market());
         setSellOrder(world, market, "flour", 1000);
-        expect(statusText(world, mill)).toBe("Full of flour: Buy a bale trailer to haul the flour");
+        expect(statusText(world, mill)).toBe("Full of flour: Buy a bale trailer or box semi-trailer to haul the flour");
         mill.takeOut("flour", 20_000);
         setSwitched(world, mill, false);
         const spent = start - money(world);
@@ -369,7 +369,7 @@ test("a plant full of seed says that it has nowhere to go", () =>
         plant.putIn("wheat", 100);
         expect(statusText(world, plant)).toBe("Full of wheat seed: there is no store with room for it");
         put(new Keep({ "wheat-seed": 5000 }), [40, 0]);
-        expect(statusText(world, plant)).toBe("Full of wheat seed: Buy a truck, or a grain trailer, to haul the wheat seed");
+        expect(statusText(world, plant)).toBe("Full of wheat seed: Buy a grain truck, or a grain trailer, to haul the wheat seed");
     }));
 
 test("wool, milk and pigs are asked for from whatever store gives them", () =>

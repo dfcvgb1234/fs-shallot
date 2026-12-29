@@ -1,0 +1,19 @@
+partdown 3
+part "Water tanker, 24,000 L: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by laser then bend then weld
+
+  // Valve cabinet
+  sketch valve_cabinet_plan on xy(600 mm) {
+    s0 = rect(360 mm, 900 mm, center: [1000 mm, -2300 mm], corner: 30 mm)
+    s1 = rect(360 mm, 900 mm, center: [-1000 mm, -2300 mm], corner: 30 mm)
+    outline = s0 + s1
+  }
+  valve_cabinet = extrude(valve_cabinet_plan, 500 mm)
+  // Riser pipe
+  riser_pipe = tube(along: [[0, 4050 mm, 850 mm], [0, 4300 mm, 850 mm], [0, 4300 mm, 2200 mm]], d: 100 mm, bend: 120 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

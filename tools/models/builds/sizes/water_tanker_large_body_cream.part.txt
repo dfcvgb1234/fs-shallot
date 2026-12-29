@@ -1,0 +1,20 @@
+partdown 3
+part "Water tanker, 24,000 L: white parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e6e6df"
+  made by laser then bend then weld then coat
+
+  // Stripe along the tank
+  sketch stripe_along_the_tank_plan on yz(1038 mm) {
+    s0 = rect(2900 mm, 140 mm, center: [-950 mm, 2050 mm])
+  }
+  stripe_along_the_tank = extrude(stripe_along_the_tank_plan, 24 mm)
+  // Stripe along the tank
+  sketch stripe_along_the_tank_2_plan on yz(-1062 mm) {
+    s0 = rect(2900 mm, 140 mm, center: [-950 mm, 2050 mm])
+  }
+  stripe_along_the_tank_2 = extrude(stripe_along_the_tank_2_plan, 24 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,6 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { DAYS_PER_MONTH, MONTH } from "../economy/clock";
-import { Drill, Harvester, Header, type Implement, isCareTool, SelfPropelledSprayer, Tillage, Tractor, Trailer, Truck, type Vehicle, Vehicles } from "../vehicles";
+import { Drill, Harvester, Header, type Implement, isCareTool, SelfPropelledSprayer, Puller, Tillage, Trailer, Truck, type Vehicle, Vehicles } from "../vehicles";
 import { type Contract, type ContractWork, isFieldContract } from "./state";
 
 /** What machines a contract takes: how wide for a field to be done in a reasonable time, and which of them the farm lacks. */
@@ -49,7 +49,7 @@ export function sizeFor(work: ContractWork, area: number): { size: number; width
     return { size, width: widths[size]!, months: Math.ceil(monthsFor(work, area, widths[size]!) * slack * DAYS_PER_MONTH + WET_DAYS) / DAYS_PER_MONTH };
 }
 
-const HAULER = "a truck, or a tractor with a grain trailer";
+const HAULER = "a grain truck, or a tractor or semi-truck with a grain trailer";
 
 /** The machines a contract takes, for the player: "Seed drill of 8 m or more, and a tractor for it". */
 export function needsText(contract: Contract): string {
@@ -58,7 +58,7 @@ export function needsText(contract: Contract): string {
     return `${name[0]!.toUpperCase()}${name.slice(1)} of ${contract.width} m or more, and ${contract.kind === "harvest" ? `for the grain ${HAULER}` : "a tractor for it"}`;
 }
 
-const tows = (list: readonly Vehicle[], tool: Implement) => list.some((v) => v instanceof Tractor && v.canTow(tool));
+const tows = (list: readonly Vehicle[], tool: Implement) => list.some((v) => v instanceof Puller && v.canTow(tool));
 const canHaul = (list: readonly Vehicle[]) => list.some((v) => v instanceof Truck || (v instanceof Trailer && tows(list, v)));
 
 /** What the farm has none of that a contract takes, busy or not, in the middle of a sentence each. */

@@ -1,0 +1,51 @@
+partdown 3
+part "Feed mixer wagon, 16 t: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Slats on the belt
+  sketch slats_on_the_belt_plan on xy(900 mm) {
+    s0 = rect(30 mm, 480 mm, center: [-1000 mm, -2580 mm])
+    s1 = rect(30 mm, 480 mm, center: [-750 mm, -2580 mm])
+    s2 = rect(30 mm, 480 mm, center: [-500 mm, -2580 mm])
+    s3 = rect(30 mm, 480 mm, center: [-250 mm, -2580 mm])
+    s4 = rect(30 mm, 480 mm, center: [0, -2580 mm])
+    s5 = rect(30 mm, 480 mm, center: [250 mm, -2580 mm])
+    s6 = rect(30 mm, 480 mm, center: [500 mm, -2580 mm])
+    s7 = rect(30 mm, 480 mm, center: [750 mm, -2580 mm])
+    s8 = rect(30 mm, 480 mm, center: [1000 mm, -2580 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8
+  }
+  slats_on_the_belt = extrude(slats_on_the_belt_plan, 30 mm)
+  // Belt roller
+  belt_roller = tube(along: [[1120 mm, -2360 mm, 840 mm], [1120 mm, -2800 mm, 840 mm]], d: 90 mm)
+  // Belt roller
+  belt_roller_2 = tube(along: [[-1120 mm, -2360 mm, 840 mm], [-1120 mm, -2800 mm, 840 mm]], d: 90 mm)
+  // Counter knife
+  counter_knife = tube(along: [[1000 mm, 550 mm, 1300 mm], [1200 mm, 550 mm, 1300 mm]], d: 90 mm)
+  // Counter knife
+  counter_knife_2 = tube(along: [[-1000 mm, 550 mm, 1300 mm], [-1200 mm, 550 mm, 1300 mm]], d: 90 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -4400 mm])
+    c0 = circle(d: 90 mm, center: [0, -4400 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -4260 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -3530 mm, 100 mm], [-370 mm, -3530 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -3530 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
