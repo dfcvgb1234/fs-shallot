@@ -34,7 +34,7 @@ export function marketRows(world: World, id: number): { rows: HTMLElement[]; upd
     const goods = MARKET_GOODS.map((g) => {
         const price = element("span", { className: "grain-price", title: `For ${amountText(g, lotOf(g))}. It falls as you sell, and recovers over the months` });
         const trend = element("span", {});
-        const store = element("span", { className: "grain-store", title: isGrain(g) ? "In your silos" : isBaleGood(g) ? "In your hay shelters" : "In your stores" });
+        const store = element("span", { className: "grain-store", title: isGrain(g) ? "In your silos and flat grain storages" : isBaleGood(g) ? "In your hay shelters" : "In your stores" });
         const button = element("button", { className: "grain-row", title: `Sell ${goodName(g)}` }, element("span", {}, GOODS[g].name), price, trend, store);
         button.dataset.crop = g;
         button.addEventListener("click", () => {

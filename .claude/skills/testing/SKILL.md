@@ -61,6 +61,7 @@ Those marked ° are `tests/*.test.ts`, which need no graphics and take seconds: 
 | weather, sky, light | `weather`, `seasons`° | `weather` |
 | watering, water tanks, sprinklers | `weather` | `rotations` for the rotation's choice |
 | hauling, silos, markets | `hauling`, `semis`° | `hauling` |
+| flat grain storage, loaders | `flat-storage`° | `hauling` for the card, `parking` for the shop |
 | seed, fertilizer and herbicide stores, filling up | `seasons`° | `hauling` for the store's card |
 | prices, planning, orders | `economy` | `economy` |
 | productions: mill, dairy, seed plant and so on | `production` | `hauling` for the card |

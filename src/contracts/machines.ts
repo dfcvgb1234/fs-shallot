@@ -53,7 +53,7 @@ const HAULER = "a grain truck, or a tractor or semi-truck with a grain trailer";
 
 /** The machines a contract takes, for the player: "Seed drill of 8 m or more, and a tractor for it". */
 export function needsText(contract: Contract): string {
-    if (!isFieldContract(contract)) return `A silo to fetch it from, and ${HAULER}`;
+    if (!isFieldContract(contract)) return `A silo or flat grain storage to fetch it from, and ${HAULER}`;
     const { name } = TOOLS[contract.kind];
     return `${name[0]!.toUpperCase()}${name.slice(1)} of ${contract.width} m or more, and ${contract.kind === "harvest" ? `for the grain ${HAULER}` : "a tractor for it"}`;
 }
