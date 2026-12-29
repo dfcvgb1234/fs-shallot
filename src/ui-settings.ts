@@ -115,6 +115,7 @@ const CONTROLS: { title: string; rows: [keys: string, what: string][] }[] = [
             ["Left-click", "Select a field, building, road or machine"],
             ["Del, twice", "Delete what is selected"],
             ["Space", "Pause"],
+            ["1 2 3 4", "Time at 1×, 3×, 10× or 30× speed"],
             ["V", "Shop"],
             ["Esc", "Put away, deselect or close; with nothing left, this menu"],
         ],

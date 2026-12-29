@@ -1,6 +1,7 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import type { MapChoice } from "./countryside/choice";
+import { SPEEDS } from "./economy/clock";
 import { look, send } from "./protocol";
 import { ConnectPlugin } from "./protocol/local";
 import { lookAtStart } from "./rts-camera";
@@ -21,9 +22,14 @@ export const GamePlugin: Plugin = {
     dependencies: [ConnectPlugin, ViewPlugin],
     systems: [
         {
-            name: "Game/Pause",
+            name: "Game/Time",
             update(world) {
-                if (world.resource(Devices).keys.pressed.has("Space")) send(world, { type: "pause" });
+                const { pressed, held } = world.resource(Devices).keys;
+                if (pressed.has("Space")) send(world, { type: "pause" });
+                // With one of these the browser goes to another tab.
+                if (["Control", "Alt", "Meta"].some((key) => held.has(`${key}Left`) || held.has(`${key}Right`))) return;
+                // 1 is the slowest.
+                for (const [i, speed] of SPEEDS.entries()) if (pressed.has(`Digit${i + 1}`)) send(world, { type: "speed", speed });
             },
         },
         {

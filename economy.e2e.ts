@@ -27,6 +27,13 @@ test("the plan opens, prices what is drawn, is confirmed, and gets built as time
     expect(await texts(page, ".plan-panel")).toEqual([]);
     await press("Space");
     await shows(".speed.active", ["❚❚"]);
+    // A speed's key sets time going again.
+    for (const [key, speed] of [["2", "3×"], ["3", "10×"], ["4", "30×"], ["1", "1×"]] as const) {
+        await press(key);
+        await shows(".speed.active", [speed]);
+    }
+    await press("Space");
+    await shows(".speed.active", ["❚❚"]);
 
     // The first tool taken up opens the plan.
     await press("b");

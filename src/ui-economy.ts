@@ -12,8 +12,8 @@ export function economyBar(world: World): { node: HTMLElement; update(): void } 
     const balance = element("span", { className: "top-money", title: "Money" });
     const pause = element("button", { className: "button speed", title: "Pause (Space)" }, "❚❚");
     pause.addEventListener("click", () => send(world, { type: "pause" }));
-    const speeds = SPEEDS.map((speed) => {
-        const button = element("button", { className: "button speed", title: `Time at ${speed}× speed` }, `${speed}×`);
+    const speeds = SPEEDS.map((speed, i) => {
+        const button = element("button", { className: "button speed", title: `Time at ${speed}× speed (${i + 1})` }, `${speed}×`);
         button.addEventListener("click", () => send(world, { type: "speed", speed }));
         return { speed, button };
     });
