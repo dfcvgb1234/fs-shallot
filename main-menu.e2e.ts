@@ -27,7 +27,7 @@ test("the main menu has only a new game and settings, and leads to a game and ba
     // There is no game yet whose difficulty it could be.
     await click(page, ".settings-tab", "Gameplay");
     await shows(".settings-tab.active", ["Gameplay"]);
-    expect(await texts(page, ".difficulty-section")).toEqual([]);
+    expect(await texts(page, ".difficulty-section select")).toEqual([]);
     expect(await texts(page, ".main-menu")).toEqual([]);
     await page.keyboard.press("Escape");
     await shows(".main-menu button", ["New game", "Settings"]);

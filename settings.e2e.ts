@@ -130,7 +130,7 @@ test("a changed key, the difficulty and pausing by itself count in the game, and
 
     // The difficulty of the game that goes on.
     await click(page, ".settings-tab", "Gameplay");
-    await until(frames, () => texts(page, ".difficulty-section")).toHaveLength(1);
+    await until(frames, () => texts(page, ".difficulty-section select")).toHaveLength(1);
     const level = page.locator(".difficulty-section .difficulty select");
     expect(await level.inputValue()).toBe("normal");
     await level.selectOption("very-hard", { force: true });
