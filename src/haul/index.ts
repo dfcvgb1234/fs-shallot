@@ -5,7 +5,7 @@ import { CROP_TYPES, Fields, type Grain, GRAINS, isGrain } from "../fields";
 import type { Point2 } from "../fields/geometry";
 import type { Berth } from "../fields/field-work";
 import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, pullerProblem, returnImplement, shelve, unhitch } from "../hitching";
-import { DREGS, finished, type GrainDock, Market, parkVehicle, Silo, type Structure, StructuresPlugin } from "../structures";
+import { Compartment, DREGS, finished, type GrainDock, Market, parkVehicle, Silo, stillStands, type Structure, StructuresPlugin } from "../structures";
 import { DAYS_PER_MONTH, today } from "../economy/clock";
 import { MarketPlugin, markets } from "../economy/market";
 import { Terrain } from "../terrain";
@@ -94,22 +94,28 @@ function bedZ({ vehicle, trailer }: HaulJob): number {
 /** Meters more that a hauler with a semi-trailer needs to come into line, and to turn away clear of what it stood beside. */
 const rigLength = ({ vehicle, trailer }: Pick<HaulJob, "vehicle" | "trailer">): number => (trailer?.coupling === "plate" ? vehicle.towed : 0);
 
-const silos = (world: World): readonly Silo[] => finished(world, isSilo);
-const isSilo = (s: Structure): s is Silo => s instanceof Silo;
+/** What grain is stored in: a silo, or a compartment of a flat grain storage. */
+type GrainStore = Silo | Compartment;
+const silos = (world: World): readonly GrainStore[] => finished(world, isSilo);
+const isSilo = (s: Structure): s is GrainStore => s instanceof Silo || s instanceof Compartment;
 /** The silos a grain can go to: with room, and neither holding another grain nor about to be brought some. */
-function openSilos(world: World, crop: Grain): Silo[] {
+function openSilos(world: World, crop: Grain): GrainStore[] {
     const { jobs } = world.resource(Haul);
     return silos(world).filter(
         (s) => s.room > DREGS && s.accepts(crop) && !jobs.some((job) => job.dock === s && !job.market && ![null, crop].includes(grainIn(job.bed))),
     );
 }
 
-/** The silo to deliver to: the nearest, one nobody is heading for if there is one. One with the grain in it goes before an empty one. */
-function pickSilo(world: World, from: Point2, crop: Grain): Silo | null {
+/** The silo to deliver to: the nearest, one nobody is heading for if there is one. One with the grain in it goes before one that is kept for it, and that before an empty one. */
+function pickSilo(world: World, from: Point2, crop: Grain): GrainStore | null {
+    const { jobs } = world.resource(Haul);
     const all = openSilos(world, crop);
-    const started = all.filter((s) => s.holds === crop);
-    const open = started.length ? started : all;
-    const taken = new Set(world.resource(Haul).jobs.map((job) => job.dock));
+    // A compartment that is being brought the first of it counts as started, or two loads would take two of them.
+    const coming = (s: GrainStore) => s instanceof Compartment && jobs.some((job) => job.dock === s && !job.market && grainIn(job.bed) === crop);
+    const started = all.filter((s) => s.holds === crop || coming(s));
+    const kept = all.filter((s) => s instanceof Compartment && s.reserved === crop);
+    const open = [started, kept, all].find((list) => list.length) ?? [];
+    const taken = new Set(jobs.map((job) => job.dock));
     return nearest(open.filter((s) => !taken.has(s)), from) ?? nearest(open, from);
 }
 
@@ -197,7 +203,7 @@ export function haulProblem(world: World, crop: Grain, contract = 0): string | n
     if (!silos(world).length) return "Build a grain silo to unload the grain at";
     if (openSilos(world, crop).length) return null;
     const { grain } = CROP_TYPES[crop];
-    if (!silos(world).some((s) => s.accepts(crop))) return `No silo for ${grain}: each holds one grain, so build another or empty one`;
+    if (!silos(world).some((s) => s.accepts(crop))) return `No silo for ${grain}: each ${silos(world).some((s) => s instanceof Compartment) ? "silo or compartment " : ""}holds one grain, so build another or empty one`;
     if (!silos(world).some((s) => s.accepts(crop) && s.room > DREGS)) return "The grain silo is full: build another";
     return null;
 }
@@ -224,7 +230,7 @@ function wayOut(job: HaulJob): Waypoint[] {
     }
     if (job.stage === "returning") return [];
     const [x, z] = vehicle.toWorld(0, job.docked ? LEAVE_GRATE : PULL_AWAY + rigLength(job));
-    return [{ x, z, maxSpeed: 4, why: job.docked && job.dock ? `Pull away from the ${job.dock.kind}'s grate` : "Pull away from the combine" }];
+    return [{ x, z, maxSpeed: 4, why: job.docked && job.dock ? `Pull away from ${job.dock.spot}` : "Pull away from the combine" }];
 }
 
 /** Send a hauler to pull up beside a waiting combine, its bed under the unloading auger. */
@@ -292,7 +298,7 @@ export function onTheWay(world: World, market: Market, crop: Grain, contract = 0
 }
 
 /** Liters in a silo that no hauler is coming for. */
-const spare = (world: World, silo: Silo): number => silo.grain - grainClaimed(world, silo) - (silo.holds ? goodsClaimed(world, silo, silo.holds) : 0);
+const spare = (world: World, silo: GrainStore): number => silo.grain - grainClaimed(world, silo) - (silo.holds ? goodsClaimed(world, silo, silo.holds) : 0);
 /** Liters in a silo that are still to be fetched for a market. */
 export const grainClaimed = (world: World, silo: unknown): number => world.resource(Haul).jobs.reduce((sum, job) => sum + (job.dock === silo && job.market ? Math.max(0, job.amount - job.bed.load) : 0), 0);
 
@@ -300,7 +306,7 @@ export const grainClaimed = (world: World, silo: unknown): number => world.resou
 interface Sale {
     market: Market;
     crop: Grain;
-    silo: Silo;
+    silo: GrainStore;
     amount: number;
     /** the market's contract it is for, or 0 */
     contract: number;
@@ -320,7 +326,7 @@ interface Offer {
     /** whether any load is worth a trip */
     soon: boolean;
     /** the silos with that grain, and the liters in each that no hauler is coming for */
-    from: { silo: Silo; spare: number }[];
+    from: { silo: GrainStore; spare: number }[];
 }
 
 /**
@@ -332,7 +338,7 @@ function listOffers(world: World): Offer[] {
     const stock = new Map<Grain, Offer["from"]>();
     for (const silo of silos(world)) {
         const crop = silo.holds;
-        if (!crop) continue;
+        if (!crop || silo instanceof Compartment) continue;
         if (!stock.has(crop)) stock.set(crop, []);
         stock.get(crop)!.push({ silo, spare: spare(world, silo) });
     }
@@ -433,7 +439,7 @@ function goHome(world: World, job: HaulJob): void {
 /** What a tractor or semi-truck does with the trailer it has just hitched: what it was sent out for, if that still wants doing. */
 function setOut(world: World, job: HaulJob): void {
     const { combine, market, crop, contract } = job;
-    const silo = job.dock as Silo | null;
+    const silo = job.dock as GrainStore | null;
     job.combine = job.dock = job.market = null;
     if (combine && waitingCombines(world).includes(combine)) return collect(world, job, combine);
     if (market && (contract ? deliveryOf(world, job) : market.trade[crop].order) && silo && silos(world).includes(silo) && silo.holds === crop) {
@@ -509,7 +515,7 @@ function directCombines(world: World, look: boolean, parked: Parked): void {
 function advanceJob(world: World, job: HaulJob, seconds: number): void {
     const { vehicle, bed, combine, dock } = job;
     /** Whether the building it goes to is still there. */
-    const stands = (at: GrainDock | null) => (at instanceof Market ? markets(world).includes(at) : silos(world).includes(at as Silo));
+    const stands = (at: GrainDock | null) => (at instanceof Market ? markets(world).includes(at) : at !== null && stillStands(world, at));
     switch (job.stage) {
         case "hitching": {
             if (vehicle.moving) return;

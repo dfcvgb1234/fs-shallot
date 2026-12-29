@@ -29,6 +29,7 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     shed: { cost: 12_000, months: 1 },
     greenhouse: { cost: 18_000, months: 1.5 },
     silo: { cost: 25_000, months: 2 },
+    "flat-storage": { cost: 40_000, months: 3 },
     "hay-shelter": { cost: 10_000, months: 1 },
     "slurry-tank": { cost: 20_000, months: 2 },
     "water-tank": { cost: 12_000, months: 1 },

@@ -8,6 +8,7 @@ import { SURFACES } from "./terrain";
 import { barnRows, manureRows } from "./ui-animals";
 import { deleteButton, element, outdated, row } from "./ui-fields";
 import { marketRows } from "./ui-market";
+import { flatStorageRows } from "./ui-flat-storage";
 import { productionRows } from "./ui-production";
 import { supplyRows } from "./ui-supplies";
 import { waterRows } from "./ui-water";
@@ -72,7 +73,7 @@ const buildingRows = ({ label, unfinished, width, depth, level, bales }: Buildin
 ];
 
 /** What the card of each kind of building shows below its name, once it is finished. */
-const USES = { market: marketRows, supplies: supplyRows, production: productionRows, barn: barnRows, manure: manureRows, housing: housingRows, water: waterRows };
+const USES = { "flat-storage": flatStorageRows, market: marketRows, supplies: supplyRows, production: productionRows, barn: barnRows, manure: manureRows, housing: housingRows, water: waterRows };
 
 /** The card for a selected ground area, hedge, fence, gate or farm building. */
 export function decorCard(world: World): { node: HTMLElement; update(): void } {

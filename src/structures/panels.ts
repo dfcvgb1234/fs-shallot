@@ -7,7 +7,9 @@ import { buyingPrice, Difficulty, running } from "../economy/difficulty";
 import { SPRINKLER_DAY, vehiclePrice, WATER_PRICE } from "../economy/prices";
 import { Fields } from "../fields";
 import { fieldsInReach, sprinklerText } from "../fields/sprinkling";
+import { GRAINS } from "../fields/crop-types";
 import { GOODS } from "../goods";
+import { divideProblem, reserveProblem } from "../haul/dividing";
 import { Intake } from "../planning/intake";
 import { Production } from "../production";
 import { misplaced } from "../relocate";
@@ -15,7 +17,7 @@ import { buildingOf } from "../sim/building";
 import { Implement } from "../vehicles";
 import { machineStatus } from "../vehicles/panels";
 import { Workers } from "../workers";
-import { type BayRef, CLEARANCE, contentsText, CORNER, deleteProblem, filterText, HayShelter, Housing, isStore, Market, modelNamed, modelsFor, openBays, orderProblem, pairProblem, Parking, Silo, spaceProblem, Sprinkler, Structure, Structures, SupplyStore, type VehicleOrder, WaterPump, WaterTank } from ".";
+import { type BayRef, CLEARANCE, contentsOf, contentsText, CORNER, deleteProblem, filterText, FlatStorage, HayShelter, Housing, Market, modelNamed, modelsFor, MOST_COMPARTMENTS, openBays, orderProblem, pairProblem, Parking, Silo, spaceProblem, Sprinkler, Structure, Structures, SupplyStore, type VehicleOrder, WaterPump, WaterTank } from ".";
 
 /** What the cards of buildings show, as plain data (see ../sim/panels). */
 
@@ -36,7 +38,7 @@ function shelterLevel(shelter: HayShelter): string {
 }
 
 /** What a building is for, where its card has more to say about that; there is a panel for each. */
-const USES = { parking: Parking, market: Market, supplies: SupplyStore, production: Production, barn: AnimalBarn, manure: ManureStore, housing: Housing };
+const USES = { "flat-storage": FlatStorage, parking: Parking, market: Market, supplies: SupplyStore, production: Production, barn: AnimalBarn, manure: ManureStore, housing: Housing };
 type Use = keyof typeof USES | "water";
 const useOf = (structure: Structure): Use | null =>
     (Object.keys(USES) as (keyof typeof USES)[]).find((use) => structure instanceof USES[use]) ??
@@ -46,6 +48,7 @@ const useOf = (structure: Structure): Use | null =>
 export function building(world: World, { id }: { id: number }) {
     const structure = buildingOf(world, id, Structure);
     if (!structure) return null;
+    const contents = contentsOf(structure);
     return {
         id,
         name: structure.name,
@@ -62,7 +65,7 @@ export function building(world: World, { id }: { id: number }) {
         level: structure instanceof Silo ? siloLevel(structure) : structure instanceof HayShelter ? shelterLevel(structure) : null,
         bales: structure instanceof HayShelter,
         /** what would be lost with it, or null */
-        contents: isStore(structure) ? contentsText(structure) : null,
+        contents: contents && contentsText(contents),
         /** changes with anything about buildings and workers that its card is to be made anew for */
         version: `${world.resource(Structures).version}:${world.resource(Workers).version}`,
     };
@@ -80,6 +83,8 @@ export function parking(world: World, { id }: { id: number }) {
         id,
         name: parking.name,
         label: parking.label,
+        /** whether its card shows more than that, and so is another one */
+        apart: parking instanceof FlatStorage,
         unfinished: parking.construction !== null,
         /** why it can't be taken down, or null */
         problem: deleteProblem(world, id),
@@ -104,6 +109,26 @@ export function parking(world: World, { id }: { id: number }) {
                 corners: parking.bayOutline(bay),
             };
         }),
+    };
+}
+
+/** The compartments of a flat grain storage. */
+export function flatStorage(world: World, { id }: { id: number }) {
+    const storage = buildingOf(world, id, FlatStorage);
+    if (!storage) return null;
+    return {
+        compartments: storage.compartments.map((compartment) => ({
+            /** the grain in it, or null */
+            holds: compartment.holds,
+            there: compartment.holds ? compartment.totalOf(compartment.holds) : 0,
+            capacity: compartment.capacity,
+            /** the only grain that may be brought, or null for any */
+            reserved: compartment.reserved,
+            /** why it can't be kept for each grain, or null */
+            problems: GRAINS.map((grain) => reserveProblem(compartment, grain)),
+        })),
+        /** why it can't be divided in one compartment, in two and so on, or null */
+        divide: Array.from({ length: MOST_COMPARTMENTS }, (_, i) => (i + 1 === storage.compartments.length ? null : divideProblem(world, storage, i + 1))),
     };
 }
 

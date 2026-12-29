@@ -19,6 +19,8 @@ const GHOST_OPACITY = 0.45;
 /** What a structure is drawn with. The structure itself knows nothing of it. */
 interface StructureView {
     entities: number[];
+    /** its look when it was made: another one can have other parts */
+    look: number;
     /** the glTF model it is drawn from, or null for its parts */
     model: string | null;
     rig: Rig | null;
@@ -47,7 +49,7 @@ const materialOf = (world: World, part: StructurePart, color: Color | null) =>
 function makeView(world: World, structure: Structure): StructureView {
     const model = modelOf(world, structure);
     const gltf = model === null ? undefined : world.resource(ModelAssets).models.get(model);
-    const view: StructureView = { entities: [], model, rig: gltf ? buildRig(gltf) : null, nodePoses: [], color: colorOf(structure), drawn: [] };
+    const view: StructureView = { entities: [], look: structure.look, model, rig: gltf ? buildRig(gltf) : null, nodePoses: [], color: colorOf(structure), drawn: [] };
     const add = (mesh: { mesh?: number }, material: Parameters<typeof setMaterial>[2]) => {
         const entity = world.create();
         world.add(entity, Transform);
@@ -105,6 +107,12 @@ export function structureView(world: World, structure: Structure): StructureView
         // From the parts it was built of to its model.
         destroyView(world, view);
         view = undefined;
+    } else if (view && !view.rig && view.look !== structure.look) {
+        view.look = structure.look;
+        if (structure.parts().length !== view.entities.length) {
+            destroyView(world, view);
+            view = undefined;
+        }
     }
     if (!view) views.set(structure, (view = makeView(world, structure)));
     const color = colorOf(structure);

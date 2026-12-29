@@ -57,13 +57,24 @@ export const storesFor = (world: World, good: Good, least = 1e-6): StoreDock[] =
 /** How much of a good there is in all the stores together. */
 export const stockOf = (world: World, good: Good): number => stores(world).reduce((sum, s) => sum + (s.goods.includes(good) ? s.stockOf(good) : 0), 0);
 
-const totalOf = (store: Store, good: Good): number => store.totalOf?.(good) ?? store.stockOf(good);
+/** What only tells what is in store. */
+type Contents = Pick<Store, "goods" | "stockOf" | "totalOf">;
+
+/** What is in a building, all of its sections together, or null when it keeps nothing. */
+export function contentsOf(structure: Structure): Contents | null {
+    if (isStore(structure)) return structure;
+    const inside = structure.sections.filter(isStore);
+    if (!inside.length) return null;
+    return { goods: [...new Set(inside.flatMap((store) => store.goods))], stockOf: (good) => inside.reduce((sum, store) => sum + totalOf(store, good), 0) };
+}
+
+const totalOf = (store: Contents, good: Good): number => store.totalOf?.(good) ?? store.stockOf(good);
 
 /** What is in a store, for the player: "1,200 L of wheat seed and 300 L of rye seed", or null when it is empty. */
-export function contentsText(store: Store): string | null {
+export function contentsText(store: Contents): string | null {
     const all = store.goods.filter((good) => totalOf(store, good) >= 1).map((good) => (GOODS[good].unit === "head" ? `${Math.floor(totalOf(store, good))} ${goodName(good)}` : `${amountText(good, totalOf(store, good))} of ${goodName(good)}`));
     return all.length ? [all.slice(0, -1).join(", "), all.at(-1)!].filter(Boolean).join(" and ") : null;
 }
 
 /** Euros what is in a store is usually worth. */
-export const stockWorth = (world: World, store: Store): number => store.goods.reduce((sum, good) => sum + worthHere(world, good, totalOf(store, good)), 0);
+export const stockWorth = (world: World, store: Contents): number => store.goods.reduce((sum, good) => sum + worthHere(world, good, totalOf(store, good)), 0);

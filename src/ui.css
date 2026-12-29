@@ -251,6 +251,9 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--green); cursor
 .bring-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; }
 .bring-row .button { padding: 1px 9px; }
 .bring-coming { grid-column: 1 / -1; }
+.compartment { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 3px 0; }
+.compartment .bar span { display: block; }
+.compartment select { grid-column: 2 / -1; }
 .takes-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .takes-row .button { flex: 1; padding: 3px 6px; }
 .production-switch { margin-top: 6px; }

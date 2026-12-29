@@ -30,6 +30,7 @@ import { cancelTilling, startTilling, tillProblem } from "../fields/tillage";
 import { cancelTreatment, startTreatment, treatProblem } from "../fields/treatment";
 import type { Point2 } from "../fields/geometry";
 import type { Good, MarketGood } from "../goods";
+import { divideProblem, divideStorage, reserveCompartment, reserveProblem } from "../haul/dividing";
 import { shortage } from "../economy/money";
 import { cancelProject, confirmPlan, confirmProblem, discardPlan, Intake, Planning, planSurface, removeItems, setPlanning, undoPlan } from "../planning";
 import { type Drawn, layDown } from "../planning/drawn";
@@ -37,7 +38,7 @@ import { endShaping, shapeGround } from "../planning/shaping";
 import { bring, bringProblem, Production, SeedPlant, setSupplied, setSwitched, setTakes, stopBringing } from "../production";
 import { deleteRoad } from "../roads";
 import {
-    deleteProblem, deleteStructure, Housing, type Liquid, LiquidTank, Market, modelNamed, orderProblem, orderVehicle, Parking, renameStructure, type SeasonalStep, setFilter, Sprinkler, Structure, SupplyStore, type WorkerKind,
+    deleteProblem, deleteStructure, FlatStorage, Housing, type Liquid, LiquidTank, Market, modelNamed, orderProblem, orderVehicle, Parking, renameStructure, type SeasonalStep, setFilter, Sprinkler, Structure, SupplyStore, type WorkerKind,
 } from "../structures";
 import type { Surface } from "../terrain";
 import { clearPlants, restorePlants, undoPlant } from "../vegetation";
@@ -344,6 +345,15 @@ export const COMMANDS = {
     /** Which models a bay is for, by name, or null for any. */
     setFilter: (world: World, { parking, bay, models }: { parking: number; bay: number; models: string[] | null }) =>
         at(world, parking, Parking, (kept) => (bay in kept.filters && kept.filterable(bay) ? setFilter(world, { parking: kept, bay }, models && new Set(models)) : GONE)),
+    /** How many compartments a flat grain storage is divided in. */
+    divideStorage: (world: World, { storage, count }: { storage: number; count: number }) =>
+        at(world, storage, FlatStorage, (hall) => (hall.compartments.length === count ? null : attempt(divideProblem(world, hall, count), () => divideStorage(world, hall, count)))),
+    /** Which grain one of its compartments is for, or null for the first that arrives. */
+    reserveCompartment: (world: World, { storage, compartment, grain }: { storage: number; compartment: number; grain: Grain | null }) =>
+        at(world, storage, FlatStorage, ({ compartments }) => {
+            const chosen = compartments[compartment];
+            return chosen ? attempt(reserveProblem(chosen, grain), () => reserveCompartment(world, chosen, grain)) : GONE;
+        }),
     switchProduction: (world: World, { building, on }: { building: number; on: boolean }) => at(world, building, Production, (mill) => setSwitched(world, mill, on)),
     /** Have a good brought to a mill or the like, or to a barn with animals, whenever there is room. */
     keepSupplied: (world: World, { building, good, on }: { building: number; good: Good; on: boolean }) =>

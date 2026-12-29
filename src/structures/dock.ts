@@ -30,8 +30,13 @@ export abstract class Dock extends Structure {
         const at = this.dockZ(length, towed);
         const path = this.reverseTo(0, at, at + 10, side * 5, length, towed, this.spot);
         if (lz > at) return path;
-        const [x, z] = this.toWorld(side * (this.width / 2 + 6.5), -4);
+        const [x, z] = this.toWorld(this.clearX(side), -4);
         return [{ x, z, why: `Go round the ${this.label.toLowerCase()} to its front` }, ...path];
+    }
+
+    /** How far to a side (1 or −1) a vehicle has to go to pass the building. */
+    protected clearX(side: number): number {
+        return side * (this.width / 2 + 6.5);
     }
 
     /** z of a docked vehicle's middle. */

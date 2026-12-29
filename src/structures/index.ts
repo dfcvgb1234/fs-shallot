@@ -17,6 +17,7 @@ import { Floors } from "../vehicles/floors";
 import { deckAt } from "../roads/bridges";
 import { CombineBarn, VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
+import { Compartment, FlatStorage, LoadingPlace } from "./flat-storage";
 import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
 import { Housing } from "./housing";
 import { Market } from "./market";
@@ -31,6 +32,7 @@ export * from "./dock";
 export * from "./farm";
 export * from "./filter";
 export * from "./finished";
+export * from "./flat-storage";
 export * from "./housing";
 export * from "./market";
 export * from "./parking";
@@ -41,7 +43,7 @@ export * from "./water";
 export * from "./supplies";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, CombineBarn, ...FARM_BUILDINGS, ...SUPPLY_STORES, ...WATER_BUILDINGS, ...PRODUCTIONS, ...ANIMAL_BUILDINGS, Market];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, CombineBarn, ...FARM_BUILDINGS, FlatStorage, ...SUPPLY_STORES, ...WATER_BUILDINGS, ...PRODUCTIONS, ...ANIMAL_BUILDINGS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
@@ -219,6 +221,14 @@ export function parkVehicle(world: World, vehicle: Vehicle): void {
     vehicle.engaged = false;
     vehicle.onMove = null;
     changed(world);
+}
+
+/** Whether a building, or the one it is a section of, is still there and finished. */
+export function stillStands(world: World, structure: Structure): boolean {
+    if (structure.construction !== null) return false;
+    const { list } = world.resource(Structures);
+    const building = structure instanceof Compartment || structure instanceof LoadingPlace ? structure.building : structure;
+    return list.includes(building) && (building === structure || building.sections.includes(structure));
 }
 
 /** One bay of a parking. */

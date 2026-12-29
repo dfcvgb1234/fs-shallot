@@ -5,7 +5,7 @@ import { isGrain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { amountText, type Carried, type Good, goodName, GOODS, lotOf, MARKET_GOODS, type MarketGood } from "../goods";
 import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, pullerProblem, returnImplement, shelve, unhitch } from "../hitching";
-import { DREGS, dregsOf, HayShelter, isStore, Market, parkVehicle, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
+import { DREGS, dregsOf, HayShelter, isStore, Market, parkVehicle, stillStands, type StoreDock, storesFor, storesWith, StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
 import { BaleTrailer, type BarnUse, BarnWagon, BoxTrailer, Carrier, type Cargo, cargoOf, type Implement, LivestockTrailer, type Puller, Tanker, TippingBed, Tractor, Trailer, Truck, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
@@ -73,7 +73,7 @@ const requests = (world: World): GoodsRequest[] =>
     counting(world, () => world.resource(GoodsRequests).flatMap((list) => list(world)))
         .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
 
-const standsYet = (world: World, dock: Destination) => dock.construction === null && world.resource(Structures).list.includes(dock);
+const standsYet = (world: World, dock: Destination) => stillStands(world, dock);
 
 /** How much of a good in a store nobody is coming for. */
 const spare = (world: World, store: StoreDock, good: Good): number =>

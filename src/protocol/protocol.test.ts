@@ -445,8 +445,8 @@ function notPlain(value: unknown, at: string): string[] {
 test("every panel gets plain data, with nothing of the rules in it", async () => {
     const { sim, world, market, house, seed } = await farm();
     await send(world, { type: "hire", house, kind: "permanent" });
-    const { barn, machines, buildings } = sim.farm({ machines: [UtilityTractor], buildings: ["grain-mill", "pigsty", "manure-store", "sprinkler"] });
-    const [mill, pigs, heap, sprinkler] = buildings.map(({ id }) => ({ id }));
+    const { barn, machines, buildings } = sim.farm({ machines: [UtilityTractor], buildings: ["grain-mill", "pigsty", "manure-store", "sprinkler", "flat-storage"] });
+    const [mill, pigs, heap, sprinkler, flatStorage] = buildings.map(({ id }) => ({ id }));
     const [tractor] = machines;
     const laid = lay(world);
     world.resource(Land).plots.push({ id: 1, points: [[400, 400], [500, 400], [500, 500], [400, 500]], usable: 10_000, price: 1, owner: 0 } as Plot);
@@ -458,7 +458,7 @@ test("every panel gets plain data, with nothing of the rules in it", async () =>
     await send(world, { type: "debug", ask: 1, name: "stats", args: [], subject: { field: 0, building: 0, at: [0, 0], pointed: false } });
     const subjects: Partial<Record<PanelName, object>> = {
         market: { id: market, good: null }, supplies: { id: seed, good: null, amount: 1 }, housing: { id: house }, machine: { id: tractor!.id },
-        building: mill, production: mill, barn: { ...pigs, count: Infinity }, manure: heap, water: sprinkler, parking: { id: barn.id }, shop: { model: tractor!.model, bay: { parking: barn.id, bay: 0 } },
+        building: mill, production: mill, barn: { ...pigs, count: Infinity }, manure: heap, water: sprinkler, parking: { id: barn.id }, flatStorage, shop: { model: tractor!.model, bay: { parking: barn.id, bay: 0 } },
         field: { id: land.id, crop: null }, sample: { plot: 1 }, land: { since: "" }, plot: { id: 1 }, planMap: { since: "" }, earthworks: { since: "" }, newest: { kind: "field" }, mapWorth: { since: "" }, soil: { since: "" }, network: { since: "" }, bounds: { since: "" }, debugReply: { ask: 1 }, contracts: { state: "offered" },
         loanOffers: { purchase: { what: "plan" }, every: 3 }, road: { id: laid.road }, area: { id: laid.area }, barrier: { id: laid.barrier },
     };
