@@ -136,7 +136,7 @@ export const STRAW = 0x2000;
 export const CROP = 0x4000;
 export const CUT = 0x8000;
 
-/** How far from the camera a crop is drawn as stalks, meters; past it the ground is colored like the crop. */
+/** How far from the camera a crop is drawn as stalks, meters, unless the player chooses otherwise; past it the ground is colored like the crop. */
 export const CROP_DISTANCE = 320;
 
 /** Distance a road cell stores where no road is near, meters. */

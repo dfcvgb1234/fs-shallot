@@ -10,7 +10,7 @@ import { newWorld } from "./game";
 import { LoanDesk } from "./loan-desk";
 import type { MapChoice } from "./countryside/choice";
 import { startOver } from "./new-game";
-import { LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
+import { CROP_DISTANCES, INTERFACE_SIZES, LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
 import { type Checks, type Group, group, oneOf, readChoices, within, yesNo } from "./preferences";
 import { look, send } from "./protocol";
 import { confirmRemoval } from "./removal";
@@ -104,6 +104,8 @@ export interface Graphics {
     /** share of the screen's resolution the world is drawn at */
     resolution: number;
     shadows: Shadows;
+    cropDistance: number;
+    interfaceSize: number;
     fps: boolean;
 }
 
@@ -113,13 +115,29 @@ const GRAPHICS: Checks<Graphics> = {
     grass: within(0, 1),
     resolution: within(LEAST_RESOLUTION, 1),
     shadows: oneOf(SHADOWS),
+    cropDistance: within(CROP_DISTANCES.least, CROP_DISTANCES.most),
+    interfaceSize: oneOf(INTERFACE_SIZES),
     fps: yesNo,
 };
+
+/** The choices that make the picture quicker to draw or finer, set together. High is how a new player has them. */
+export const QUALITIES = {
+    low: { depthOfField: false, grass: 0.2, shadows: "off", resolution: 0.75, cropDistance: 160 },
+    medium: { depthOfField: true, grass: 0.5, shadows: "soft", resolution: 1, cropDistance: 240 },
+    high: { depthOfField: true, grass: 0.7, shadows: "sharp", resolution: 1, cropDistance: 320 },
+} as const satisfies Record<string, Partial<Graphics>>;
+export type Quality = keyof typeof QUALITIES;
+
+/** The quality the choices make up, or null when they are the player's own. */
+export function qualityOf(graphics: Graphics): Quality | null {
+    const names = Object.keys(QUALITIES) as Quality[];
+    return names.find((name) => Object.entries(QUALITIES[name]).every(([key, value]) => graphics[key as keyof Graphics] === value)) ?? null;
+}
 
 /** The stored choices that make sense. */
 export const readGraphics = (text: string | null): Partial<Graphics> => readChoices(GRAPHICS, text);
 
-export function applyGraphics(world: World, { depthOfField, blur, grass, resolution, shadows, fps }: Partial<Graphics>): void {
+export function applyGraphics(world: World, { depthOfField, blur, grass, resolution, shadows, cropDistance, interfaceSize, fps }: Partial<Graphics>): void {
     const effect = world.resource(DepthOfField);
     if (depthOfField !== undefined) effect.enabled = depthOfField;
     if (blur !== undefined) effect.strength = blur;
@@ -127,6 +145,8 @@ export function applyGraphics(world: World, { depthOfField, blur, grass, resolut
     if (grass !== undefined) picture.grass = grass;
     if (resolution !== undefined) picture.resolution = resolution;
     if (shadows !== undefined) picture.shadows = shadows;
+    if (cropDistance !== undefined) picture.cropDistance = cropDistance;
+    if (interfaceSize !== undefined) picture.interfaceSize = interfaceSize;
     if (fps !== undefined) world.resource(FrameStats).shown = fps;
 }
 

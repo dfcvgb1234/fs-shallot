@@ -36,6 +36,14 @@ export function sliderRow({ label, min, max, step, unit, hint }: Slider, change:
     };
 }
 
+/** A drop-down list under its label. */
+export function selectRow<T extends string>(label: string, options: readonly { value: T; text: string }[], change: (value: T) => void): { node: HTMLElement; input: HTMLSelectElement } {
+    const input = element("select", { className: "control-input", ariaLabel: label });
+    for (const { value, text } of options) input.append(element("option", { value }, text));
+    input.addEventListener("change", () => change(input.value as T));
+    return { node: element("label", { className: "select-row" }, element("span", {}, label), input), input };
+}
+
 export function switchRow(label: string, change: (on: boolean) => void): { node: HTMLElement; input: HTMLInputElement } {
     const input = element("input", { type: "checkbox" });
     input.addEventListener("change", () => change(input.checked));
