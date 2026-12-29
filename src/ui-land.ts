@@ -8,9 +8,10 @@ import { Overlay } from "./overlays";
 import { latest, look, type PanelData, send } from "./protocol";
 import { RtsCamera } from "./rts-camera";
 import { pick, picked } from "./selection";
-import { element, formatArea, outdated, row } from "./ui-fields";
+import { element, outdated, row } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
 import { sampleRow, soilMapButton, swatch } from "./ui-overlays";
+import { formatArea, landUnit } from "./units";
 
 /** Bring a piece of land into view and open its card. */
 export function visitPlot(world: World, id: number, [x, z]: Point2): void {
@@ -42,11 +43,11 @@ export function landPanel(world: World): { node: HTMLElement; update(): void } {
             const land = node.hidden ? null : latest(world, "land");
             if (!land) return;
             const selected = picked(world, "plot");
-            const key = `${land.version}:${selected}`;
+            const key = `${land.version}:${selected}:${landUnit(world)}`;
             if (key === shown) return;
             shown = key;
             const own = land.plots.filter(({ owner }) => owner === PLAYER);
-            total.textContent = own.length ? formatArea(own.reduce((sum, { area }) => sum + area, 0)) : "";
+            total.textContent = own.length ? formatArea(world, own.reduce((sum, { area }) => sum + area, 0)) : "";
             hint.textContent = own.length
                 ? "Click any piece of land on the map for its price and soil."
                 : "You own no land yet, and can only build on your own. Click a piece outlined in red to see its price and soil, and buy your first.";
@@ -54,7 +55,7 @@ export function landPanel(world: World): { node: HTMLElement; update(): void } {
             legend.replaceChildren(entry(OWN, "Yours"), entry(FOR_SALE, "For sale"), ...land.neighbours.map(({ id, name }) => entry(ownerColor(id), name)));
             list.replaceChildren(
                 ...own.map(({ id, points, area, sample }) => {
-                    const line = element("button", { className: `field-row${id === selected ? " selected" : ""}` }, swatch(OWN), element("span", { className: "field-name" }, `Plot ${id}`), sampleTag(sample), element("span", { className: "field-size" }, formatArea(area)));
+                    const line = element("button", { className: `field-row${id === selected ? " selected" : ""}` }, swatch(OWN), element("span", { className: "field-name" }, `Plot ${id}`), sampleTag(sample), element("span", { className: "field-size" }, formatArea(world, area)));
                     line.addEventListener("click", () => visitPlot(world, id, center(points)));
                     return line;
                 }),
@@ -75,7 +76,7 @@ export function plotCard(world: World): { node: HTMLElement; update(): void } {
             const plot = id ? look(world, "plot", { id }) : null;
             if (outdated(node, id, plot)) shown = "";
             if (plot === undefined) return;
-            const key = `${JSON.stringify(plot)}:${overlay.shown}`;
+            const key = `${JSON.stringify(plot)}:${overlay.shown}:${landUnit(world)}`;
             if (key === shown) return;
             shown = key;
             node.hidden = !plot;
@@ -85,8 +86,8 @@ export function plotCard(world: World): { node: HTMLElement; update(): void } {
             close.addEventListener("click", () => pick(world, null));
             const rows: HTMLElement[] = [element("div", { className: "card-head" }, swatch(ownerColor(owner)), element("span", { className: "card-title" }, `Plot ${id}`), close)];
             rows.push(row("Owner", owner === PLAYER ? "You" : (plot.neighbour ?? "Nobody: for sale")));
-            rows.push(row("Size", formatArea(plot.area)));
-            rows.push(row("Can be farmed", formatArea(plot.usable), "Dry ground that isn't too steep"));
+            rows.push(row("Size", formatArea(world, plot.area)));
+            rows.push(row("Can be farmed", formatArea(world, plot.usable), "Dry ground that isn't too steep"));
             if (unknown) rows.push(...sampleRow(world, unknown));
             if (soil) {
                 rows.push(row("Soil", soil.texture), row("Fertility", `${soil.fertility} / 100`));

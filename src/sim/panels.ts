@@ -4,7 +4,7 @@ import { area } from "../areas/panels";
 import { barrier } from "../barriers/panels";
 import { contractNews, contracts } from "../contracts/panels";
 import { auction, auctionNews, land, map, mapWorth, plot, sample, soil } from "../countryside/panels";
-import { bank, bankNews, market, supplies, topBar } from "../economy/panels";
+import { bank, bankNews, difficulty, market, supplies, topBar } from "../economy/panels";
 import { loanOffers } from "../economy/purchases";
 import { field, fields, rotations } from "../fields/panels";
 import { buildMenu, dock, earthworks, newest, plan, planMap, projects } from "../planning/panels";
@@ -21,7 +21,7 @@ import { debugReply } from "./debug";
  * nothing in it that belongs to the rules. Some take what to look at. They change nothing.
  */
 export const PANELS = {
-    topBar, bank, bankNews, loanOffers,
+    topBar, bank, bankNews, loanOffers, difficulty,
     building, parking, shop, market, supplies, production, barn, manure, water, housing,
     road, area, barrier,
     fields, field, rotations, sample, contracts, contractNews, weather, weatherReport,

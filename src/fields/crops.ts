@@ -10,8 +10,9 @@ import {
 } from "@dylanebert/shallot";
 import { AlphaMode, type MaterialHandle } from "@dylanebert/shallot/standard/rendering";
 import * as d from "typegpu/data";
+import { Picture } from "../picture";
 import { RtsCamera } from "../rts-camera";
-import { CROP, CROP_DISTANCE, CUT, Ground, heightAt, type Page, PAGE, shownMap, Terrain } from "../terrain";
+import { CROP, CUT, Ground, heightAt, type Page, PAGE, shownMap, Terrain } from "../terrain";
 import { mulberry32 } from "../terrain/noise";
 import { CROP_WIND, GrainMaterial, GrainMaterialPlugin } from "./grain-material";
 import { ConnectPlugin } from "../protocol/local";
@@ -20,7 +21,7 @@ import { ConnectPlugin } from "../protocol/local";
  * Crops are drawn from a few shared square tiles of tufts, laid over the planted ground near the camera. The
  * grain shader stands each tuft on the terrain and drops those whose spot has no standing crop, so a field
  * costs no geometry of its own, however large it is and however many there are. Tiles further off are bigger
- * and sparser; past CROP_DISTANCE the terrain shader colors the ground like the crop.
+ * and sparser; past the player's crop distance the terrain shader colors the ground like the crop.
  */
 
 /** Tile side in meters per level; the largest is one page of the cover grid. */
@@ -158,8 +159,8 @@ function partsOf(i: number, j: number, across: number): number {
     return bits;
 }
 
-/** The crop tiles to draw for a camera at `eye`: fine ones near it, coarser ones out to CROP_DISTANCE. */
-export function cropTiles(world: World, eye: readonly [number, number, number]): Tile[] {
+/** The crop tiles to draw for a camera at `eye`: fine ones near it, coarser ones out to `reach` meters. */
+export function cropTiles(world: World, eye: readonly [number, number, number], reach = world.resource(Picture).cropDistance): Tile[] {
     const map = shownMap(world);
     const cover = world.resource(Ground).cover;
     const tiles: Tile[] = [];
@@ -181,13 +182,13 @@ export function cropTiles(world: World, eye: readonly [number, number, number]):
             for (const dx of [0, 1]) for (const dz of [0, 1]) add(level - 1, x + ((dx - 0.5) * side) / 2, z + ((dz - 0.5) * side) / 2, parts, i + (dx * across) / 2, j + (dz * across) / 2);
         } else tiles.push({ level, x, z });
     };
-    for (let pz = index(eye[2] - CROP_DISTANCE); pz <= index(eye[2] + CROP_DISTANCE); pz++)
-        for (let px = index(eye[0] - CROP_DISTANCE); px <= index(eye[0] + CROP_DISTANCE); px++) {
+    for (let pz = index(eye[2] - reach); pz <= index(eye[2] + reach); pz++)
+        for (let px = index(eye[0] - reach); px <= index(eye[0] + reach); px++) {
             const found = cover.pageAt(px, pz);
             if (!found) continue;
             const x = (px + 0.5) * page - cover.size / 2;
             const z = (pz + 0.5) * page - cover.size / 2;
-            if (distance(x, z, page) < CROP_DISTANCE) add(2, x, z, standing(found));
+            if (distance(x, z, page) < reach) add(2, x, z, standing(found));
         }
     return tiles;
 }
@@ -209,6 +210,7 @@ export const Crops = {
         terrainVersion: -1,
         terrainSettled: -1,
         planned: false,
+        reach: 0,
         /** draw none, to measure what they cost */
         hidden: false,
         shown: true,
@@ -240,6 +242,7 @@ function layTiles(world: World): void {
     const at = world.storage(Transform).translation;
     const shape = world.storage(MeshInstance).mesh;
     const camera = world.resource(RtsCamera).camera;
+    const reach = world.resource(Picture).cropDistance;
     const eye: [number, number, number] = [at.x.get(camera), at.y.get(camera), at.z.get(camera)];
     const moved = Math.hypot(eye[0] - crops.eye[0], eye[1] - crops.eye[1], eye[2] - crops.eye[2]);
     if (
@@ -248,7 +251,8 @@ function layTiles(world: World): void {
         crops.coverVersion === cover.version &&
         crops.terrainVersion === terrain.version &&
         crops.terrainSettled === terrain.settled &&
-        crops.planned === (terrain.shown !== null)
+        crops.planned === (terrain.shown !== null) &&
+        crops.reach === reach
     )
         return;
     if (crops.terrainVersion !== terrain.version)
@@ -259,6 +263,7 @@ function layTiles(world: World): void {
     crops.terrainVersion = terrain.version;
     crops.terrainSettled = terrain.settled;
     crops.planned = terrain.shown !== null;
+    crops.reach = reach;
 
     const before = crops.used;
     crops.used = TILE_SIZES.map(() => 0);

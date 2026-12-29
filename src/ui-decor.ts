@@ -6,12 +6,13 @@ import { removalAsked } from "./removal";
 import { pick, picked, pickedGate } from "./selection";
 import { SURFACES } from "./terrain";
 import { barnRows, manureRows } from "./ui-animals";
-import { deleteButton, element, formatArea, outdated, row } from "./ui-fields";
+import { deleteButton, element, outdated, row } from "./ui-fields";
 import { marketRows } from "./ui-market";
 import { productionRows } from "./ui-production";
 import { supplyRows } from "./ui-supplies";
 import { waterRows } from "./ui-water";
 import { housingRows } from "./ui-workers";
+import { formatArea, landUnit } from "./units";
 
 /** A card's top line: a name (editable with `rename`), Delete for what can be removed, and close. */
 function head(world: World, subject: string, name: string, remove: (() => void) | null, rename?: (name: string) => void): HTMLElement {
@@ -39,7 +40,7 @@ function areaRows(world: World, { id, name, surface: now, planned, size, perimet
         head(world, `area ${id}`, name, () => send(world, { type: "removeArea", area: id }), (name) => send(world, { type: "renameArea", area: id, name })),
         element("div", { className: "surface-row" }, ...surfaces),
         ...(planned === now ? [] : [element("div", { className: "field-hint muted" }, `Now ${SURFACE_LABELS[now].toLowerCase()}; ${SURFACE_LABELS[planned].toLowerCase()} is planned.`)]),
-        row("Size", formatArea(size)),
+        row("Size", formatArea(world, size)),
         row("Perimeter", `${Math.round(perimeter)} m`),
     ];
 }
@@ -100,7 +101,7 @@ export function decorCard(world: World): { node: HTMLElement; update(): void } {
         const level = building?.level ? node.querySelector(".silo-level") : null;
         if (level && level.textContent !== building!.level) level.textContent = building!.level;
         const { level: _, contents, ...lasting } = building ?? {};
-        const key = JSON.stringify([area, barrier, gate, lasting]);
+        const key = JSON.stringify([area, barrier, gate, lasting, landUnit(world)]);
         if (key === shown) return live?.();
         shown = key;
         node.hidden = !area && !barrier && !building;

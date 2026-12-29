@@ -4,6 +4,7 @@ import { Auctions } from "../countryside/auction";
 import { Land, ownPlots, plotAt } from "../countryside/land";
 import { cutAt, planOf } from "../countryside/neighbours";
 import { type Calendar, nextMonth, today } from "../economy/clock";
+import { Difficulty } from "../economy/difficulty";
 import { markets, priceNow } from "../economy/market";
 import { contractPay, CROP_CONTRACT_EXTRA } from "../economy/prices";
 import { CROP_TYPES, type Field, Fields, GRAINS, type Grain, sowWindows } from "../fields";
@@ -97,7 +98,7 @@ function fieldContract(world: World, field: Field, kind: ContractWork, until: Ca
         owner: field.owner,
         crop,
         area,
-        pay: contractPay(kind, area, machines.size, fromFarm(world, at)),
+        pay: Math.round((contractPay(kind, area, machines.size, fromFarm(world, at)) * world.resource(Difficulty).paid) / 10) * 10,
         market: kind === "harvest" ? nearest(markets(world), at) : null,
     };
 }

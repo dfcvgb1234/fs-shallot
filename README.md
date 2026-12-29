@@ -95,14 +95,30 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | ![feeding](docs/feeding.png) | ![milk](docs/milk.png) | ![manure](docs/manure.png) |
 
 - **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Contracts**, **Bank**, **Weather**, **Shop** (**V**) and **Plan**. The first eight open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
-- **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
+- **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you choose the difficulty and change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
-  - **Graphics**: depth of field, how thick the grass is, how sharp shadows are, the resolution the world is drawn at, and the FPS counter (off to begin with). These are kept for the next visit.
-  - **Controls**: every shortcut.
-  - **New map**: size, preset, seed, trees, bushes and all the terrain sliders. Nothing changes until you press **Create map**, twice. This starts a new game on the new land: the farm you have is lost. Not while a plan is open.
+  - **Graphics**: a **quality** (low, medium or high) that sets depth of field, how thick the grass is, how sharp shadows are, the resolution the world is drawn at and how far crops are drawn. Each can be set by itself too. Also the **interface size** (80% to 150%), **full screen** and the FPS counter (off to begin with).
+  - **Audio**: how loud everything, the music, machines and the weather are, and whether the game is quiet while another window is in front.
+  - **Controls**: how fast the view moves, turns and zooms, whether it moves at the edge of the screen, and which way the wheel zooms. Below that is every shortcut: click its key and press another, or **Esc** to leave it. Each can have two. A key that was in use moves over, and the shortcut that lost it is marked. **Esc**, **Enter**, **Backspace**, **Shift**, **Ctrl** and the mouse stay as they are.
+  - **Gameplay**: the **difficulty** of this game (below), when the game pauses by itself (while the plan is open, when an auction is announced, when the bank has news), and whether land is measured in hectares or acres.
+  - All of these but the difficulty and full screen are kept for the next visit.
+  - **New map**: difficulty, size, preset, seed, trees, bushes and all the terrain sliders. Nothing changes until you press **Create map**, twice. This starts a new game on the new land: the farm you have is lost. Not while a plan is open.
   - **Main menu**, pressed twice, leaves the farm. There is no saving yet, so it is lost.
 - **Sound**: four songs play one after another in random order, never the same one twice in a row; browsers hold them back until your first click or key. Tractors and combines have an engine sound that loops while they drive, louder the closer the camera is and from the side they are on. It stops when they stand still or the game is paused. All of it rests while the tab is hidden.
-- **Economy**: you start with €500,000 and no land in February of year 1. Buy a first piece of land, plan and build a farm, fill a seed silo, sow and harvest grain, store it in silos and sell it to markets. The bar at the top shows the date, the season and your money.
+- **Economy**: you start with €500,000, or as much as you chose, and no land in February of year 1. Buy a first piece of land, plan and build a farm, fill a seed silo, sow and harvest grain, store it in silos and sell it to markets. The bar at the top shows the date, the season and your money.
+  - **Difficulty** is chosen for a new game, and can be changed at any time on the menu's **Gameplay** page. Pick a level, or set each rule by hand, which makes it **Custom**. All prices in this text are those of a normal game.
+
+    | | Relaxed | Easy | Normal | Hard | Very hard |
+    | --- | --- | --- | --- | --- | --- |
+    | Starting money (new games only) | €1,000,000 | €750,000 | €500,000 | €350,000 | €250,000 |
+    | What you are paid for goods, animals and contracts | 125% | 110% | 100% | 90% | 80% |
+    | Machines and building | 80% | 90% | 100% | 110% | 125% |
+    | Running costs: wages, supplies, water, soil samples, productions | 75% | 90% | 100% | 115% | 130% |
+    | What the weather takes off crops | 50% | 75% | 100% | 125% | 150% |
+    | Interest rates | 50% | 75% | 100% | 125% | 150% |
+    | The bank takes back what isn't paid for | no | no | yes | yes | yes |
+
+    A change counts from then on: loans you signed, plans you confirmed, machines on order and contracts keep their terms. Land costs the same at every level. Animals you buy cost as much more or less as you are paid for them. Switched on during a game, repossession gives a month's notice on loans that are three misses behind.
   - **Time**: a month lasts 15 minutes. **Space** pauses; the buttons, or the keys **1** to **4**, run it at 1×, 3×, 10× or 30×, for vehicles, crops, construction, deliveries and prices alike. It keeps running while you plan. On a farm too large for the computer time goes slower than the button says rather than the picture, and "Running at 20×" shows under the buttons how fast it really goes.
   - **Planning** (**L**, or any build shortcut): everything you build is drawn into a plan first, buildings as blue ghosts and the rest as blue outlines. The panel lists what each thing costs and how long it takes; take items out with **×**, or **Undo** the last one. **Confirm** pays for all of it and starts the work. It is refused, with the reason, when the plan costs more than your money and credit line or something in it no longer fits. Closing the plan keeps it for later.
   - **Earthworks**: the terrain tools shape the planned ground only. All strokes together are one job, at €4 for each m³ dug or filled compared with the ground as it is, so putting a hill back costs nothing.
@@ -118,7 +134,7 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
   - **Loans**: machines, land and building plans of €5,000 or more can be bought with **Buy with a loan…**, beside the usual button. Choose monthly, quarterly or yearly installments and one of four lengths: 1, 3, 5 or 7 years for machines, 5, 10, 15 or 20 for land and plans. Each shows its interest rate, its installments, how the first one splits into interest and repayment, and what you pay in all. The rate you sign for stays. Seed, fertilizer, herbicide and soil samples are paid at once.
   - **What you can borrow** goes by your net worth: money, land, machines (less each year), buildings, animals and everything in store, less what you owe. All your debt may be 40% to 65% of all you have, by your credit score. The same net worth gives a **credit line**: your money can go below zero by 5% to 15% of it, for anything you buy, and for wages and what a store buys by itself too. It shows in red, and costs interest every month.
   - **Credit score**, 300 to 850: installments paid on time raise it; missed ones and months that end below zero lower it. A lower score makes new loans and the credit line dearer and smaller. Installments aren't paid while your money is below zero: each month one is overdue counts as a miss, with a late fee, and it is paid as soon as your money allows. After three misses the bank lends no more until you catch up.
-  - **Repossession**: a month after the third miss, the bank sells what that loan paid for, at 70% of its value, until the overdue installments are covered. The money pays the loan down, and anything over is yours. A building goes with the machines in it, and land with the buildings and fields on it. Workers who live there are given notice first. Turn this off under **Rules** when you start a new game.
+  - **Repossession**: a month after the third miss, the bank sells what that loan paid for, at 70% of its value, until the overdue installments are covered. The money pays the loan down, and anything over is yours. A building goes with the machines in it, and land with the buildings and fields on it. Workers who live there are given notice first. Relaxed and Easy leave this out, and it can be switched by itself under **Difficulty**.
   - **Bank** (in the dock) shows your net worth, what wages and productions cost a month, what contracts paid you this year, your score, what you can still borrow, and your loans, which can be paid off early. Stopping work or losing an order bought on a loan pays that loan down first.
   - **Markets** come with the map, beside its roads, and can't be removed; only in the sandbox can you place your own. Each has its own price for every grain, which drifts from month to month. It falls as you sell that grain there, by up to 40%, and recovers over the following months; the other grains' prices don't change.
   - **Selling**: click a market, pick a grain and enter an amount, or choose **Keep selling**. Idle trucks and trailers fill up under a silo's spout, drive to the market and tip, and you are paid as the grain goes in. Waiting combines come first. **Straw** and **hay** are sold the same way, by weight and in whole bales, for about €600 and €750 per 1,000 kg: a tractor takes a plain **bale trailer** to a hay shelter, where it is loaded, and to the market.
@@ -432,7 +448,8 @@ The rules run in a world of their own, on a thread of their own (`src/protocol/w
 | `src/economy/loans.ts` | `LoansPlugin`: loans, their installments and misses, and interest below zero |
 | `src/economy/purchases.ts` | all that can be bought on a loan, the offers for it, and buying it |
 | `src/economy/repossession.ts` | what the bank takes back, and what that pays |
-| `src/economy/prices.ts` | what everything costs and how long it takes |
+| `src/economy/difficulty.ts` | `Difficulty`: the levels, what each multiplies, and prices as they are in this game |
+| `src/economy/prices.ts` | what everything costs in a normal game and how long it takes |
 | `src/economy/market.ts` | `MarketPlugin`: how a market's price drifts, falls and recovers, sell orders and payment |
 | `src/production/recipes.ts` | what each production makes of what, how fast and at what cost, and the reckoning behind it |
 | `src/production/production.ts`, `buildings.ts` | `Production`: a store that works up what is in it; and the five of them |
@@ -566,7 +583,12 @@ The rules run in a world of their own, on a thread of their own (`src/protocol/w
 | `src/dock.ts`, `src/ui-dock.ts` | `DockPlugin`: which panel is open above the dock, and the dock's buttons |
 | `src/ui-machines.ts` | the Machines panel |
 | `src/ui-workers.ts` | who lives in a house, hiring, and the drivers in the Machines panel |
-| `src/settings.ts`, `src/ui-settings.ts` | `SettingsPlugin`: the menu under Esc, the map being drafted, and the graphics choices kept between visits |
+| `src/settings.ts`, `src/ui-settings.ts` | `SettingsPlugin`: the menu under Esc, the map being drafted, and the graphics choices |
+| `src/ui-settings-*.ts` | the menu's pages, one each; `-rows` has the sliders, switches and lists they are made of, and `-difficulty` the rules that two of them show |
+| `src/preferences.ts` | choices kept between visits: reading, checking and storing them |
+| `src/controls.ts`, `src/shortcuts.ts`, `src/ui-keys.ts` | how the view moves; which key does what, and changing that; keys as they are written on buttons and in hints |
+| `src/gameplay.ts`, `src/auto-pause.ts`, `src/units.ts` | the player's choices on the Gameplay page; pausing by itself; hectares and acres |
+| `src/fullscreen.ts` | full screen, in the browser and in the desktop shell |
 | `src/main-menu.ts`, `src/ui-main-menu.ts` | `MainMenuPlugin`: the menu before a game, the view going around behind it, and starting the game |
 | `src/ui-structures.ts` | the parking card (bays and their filters) and the road card |
 | `src/ui-vehicle.ts` | the vehicle card |

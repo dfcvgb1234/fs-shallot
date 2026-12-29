@@ -4,6 +4,7 @@ import { confirmRemoval } from "../removal";
 import { pick, picked } from "../selection";
 import { ask, send } from "../protocol";
 import { cornerOnLand, outlineClick, pickAt } from "../view/ground";
+import { pressed } from "../shortcuts";
 import { addCorner, cancelDrawing, FieldDraft, finishField, undoCorner } from "./draft";
 
 /** Handle one left click at a canvas position while drawing: place a corner or close the outline. */
@@ -28,7 +29,7 @@ export const FieldsInputPlugin: Plugin = {
                     if (keys.pressed.has("Escape")) cancelDrawing(world);
                     if (keys.pressed.has("Backspace")) undoCorner(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishField(world);
-                } else if (selected && keys.pressed.has("Delete")) {
+                } else if (selected && pressed(world, "remove")) {
                     // A neighbour's stays.
                     ask(world, "field", { id: selected, crop: null }).then((field) => {
                         if (field?.neighbour === null && confirmRemoval(world, `field ${selected}`)) send(world, { type: "removeField", field: selected });

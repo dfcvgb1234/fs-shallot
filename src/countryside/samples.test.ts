@@ -28,7 +28,7 @@ test("the player's own land is sampled once, for a price that goes by its size",
         expect(sampleProblem(world, 3)).toBe("It isn't your land");
         expect(sampleProblem(world, 4)).toBe("It isn't your land");
         expect(takeSample(world, 3)).toBe(false);
-        const { cost } = priceOfSample(plotOf(world, 1)!);
+        const { cost } = priceOfSample(world, plotOf(world, 1)!);
         expect(cost).toBe(900);
         expect(takeSample(world, 1)).toBe(true);
         expect(takeSample(world, 1)).toBe(false);

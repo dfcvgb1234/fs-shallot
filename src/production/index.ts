@@ -1,5 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
+import { running, worthHere } from "../economy/difficulty";
 import { MarketPlugin, markets } from "../economy/market";
 import { Money, spend, spendable } from "../economy/money";
 import { type Grain, isGrain } from "../fields/crop-types";
@@ -39,7 +40,7 @@ const isProduction = (s: Structure): s is Production => s instanceof Production;
 const changed = (world: World) => void world.resource(Structures).version++;
 
 /** Euros a month of its work costs. */
-export const runningCost = (world: World, production: Production): number => (world.resource(Intake).sandbox ? 0 : production.recipe.cost);
+export const runningCost = (world: World, production: Production): number => (world.resource(Intake).sandbox ? 0 : Math.round(running(world, production.recipe.cost)));
 
 /** Why a production stands still, or null while it works. */
 export type Standstill = "off" | "no-input" | "full" | "no-money";
@@ -237,8 +238,9 @@ export function monthlyGain(world: World, production: Production): number {
     const { waiting, inputs, recipe } = production;
     const makes = waiting.length ? waiting : recipe.makes.filter(({ good }) => good === (inputs.find((g) => !production.unsupplied.has(g)) ?? inputs[0]));
     const amount = (good: Good) => (waiting.length ? production.left(good) : 1);
+    const worth = (good: Good) => worthHere(world, good, 1);
     const total = makes.reduce((sum, { good }) => sum + amount(good), 0);
-    return makes.reduce((sum, making) => sum + (recipe.rate * amount(making.good) * gainOf(making)) / total, 0) - runningCost(world, production);
+    return makes.reduce((sum, making) => sum + (recipe.rate * amount(making.good) * gainOf(making, worth)) / total, 0) - runningCost(world, production);
 }
 
 /** The inputs worth showing: what it takes in, and grain it still has from before that was changed. */

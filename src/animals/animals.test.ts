@@ -155,10 +155,12 @@ for (const Type of BARNS) {
         expect([lone.herd, lone.growing]).toEqual([1, 0]);
     });
 
-    test(`${animal}: a well kept barn pays for itself and its animals in a few game years`, () => {
+    test(`${animal}: a well kept barn pays for itself and its animals in a few game years`, async () => {
+        const app = await createApp({ defaults: false, plugins: [] });
         const barn = full(new Type());
         const price = STRUCTURE_PRICES[barn.kind].cost + worthOf(animal, type.places);
-        const month = monthlyWorth(barn);
+        const month = monthlyWorth(app.world, barn);
+        app.dispose();
         expect(month).toBeGreaterThan(0);
         const years = price / month / 12;
         expect(years).toBeGreaterThan(1);
@@ -256,7 +258,7 @@ test("animals are bought at once, and sold through the pen or on the spot", () =
         expect(buyAnimals(world, barn, 20)).toBe(true);
         expect([barn.herd, money(world)]).toEqual([20, 2000]);
         expect(contentsText(barn)).toBe("20 cattle");
-        expect(goodsValue(barn)).toBeCloseTo(30_000 * 0.8, 6);
+        expect(goodsValue(world, barn)).toBeCloseTo(30_000 * 0.8, 6);
         expect(sendProblem(world, barn, 2)).toBe("There is no market");
         const [poor, rich] = [put(new Market()), put(new Market())];
         poor.trade.cattle.base = 1000;
@@ -268,8 +270,8 @@ test("animals are bought at once, and sold through the pen or on the spot", () =
         expect([barn.herd, barn.penned, rich.trade.cattle.order?.left]).toEqual([17, 3, 3]);
         // And on the spot, those in the pen go first.
         expect(sellAtOnce(world, barn, 4)).toBe(true);
-        expect([barn.herd, barn.penned, rich.trade.cattle.order, money(world)]).toEqual([16, 0, null, 2000 + atOncePrice(barn, 4)]);
-        expect(atOncePrice(barn, 4)).toBe(4200);
+        expect([barn.herd, barn.penned, rich.trade.cattle.order, money(world)]).toEqual([16, 0, null, 2000 + atOncePrice(world, barn, 4)]);
+        expect(atOncePrice(world, barn, 4)).toBe(4200);
         expect(sellAtOnce(world, barn, 17)).toBe(false);
         // The pen takes no more than 20.
         barn.herd = 40;

@@ -3,6 +3,7 @@ import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
 import { type Calendar, Clock, ClockPlugin, gameDelta, MONTH, today } from "./clock";
 import { clampScore, creditLine, type Every, installment, LEAST_LOAN, type LoanKind, mostDebt, nextInstallment, type Offer, overdraftRate, SCORE, STARTING_SCORE } from "./credit";
+import { Difficulty, type DifficultyChoice } from "./difficulty";
 import { canAfford, earn, formatMoney, Money, spend } from "./money";
 import { netWorth } from "./net-worth";
 import { takeBack } from "./repossession";
@@ -44,8 +45,6 @@ export const Loans = {
         list: [] as Loan[],
         nextId: 1,
         score: STARTING_SCORE,
-        /** whether the bank takes back what isn't paid for: chosen when the game starts */
-        repossession: true,
         /** interest on the balance below zero, taken when the month ends */
         interest: 0,
         /** months gone by */
@@ -163,13 +162,12 @@ const canPay = (world: World, amount: number) => world.resource(Money).balance >
 
 /** An installment that isn't paid, or still isn't a month later. */
 function miss(world: World, loan: Loan, at: Calendar): void {
-    const state = world.resource(Loans);
     loan.misses++;
     loan.missedAgain = at + 1;
     loan.overdue += Math.round(loan.payment * LATE_FEE);
     changeScore(world, SCORE.missed);
     const owes = `${formatMoney(loan.overdue)} is overdue on your loan for ${loan.label}`;
-    if (loan.misses === MOST_MISSES && state.repossession) loan.takesAt = at + NOTICE;
+    if (loan.misses === MOST_MISSES && world.resource(Difficulty).repossession) loan.takesAt = at + NOTICE;
     tell(
         world,
         loan.misses < MOST_MISSES
@@ -229,13 +227,30 @@ function repossess(world: World, loan: Loan): void {
     Object.assign(loan, { owed, left, payment: installment(owed, loan.rate, loan.every, left) });
 }
 
+/** Change how hard the game is, from now on. When the bank starts to take back what isn't paid for, it gives notice first; when it stops, it takes that back. */
+export function setDifficulty(world: World, change: Partial<DifficultyChoice>): void {
+    const difficulty = world.resource(Difficulty);
+    const before = difficulty.repossession;
+    Object.assign(difficulty, change);
+    const { list } = world.resource(Loans);
+    world.resource(Loans).version++;
+    if (difficulty.repossession === before) return;
+    for (const loan of list) {
+        if (!before && loan.misses >= MOST_MISSES) {
+            loan.takesAt = today(world) + NOTICE;
+            tell(world, `${formatMoney(loan.overdue)} is overdue on your loan for ${loan.label}. The bank takes back what it paid for in a month`);
+        } else if (before) loan.takesAt = null;
+    }
+}
+
 /** Do the bank's business for `seconds` of game time that just went by. */
 export function advanceLoans(world: World, seconds: number): void {
     if (world.resource(Intake).sandbox) return;
     const state = world.resource(Loans);
     const money = world.resource(Money);
+    const { interest, repossession } = world.resource(Difficulty);
     const now = today(world);
-    if (money.balance < 0) state.interest += (-money.balance * overdraftRate(state.score) * seconds) / (12 * MONTH);
+    if (money.balance < 0) state.interest += (-money.balance * overdraftRate(state.score, interest) * seconds) / (12 * MONTH);
     for (const months = Math.floor(world.resource(Clock).elapsed / MONTH); state.month < months; state.month++) {
         if (money.balance < 0) changeScore(world, SCORE.overdrawn);
         // It is owed whatever the credit line says.
@@ -244,7 +259,7 @@ export function advanceLoans(world: World, seconds: number): void {
     }
     for (const loan of [...state.list]) {
         collect(world, loan, now);
-        if (state.repossession && loan.takesAt !== null && loan.takesAt <= now) repossess(world, loan);
+        if (repossession && loan.takesAt !== null && loan.takesAt <= now) repossess(world, loan);
     }
 }
 

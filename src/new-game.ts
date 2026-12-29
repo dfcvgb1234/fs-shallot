@@ -1,5 +1,6 @@
 import type { Plugin } from "@dylanebert/shallot";
 import type { MapChoice } from "./countryside/choice";
+import { LEVELS, readDifficulty } from "./economy/difficulty";
 import { Starting } from "./protocol/local";
 import { DEFAULT_SETTINGS } from "./terrain";
 
@@ -19,8 +20,9 @@ export function readLand(text: string | null): MapChoice | null {
         const known = { ...DEFAULT_SETTINGS, trees: 0, bushes: 0 };
         const right = stored && Object.keys(known).every((key) => Number.isFinite(stored[key]));
         if (!right) return null;
-        const land = Object.fromEntries(Object.keys(known).map((key) => [key, stored[key]])) as unknown as Omit<MapChoice, "repossession">;
-        return { ...land, repossession: stored.repossession !== false };
+        const land = Object.fromEntries(Object.keys(known).map((key) => [key, stored[key]])) as unknown as Omit<MapChoice, "difficulty">;
+        // One stored before there were levels only says whether the bank takes things back.
+        return { ...land, difficulty: readDifficulty(stored.difficulty) ?? { ...LEVELS.normal, repossession: stored.repossession !== false } };
     } catch {
         return null;
     }

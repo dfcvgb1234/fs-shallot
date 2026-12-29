@@ -7,6 +7,8 @@ import { Dock } from "./dock";
 import { look, type PanelData, send } from "./protocol";
 import { confirmRemoval, removalAsked } from "./removal";
 import { pick, picked } from "./selection";
+import { keyTitle } from "./ui-keys";
+import { formatArea, landUnit, perLand } from "./units";
 import { soilFactor, TILLAGE } from "./fields/tillage";
 import { TREATMENTS } from "./fields/treatment";
 import { TILLAGE_GAIN } from "./vehicles";
@@ -32,7 +34,8 @@ export function element<K extends keyof HTMLElementTagNameMap>(
 
 /** A Delete button that has to be pressed twice. `refreshDeleteButtons` keeps what it says current. */
 export function deleteButton(world: World, subject: string, title: string, remove: () => void, label = "Delete"): HTMLButtonElement {
-    const button = element("button", { className: "button danger delete", title: `${title}${label === "Delete" ? " (Del)" : ""}. Nothing is paid back` }, label);
+    const button = element("button", { className: "button danger delete" }, label);
+    keyTitle(world, button, `${title}${label === "Delete" ? " ({remove})" : ""}. Nothing is paid back`);
     button.dataset.subject = subject;
     button.dataset.label = label;
     button.addEventListener("click", () => {
@@ -47,11 +50,6 @@ export function refreshDeleteButtons(world: World, within: readonly HTMLElement[
             const text = removalAsked(world, button.dataset.subject!) ? "Sure?" : button.dataset.label!;
             if (button.textContent !== text) button.textContent = text;
         }
-}
-
-/** "1.24 ha" for large areas, "830 m²" for small ones. */
-export function formatArea(m2: number): string {
-    return m2 >= 10000 ? `${(m2 / 10000).toFixed(2)} ha` : `${Math.round(m2)} m²`;
 }
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
@@ -70,7 +68,7 @@ function describe(value: number, labels: [number, string][]): string {
  */
 export function fieldsPanel(world: World): { node: HTMLElement; update(): void } {
     const dock = world.resource(Dock);
-    const draw = element("button", { className: "button primary draw-field", title: "Draw a new field on the map (F)" }, "Draw field");
+    const draw = keyTitle(world, element("button", { className: "button primary draw-field" }, "Draw field"), "Draw a new field on the map ({field})");
     draw.addEventListener("click", () => setTool(world, "field"));
     const hint = element("div", { className: "hint" }, "No fields yet. Draw one by clicking its corners on the map.");
     const list = element("div", { className: "list-rows field-list" });
@@ -133,7 +131,7 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
             swatch,
             element("span", { className: "field-name" }, field.name, ...(field.rotation === null ? [] : [element("span", { className: "field-rotation" }, field.rotation)])),
             element("span", { className: "field-tags" }, ...tags),
-            element("span", { className: "field-size" }, formatArea(field.size)),
+            element("span", { className: "field-size" }, formatArea(world, field.size)),
         );
         row.addEventListener("click", () => pick(world, chosen ? null : { kind: "field", id: field.id }));
         return element("div", { className: "field-line" }, tick, row);
@@ -166,7 +164,7 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
                 choice.replaceChildren(rotationPicker(rotations, "assign-pick", give, (id) => (give = id)));
             }
 
-            const key = JSON.stringify([fields, [...ticked], picked(world, "field")]);
+            const key = JSON.stringify([fields, [...ticked], picked(world, "field"), landUnit(world)]);
             if (key === shown) return;
             shown = key;
             hint.hidden = fields.length > 0;
@@ -259,7 +257,7 @@ const Picked = { create: () => new Map<number, Crop>() };
 function sowRows(world: World, field: FieldData, again: () => void): HTMLElement[] {
     const { id, note, sow: data, unsampled } = field;
     if (!data) return [];
-    const { crop: chosen, problem, seed, part, total } = data;
+    const { crop: chosen, problem, seed, part, total, worth } = data;
     const known = unsampled.length === 0;
     const rows = data.crops.map(({ crop, now, suits, yield: gives }) => {
         const { name } = CROP_TYPES[crop];
@@ -270,7 +268,7 @@ function sowRows(world: World, field: FieldData, again: () => void): HTMLElement
             element("span", { className: "crop-name" }, name),
             element("span", { className: known ? `fit ${fit}` : "fit" }, known ? label : ""),
             element("span", { className: "crop-months" }, cropMonths(crop)),
-            element("span", { className: "crop-yield" }, gives === null ? "" : perHectare(gives, crop)),
+            element("span", { className: "crop-yield" }, gives === null ? "" : yieldText(world, gives, crop)),
         );
         button.addEventListener("click", () => {
             world.resource(Picked).set(id, crop);
@@ -290,13 +288,13 @@ function sowRows(world: World, field: FieldData, again: () => void): HTMLElement
         sow,
         ...(problem ? [element("div", { className: "field-hint harvest-hint" }, `${problem}.`)] : []),
         ...(part ? [element("div", { className: "field-hint muted" }, `${part}.`)] : []),
-        element("div", { className: "field-hint muted" }, known ? `About ${chosen === "grass" ? `${amountText("hay", total)} of hay in each of up to three cuts a year` : liters(total)}, worth ${formatMoney((total / 1000) * CROP_TYPES[chosen].price)} at usual prices.` : "A soil sample tells which crop does best here."),
+        element("div", { className: "field-hint muted" }, known ? `About ${chosen === "grass" ? `${amountText("hay", total)} of hay in each of up to three cuts a year` : liters(total)}, worth ${formatMoney(worth)} at usual prices.` : "A soil sample tells which crop does best here."),
     ];
 }
 
 const liters = (v: number) => `${(Math.round(v / 100) * 100).toLocaleString("en")} L`;
 /** "7,400 L/ha", or of grass what each cut gives. */
-export const perHectare = (perMeter: number, crop: Crop) => `${(Math.round(perMeter * 100) * 100).toLocaleString("en")} ${crop === "grass" ? "kg/ha a cut" : "L/ha"}`;
+export const yieldText = (world: World, perMeter: number, crop: Crop) => (crop === "grass" ? `${perLand(world, perMeter, "kg")} a cut` : perLand(world, perMeter));
 
 /** What a crop will give, or what of it is lost where the soil isn't known, as a row's label and value; null when there is nothing to tell. */
 function expected({ growth }: FieldData): [label: string, value: string, title?: string] | null {
@@ -422,7 +420,7 @@ function neighbourRows(world: World, field: FieldData, { name, crop, stage, prev
         element("div", { className: "card-head" }, element("span", { className: "card-title" }, `${name}’s field`), closeButton(world)),
         row("Growing", crop ? CROP_TYPES[crop].name : "Nothing now"),
         ...(stage ? [row("Stage", stage)] : previous ? [row("Before", CROP_TYPES[previous].name)] : []),
-        row("Area", formatArea(stats.area)),
+        row("Area", formatArea(world, stats.area)),
         row("Soil", stats.soil?.texture ?? "None"),
         row("Fertility", `${stats.soil?.fertility ?? 0} / 100`),
         ...(contract ? contractRows(world, contract, field.note, helpRows(world, field)) : []),
@@ -500,8 +498,8 @@ function ownRows(world: World, field: FieldData, again: () => void): HTMLElement
         ...cropRows(world, field, again),
         ...weatherRows(field.weather),
         element("div", { className: "card-section" }, "Size"),
-        row("Area", formatArea(stats.area), `${Math.round(stats.area).toLocaleString()} m² on the map`),
-        row("Surface area", formatArea(stats.surfaceArea), "Following the ground's slope"),
+        row("Area", formatArea(world, stats.area), `${Math.round(stats.area).toLocaleString()} m² on the map`),
+        row("Surface area", formatArea(world, stats.surfaceArea), "Following the ground's slope"),
         row("Perimeter", `${stats.perimeter.toFixed(0)} m`),
         element("div", { className: "card-section" }, "Terrain"),
         row("Elevation", `${stats.elevation.min.toFixed(1)} to ${stats.elevation.max.toFixed(1)} m (mean ${stats.elevation.mean.toFixed(1)})`),
@@ -555,7 +553,7 @@ export function fieldCard(world: World): { node: HTMLElement; update(): void } {
             write(".contract-progress", field.neighbour?.contract?.progress ?? "");
             write(".expected .stat-value", expected(field)?.[1] ?? "");
         }
-        const key = field ? JSON.stringify(lasting(field)) : "";
+        const key = field ? JSON.stringify([lasting(field), landUnit(world)]) : "";
         // A list that is open, or a name being typed, stays as long as it is this field's.
         if (key === shown || (cardOf === id && field && inUse(node))) return;
         shown = key;

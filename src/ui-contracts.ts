@@ -8,6 +8,7 @@ import { look, type PanelData, send } from "./protocol";
 import { RtsCamera } from "./rts-camera";
 import { deleteButton, element, row } from "./ui-fields";
 import { pick } from "./selection";
+import { inUnits, landUnit } from "./units";
 
 type Data = PanelData<"contracts">["list"][number];
 
@@ -57,7 +58,7 @@ function contractRow(world: World, contract: Data): HTMLElement {
     const { state, owner, price, grainTo, outcome, share, problem } = contract;
     const swatch = element("span", { className: "swatch" });
     swatch.style.background = owner === null ? "var(--ochre)" : `#${ownerColor(owner).toString(16).padStart(6, "0")}`;
-    const show = element("button", { className: "contract-look", title: owner === null ? "Look at the market" : "Look at the field" }, swatch, element("span", { className: "field-name" }, contract.title));
+    const show = element("button", { className: "contract-look", title: owner === null ? "Look at the market" : "Look at the field" }, swatch, element("span", { className: "field-name" }, inUnits(world, contract.title)));
     show.addEventListener("click", () => visit(world, contract));
     const note = (...text: string[]) => element("div", { className: "contract-note muted" }, text.join(" · "));
     const pay = element("span", { className: "field-size contract-pay" }, formatMoney(state === "ended" ? contract.paid : contract.pay));
@@ -104,7 +105,7 @@ export function contractsPanel(world: World): { node: HTMLElement; update(): voi
             if (!now) return;
             if (tab === "offered" && now.fresh) send(world, { type: "offersSeen" });
             const contracts = now.list;
-            const key = JSON.stringify([tab, now.offered, now.active, contracts.map((c) => ({ ...c, progress: "" }))]);
+            const key = JSON.stringify([landUnit(world), tab, now.offered, now.active, contracts.map((c) => ({ ...c, progress: "" }))]);
             if (key === shown) {
                 const lines = list.querySelectorAll(".contract-progress");
                 for (const [i, { progress }] of contracts.entries()) if (lines[i] && lines[i].textContent !== progress) lines[i].textContent = progress;
@@ -137,7 +138,7 @@ export function contractsNote(world: World): { node: HTMLElement; update(): void
     return {
         node,
         update() {
-            const news = look(world, "contractNews") ?? "";
+            const news = inUnits(world, look(world, "contractNews") ?? "");
             if (news !== shown) {
                 shown = news;
                 since = world.time.realElapsed;
@@ -151,7 +152,7 @@ export function contractsNote(world: World): { node: HTMLElement; update(): void
 
 /** Rows on the card of a neighbour's field for what the player can do, or does, there, with the field's `note` and the buttons to send `help`. */
 export function contractRows(world: World, contract: Data, note: string, help: HTMLElement[]): HTMLElement[] {
-    const rows = [element("div", { className: "card-section" }, "Contract"), row(contract.title, formatMoney(contract.pay))];
+    const rows = [element("div", { className: "card-section" }, "Contract"), row(inUnits(world, contract.title), formatMoney(contract.pay))];
     const grain = contract.grainTo === null ? [] : [row("Grain goes to", contract.grainTo, "It is your neighbour’s")];
     if (contract.state === "offered")
         return [...rows, row("Offer ends", contract.offerEnds), row("Time for it", contract.months), ...grain, element("div", { className: "field-hint muted" }, `${contract.needs}.`), element("div", { className: "contract-buttons" }, ...offerButtons(world, contract))];

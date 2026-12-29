@@ -1,5 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { durationText } from "./economy/clock";
+import { scaled } from "./economy/difficulty";
 import { formatMoney } from "./economy/money";
 import { vehiclePrice } from "./economy/prices";
 import type { Bay } from "./economy/purchases";
@@ -8,6 +9,7 @@ import { closeCategory, closeShop, openCategory, Shop, suitsBay } from "./shop";
 import { PICTURE, Pictures } from "./shop-pictures";
 import { Preview } from "./shop-preview";
 import { CATEGORIES, type Model } from "./structures";
+import { keyTitle } from "./ui-keys";
 import { element, row } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
 import { vehicleStats } from "./vehicles";
@@ -44,18 +46,19 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
 
     const entry = (Model: Model) => {
         const vehicle = new Model();
-        const price = vehiclePrice(vehicle).cost;
+        const usual = vehiclePrice(vehicle);
+        const price = element("span", { className: "shop-price" });
         const button = element(
             "button",
             { className: "button shop-item" },
             element("span", {}, vehicle.model),
-            ...(sandbox ? [] : [element("span", { className: "shop-price" }, formatMoney(price))]),
+            ...(sandbox ? [] : [price]),
         );
         button.addEventListener("click", () => {
             shop.Model = Model;
             shop.version++;
         });
-        return { Model, button };
+        return { Model, button, price, usual };
     };
     /** the machines of the category that is open */
     let entries: ReturnType<typeof entry>[] = [];
@@ -69,7 +72,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     const place = element("select", { className: "control-input shop-bay", title: "Where it is kept" });
     const problemLine = element("div", { className: "field-hint harvest-hint shop-problem" });
     const buy = element("button", { className: "button primary shop-buy" });
-    const close = element("button", { className: "button shop-close", title: "Close (V)" }, "×");
+    const close = keyTitle(world, element("button", { className: "button shop-close" }, "×"), "Close ({shop})");
     close.addEventListener("click", () => closeShop(world));
     /** the bays in the list, after "any" */
     let bays: Bay[] = [];
@@ -152,7 +155,10 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             if (key === shown) return;
             shown = key;
 
-            for (const { Model, button } of entries) button.classList.toggle("active", Model === shop.Model);
+            for (const { Model, button, price, usual } of entries) {
+                button.classList.toggle("active", Model === shop.Model);
+                price.textContent = formatMoney(scaled(usual, now.buying).cost);
+            }
             if (shownModel !== shop.Model) {
                 shownModel = shop.Model;
                 bought = null;

@@ -1,9 +1,12 @@
 import { expect, test } from "bun:test";
+import { createApp } from "@dylanebert/shallot";
 import { DEFAULT_SETTINGS, generateHeightmap, heightAt, PRESETS, RESOLUTION, SEA_LEVEL } from "../terrain/generate";
+import { Picture } from "../picture";
+import { Terrain } from "../terrain";
 import { CROP, CUT, FIELD_ID, Ground } from "../terrain/ground";
 import type { Field } from ".";
 import { countCells, coverField, cropGrows, regrowField, uncoverField } from "./cover";
-import { cardWidth, nearFirst, SIDES, standing, TILE_SIZES, TILE_TUFTS, tileRank, tileSide, tuftTile } from "./crops";
+import { cardWidth, cropTiles, nearFirst, SIDES, standing, TILE_SIZES, TILE_TUFTS, tileRank, tileSide, tuftTile } from "./crops";
 import { type Point2, pointInPolygon, polygonArea } from "./geometry";
 
 const map = generateHeightmap({ ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
@@ -214,4 +217,25 @@ test("where crop stands on a page is known by square, and again after every chan
     cover.touch(page);
     expect(standing(page)).toBe(1);
     check();
+});
+
+test("crops are drawn as far off as the player wants them", async () => {
+    const app = await createApp({ defaults: false, plugins: [] });
+    try {
+        const { world } = app;
+        world.resource(Terrain).map = map;
+        const { cover } = world.resource(Ground);
+        cover.reset(map.settings.size);
+        coverField(cover, field(1, square(0, 0, 900)), map);
+        const furthest = (reach?: number) => Math.max(...cropTiles(world, [0, heightAt(map, 0, 0) + 5, 0], reach).map(({ x, z }) => Math.hypot(x, z)));
+        const usual = furthest();
+        expect(usual).toBeGreaterThan(250);
+        expect(furthest(320)).toBe(usual);
+        world.resource(Picture).cropDistance = 160;
+        expect(furthest()).toBeLessThan(230);
+        world.resource(Picture).cropDistance = 480;
+        expect(furthest()).toBeGreaterThan(400);
+    } finally {
+        app.dispose();
+    }
 });

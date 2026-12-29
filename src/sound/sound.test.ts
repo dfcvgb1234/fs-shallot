@@ -4,7 +4,8 @@ import { Clock } from "../economy/clock";
 import { RtsCamera } from "../rts-camera";
 import { CombineHarvester, GrainTruck, UtilityTractor, Vehicles } from "../vehicles";
 import { Engines, engineVolume, updateEngines } from "./engines";
-import { nextSong, SONGS } from "./soundtrack";
+import { nextSong, SONGS, Soundtrack, updateSoundtrack } from "./soundtrack";
+import { applyAudio, gainOf, Volumes } from "./volumes";
 
 test("any other song follows the one that ended", () => {
     for (const last of [null, ...SONGS]) {
@@ -49,6 +50,10 @@ test("tractors and combines are heard, each with its own loop, exactly while the
         const sounds = heard(world);
         expect(sounds).toHaveLength(2);
         expect(sounds[0]!.volume).toBeLessThan(near);
+        // And as the player has set it.
+        applyAudio(world, { machines: 0 });
+        expect(frame().map(({ volume }) => volume)).toEqual([0, 0]);
+        applyAudio(world, { machines: 1 });
 
         // Paused, held up, and at the end of the way.
         expect(frame(0)).toEqual([]);
@@ -75,4 +80,34 @@ test("an engine is heard from the height a game starts at, and hardly from over 
     expect(engineVolume(20)).toBeGreaterThan(0.8);
     expect(engineVolume(260)).toBeGreaterThan(0.4);
     expect(engineVolume(3700)).toBeLessThan(0.06);
+});
+
+test("each kind of sound has its own volume, under one for everything", async () => {
+    const app = await createApp({ defaults: false, plugins: [] });
+    try {
+        const { world } = app;
+        const gains = () => (["music", "machines", "weather"] as const).map((kind) => gainOf(world, kind));
+        expect(gains()).toEqual([1, 1, 1]);
+        applyAudio(world, { music: 0.5, weather: 0 });
+        expect(gains()).toEqual([0.25, 1, 0]);
+        applyAudio(world, { all: 0.5 });
+        expect(gains()).toEqual([0.0625, 0.25, 0]);
+
+        // The songs follow at once.
+        const audio = { volume: 1 };
+        world.resource(Soundtrack).audio = audio;
+        updateSoundtrack(world);
+        const quiet = audio.volume;
+        applyAudio(world, { all: 1, music: 1 });
+        updateSoundtrack(world);
+        expect(audio.volume).toBeCloseTo(quiet * 16);
+
+        // Behind another window it is only quiet if the player wants that.
+        world.resource(Volumes).behind = true;
+        expect(gains()[1]).toBe(1);
+        applyAudio(world, { quietBehind: true });
+        expect(gains()).toEqual([0, 0, 0]);
+    } finally {
+        app.dispose();
+    }
 });

@@ -4,6 +4,7 @@ import { Clock } from "../economy/clock";
 import { RtsCamera } from "../rts-camera";
 import { ModelAssets } from "../assets";
 import { type Vehicle, VEHICLE_MODELS, Vehicles } from "../vehicles";
+import { gainOf } from "./volumes";
 
 /** Engine sounds, and the vehicles that are heard now. */
 export const Engines = {
@@ -40,6 +41,7 @@ export function loadEngineSounds(world: World): void {
 /** Loop the sound of every vehicle that is driving, and stop it when the vehicle does. */
 export function updateEngines(world: World): void {
     const { clips, running } = world.resource(Engines);
+    const loudness = gainOf(world, "machines");
     const passing = world.resource(Clock).running;
     const { translation } = world.storage(Transform);
     const { camera } = world.resource(RtsCamera);
@@ -62,7 +64,7 @@ export function updateEngines(world: World): void {
         // The engine's own falloff is made for someone on foot and leaves nothing at this height. So the sound
         // sits a meter from the camera, toward the vehicle, for left and right, and its volume has the distance.
         const position = [cx + dx / distance, cy + dy / distance, cz + dz / distance] as const;
-        const volume = engineVolume(distance);
+        const volume = engineVolume(distance) * loudness;
         const sound = running.get(vehicle);
         if (sound === undefined) {
             running.set(vehicle, play(world, clip, { loop: true, volume, position }));

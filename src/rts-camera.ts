@@ -13,6 +13,7 @@ import { RenderLayers } from "@dylanebert/shallot/rendering";
 import { Countryside } from "./countryside";
 import { lightDrawing } from "./light-drawing";
 import { ConnectPlugin } from "./protocol/local";
+import { held } from "./shortcuts";
 import { heightAt, shownMap, startPoint, Terrain } from "./terrain";
 import { TerrainMaterial } from "./terrain/material";
 import { TerrainView, updateChunks } from "./terrain/view";
@@ -50,8 +51,14 @@ export const RtsCamera = {
         /** pan speed in screen-heights per second at the current distance */
         panSpeed: 0.9,
         rotateSpeed: 1.8,
-        /** screen-edge scroll band, CSS pixels (0 disables) */
+        /** screen-edge scroll band, CSS pixels */
         edgeBand: 12,
+        /** the player's own: multiples of the speeds here, whether the screen's edge moves the view, and which way the wheel goes */
+        moveSpeed: 1,
+        turnSpeed: 1,
+        zoomSpeed: 1,
+        edges: true,
+        zoomInverted: false,
         /** per-frame easing factor at 60 fps */
         smoothing: 0.18,
         /** tools that may take the wheel: it doesn't zoom while any of these returns true */
@@ -65,13 +72,6 @@ export const RtsCamera = {
 
 export type RtsCameraState = ReturnType<typeof RtsCamera.create>;
 
-const PAN_KEYS = {
-    forward: ["KeyW", "ArrowUp"],
-    back: ["KeyS", "ArrowDown"],
-    left: ["KeyA", "ArrowLeft"],
-    right: ["KeyD", "ArrowRight"],
-};
-
 /**
  * Pitch for a distance: from nearPitch to farPitch across the zoom range, evenly per notch of zoom, since the
  * range runs from a single machine to the whole map.
@@ -82,41 +82,35 @@ export function pitchFor(state: RtsCameraState, distance: number): number {
     return state.nearPitch + (state.farPitch - state.nearPitch) * c;
 }
 
-function anyHeld(held: ReadonlySet<string>, codes: string[]): boolean {
-    for (const code of codes) if (held.has(code)) return true;
-    return false;
-}
-
 /** Apply this frame's input to the camera targets. Exported for tests. */
 export function applyInput(world: World, state: RtsCameraState, dt: number): void {
-    const { keys, pointer, enabled } = world.resource(Devices);
+    const { pointer, enabled } = world.resource(Devices);
     // Behind the menu the view stands still, also with the mouse left at the screen's edge.
     if (!enabled) return;
     const viewport = world.resource(Viewports).get(0);
 
     // Zoom: scroll changes distance multiplicatively so every notch feels the same.
     if (pointer.scroll !== 0 && !state.wheelClaims.some((claimed) => claimed(world))) {
-        state.distance *= Math.exp(pointer.scroll * 0.002);
+        state.distance *= Math.exp(pointer.scroll * 0.002 * state.zoomSpeed * (state.zoomInverted ? -1 : 1));
         state.distance = Math.max(state.minDistance, Math.min(state.maxDistance, state.distance));
     }
-    if (keys.held.has("Equal") || keys.held.has("NumpadAdd")) state.distance *= Math.exp(-1.5 * dt);
-    if (keys.held.has("Minus") || keys.held.has("NumpadSubtract"))
-        state.distance *= Math.exp(1.5 * dt);
+    if (held(world, "zoomIn")) state.distance *= Math.exp(-1.5 * state.zoomSpeed * dt);
+    if (held(world, "zoomOut")) state.distance *= Math.exp(1.5 * state.zoomSpeed * dt);
     state.distance = Math.max(state.minDistance, Math.min(state.maxDistance, state.distance));
 
-    // Rotate: Q/E, or middle-mouse drag horizontally.
-    if (keys.held.has("KeyQ")) state.yaw -= state.rotateSpeed * dt;
-    if (keys.held.has("KeyE")) state.yaw += state.rotateSpeed * dt;
-    if (pointer.middle) state.yaw -= pointer.deltaX * 0.006;
+    // Rotate: by key, or middle-mouse drag horizontally.
+    if (held(world, "turnLeft")) state.yaw -= state.rotateSpeed * state.turnSpeed * dt;
+    if (held(world, "turnRight")) state.yaw += state.rotateSpeed * state.turnSpeed * dt;
+    if (pointer.middle) state.yaw -= pointer.deltaX * 0.006 * state.turnSpeed;
 
     // Pan direction in camera space: x = right, z = forward (away from the camera).
     let mx = 0;
     let mz = 0;
-    if (anyHeld(keys.held, PAN_KEYS.forward)) mz += 1;
-    if (anyHeld(keys.held, PAN_KEYS.back)) mz -= 1;
-    if (anyHeld(keys.held, PAN_KEYS.right)) mx += 1;
-    if (anyHeld(keys.held, PAN_KEYS.left)) mx -= 1;
-    if (viewport && pointer.hover && state.edgeBand > 0 && !pointer.right && !pointer.middle) {
+    if (held(world, "forward")) mz += 1;
+    if (held(world, "back")) mz -= 1;
+    if (held(world, "right")) mx += 1;
+    if (held(world, "left")) mx -= 1;
+    if (viewport && pointer.hover && state.edges && !pointer.right && !pointer.middle) {
         if (pointer.x <= state.edgeBand) mx -= 1;
         if (pointer.x >= viewport.cssWidth - state.edgeBand) mx += 1;
         if (pointer.y <= state.edgeBand) mz += 1;
@@ -131,7 +125,7 @@ export function applyInput(world: World, state: RtsCameraState, dt: number): voi
     const rightX = cy;
     const rightZ = -sy;
     if (len > 0) {
-        const speed = (state.panSpeed * state.distance * dt) / len;
+        const speed = (state.panSpeed * state.moveSpeed * state.distance * dt) / len;
         state.focusX += (rightX * mx + fwdX * mz) * speed;
         state.focusZ += (rightZ * mx + fwdZ * mz) * speed;
     }
