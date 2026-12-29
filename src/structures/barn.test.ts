@@ -30,8 +30,9 @@ test("a barn's bays sit side by side inside it, with aprons out in front", () =>
 });
 
 test("the shop sells every category, with three sizes of tractor, combine, sprayer, baler and nearly every other tool", () => {
-    expect(new Set(SHOP.map((M) => new M().category))).toEqual(new Set(["harvester", "tractor", "truck", "trailer", "semi-trailer", "drill", "header", "plough", "cultivator", "disc-harrow", "seedbed", "spreader", "sprayer", "self-propelled", "mower", "baler", "bale-trailer", "water-tanker", "feed-mixer", "straw-blower", "tanker", "livestock-trailer", "manure-spreader"]));
-    const count = (category: string) => SHOP.filter((M) => new M().category === category).length;
+    expect(new Set(SHOP.map((M) => new M().category))).toEqual(new Set(["harvester", "tractor", "truck", "trailer", "semi-trailer", "drill", "header", "plough", "cultivator", "disc-harrow", "seedbed", "spreader", "sprayer", "self-propelled", "mower", "baler", "bale-trailer", "water-tanker", "feed-mixer", "straw-blower", "tanker", "livestock-trailer", "manure-spreader", "loader"]));
+    // A machine with something more on it is a choice made as it is bought.
+    const count = (category: string) => SHOP.map((M) => new M()).filter((v) => v.category === category && v.optionOf === null).length;
     expect([count("tractor"), count("harvester"), count("header")]).toEqual([3, 3, 2]);
     for (const kind of ["plough", "cultivator", "disc-harrow", "seedbed", "spreader", "baler", "trailer", "mower", "water-tanker", "feed-mixer", "straw-blower", "tanker", "livestock-trailer", "manure-spreader"]) expect(count(kind)).toBe(3);
     expect([count("truck"), count("semi-trailer")]).toEqual([3, 4]);

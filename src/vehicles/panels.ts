@@ -5,7 +5,7 @@ import { amountText } from "../goods";
 import { Intake } from "../planning/intake";
 import { homeParking } from "../structures";
 import { driverOf } from "../workers";
-import { BaleTrailer, cargoOf, Harvester, HeaderWagon, Implement, type StatSection, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from ".";
+import { BaleTrailer, cargoOf, Harvester, HeaderWagon, Implement, isLoader, type StatSection, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from ".";
 
 /** What the panels about machines show, as plain data (see ../sim/panels). */
 
@@ -13,6 +13,7 @@ import { BaleTrailer, cargoOf, Harvester, HeaderWagon, Implement, type StatSecti
 export function machineStatus(vehicle: Vehicle): string {
     const task = vehicleActivity(vehicle);
     if (vehicle instanceof BaleTrailer && vehicle.count > 0) return `${task} · ${balesText(vehicle.count, vehicle)}`;
+    if (isLoader(vehicle) && vehicle.bucket.load >= 1) return `${task} · ${amountText(vehicle.bucket.crop, vehicle.bucket.load)}`;
     const { good, amount } = vehicle instanceof Harvester ? { good: vehicle.crop, amount: vehicle.grain } : (cargoOf(vehicle) ?? suppliesIn(vehicle) ?? { good: "wheat", amount: 0 } as const);
     return Math.round(amount) > 0 ? `${task} · ${amountText(good, amount)}` : task;
 }

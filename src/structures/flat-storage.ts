@@ -2,6 +2,8 @@ import type { Color } from "../boxes";
 import { type Grain, GRAINS } from "../fields/crop-types";
 import type { Good } from "../goods";
 import { Tractor } from "../vehicles/categories";
+import { isLoader } from "../vehicles/loaders";
+import { SHOP } from "../vehicles/models";
 import type { Vehicle } from "../vehicles/vehicle";
 import { Dock, GrainDock } from "./dock";
 import { DREGS } from "./farm";
@@ -27,6 +29,9 @@ const PAVING = 3.5;
 /** Meters up to the eaves, and to the top of the concrete the grain lies against. */
 const EAVES = 6.5;
 const CONCRETE_TOP = 3;
+
+/** The machines that can load what lies in it: names of the models. */
+const LOADERS = SHOP.map((Model) => new Model()).filter(isLoader).map((v) => v.model);
 
 /** How many compartments it can be divided in, at most. */
 export const MOST_COMPARTMENTS = 4;
@@ -196,6 +201,8 @@ export class FlatStorage extends Parking {
     constructor() {
         super();
         this.empty();
+        // Any other tractor goes there when it is told to.
+        this.filters = [new Set(LOADERS)];
         this.lay([{ crop: "wheat", grain: 0, reserved: null }]);
     }
 
@@ -286,7 +293,7 @@ export class FlatStorage extends Parking {
 
     /** Only for what can work in it: big or small, nothing else has any business there. */
     override holds(i: number, vehicle: Vehicle): boolean {
-        return vehicle instanceof Tractor && super.holds(i, vehicle);
+        return (vehicle instanceof Tractor || isLoader(vehicle)) && super.holds(i, vehicle);
     }
 
     protected override bayX(): number {

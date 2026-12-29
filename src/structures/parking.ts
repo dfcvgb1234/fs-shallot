@@ -1,6 +1,7 @@
 import type { Color } from "../boxes";
 import type { Point2 } from "../fields/geometry";
 import { Harvester, Header, Implement } from "../vehicles/categories";
+import { isLoader } from "../vehicles/loaders";
 import { SHOP } from "../vehicles/models";
 import type { Vehicle, Waypoint } from "../vehicles/vehicle";
 import { CLEARANCE } from "./avoid";
@@ -98,7 +99,7 @@ export abstract class Parking extends Structure {
     holds(_i: number, vehicle: Vehicle): boolean {
         if (vehicle instanceof Header || (vehicle instanceof Harvester && vehicle.detachable)) return false;
         const { width, back } = sizeOf(vehicle);
-        const front = vehicle instanceof Implement ? Math.max(back, vehicle.drawbar[2]) : back;
+        const front = vehicle instanceof Implement ? Math.max(back, vehicle.drawbar[2]) : isLoader(vehicle) ? Math.max(back, vehicle.digsAt) : back;
         return width + 0.5 <= this.bayWidth && Math.max(back, front) + 0.1 <= this.depth / 2 && vehicle.height + 0.2 <= this.clearHeight;
     }
 

@@ -8,11 +8,15 @@ import { look, send } from "./protocol";
 import { closeCategory, closeShop, openCategory, Shop, suitsBay } from "./shop";
 import { PICTURE, Pictures } from "./shop-pictures";
 import { Preview } from "./shop-preview";
-import { CATEGORIES, type Model } from "./structures";
+import { CATEGORIES, type Model, modelNamed } from "./structures";
 import { keyTitle } from "./ui-keys";
 import { element, row } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
-import { vehicleStats } from "./vehicles";
+import { type Vehicle, vehicleStats } from "./vehicles";
+
+/** The machine sold with something more on it that goes by another, or null, and which one a machine goes by itself. */
+const optionFor = (model: string): Model | null => CATEGORIES.flatMap((c) => c.Models).find((Model) => new Model().optionOf === model) ?? null;
+const plainOf = ({ model, optionOf }: Vehicle): string => optionOf ?? model;
 
 /** The shop's window: a page with the categories, and one with the machines of the category chosen, the one looked at turning in a picture with its stats, and where to keep it. */
 export function shopWindow(world: World): { node: HTMLElement; update(): void } {
@@ -23,6 +27,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     world.resource(Preview).canvas = canvas;
 
     const tiles = CATEGORIES.map(({ category, label, group, Models, models }) => {
+        const count = Models.filter((Model) => new Model().optionOf === null).length;
         const picture = element("canvas", { className: "shop-picture", ...PICTURE });
         world.resource(Pictures).wanted.push({ vehicle: new Models[0]!(), canvas: picture });
         const tile = element(
@@ -30,7 +35,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             { className: "button shop-tile" },
             picture,
             element("span", { className: "shop-kind" }, label),
-            element("span", { className: "shop-count" }, `${models.length} ${models.length === 1 ? "machine" : "machines"}`),
+            element("span", { className: "shop-count" }, `${count} ${count === 1 ? "machine" : "machines"}`),
         );
         tile.addEventListener("click", () => openCategory(world, category));
         return { tile, group, models };
@@ -58,7 +63,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             shop.Model = Model;
             shop.version++;
         });
-        return { Model, button, price, usual };
+        return { model: vehicle.model, button, price, usual };
     };
     /** the machines of the category that is open */
     let entries: ReturnType<typeof entry>[] = [];
@@ -70,6 +75,15 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     const title = element("div", { className: "card-title" });
     const stats = element("div", { className: "shop-stats" });
     const place = element("select", { className: "control-input shop-bay", title: "Where it is kept" });
+    const withOption = element("input", { type: "checkbox", className: "tick shop-option" });
+    const optionPrice = element("span", { className: "muted" });
+    const optionLine = element("label", { className: "tick-label shop-option-line", title: "It loads grain from a flat grain storage, and does all that it does without" }, withOption, "With front loader", optionPrice);
+    withOption.addEventListener("change", () => {
+        withOption.blur();
+        const plain = plainOf(new shop.Model());
+        shop.Model = (withOption.checked && optionFor(plain)) || modelNamed(plain);
+        shop.version++;
+    });
     const problemLine = element("div", { className: "field-hint harvest-hint shop-problem" });
     const buy = element("button", { className: "button primary shop-buy" });
     const close = keyTitle(world, element("button", { className: "button shop-close" }, "×"), "Close ({shop})");
@@ -104,6 +118,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
         "div",
         { className: "shop-order" },
         element("label", { className: "row shop-place" }, element("span", {}, "Keep it in"), place),
+        optionLine,
         problemLine,
         thanks,
         element("div", { className: "shop-buttons" }, loan, buy),
@@ -119,7 +134,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
         heading.textContent = chosen ? `Shop · ${chosen.label}` : "Shop";
         categories.hidden = !!chosen;
         for (const part of [back, list, view, order]) part.hidden = !chosen;
-        entries = (chosen?.Models ?? []).map(entry);
+        entries = (chosen?.Models ?? []).filter((Model) => new Model().optionOf === null).map(entry);
         list.replaceChildren(...entries.map((e) => e.button));
         node.scrollTop = 0;
         bought = null;
@@ -155,8 +170,16 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             if (key === shown) return;
             shown = key;
 
-            for (const { Model, button, price, usual } of entries) {
-                button.classList.toggle("active", Model === shop.Model);
+            const plain = plainOf(vehicle);
+            const Option = optionFor(plain);
+            optionLine.hidden = !Option;
+            withOption.checked = vehicle.optionOf !== null;
+            if (Option) {
+                const more = scaled(vehiclePrice(new Option()), now.buying).cost - scaled(vehiclePrice(new (modelNamed(plain))()), now.buying).cost;
+                optionPrice.textContent = sandbox ? "" : ` · ${formatMoney(more)}`;
+            }
+            for (const { model, button, price, usual } of entries) {
+                button.classList.toggle("active", model === plain);
                 price.textContent = formatMoney(scaled(usual, now.buying).cost);
             }
             if (shownModel !== shop.Model) {
