@@ -6,7 +6,7 @@ import { isIdle } from "../hitching";
 import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
 import { CROP, FIELD_ID, Terrain } from "../terrain";
-import { Drill, Tractor, Trailer, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { Drill, Tractor, Trailer, type Vehicle, TakingUp, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { freeDrivers } from "../workers";
 import { type Crop, CROP_TYPES, type Field, Fields, FieldsPlugin, plant, polygonArea, soilYield, sowable, sowing, sowMonths, standingRipe, statsFor } from ".";
 import { cropGrows } from "./cover";
@@ -21,7 +21,7 @@ import { storeSupply, supplyNeed, supplyProblem } from "./supplies";
 import { soilFactor, Tilling, tillStatus } from "./tillage";
 import { fertilizerFactor, treating, treatingWaits } from "./treatment";
 import { weedPressure } from "./weeds";
-import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
+import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, takeUpJobs, type TractorWork } from "./tractor-work";
 
 /** A tractor sowing a field, or its share of one, with the widest seed drill it can pull. */
 type SowJob = TractorJob<Drill>;
@@ -289,6 +289,7 @@ export const SowingPlugin: Plugin = {
     dependencies: [FieldsPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(sowStep);
+        world.resource(TakingUp).push((w) => takeUpJobs(w, WORK, w.resource(Sowing).jobs));
         world.resource(FieldWorks).push(SowWork);
     },
 };

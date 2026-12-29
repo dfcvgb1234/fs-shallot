@@ -4,7 +4,7 @@ import { monthText, today } from "../economy/clock";
 import { berthOf, canTurnBack, isIdle, nearest } from "../hitching";
 import { headerOf, parkVehicle, StructuresPlugin } from "../structures";
 import { CROP, CUT, Ground, PAGE, STRAW, Terrain } from "../terrain";
-import { advanceVehicles, Harvester, Header, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { advanceVehicles, Harvester, Header, TakingUp, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { weatherLoss } from "../weather/loss";
 import { tooWetToCut, wetProblem } from "../weather/state";
 import { driverStays, freeDrivers } from "../workers";
@@ -36,6 +36,8 @@ interface HarvestJob extends Share {
     contract: number;
     /** Field.sown when the harvest began */
     sown: number;
+    /** grain that a m² of the field gives, worked out as it sets out */
+    liters: number;
 }
 
 /** The combines on every field being harvested. What is cut is marked in the ground's cover grid (CUT). */
@@ -168,7 +170,7 @@ function send(world: World, field: Field, { vehicle, header, from }: NonNullable
     const passing = !isIdle(vehicle);
     harvest.homebound = harvest.homebound.filter((v) => v !== vehicle);
     for (const job of harvest.jobs) if (job.vehicle === vehicle && !job.done) complete(world, job);
-    const job: HarvestJob = { ...share, vehicle, header, done: false, cleared: false, crop: field.crop as Grain, contract: takenOn(world, field.id)?.id ?? 0, sown: field.sown };
+    const job: HarvestJob = { ...share, vehicle, header, done: false, cleared: false, crop: field.crop as Grain, contract: takenOn(world, field.id)?.id ?? 0, sown: field.sown, liters: 0 };
     harvest.jobs.push(job);
     if (header) {
         const stand = wagonSpot(world, field, vehicle, header, job.lanes, from, otherStands(world, vehicle));
@@ -207,19 +209,27 @@ export const HarvestWork: FieldWork = {
 
 /** Drive to the field, over the job's share of it, and back to its berth: the combine's bay, or its header's wagon. */
 function setOut(world: World, job: HarvestJob, field: Field, departure: Departure): void {
-    const { vehicle, crop, contract, cutter } = job;
+    const { vehicle } = job;
     const growth = field.growth!;
     setOutOn(world, field, job, "Cut", departure);
-    const liters = growth.yield * (growth.kept ?? 1) * (1 - weedLoss(growth, today(world))) * (1 - weatherLoss(growth));
+    job.liters = growth.yield * (growth.kept ?? 1) * (1 - weedLoss(growth, today(world))) * (1 - weatherLoss(growth));
     vehicle.task = `Harvesting ${field.name}`;
+    attach(world, job);
+}
+
+/** Have a combine cut the crop as it drives. */
+function attach(world: World, job: HarvestJob): void {
+    const { vehicle, crop, contract, cutter, liters } = job;
     vehicle.onMove = (from, to, heading) => {
         // Only field work cuts; the trips there and back don't.
         if (vehicle.target < job.workFrom || vehicle.target >= job.workTo) return;
         job.worked += Math.hypot(to[0] - from[0], to[1] - from[1]);
-        const cut = markSwath(world, field.id, from, to, heading, cutter, (value) => ((value & (CROP | CUT)) === CROP ? value | CUT : value));
+        const cut = markSwath(world, job.field, from, to, heading, cutter, (value) => ((value & (CROP | CUT)) === CROP ? value | CUT : value));
         if (cut > 0) Object.assign(vehicle, { crop, contract });
         vehicle.grain = Math.min(vehicle.grainTankCapacity, vehicle.grain + cut * liters);
         if (strawOf(crop) === 0) return;
+        const field = fieldById(world, job.field);
+        if (!field) return;
         const straw = (field.straw ??= { kg: 0, cells: 0, rows: [] });
         straw.kg += cut * liters * strawOf(crop);
         if (!vehicle.path[vehicle.target]!.working) return;
@@ -244,6 +254,8 @@ export function cropStands(world: World, x: number, z: number): boolean {
 function clear(world: World, job: HarvestJob): void {
     if (job.cleared) return;
     job.cleared = true;
+    // On its way home, or to its header's wagon, it cuts nothing more.
+    job.vehicle.onMove = null;
     const field = fieldById(world, job.field);
     if (field?.sown === job.sown) field.straw?.rows.push(...job.lanes.map((lane) => resized(lane, -job.cutter.reach / 2)));
     if (field?.sown === job.sown && harvestJobs(world, job.field).every((other) => other.cleared)) harvested(world, field);
@@ -342,6 +354,9 @@ export const HarvestPlugin: Plugin = {
     dependencies: [FieldsPlugin, VehiclesPlugin, StructuresPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(finish);
+        world.resource(TakingUp).push((w) => {
+            for (const job of w.resource(Harvest).jobs) if (job.stage === "working" && !job.cleared) attach(w, job);
+        });
         world.resource(FieldWorks).push(HarvestWork);
     },
     systems: [

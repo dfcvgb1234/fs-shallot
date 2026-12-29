@@ -1,0 +1,53 @@
+format 1
+Structures: list | nextId | orderedFor | terrainShape | terrainVersion | version
+Vehicles: list | nextId
+Fields: covered | list | nextId | rasterDirty | stages | terrainSettled | terrainVersion | version
+Clock: ahead | elapsed | paused | rest | speed
+Chance: auction | bays | market
+Difficulty: buying | interest | money | paid | repossession | running | weather
+Money: balance
+Loans: interest | list | month | news | nextId | score | version
+Trade: month
+Weather: forced | none | on | snow | step | terrainVersion | version
+Moisture: 
+Terrain: edited | editsFor | laid | reshaped | settings | settled | shape | unsettled | version
+Roads: graph | group | version
+Areas: list | nextId | version
+Barriers: built | list | nextId | version
+Countryside: enabled | key | layout | start | starts | version
+Land: enforced | fresh | neighbours | plots | version
+Neighbours: plans | turn
+Auctions: coming | news | next | owed | paused | version
+Contracts: earned | list | news | nextId | nextLook | told | version
+Rotations: list | nextId | version
+Automation: next
+Harvest: fieldsVersion | homebound | jobs | terrainVersion
+HeaderTrips: list
+Sowing: jobs | terrainVersion | waiting
+Tilling: jobs | terrainVersion | waiting
+Treating: jobs | terrainVersion | waiting
+Irrigating: jobs | terrainVersion | waiting
+Sprinkling: step
+Mowing: jobs | terrainVersion | waiting
+Baling: jobs | terrainVersion | waiting
+Bales: onFields | version
+Haul: jobs | sinceLook | terrainVersion
+GoodsHaul: jobs | sinceLook | terrainVersion
+BaleHaul: jobs | terrainVersion
+Loading: jobs | terrainVersion
+Moves: list | terrainVersion
+AnimalClock: due
+Workers: farmer | month | nextId | swaps | version
+Planning: gesture | items | map | nextId | projects | version
+Intake: gesture | sandbox
+Vegetation: cleared | clearedOn | restored | settings
+Planted: coveredFor | list | nextId | placed | version
+Driving: ground | run
+the names of classes: Bale trailer | Box semi-trailer | Combine harvester | Compact combine | Disc harrow 12 m | Disc harrow 3.5 m | Disc harrow 6 m | Disc mower | Disc mower 2.1 m | Disc mower 8.7 m | Draper header | Feed mixer wagon | Feed mixer wagon 16 t | Feed mixer wagon 5 t | Fertilizer spreader 12 m | Fertilizer spreader 24 m | Fertilizer spreader 36 m | Field sprayer 12 m | Field sprayer 24 m | Four-furrow plough | Grain header | Grain trailer | Grain trailer 18 t | Grain trailer 6 t | Grain truck | Header wagon 12 m | Header wagon 9 m | Large baler | Large combine | Large semi-truck | Livestock trailer | Livestock trailer, 18 cattle | Livestock trailer, 4 cattle | Long grain semi-trailer | Manure spreader | Manure spreader 18,000 L | Manure spreader 5,000 L | Medium baler | Medium combine | Milk semi-trailer | Milk tanker | Milk tanker 18,000 L | Milk tanker 5,000 L | Row-crop tractor | Row-crop tractor with loader | Seed drill 15 m | Seed drill 4 m | Seed drill 8 m | Seedbed cultivator 12 m | Seedbed cultivator 4 m | Seedbed cultivator 8 m | Self-loading bale trailer | Self-propelled sprayer 24 m | Self-propelled sprayer 36 m | Self-propelled sprayer 48 m | Short grain semi-trailer | Six-furrow plough | Small baler | Small semi-truck | Straw blower | Straw blower 2 t | Straw blower 8 t | Stubble cultivator 3.5 m | Stubble cultivator 6 m | Stubble cultivator 9 m | Tracked tractor | Twelve-furrow plough | Utility tractor | Water tanker | Water tanker 24,000 L | Water tanker 8,000 L | Wheel loader | bed | bucket | butcher | carport-large | carport-small | combine-barn | combine-parking | compartment | dairy | farmhouse | fertilizer-silo | flat-storage | flow | grain-mill | greenhouse | hay-shelter | hold | liquid-tank | livestock-barn | loading-place | manure-store | market | parking-large | parking-small | pigsty | road-network | seed-plant | seed-silo | shed | sheep-barn | silo | slurry-tank | spinnery | sprinkler | trade | vehicle-barn | water-pump | water-tank | workers-cabin
+machines: aboard | acceleration | arm | armOut | armUp | asset | augerAngle | augerNode | augerOut | axle | bales | bar | beaterAngle | bed | boom | boomWidth | boughtAt | braking | bucket | care | cargoCapacity | carries | category | chamber | chute | clearance | collecting | color | contract | coulters | count | coupling | cradle | crop | cropHeight | cuttingWidth | deck | digsAt | discAngle | discs | drawbar | emptiesAt | engaged | engineSound | feederHinge | feederNode | feederUp | flow | flywheelAngle | folds | freight | fuel | fuelCapacity | fuelPerKm | good | grain | grainTankCapacity | handling | harvestWidth | header | headerAugerAngle | headerAugerNode | headerAugerSpeed | headerColor | headerSpin | heading | height | hitch | hold | holding | home | id | implement | kind | laying | length | lift | load | loan | mass | maxHeaderWidth | maxImplementWidth | model | modelScale | mounted | odometer | onMove | open | optionOf | path | pathStart | pickupAngle | pickupAt | pickupWidth | pin | position | power | powerNeeded | rainedOff | raised | ramp | reach | reelAngle | reelLift | reelNode | reelSpeed | rested | selfLoading | shownHeading | sowingWidth | space | spaces | speed | spin | spout | spreadingWidth | sprocketRadius | steer | steering | stopAt | swing | tank | target | task | tip | tipped | tools | topSpeed | towCapacity | tractor | travelled | turnSpeed | turned | unfold | unloadRate | unloading | unloadingAugerNode | wagon | water | width | workingSpeed | workingWidth
+buildings: animal | asked | asset | auto | bayCount | bayWidth | bays | beds | begun | capacity | care | clearHeight | construction | crop | depth | drainRate | filters | floor | ghost | goods | grain | growing | halls | heading | heap | heapCrop | herd | id | inRows | kind | label | liquid | listed | loadRate | loan | manure | maxSlope | name | on | orders | places | position | problem | public | reach | residents | roofRise | room | rooms | running | seasonalOnly | settled | shares | spout | stock | takes | trade | turned | unpaid | unsupplied | wallHeight | wanted | watering | width | yard
+compartment: asset | building | capacity | construction | crop | depth | drainRate | floor | ghost | goods | grain | heading | heap | heapCrop | id | kind | label | lifted | loan | maxSlope | name | position | public | reserved | width | yard
+loading-place: asset | building | construction | depth | floor | ghost | heading | id | kind | label | loan | maxSlope | name | position | public | side | width | yard
+bucket: capacity | crop | load | raise | tip
+flow: direction | last | left
+road-network: edges | nextId | nodes | roads | version

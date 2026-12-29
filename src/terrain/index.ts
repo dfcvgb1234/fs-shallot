@@ -322,7 +322,8 @@ export const TerrainPlugin: Plugin = {
     name: "Terrain",
     initialize(world) {
         const state = world.resource(Terrain);
-        regenerate(world);
+        // A saved farm brings its own (see ../sim/save).
+        if (!state.map) regenerate(world);
         state.worker = startWorker(world);
     },
     systems: [

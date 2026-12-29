@@ -7,7 +7,7 @@ import { type Field, fieldById, Fields } from ".";
 import { type Machine, setOutOn, type Share } from "./crew";
 import { type Berth, type Cutter, type Departure, leaving, markSwath, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
-import { beginRefill, endRefill, isLow, type Refill, refillDeparture, type Supply, stepRefill, useSupply } from "./refill";
+import { beginRefill, endRefill, isLow, list, type Refill, refillDeparture, type Supply, stepRefill, useSupply } from "./refill";
 
 /**
  * What sowing, working the soil, mowing, baling and looking after a crop share: a tractor fetches a tool from its bay, pulls it over a field or its share
@@ -136,9 +136,22 @@ function setOut<T extends WorkTool>(world: World, work: TractorWork<T>, job: Tra
     const { vehicle, tool } = job;
     setOutOn(world, field, job, work.verb(tool), departure);
     vehicle.task = work.task(tool, field);
-    vehicle.onMove = (from, to) => workBehind(world, work, job, from, to);
+    attach(world, work, job);
     job.lane = -1;
     if (tool.folds) vehicle.stopAt = job.workFrom;
+}
+
+/** Have a machine work the ground for its job as it drives. */
+function attach<T extends WorkTool>(world: World, work: TractorWork<T>, job: TractorJob<T>): void {
+    job.vehicle.onMove = (from, to) => workBehind(world, work, job, from, to);
+}
+
+/** Go on with the jobs of a saved farm. */
+export function takeUpJobs<T extends WorkTool>(world: World, work: TractorWork<T>, jobs: readonly TractorJob<T>[]): void {
+    for (const job of jobs) {
+        if (job.stage === "working" && job.workTo > 0 && !job.cleared) attach(world, work, job);
+        if (job.refill) list(world, job.refill);
+    }
 }
 
 /** Drive the lanes: the ground is worked along the middle of the lane, as far as the tool has come. */
@@ -232,6 +245,7 @@ export function stepJobs<T extends WorkTool>(world: World, work: TractorWork<T>,
                 endRefill(world, job);
             } else if (tractor.target >= job.workTo) {
                 job.cleared = true;
+                tractor.onMove = null;
                 // It got to the end after all.
                 if (job.refill) tractor.holding = false;
                 endRefill(world, job);

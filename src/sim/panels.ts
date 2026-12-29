@@ -15,6 +15,7 @@ import { machine, machines, paths, routes } from "../vehicles/panels";
 import { moment, report as weatherReport, today as weather } from "../weather/panels";
 import { drivers, housing } from "../workers/panels";
 import { debugReply } from "./debug";
+import { save } from "./save";
 
 /**
  * All that can be looked up about the game from outside the rules, by name: what a panel shows, as plain data with
@@ -28,6 +29,8 @@ export const PANELS = {
     dock, land, plot, auctionNews, auction, plan, projects, planMap, buildMenu, earthworks, newest,
     drivers, machines, machine, paths, routes,
     moment, map, mapWorth, soil, network, bounds, debugReply,
+    // Large, and work to make: only ever asked for, never looked at.
+    save,
 };
 
 type Panels = typeof PANELS;

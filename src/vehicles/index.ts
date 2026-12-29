@@ -62,6 +62,11 @@ export const VehicleJobs = {
     create: () => [] as ((world: World, seconds: number) => void)[],
 };
 
+/** What a kind of work does once a saved farm is back: it takes up what can't be saved, as the ground its machines work while they drive (`Vehicle.onMove`). */
+export const TakingUp = {
+    create: () => [] as ((world: World) => void)[],
+};
+
 /**
  * Whether the machines are being driven now, and the number of the frame's driving, `run`: what stays the same for all
  * its steps can be looked up once.

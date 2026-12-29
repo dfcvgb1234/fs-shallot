@@ -4,7 +4,7 @@ import { monthText, today } from "../economy/clock";
 import { isIdle } from "../hitching";
 import { StructuresPlugin } from "../structures";
 import { CROP, CUT, STRAW, Terrain } from "../terrain";
-import { Mower, Tractor, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { Mower, Tractor, type Vehicle, TakingUp, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { weatherLoss } from "../weather/loss";
 import { tooWetToCut, wetProblem } from "../weather/state";
 import { freeDrivers } from "../workers";
@@ -19,7 +19,7 @@ import { waitOutRain } from "./rain";
 import { beingSown, sowingWaits } from "./sowing";
 import { hasSward, mown } from "./sward";
 import { Tilling } from "./tillage";
-import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
+import { canGoOn, pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, takeUpJobs, type TractorWork } from "./tractor-work";
 import { treating, treatingWaits } from "./treatment";
 import { weedLoss } from "./weeds";
 
@@ -252,6 +252,7 @@ export const MowingPlugin: Plugin = {
     dependencies: [FieldsPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(mowStep);
+        world.resource(TakingUp).push((w) => takeUpJobs(w, WORK, w.resource(Mowing).jobs));
         world.resource(FieldWorks).push(MowWork);
     },
 };

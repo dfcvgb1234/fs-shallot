@@ -4,14 +4,14 @@ import { MONTH } from "../economy/clock";
 import { BALE_SIZES, type BaleGood, Bales, balesOn, clearBales, dropBale } from "../bales";
 import { StructuresPlugin } from "../structures";
 import { Ground, STRAW, Terrain } from "../terrain";
-import { Baler, Tractor, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { Baler, Tractor, TakingUp, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { type Field, Fields, FieldsPlugin } from ".";
 import { changeCells } from "./cover";
 import { crewStatus, wholeField } from "./crew";
 import { approachField, followRows, type Lane, laneMeters, STRAW_WIDTH } from "./field-work";
 import { type Point2, pointInPolygon } from "./geometry";
 import { fieldBusy, workedOn } from "./sowing";
-import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
+import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, takeUpJobs, type TractorWork } from "./tractor-work";
 
 /**
  * Baling the straw a harvest left in rows, and the hay a mower did. The baler follows the combine's or mower's own lanes, so a narrow pickup is enough
@@ -202,5 +202,6 @@ export const BalingPlugin: Plugin = {
     dependencies: [FieldsPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(baleStep);
+        world.resource(TakingUp).push((w) => takeUpJobs(w, WORK, w.resource(Baling).jobs));
     },
 };
