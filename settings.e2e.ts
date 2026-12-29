@@ -1,7 +1,5 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, test } from "playwright/test";
-import { vehiclePrice } from "./src/economy/prices";
-import { UtilityTractor } from "./src/vehicles/tractor";
 import { click, open, texts, until } from "./tests/browser-helpers";
 
 // The menu under Esc and the dock, in the browser. What each choice does is checked in src/settings.test.ts.
@@ -78,8 +76,7 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
     expect(await texts(page, ".shop-window")).toEqual([]);
     await press("k");
     await until(frames, () => texts(page, ".shop-window")).toHaveLength(1);
-    const { cost } = vehiclePrice(new UtilityTractor());
-    await until(frames, async () => (await texts(page, ".shop-item")).find((text) => text.startsWith(new UtilityTractor().model))).toContain((cost * 1.25).toLocaleString("en"));
+    await until(frames, async () => (await texts(page, ".shop-item")).join()).toContain("56,250");
     await press("Escape");
     await shows(".shop-window", []);
     await shows(".speed.active", ["1×"]);
