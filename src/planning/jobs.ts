@@ -54,11 +54,13 @@ export const lineLength = (points: readonly Point2[]) =>
 const meters = (v: number) => `${Math.round(v).toLocaleString("en")} m`;
 const hectares = (m2: number) => (m2 >= 10_000 ? `${(m2 / 10_000).toFixed(2)} ha` : `${Math.round(m2)} m²`);
 
-/** m³ dug off plus filled in by a change of the ground, on a map `size` meters across. */
-export function earthVolume(change: Float32Array, size: number): number {
+/** m³ dug off plus filled in by a change of the ground, on a map `size` meters across. What is in `without` doesn't count as a part of it. */
+export function earthVolume(change: Float32Array, size: number, without?: Float32Array): number {
     const cell = (size / (RESOLUTION - 1)) ** 2;
     let sum = 0;
-    for (const by of change) sum += Math.abs(by);
+    // By index, and without a list of the differences: it is added up again and again during a stroke.
+    if (without) for (let k = 0; k < change.length; k++) sum += Math.abs(change[k]! - without[k]!);
+    else for (let k = 0; k < change.length; k++) sum += Math.abs(change[k]!);
     return sum * cell;
 }
 

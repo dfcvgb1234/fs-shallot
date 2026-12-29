@@ -139,3 +139,38 @@ test("the page knows whether it has been answered", async () => {
     // The panels go by this to show it at once: that of `ask`, and of the order itself.
     expect(remote!.answers).toBeGreaterThanOrEqual(answers + 2);
 });
+
+test("the rules keep up with a brush, so that the plan shows at once what is done after it", async () => {
+    const { world, copy, frame } = await start();
+    await frame(0);
+    await Promise.all([send(world, { type: "openPlan", open: true }), frame(0)]);
+    // The page as it draws, which doesn't wait for the rules.
+    const draw = async () => {
+        remote!.update(world, copy);
+        remote!.step(1 / 60, false);
+        look(world, "plan");
+        latest(world, "planMap");
+        latest(world, "earthworks");
+        await Bun.sleep(5);
+    };
+    for (let i = 0; i < 150; i++) {
+        send(world, { type: "shapeGround", tool: "raise", at: [i / 10 - 1500, 1500], brush: { radius: 120, strength: 0.5 }, lower: false, seconds: 1 / 60 });
+        await draw();
+    }
+    const released = performance.now();
+    let problem: string | null | undefined;
+    send(world, { type: "endShaping" });
+    send(world, { type: "build", drawn: { kind: "structure", structure: "silo", position: [1500, 1500], heading: 0 } }).then((answer) => (problem = answer));
+    while (problem === undefined) await draw();
+    // It is a few hundredths of a second, and was many seconds when each touch of the brush had all panels worked out.
+    expect(performance.now() - released).toBeLessThan(1500);
+    expect(problem).toBeNull();
+    expect(look(world, "plan")!.jobs.map(({ label }) => label)).toEqual(["Earthworks", "Grain silo"]);
+    expect(latest(world, "planMap")!.outlines).toHaveLength(1);
+    expect(latest(world, "earthworks")!.volume).toBeGreaterThan(0);
+    send(world, { type: "discardPlan" }).then((answer) => (problem = answer));
+    problem = undefined;
+    while (problem === undefined) await draw();
+    expect(look(world, "plan")!.empty).toBe(true);
+    expect(latest(world, "planMap")!.outlines).toEqual([]);
+}, 60_000);
