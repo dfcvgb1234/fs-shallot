@@ -145,7 +145,8 @@ function strokeChange(world: World): Float32Array {
 export function plannedVolume(world: World): number {
     const { remaining, active, draft } = world.resource(Planning);
     const { planned, shown } = world.resource(Terrain);
-    return earthVolume(active && shown ? planned.map((h, k) => h - remaining[k]!) : draft, mapSize(world));
+    const size = mapSize(world);
+    return active && shown ? earthVolume(planned, size, remaining) : earthVolume(draft, size);
 }
 
 function addEarth(to: Float32Array, { index, change }: Earthwork, share: number): void {
