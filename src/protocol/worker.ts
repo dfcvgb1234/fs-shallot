@@ -4,7 +4,7 @@ import { perform } from "../sim/commands";
 import type { Changes } from "../sim/copy";
 import { panelData, type PanelName } from "../sim/panels";
 import { Host } from "./host";
-import { type Ask, forgotten, type FromRules, keyOf, type Shown, STANDING, type Timings, type ToRules } from "./messages";
+import { type Ask, forgotten, type FromRules, keyOf, type Shown, slotOf, STANDING, STREAMED, type Timings, type ToRules } from "./messages";
 
 /** The rules of the game on a thread of their own. The page says when to go on, a frame at a time, so that they stand still when it does. */
 
@@ -17,10 +17,10 @@ let host: Host | null = null;
 /** a limit of its own that it was started with, in place of `budgetFor` */
 let budget: number | undefined;
 let steps = 0;
-/** The panels that are being looked at, by their text, and when they last were. */
+/** The panels that are being looked at, by their `slotOf`, and when they last were. */
 const watched = new Map<string, { ask: Ask; at: number; step: number }>();
 
-const watch = (ask: Ask) => watched.set(keyOf(ask), { ask, at: performance.now(), step: steps });
+const watch = (ask: Ask) => watched.set(slotOf(ask), { ask, at: performance.now(), step: steps });
 
 function show([panel, ...subject]: Ask): unknown {
     try {
@@ -85,7 +85,7 @@ self.onmessage = async ({ data }: MessageEvent<ToRules>) => {
     const { id } = data;
     try {
         const value = data.type === "command" ? perform(host!.world, data.command) : show(data.ask);
-        post({ type: "answer", id, value, shown: data.type === "command" ? watching() : [] });
+        post({ type: "answer", id, value, shown: data.type === "command" && !STREAMED.has(data.command.type) ? watching() : [] });
     } catch (error) {
         console.error(error);
         post({ type: "failed", id, reason: String(error) });
