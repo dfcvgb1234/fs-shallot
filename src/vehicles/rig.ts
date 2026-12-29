@@ -69,3 +69,17 @@ export function angleDelta(a: number, b: number): number {
     if (d <= -Math.PI) d += Math.PI * 2;
     return d;
 }
+
+/** A placement part of the way from one to another, `t` 0..1, turning the short way round. */
+export function between(a: Pose, b: Pose, t: number): Pose {
+    const mix = (from: number, to: number) => from + (to - from) * t;
+    // The same turn has two quaternions: take the nearer.
+    const side = a.rotation.reduce((sum, v, i) => sum + v * b.rotation[i]!, 0) < 0 ? -1 : 1;
+    const turned = a.rotation.map((v, i) => mix(v, side * b.rotation[i]!));
+    const length = Math.hypot(...turned) || 1;
+    return {
+        translation: a.translation.map((v, i) => mix(v, b.translation[i]!)) as Vec3,
+        rotation: turned.map((v) => v / length) as Quat,
+        scale: mix(a.scale, b.scale),
+    };
+}

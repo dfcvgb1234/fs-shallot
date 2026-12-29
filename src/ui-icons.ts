@@ -90,8 +90,10 @@ export function icon(name: IconName): SVGSVGElement {
 export const TOOL_ICONS: Partial<Record<Exclude<Tool, null>, IconName>> = {
     field: "fields",
     "vehicle-barn": "barn",
+    "combine-barn": "barn",
     "parking-small": "parking",
     "parking-large": "parking",
+    "combine-parking": "parking",
     "carport-small": "covered",
     "carport-large": "covered",
     farmhouse: "house",

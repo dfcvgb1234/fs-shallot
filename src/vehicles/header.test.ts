@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
 import { loadGltf } from "@dylanebert/shallot/gltf";
-import { HeaderSpace } from "../structures";
 import { angleDelta, type Vec3 } from "./rig";
-import { buildRig, CombineHarvester, DraperHeader, GrainHeader, GrainTrailer, Harvester, LargeCombine, MediumCombine, RowCropTractor, SmallSeedDrill, TrackedTractor, UtilityTractor, type Vehicle } from ".";
+import { buildRig, CombineHarvester, DraperHeader, GrainHeader, GrainTrailer, Harvester, type Header, LargeCombine, MediumCombine, RowCropTractor, SmallSeedDrill, TrackedTractor, UtilityTractor, type Vehicle } from ".";
 
 const load = async (vehicle: Vehicle) => buildRig({ nodes: (await loadGltf(new URL(`../../public/${vehicle.asset}`, import.meta.url))).nodes, primitives: [] });
 const close = (a: Vec3, b: Vec3) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 2));
@@ -86,40 +85,33 @@ test("a header stays on the feeder, up on the way and down to cut, and turns onl
     expect(highest).toBeGreaterThan(0.4);
     expect(turned).toBeGreaterThan(5);
     combine.advance(2);
+    // It has gone from its wagon onto the feeder on the way.
+    header.advance(3);
     expect(combine.settled).toBe(true);
     close(combine.headerPose(header).translation, level.translation);
 });
 
-test("a combine drives front first up to a header in its space, and backs out clear of it", () => {
+test("on its wagon a header follows the combine lengthwise, through any bend", () => {
     for (const [combine, header] of [
         [new MediumCombine(), new GrainHeader()],
         [new LargeCombine(), new DraperHeader()],
-    ] as [Harvester, GrainHeader][]) {
-        const space = new HeaderSpace();
-        space.position = [30, -10];
-        space.heading = 0.8;
-        const { at, heading } = space.bayPose(0);
-        header.place(at, heading + Math.PI);
-        const stand = -combine.reachTo(header);
-        const front = stand + header.length / 2;
-        combine.place([at[0] + 70, at[1] - 30]);
-        combine.drive(space.driveInto(0, stand, front));
-        while (!combine.settled) combine.advance(0.05);
-        // On coupling the header doesn't jump.
-        combine.couple(header);
-        expect(Math.hypot(header.position[0] - at[0], header.position[1] - at[1])).toBeLessThan(0.1);
-        expect(Math.abs(angleDelta(header.heading, heading + Math.PI))).toBeLessThan(0.02);
-        combine.drive(space.backOut(0, front));
+    ] as [Harvester, Header][]) {
+        combine.place([0, 0]);
+        header.place([0, combine.pin[2] - header.wagon.drawbar[2]]);
+        expect(combine.canTow(header.wagon)).toBe(true);
+        expect(combine.couple(header.wagon)).toBe(true);
+        expect(combine.header).toBeNull();
+        expect(combine.cutWidth).toBe(0);
+        // All of it is behind the combine, as long as the header is wide.
+        expect(combine.towed).toBeGreaterThan(header.width);
+        combine.drive([{ x: 0, z: 40 }, { x: 60, z: 70 }, { x: 60, z: 10 }, { x: 0, z: -40 }]);
         while (combine.moving) {
-            combine.advance(0.05);
-            // Straight until it is out, so it takes nothing beside it along.
-            for (const x of [-0.5, 0.5])
-                for (const z of [-0.5, 0.5]) {
-                    const [side, along] = space.toLocal(...header.toWorld(x * header.width, z * header.length));
-                    if (along < space.depth / 2 + 0.5) expect(Math.abs(side)).toBeLessThan(space.width / 2);
-                }
+            combine.advance(1 / 20);
+            const [px, pz] = combine.toWorld(0, combine.pin[2]);
+            const [ex, ez] = header.wagon.toWorld(0, header.wagon.drawbar[2]);
+            expect(Math.hypot(ex - px, ez - pz)).toBeLessThan(1e-6);
+            expect(Math.hypot(header.position[0] - header.wagon.position[0], header.position[1] - header.wagon.position[1])).toBeLessThan(1);
+            expect(Math.abs(angleDelta(header.heading, header.wagon.heading + Math.PI / 2))).toBeLessThan(1e-9);
         }
-        // It stands across the front, ready to drive off.
-        expect(Math.abs(angleDelta(combine.heading, heading))).toBeLessThan(Math.PI / 2 + 0.3);
     }
 });

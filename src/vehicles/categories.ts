@@ -5,7 +5,7 @@ import type { Point2 } from "../fields/geometry";
 import { GOODS } from "../goods";
 import { type BedSpace, TippingBed } from "./bed";
 import { Hold } from "./hold";
-import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
+import { angleDelta, axisAngle, between, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 import { type RigNode, standingHeight, Vehicle, type VehiclePart } from "./vehicle";
 
 /**
@@ -13,10 +13,15 @@ import { type RigNode, standingHeight, Vehicle, type VehiclePart } from "./vehic
  * `Vehicle`'s. A concrete model (see `./models`) extends one of these and overrides what differs.
  */
 
-/** Takes an implement along: a tractor one it pulls, a combine the header on its front. */
+/** Takes an implement along: a tractor one it pulls, a combine the header on its front or the wagon that is on behind it. */
 export abstract class Carrier extends Vehicle {
     /** where an implement goes on, in the vehicle's frame */
     abstract readonly hitch: Vec3;
+
+    /** Where a given implement goes on, for what has more places than one. */
+    hitchFor(_implement: Implement): Vec3 {
+        return this.hitch;
+    }
 
     /** what is coupled to it, which follows wherever it drives */
     implement: Implement | null = null;
@@ -55,7 +60,7 @@ export abstract class Carrier extends Vehicle {
 
     /** Meters from its own middle back to the middle of what it takes along; less than 0 for something in front. */
     reachTo(implement: Implement): number {
-        return implement.drawbar[2] - this.hitch[2];
+        return implement.drawbar[2] - this.hitchFor(implement)[2];
     }
 
     override place(at: Point2, heading = 0): this {
@@ -113,6 +118,8 @@ export abstract class Harvester extends Carrier {
     readonly hitch: Vec3 = [0, 0.65, 4.45];
     /** the axle the feeder is raised about */
     readonly feederHinge: Vec3 = [0, 1.55, 2.35];
+    /** the pin at its back that its header's wagon goes on */
+    readonly pin: Vec3 = [0, 0.55, -4.95];
     /** liters of grain the tank holds */
     readonly grainTankCapacity: number = 9000;
     /** liters per second when emptying the tank into a trailer or truck */
@@ -145,8 +152,10 @@ export abstract class Harvester extends Carrier {
     headerAugerAngle = 0;
     /** how far the feeder is raised, 0 to 1: up on the way, down to cut and at a stand */
     lift = 0;
+    /** set at the header's wagon: the feeder stays up at a stand too */
+    feederUp = false;
 
-    /** Whether it needs a header from its bay before it can cut. */
+    /** Whether its header comes off, for it to drive with that on a wagon behind it. */
     get detachable(): boolean {
         return this.maxHeaderWidth > 0;
     }
@@ -162,22 +171,40 @@ export abstract class Harvester extends Carrier {
     }
 
     canTow(implement: Implement): boolean {
-        return implement instanceof Header && implement.cuttingWidth <= this.maxHeaderWidth;
+        const header = implement instanceof HeaderWagon ? implement.header : implement;
+        return header instanceof Header && header.cuttingWidth <= this.maxHeaderWidth;
     }
 
-    /** A header hangs on its front, so nothing is behind it. */
-    override towedWith(): number {
-        return 0;
+    /** A header goes on its front, and the wagon behind it. */
+    override hitchFor(implement: Implement): Vec3 {
+        return implement instanceof HeaderWagon ? this.pin : this.hitch;
+    }
+
+    /** Nothing of a header on its front is behind it. */
+    override towedWith(implement: Implement): number {
+        return implement instanceof HeaderWagon ? super.towedWith(implement) : 0;
     }
 
     override get settled(): boolean {
-        return !this.moving && this.lift === 0;
+        return !this.moving && this.lift === (this.feederUp ? 1 : 0) && (this.header?.handedOver ?? true);
     }
 
-    /** Where a header that is on sits, in the vehicle's frame, with the feeder as high as it is now. */
-    headerPose(header: Header): Pose {
+    /** What it leaves behind of a header goes onto that one's wagon. */
+    override uncouple(): void {
+        const { header } = this;
+        super.uncouple();
+        header?.board();
+    }
+
+    /** Meters from its own middle ahead to that of a header on the raised feeder. */
+    reachUp(header: Header): number {
+        return this.headerPose(header, 1).translation[2];
+    }
+
+    /** Where a header that is on sits, in the vehicle's frame, with the feeder as high as it is now or as asked. */
+    headerPose(header: Header, lift = this.lift): Pose {
         const [hinge, hook, eye] = [this.feederHinge, this.hitch, header.drawbar];
-        const raised: Pose = { translation: hinge, rotation: axisAngle([1, 0, 0], -FEEDER_LIFT * this.lift), scale: 1 };
+        const raised: Pose = { translation: hinge, rotation: axisAngle([1, 0, 0], -FEEDER_LIFT * lift), scale: 1 };
         return compose(raised, { translation: [0, hook[1] - eye[1] - hinge[1], hook[2] - eye[2] - hinge[2]], rotation: IDENTITY, scale: 1 });
     }
 
@@ -185,6 +212,7 @@ export abstract class Harvester extends Carrier {
         this.unloading = false;
         this.augerOut = 0;
         this.lift = 0;
+        this.feederUp = false;
         return super.place(at, heading);
     }
 
@@ -196,7 +224,7 @@ export abstract class Harvester extends Carrier {
         this.reelAngle += this.reelSpeed * spin * step;
         this.headerAugerAngle += this.headerAugerSpeed * spin * step;
         this.header?.turn(this.reelSpeed * spin * step, this.headerAugerSpeed * spin * step);
-        const raised = this.detachable && this.moving && !this.working ? 1 : 0;
+        const raised = this.detachable && (this.feederUp || (this.moving && !this.working)) ? 1 : 0;
         this.lift += Math.max(-step / 1.5, Math.min(step / 1.5, raised - this.lift));
         const target = this.unloading ? 1 : 0;
         this.augerOut += Math.max(-step / 3, Math.min(step / 3, target - this.augerOut));
@@ -262,9 +290,9 @@ export abstract class Tractor extends Carrier {
     /** the drawbar pin, in the vehicle's frame */
     readonly hitch: Vec3 = [0, 0.49, -2.17];
 
-    /** Whether it is strong enough for something. A header is no load: only a combine takes one. */
+    /** Whether it is strong enough for something. A header is no load, nor is its wagon: only a combine takes those. */
     canTow(implement: Implement): boolean {
-        return !(implement instanceof Header) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth && implement.powerNeeded <= this.power;
+        return !(implement instanceof Header || implement instanceof HeaderWagon) && implement.grossMass <= this.towCapacity && implement.span <= this.maxImplementWidth && implement.powerNeeded <= this.power;
     }
 
     /** It works no faster than its implement can. */
@@ -310,11 +338,6 @@ export abstract class Implement extends Vehicle {
     /** how far up it is raised to be moved, 0..1 */
     protected lift = 0;
 
-    /** Whether it is kept with its front to the back of its bay, so that a combine drives up to it. */
-    get noseIn(): boolean {
-        return false;
-    }
-
     /** kg fully loaded */
     get grossMass(): number {
         return this.mass;
@@ -349,7 +372,8 @@ export abstract class Implement extends Vehicle {
 
     /** Put the drawbar eye on the tractor's pin, at the present heading. */
     protected hang(): void {
-        const [hx, hz] = this.tractor!.toWorld(this.tractor!.hitch[0], this.tractor!.hitch[2]);
+        const hitch = this.tractor!.hitchFor(this);
+        const [hx, hz] = this.tractor!.toWorld(hitch[0], hitch[2]);
         const reach = this.drawbar[2];
         this.position = [hx - Math.sin(this.heading) * reach, hz - Math.cos(this.heading) * reach];
     }
@@ -359,7 +383,8 @@ export abstract class Implement extends Vehicle {
         const tractor = this.tractor;
         if (!tractor) return;
         if (this.mounted) return this.lineUp();
-        const [hx, hz] = tractor.toWorld(tractor.hitch[0], tractor.hitch[2]);
+        const hitch = tractor.hitchFor(this);
+        const [hx, hz] = tractor.toWorld(hitch[0], hitch[2]);
         const [sin, cos] = [Math.sin(this.heading), Math.cos(this.heading)];
         const ax = this.position[0] + sin * this.axle;
         const az = this.position[1] + cos * this.axle;
@@ -382,11 +407,11 @@ export abstract class Implement extends Vehicle {
     override groundPose(world: World): Pose {
         if (!this.tractor) return super.groundPose(world);
         if (this.mounted) {
-            const { hitch } = this.tractor;
+            const hitch = this.tractor.hitchFor(this);
             const up = hitch[1] - this.drawbar[1] + LINKAGE_LIFT * this.lift;
             return compose(this.tractor.groundPose(world), { translation: [0, up, hitch[2] - this.drawbar[2]], rotation: IDENTITY, scale: 1 });
         }
-        const pin = compose(this.tractor.groundPose(world), { translation: this.tractor.hitch, rotation: IDENTITY, scale: 1 });
+        const pin = compose(this.tractor.groundPose(world), { translation: this.tractor.hitchFor(this), rotation: IDENTITY, scale: 1 });
         const half = this.width * 0.4;
         const left = standingHeight(world, ...this.toWorld(half, this.axle));
         const right = standingHeight(world, ...this.toWorld(-half, this.axle));
@@ -535,7 +560,53 @@ export abstract class Drill extends FieldTool {
     }
 }
 
-/** The front of a combine that cuts the crop, where it comes off: kept in a bay of its own, and hooked onto the feeder to harvest. */
+/** Seconds in which a header goes from its wagon onto the feeder, or back. */
+const HANDOVER = 2.5;
+
+/**
+ * What a header is taken along the roads on, lengthwise behind its combine. It comes with the header and always stays
+ * its own: whatever the combine hasn't on its feeder is on here, a quarter turn round, its back to the wagon's right.
+ */
+export abstract class HeaderWagon extends Implement {
+    readonly category = "header-wagon" as const;
+    override readonly width: number = 2.4;
+    override readonly height: number = 0.9;
+    override readonly color: [number, number, number] = [0.2, 0.21, 0.23];
+    readonly mass: number = 1500;
+
+    /** what it is for: set by that when it is made */
+    header: Header | null = null;
+    /** where the header lies on it, in the wagon's frame: level with what a raised feeder holds, its middle over the wagon's */
+    readonly cradle: Vec3 = [-0.325, 0.69, 0];
+
+    override lineUp(): void {
+        super.lineUp();
+        this.header?.ride();
+    }
+
+    override follow(): void {
+        super.follow();
+        this.header?.ride();
+    }
+
+    override place(at: Point2, heading = 0): this {
+        super.place(at, heading);
+        this.header?.ride();
+        return this;
+    }
+
+    /** Its beam on wheels, with the drawbar. */
+    override parts(): VehiclePart[] {
+        const wheel = (x: number, z: number): VehiclePart => ({ offset: [x, 0.35, z], size: [0.3, 0.7, 0.7], color: [0.1, 0.1, 0.11] });
+        return [
+            { offset: [0, 0.55, 0], size: [0.3, 0.2, this.length], color: this.color },
+            { offset: [0, 0.55, (this.length / 2 + this.drawbar[2]) / 2], size: [0.14, 0.12, this.drawbar[2] - this.length / 2], color: this.color },
+            ...[-1, 1].flatMap((side) => [-0.55, 0.55].map((z) => wheel(side * 0.95, this.axle + z))),
+        ];
+    }
+}
+
+/** The front of a combine that cuts the crop, where it comes off: on its wagon, or hooked onto the feeder to harvest. */
 export abstract class Header extends Implement {
     readonly category = "header" as const;
     override readonly width: number = 9.5;
@@ -549,6 +620,12 @@ export abstract class Header extends Implement {
     readonly mass: number = 3000;
     /** meters cut in one pass */
     readonly cuttingWidth: number = 9;
+    /** what it is taken along on */
+    abstract readonly wagon: HeaderWagon;
+    /** how far it is on the wagon: 1 lying on it, 0 on the feeder, and in between on its way from one to the other */
+    aboard = 1;
+    /** set to have the combine lay it on the wagon, which it stands at */
+    laying = false;
 
     /** Model nodes that turn while cutting. */
     readonly reelNode: string = "Reel";
@@ -556,8 +633,9 @@ export abstract class Header extends Implement {
     private reelAngle = 0;
     private augerAngle = 0;
 
-    override get noseIn(): boolean {
-        return true;
+    /** Whether it is where it is to be: on the feeder, or on the wagon. */
+    get handedOver(): boolean {
+        return this.aboard === (this.laying ? 1 : 0);
     }
 
     /** Turn the reel and the auger, driven by the combine. */
@@ -572,6 +650,43 @@ export abstract class Header extends Implement {
         return super.nodeMotion(node);
     }
 
+    protected override tick(step: number): void {
+        super.tick(step);
+        if (this.tractor) this.aboard = Math.max(0, Math.min(1, this.aboard + (this.laying ? step : -step) / HANDOVER));
+    }
+
+    /** Lie on the wagon. */
+    board(): void {
+        this.aboard = 1;
+        this.laying = false;
+        this.ride();
+    }
+
+    /** Go where the wagon is, if it is on that. */
+    ride(): void {
+        if (this.tractor) return;
+        this.heading = this.shownHeading = this.wagon.shownHeading + Math.PI / 2;
+        this.position = this.wagon.toWorld(this.cradle[0], this.cradle[2]);
+    }
+
+    private get cradle(): Vec3 {
+        return this.wagon.cradle;
+    }
+
+    /** Where it lies on the wagon. */
+    private cradlePose(world: World): Pose {
+        return compose(this.wagon.groundPose(world), { translation: this.cradle, rotation: axisAngle([0, 1, 0], Math.PI / 2), scale: 1 });
+    }
+
+    /** Off a combine it is on its wagon, so that is what is put somewhere, facing `heading`. */
+    override place(at: Point2, heading = 0): this {
+        if (this.tractor) return super.place(at, heading);
+        this.aboard = 1;
+        this.laying = false;
+        this.wagon.place(at, heading);
+        return this;
+    }
+
     /** It is fixed to the feeder, so it turns as the combine does. */
     override follow(): void {
         this.lineUp();
@@ -579,7 +694,9 @@ export abstract class Header extends Implement {
 
     override groundPose(world: World): Pose {
         const combine = this.tractor;
-        return combine instanceof Harvester ? compose(combine.groundPose(world), combine.headerPose(this)) : super.groundPose(world);
+        if (!(combine instanceof Harvester)) return this.cradlePose(world);
+        const held = compose(combine.groundPose(world), combine.headerPose(this));
+        return this.aboard === 0 ? held : between(held, this.cradlePose(world), this.aboard * this.aboard * (3 - 2 * this.aboard));
     }
 
     /** The table with its back wall and the reel over it. */

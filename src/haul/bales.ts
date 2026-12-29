@@ -309,7 +309,7 @@ function setOut(world: World, job: BaleJob): void {
 
 function advanceJob(world: World, job: BaleJob, seconds: number): void {
     const { vehicle, trailer, dock } = job;
-    const rig: Rig<BaleTrailer, Tractor> = { tractor: vehicle, implement: trailer };
+    const rig: Rig<BaleTrailer> = { tractor: vehicle, implement: trailer };
     const loader = isLoader(trailer) ? trailer : null;
     /** How many bales are handled by now: whole ones only. */
     const handle = (kind: BaleKind) => {
@@ -417,7 +417,7 @@ export function haulBales(world: World, seconds: number): void {
         state.jobs = [];
     }
     /** Send a parked tractor for a trailer; the job keeps what it is for. */
-    const start = ({ tractor, implement }: Rig<BaleTrailer, Tractor>, task: string): BaleJob => {
+    const start = ({ tractor, implement }: Rig<BaleTrailer>, task: string): BaleJob => {
         const job: BaleJob = { vehicle: tractor, trailer: implement, stage: "hitching", field: null, passes: [], dock: null, docked: false, market: null, kind: implement.kind, good: implement.good, amount: 0, handled: 0, inBay: false };
         state.jobs.push(job);
         fetchImplement(world, { tractor, implement }, task);

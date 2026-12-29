@@ -1,23 +1,24 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import type { Point2 } from "./fields/geometry";
 import { berthOf, distance, fetchImplement, findRig, isIdle, returnImplement, shelve, unhitch } from "./hitching";
-import { type Departure, leaving, wayHome } from "./fields/field-work";
+import { leaving, wayHome } from "./fields/field-work";
+import { parkPair } from "./fields/header-trip";
 import { HaulPlugin } from "./haul";
-import { accepts, assignBay, type BayRef, openBays, parkings, parkVehicle, StructuresPlugin } from "./structures";
+import { accepts, assignBay, bayFree, type BayRef, headerOf, openBays, parkings, parkVehicle, StructuresPlugin } from "./structures";
 import { SowingPlugin } from "./fields/sowing";
 import { TillagePlugin } from "./fields/tillage";
 import { TreatmentPlugin } from "./fields/treatment";
 import { Terrain } from "./terrain";
-import { type Carrier, Implement, type Vehicle, VehicleJobs, VehiclesPlugin } from "./vehicles";
+import { Carrier, Harvester, type Header, Implement, type Tractor, type Vehicle, VehicleJobs, VehiclesPlugin } from "./vehicles";
 import { freeDrivers } from "./workers";
 
 /** A machine on its way to another bay, because the one it had is not meant for it any more. */
 interface Move {
     vehicle: Vehicle;
     /** what pulls it, if it is an implement */
-    tractor: Carrier | null;
-    /** the way out of the old bay with it, where that is not straight ahead */
-    departure?: Departure;
+    tractor: Tractor | null;
+    /** what a combine tows along to its new bay */
+    header?: Header | null;
     /** "parking" is the tractor going back to its own bay */
     stage: "hitching" | "moving" | "parking";
 }
@@ -30,42 +31,62 @@ export function misplaced({ parking, bay }: BayRef): boolean {
     return !!vehicle && !accepts(parking.filters[bay]!, vehicle.model);
 }
 
-/** The finished bay nearest a point that a machine can go to, or null. */
-function bayFor(world: World, vehicle: Vehicle, from: Point2): BayRef | null {
+/** Where the header goes when its combine is kept in a bay, if there is a free place for it. */
+function besideBay(world: World, { parking, bay }: BayRef, header: Header): BayRef | null {
+    const partner = parking.partnerOf(bay);
+    return partner !== null && parking.holds(partner, header) && bayFree(world, { parking, bay: partner }) ? { parking, bay: partner } : null;
+}
+
+/** The finished bay nearest a point that a machine can go to, with its header if it has one, or null. */
+function bayFor(world: World, vehicle: Vehicle, from: Point2, header: Header | null = null): BayRef | null {
     const far = ({ parking, bay }: BayRef) => distance(parking.bayPose(bay).at, from);
     return openBays(world, vehicle)
-        .filter(({ parking }) => parking.construction === null)
+        .filter((ref) => ref.parking.construction === null && (!header || besideBay(world, ref, header)))
         .reduce<BayRef | null>((best, ref) => (!best || far(ref) < far(best) ? ref : best), null);
 }
 
-/** Send an idle machine that is misplaced to a bay that takes it, if there is one, somebody to drive and, for an implement, a tractor. */
+/** Send an idle machine that is misplaced to a bay that takes it, if there is one, somebody to drive and, for an implement, a tractor. A combine takes its header along. */
 function relocate(world: World, vehicle: Vehicle): void {
     if (freeDrivers(world) <= 0) return;
-    const bay = bayFor(world, vehicle, vehicle.position);
+    const header = vehicle instanceof Harvester ? headerOf(world, vehicle) : null;
+    const bay = bayFor(world, vehicle, vehicle.position, header);
     if (!bay) return;
     const { list } = world.resource(Moves);
     if (vehicle instanceof Implement) {
-        const rig = findRig<Implement, Carrier>(world, vehicle.position, (v): v is Implement => v === vehicle);
+        const rig = findRig<Implement>(world, vehicle.position, (v): v is Implement => v === vehicle);
         if (!rig) return;
         // Fetched from where it stands, before the new bay is its own.
         fetchImplement(world, rig, "Moving to another space");
-        const departure = vehicle.noseIn ? leaving(rig.tractor, berthOf(world, vehicle, rig.tractor)!) : undefined;
         assignBay(world, vehicle, bay);
-        list.push({ vehicle, tractor: rig.tractor, stage: "hitching", departure });
+        list.push({ vehicle, tractor: rig.tractor, stage: "hitching" });
         return;
     }
+    if (header) {
+        (vehicle as Harvester).couple(header.wagon);
+        header.engaged = true;
+        header.task = "Moving to another space";
+    }
     const { from, exit } = leaving(vehicle, berthOf(world, vehicle)!);
+    const place = header && besideBay(world, bay, header);
     assignBay(world, vehicle, bay);
+    if (header) assignBay(world, header, place!);
     vehicle.engaged = true;
     vehicle.task = "Moving to another space";
-    vehicle.drive([...exit, ...wayHome(world, vehicle, from, bay)]);
-    list.push({ vehicle, tractor: null, stage: "moving" });
+    vehicle.drive([...exit, ...wayHome(world, vehicle, from, berthOf(world, vehicle)!)]);
+    list.push({ vehicle, tractor: null, header, stage: "moving" });
+}
+
+/** Put a machine that drives itself in its new bay at once, with what it tows. */
+function parkAll(world: World, { vehicle, header }: Move): void {
+    if (header) parkPair(world, vehicle as Harvester, header);
+    else parkVehicle(world, vehicle);
 }
 
 function advance(world: World, move: Move): void {
     const { vehicle, tractor } = move;
-    if (tractor ? !tractor.settled : vehicle.moving) return;
-    if (!tractor) return parkVehicle(world, vehicle);
+    const driver = tractor ?? vehicle;
+    if (driver instanceof Carrier ? !driver.settled : driver.moving) return;
+    if (!tractor) return parkAll(world, move);
     const rig = { tractor, implement: vehicle as Implement };
     if (move.stage === "hitching") {
         tractor.couple(rig.implement);
@@ -73,7 +94,7 @@ function advance(world: World, move: Move): void {
         // Straight out of the old bay, far enough to turn with the implement on.
         const ahead = tractor.length + tractor.towed + 6;
         const [x, z] = tractor.toWorld(0, ahead);
-        returnImplement(world, rig, move.departure ?? { from: [x, z], exit: [{ x, z, maxSpeed: 3, why: "Pull out with the implement" }] });
+        returnImplement(world, rig, { from: [x, z], exit: [{ x, z, maxSpeed: 3, why: "Pull out with the implement" }] });
         tractor.task = `Moving the ${vehicle.model.toLowerCase()}`;
     } else if (move.stage === "moving") {
         move.stage = "parking";
@@ -87,9 +108,9 @@ export function relocateStep(world: World): void {
     const terrain = world.resource(Terrain);
     if (moves.terrainVersion !== terrain.version) {
         moves.terrainVersion = terrain.version;
-        for (const { vehicle, tractor } of moves.list)
-            if (tractor) shelve(world, { tractor, implement: vehicle as Implement });
-            else parkVehicle(world, vehicle);
+        for (const move of moves.list)
+            if (move.tractor) shelve(world, { tractor: move.tractor, implement: move.vehicle as Implement });
+            else parkAll(world, move);
         moves.list = [];
     }
     for (const parking of parkings(world))

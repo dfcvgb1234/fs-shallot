@@ -27,10 +27,10 @@ export function openShop(world: World, bay: Bay | null = null): void {
     shop.bay = bay;
     const kept = bay && look(world, "parking", { id: bay.parking });
     if (kept) {
-        const { filter } = kept.bays[bay.bay]!;
+        const { filter, fitting } = kept.bays[bay.bay]!;
         const suits = (Model: Model) => {
             const { model } = new Model();
-            return kept.fitting.includes(model) && (filter?.includes(model) ?? true);
+            return fitting.includes(model) && (filter?.includes(model) ?? true);
         };
         if (!suits(shop.Model)) shop.Model = SHOP.find(suits) ?? shop.Model;
     }

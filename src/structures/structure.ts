@@ -11,7 +11,8 @@ export type StructureKind =
     | "vehicle-barn"
     | "parking-small"
     | "parking-large"
-    | "parking-header"
+    | "combine-parking"
+    | "combine-barn"
     | "carport-small"
     | "carport-large"
     | "farmhouse"
@@ -118,14 +119,14 @@ export abstract class Structure {
     /**
      * Waypoints for a vehicle of `length` (towing `towed` meters more) to swing out in front of the building
      * and reverse straight back to (x, z), facing out. `out` is the z where it is clear of the building,
-     * `swing` how far to the side it comes from, and `spot` what the end is called. A trailer needs a straight run to come into line first.
+     * `swing` how far to the side it comes from, and `spot` what the end is called. A trailer needs a straight run to come into line first, of `straight` meters.
      */
-    protected reverseTo(x: number, z: number, out: number, swing: number, length: number, towed: number, spot: string): Waypoint[] {
+    protected reverseTo(x: number, z: number, out: number, swing: number, length: number, towed: number, spot: string, straight = towed * 2): Waypoint[] {
         const at = (lx: number, lz: number) => {
             const [wx, wz] = this.toWorld(lx, lz);
             return { x: wx, z: wz };
         };
-        const run = towed ? [at(x, out + length), at(x, out + length + towed * 2)] : [at(x, out + length * 0.8)];
+        const run = towed ? [at(x, out + length), at(x, out + length + straight)] : [at(x, out + length * 0.8)];
         return [
             { ...at(x + swing, out - length * 0.3), maxSpeed: 3, why: `Swing out in front of ${spot}` },
             ...run.map((point, i) => ({

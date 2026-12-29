@@ -5,7 +5,7 @@ import { type FieldTool, Implement, SelfPropelledSprayer, type Tractor, type Veh
 import { driverStays, freeDrivers } from "../workers";
 import { type Field, fieldById, Fields } from ".";
 import { type Machine, setOutOn, type Share } from "./crew";
-import { type Cutter, type Departure, leaving, markSwath, wayHome } from "./field-work";
+import { type Berth, type Cutter, type Departure, leaving, markSwath, wayHome } from "./field-work";
 import { center, type Point2 } from "./geometry";
 import { beginRefill, endRefill, isLow, type Refill, refillDeparture, type Supply, stepRefill, useSupply } from "./refill";
 
@@ -26,6 +26,7 @@ export interface TractorJob<T extends WorkTool = WorkTool> extends Share {
     /** what drives: the tool itself when it needs no tractor */
     vehicle: Tractor | SelfPropelledSprayer;
     tool: T;
+    berth: Berth;
     /** Field.sown when it was sent out */
     sown: number;
     /** the lane it is in, and how far along it is worked */
@@ -64,6 +65,7 @@ export interface TractorWork<T extends WorkTool> {
 export interface TractorRig<T extends WorkTool> extends Machine {
     vehicle: Tractor | SelfPropelledSprayer;
     tool: T;
+    berth: Berth;
     last: TractorJob<T> | null;
 }
 
@@ -110,8 +112,8 @@ export function pickTractor<T extends WorkTool>(world: World, field: Field, jobs
 }
 
 /** Give a tractor its share of a field and send it off, for the tool first if it hasn't one on. Returns the jobs there are then. */
-export function sendTractor<T extends WorkTool>(world: World, work: TractorWork<T>, jobs: readonly TractorJob<T>[], field: Field, { vehicle, tool, last }: TractorRig<T>, share: Share): TractorJob<T>[] {
-    const job: TractorJob<T> = { ...share, vehicle, tool, sown: field.sown, lane: -1, along: 0, resumeAt: null, refill: null, lack: 0, covered: jobs.find((other) => other.field === field.id && other.sown === field.sown && !other.cleared)?.covered ?? new Set(), cleared: false };
+export function sendTractor<T extends WorkTool>(world: World, work: TractorWork<T>, jobs: readonly TractorJob<T>[], field: Field, { vehicle, tool, berth, last }: TractorRig<T>, share: Share): TractorJob<T>[] {
+    const job: TractorJob<T> = { ...share, vehicle, tool, berth, sown: field.sown, lane: -1, along: 0, resumeAt: null, refill: null, lack: 0, covered: jobs.find((other) => other.field === field.id && other.sown === field.sown && !other.cleared)?.covered ?? new Set(), cleared: false };
     const rig = hitched(job);
     if (last || !rig) {
         tool.task = work.task(tool, field);

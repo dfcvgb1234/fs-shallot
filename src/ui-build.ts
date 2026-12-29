@@ -27,7 +27,7 @@ import { areaPrice, barrierPrice, bridgePrice, CLEAR_COST, earthworksPrice, GATE
 import { lineLength } from "./planning";
 import { latest, look, send } from "./protocol";
 import { landProblem, mayChange } from "./protocol/fits";
-import { PARKING_KINDS, STRUCTURE_LIST, type StructureKind } from "./structures";
+import { PARKING_KINDS, ROW_KINDS, STRUCTURE_LIST, type StructureKind } from "./structures";
 import { Placing } from "./structures/placing";
 import { ANIMAL_KINDS } from "./animals/buildings";
 import { PRODUCTION_KINDS } from "./production/buildings";
@@ -322,7 +322,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 problem = outside;
             } else if (isStructureTool(tool)) {
                 text =
-                    tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)
+                    ROW_KINDS.includes(tool)
                         ? "Click to place, one after another; next to a space it joins the row · Ctrl+wheel or R / Shift+R rotate · Esc stop"
                         : "Click to place · Ctrl+wheel or R / Shift+R rotate · Esc cancel";
                 problem = structures.problem;

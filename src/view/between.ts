@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { Clock, DRIVE_STEP } from "../economy/clock";
 import type { Point2 } from "../fields/geometry";
-import { Carrier, Driving, Implement, type Vehicle, Vehicles } from "../vehicles";
+import { Carrier, Driving, Header, Implement, type Vehicle, Vehicles } from "../vehicles";
 import { bedOf, type Before, DRAWN_BY, LastTick, partOf } from "../vehicles/last-tick";
 import { angleDelta } from "../vehicles/rig";
 
@@ -59,6 +59,7 @@ export function shownVehicle<V extends Vehicle>(world: World, vehicle: V): V {
     // What tows and what is towed look at each other to know where they stand.
     if (vehicle instanceof Implement && vehicle.tractor) (shown as unknown as Implement).tractor = shownVehicle(world, vehicle.tractor);
     if (vehicle instanceof Carrier && vehicle.implement) (shown as unknown as Carrier).implement = shownVehicle(world, vehicle.implement);
+    if (vehicle instanceof Header) (shown as unknown as { wagon: Vehicle }).wagon = shownVehicle(world, vehicle.wagon);
     return shown as V;
 }
 
