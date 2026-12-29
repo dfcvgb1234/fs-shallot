@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { ownPlots } from "../countryside/land";
 import { Planning, refundFor } from "../planning";
-import { isStore, parkings, Silo, stockWorth, type Structure, Structures } from "../structures";
+import { contentsOf, parkings, Silo, stockWorth, type Structure, Structures } from "../structures";
 import { suppliesIn, type Vehicle, Vehicles } from "../vehicles";
 import { type Calendar, today } from "./clock";
 import { buyingPrice, worthHere } from "./difficulty";
@@ -21,8 +21,9 @@ export const vehicleValue = (world: World, vehicle: Vehicle, now: Calendar): num
 export const structureValue = (world: World, structure: Structure): number => (structure.public || structure.construction !== null ? 0 : buyingPrice(world, STRUCTURE_PRICES[structure.kind]).cost * BUILDING_SHARE);
 /** The goods in a store with the animals that live there, and what still lies on a silo's grate, at usual prices. */
 export function goodsValue(world: World, structure: Structure): number {
-    if (!isStore(structure) || structure.public) return 0;
-    return (stockWorth(world, structure) + (structure instanceof Silo ? worthHere(world, structure.heapCrop, structure.heap) : 0)) * GOODS_SHARE;
+    const contents = structure.public ? null : contentsOf(structure);
+    if (!contents) return 0;
+    return (stockWorth(world, contents) + (structure instanceof Silo ? worthHere(world, structure.heapCrop, structure.heap) : 0)) * GOODS_SHARE;
 }
 
 /** The seed, fertilizer or herbicide left in a tool. */

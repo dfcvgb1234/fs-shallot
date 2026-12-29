@@ -37,10 +37,13 @@ export interface DockUser {
 /** Lists of everything that uses docks. */
 export const DockUsers = { create: () => [] as (() => readonly DockUser[])[] };
 
+/** Whether something else has the place at the dock that one is to use. */
+export const dockTaken = (world: World, user: DockUser): boolean => world.resource(DockUsers).some((users) => users().some((other) => other !== user && other.docked && other.dock === user.dock));
+
 /** Take the place at a dock once the vehicle is in front of it and nobody else has it. */
 export function reachDock(world: World, user: DockUser, vehicle: Vehicle): void {
     if (user.docked || !(vehicle.stopAt === null || vehicle.target >= vehicle.stopAt - 1)) return;
-    if (world.resource(DockUsers).some((users) => users().some((other) => other !== user && other.docked && other.dock === user.dock))) return;
+    if (dockTaken(world, user)) return;
     user.docked = true;
     vehicle.stopAt = null;
     vehicle.holding = false;

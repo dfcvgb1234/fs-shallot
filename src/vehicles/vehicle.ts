@@ -6,7 +6,7 @@ import { Floors } from "./floors";
 import { angleDelta, axisAngle, compose, IDENTITY, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 
 /** The kinds of vehicle; each has a category base class in `./categories`. */
-export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "semi-trailer" | "drill" | "header" | "header-wagon" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "mower" | "baler" | "bale-trailer" | "tanker" | "livestock-trailer" | "water-tanker" | "feed-mixer" | "straw-blower" | "manure-spreader";
+export type VehicleCategory = "harvester" | "tractor" | "truck" | "trailer" | "semi-trailer" | "drill" | "header" | "header-wagon" | "plough" | "cultivator" | "disc-harrow" | "seedbed" | "spreader" | "sprayer" | "self-propelled" | "mower" | "baler" | "bale-trailer" | "tanker" | "livestock-trailer" | "water-tanker" | "feed-mixer" | "straw-blower" | "manure-spreader" | "loader";
 
 /** A point to drive to. `working` segments (the one ending here) are driven at the vehicle's working speed. */
 export interface Waypoint {
@@ -59,6 +59,9 @@ export abstract class Vehicle {
     abstract readonly category: VehicleCategory;
     /** display name of the model */
     abstract readonly model: string;
+
+    /** the model that this is one of with something more on it, which is chosen as that is bought, or null for one that is sold by itself */
+    readonly optionOf: string | null = null;
 
     // Driving.
     /** m/s on the road */

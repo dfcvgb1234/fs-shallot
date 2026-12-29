@@ -21,6 +21,7 @@ export type StructureKind =
     | "shed"
     | "greenhouse"
     | "silo"
+    | "flat-storage"
     | "hay-shelter"
     | "slurry-tank"
     | "water-tank"
@@ -94,6 +95,11 @@ export abstract class Structure {
     loan?: number;
 
     abstract parts(): StructurePart[];
+
+    /** What there is in it that vehicles go to by itself, each a dock and maybe a store of its own; none for most, which are that themselves. */
+    get sections(): readonly Structure[] {
+        return [];
+    }
 
     /** What is wrong with where it stands that goes for its kind alone, or null (see `placementProblem`). */
     siteProblem(_world: World): string | null {

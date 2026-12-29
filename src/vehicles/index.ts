@@ -12,6 +12,7 @@ export * from "./cargo";
 export * from "./categories";
 export * from "./hold";
 export * from "./livestock";
+export * from "./loaders";
 export * from "./models";
 export * from "./semis";
 export * from "./stats";

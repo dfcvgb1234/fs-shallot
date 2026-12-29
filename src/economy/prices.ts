@@ -29,6 +29,7 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     shed: { cost: 12_000, months: 1 },
     greenhouse: { cost: 18_000, months: 1.5 },
     silo: { cost: 25_000, months: 2 },
+    "flat-storage": { cost: 40_000, months: 3 },
     "hay-shelter": { cost: 10_000, months: 1 },
     "slurry-tank": { cost: 20_000, months: 2 },
     "water-tank": { cost: 12_000, months: 1 },
@@ -57,6 +58,7 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     harvester: { cost: 120_000, months: 3 },
     tractor: { cost: 45_000, months: 2 },
     truck: { cost: 60_000, months: 2 },
+    loader: { cost: 85_000, months: 2 },
     trailer: { cost: 15_000, months: 1 },
     "semi-trailer": { cost: 28_000, months: 1 },
     drill: { cost: 20_000, months: 1 },
@@ -84,6 +86,7 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
 /** Models that are not priced as their kind is: other sizes. */
 const MODEL_PRICES: Record<string, Price> = {
     "Row-crop tractor": { cost: 110_000, months: 2 },
+    "Row-crop tractor with loader": { cost: 122_000, months: 2 },
     "Tracked tractor": { cost: 320_000, months: 3 },
     "Small semi-truck": { cost: 75_000, months: 2 },
     "Large semi-truck": { cost: 120_000, months: 2 },

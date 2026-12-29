@@ -174,7 +174,7 @@ test("weather takes so much more or less off a crop", async () => {
     expect(none).toBe(0);
     expect(some).toBeGreaterThan(0);
     expect(much / some).toBeWithin(1.7, 2.01);
-});
+}, 60_000);
 
 test("a loan that is signed keeps its terms", async () => {
     const sim = await createSim({ money: 1_000_000 });

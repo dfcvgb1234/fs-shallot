@@ -6,7 +6,7 @@ import { contractTitle, hasContracts, makeOffers } from "../contracts";
 import { announce, Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
 import { Clock, dateText, DRIVE_STEP, MONTH, today } from "../economy/clock";
-import { type Crop, CROP_TYPES, CROPS, Fields, GRAINS, isGrain, ownFields, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
+import { type Crop, CROP_TYPES, CROPS, Fields, type Grain, GRAINS, isGrain, ownFields, plant, pointInPolygon, polygonArea, ripenCrop, stageText, standingRipe } from "../fields";
 import { amountText, goodName, GOODS, seedOf } from "../goods";
 import { harvestStatus } from "../fields/harvest";
 import { weedCover } from "../fields/weeds";
@@ -15,7 +15,7 @@ import { Haul } from "../haul";
 import { BaleHaul } from "../haul/bales";
 import { fillInputs, Production } from "../production";
 import { ROAD_TYPES, Roads } from "../roads";
-import { contentsText, HayShelter, SeedSilo, Silo, Structures, SupplyStore } from "../structures";
+import { contentsOf, contentsText, FlatStorage, HayShelter, SeedSilo, Silo, Structures, SupplyStore } from "../structures";
 import { AnimalBarn, fillBarn, ManureStore } from "../animals";
 import { fertility, slopeAt, soilAt, soilNoise, textureClass } from "../terrain/soil";
 import { heightAt, RESOLUTION, Terrain } from "../terrain";
@@ -237,6 +237,17 @@ const TOOLS: Record<string, (world: World, args: readonly string[], subject: Sub
             return `${silo.name || silo.label}: ${contentsText(silo)}`;
         }
         const named = args[0] === undefined ? null : cropNamed(args[0]);
+        if (silo instanceof FlatStorage) {
+            if (silo.construction !== null) return "The flat grain storage is still being built";
+            if (named && !isGrain(named)) throw new Misuse(`Grains are ${GRAINS.join(", ")}.`);
+            // Every compartment that can take it; without a crop, each what it is for.
+            for (const compartment of silo.compartments) {
+                const crop = (named as Grain | null) ?? compartment.holds ?? compartment.reserved ?? "wheat";
+                compartment.putIn(crop, compartment.spaceFor(crop));
+            }
+            state.version++;
+            return `${silo.name || silo.label}: ${contentsText(contentsOf(silo)!) ?? "empty"}`;
+        }
         if (!(silo instanceof Silo)) return "Select a grain silo first";
         if (silo.construction !== null) return "The silo is still being built";
         const crop = named ?? silo.holds ?? "wheat";

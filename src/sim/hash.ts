@@ -25,6 +25,7 @@ import { Treating } from "../fields/treatment";
 import { Haul } from "../haul";
 import { BaleHaul } from "../haul/bales";
 import { GoodsHaul } from "../haul/goods-jobs";
+import { Loading } from "../haul/loading";
 import { Planning } from "../planning";
 import { Moves } from "../relocate";
 import { Roads } from "../roads";
@@ -56,7 +57,7 @@ const PARTS = {
     fields: (w) => w.resource(Fields).list,
     rotations: (w) => w.resource(Rotations).list,
     work: (w) => [Harvest, HeaderTrips, Sowing, Tilling, Treating, Irrigating, Mowing, Baling].map((work) => w.resource<object>(work)),
-    haul: (w) => [Haul, GoodsHaul, BaleHaul, Moves].map((work) => w.resource<object>(work)),
+    haul: (w) => [Haul, GoodsHaul, BaleHaul, Loading, Moves].map((work) => w.resource<object>(work)),
     bales: (w) => w.resource(Bales).onFields,
     animals: (w) => w.resource(AnimalClock),
     workers: (w) => w.resource(Workers),

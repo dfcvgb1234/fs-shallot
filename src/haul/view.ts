@@ -2,8 +2,8 @@ import { MeshInstance, MeshMaterial, type Plugin, Transform, type World } from "
 import { boxMaterial } from "../boxes";
 import { GRAINS } from "../fields/crop-types";
 import { type Good, GOODS } from "../goods";
-import { GrainDock, type PartShape, Silo, Structures } from "../structures";
-import { BaleTrailer, Harvester, PALLET, TippingBed, Trailer, Truck, Vehicles } from "../vehicles";
+import { type Compartment, FlatStorage, GrainDock, type PartShape, Silo, Structures } from "../structures";
+import { BaleTrailer, Harvester, isLoader, PALLET, TippingBed, Trailer, Truck, standingHeight, Vehicles } from "../vehicles";
 import { partMesh } from "../view/shapes";
 import { shownVehicle } from "../view/between";
 import { vehicleNode, VehicleViewPlugin } from "../view/vehicles";
@@ -76,6 +76,33 @@ function stream(good: Good, from: Vec3, to: Vec3, across: number, thick: number,
     };
 }
 
+/** How steep loose grain lies, and the highest it lies against a wall. */
+const REPOSE = Math.tan(0.47);
+const HIGHEST = 2.8;
+/** Meters thick that its surface is drawn. */
+const SKIN = 0.3;
+
+/** The heap in a compartment: down from the back wall to its foot, and flat on top once it reaches the top of the wall. */
+function heap(compartment: Compartment): Piece[] {
+    const { grain, crop: good, depth, width, face, floor, heading } = compartment;
+    if (grain < 1) return [];
+    const back = -depth / 2 + 0.3;
+    const tall = Math.min(HIGHEST, (face - back) * REPOSE);
+    const slope = Math.atan(REPOSE);
+    const run = tall / REPOSE;
+    const across = width - 0.3;
+    const turn = axisAngle([0, 1, 0], heading);
+    const piece = (y: number, z: number, long: number, pitch: number): Piece => {
+        const [x, wz] = compartment.toWorld(0, z);
+        return { good, shape: "box", at: [x, floor + y, wz], size: [across, SKIN, long], rotation: multiply(turn, axisAngle([1, 0, 0], pitch)) };
+    };
+    // Its upper side goes from the foot of the heap to the top.
+    const under = SKIN / 2 / Math.cos(slope);
+    const pieces = [piece(tall / 2 - under, face - run / 2, Math.hypot(run, tall), slope)];
+    if (face - run > back + 0.05) pieces.push(piece(tall - SKIN / 2, (back + face - run) / 2, face - run - back, 0));
+    return pieces;
+}
+
 /** Draw all the grain there is to see. */
 export function syncGrain(world: World): void {
     const pieces: Piece[] = [];
@@ -144,6 +171,19 @@ export function syncGrain(world: World): void {
         const tall = Math.min(0.9, Math.cbrt(silo.heap / 1000) * 0.55);
         const [x, z] = silo.toWorld(0, silo.grateZ);
         pieces.push({ good: silo.heapCrop, shape: "dome", at: [x, silo.floor - 0.05, z], size: [tall * 3.6, tall, tall * 2.4], rotation: axisAngle([0, 1, 0], silo.heading) });
+    }
+    for (const storage of world.resource(Structures).list) if (storage instanceof FlatStorage && storage.construction === null) pieces.push(...storage.compartments.flatMap(heap));
+    for (const vehicle of vehicles) {
+        if (!isLoader(vehicle) || vehicle.bucket.load < 1) continue;
+        const pose = vehicleNode(world, vehicle, "Bucket");
+        if (!pose) continue;
+        const { load, capacity, crop } = vehicle.bucket;
+        const spot = (y: number, z: number): Vec3 => compose(pose, { translation: [0, y, z], rotation: IDENTITY, scale: 1 }).translation;
+        const wide = vehicle.width * 0.86;
+        pieces.push({ good: crop, shape: "dome", at: spot(-0.28, 0.48), size: [wide, 0.3 + 0.55 * Math.min(1, load / capacity), 0.95], rotation: pose.rotation });
+        if (shownVehicle(world, vehicle).tipped < 0.2) continue;
+        const lip = spot(-0.3, 1);
+        pieces.push(stream(crop, lip, [lip[0], topUnder(lip[0], lip[2]) ?? standingHeight(world, lip[0], lip[2]), lip[2]], wide * 0.8, 0.25, vehicle.shownHeading));
     }
     // Goods on pallets.
     for (const vehicle of vehicles) {

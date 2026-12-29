@@ -61,6 +61,37 @@ test("a silo shows what it holds, a market takes an order, and a cabin a worker"
     expect(await page.locator(".decor-card .delete").isDisabled()).toBe(true);
 });
 
+// A flat grain storage is divided on its card, a compartment kept for a grain, and its space is for loaders.
+test("a flat grain storage is divided in compartments, and says what it takes to load from it", async ({ page }) => {
+    test.setTimeout(TIMEOUT.browser * 3);
+    await page.setViewportSize({ width: 900, height: 640 });
+    const frames = await holdFrames(page, ".build-bar");
+    await open(page, frames, "/?sandbox");
+    await click(page, ".build-tab", "Buildings");
+    await click(page, ".build-tool", "Flat grain storage");
+    await frames.run();
+    await clickSpots(page, frames, [[540, 260], [400, 340], [640, 380], [300, 240], [460, 380], [680, 240], [380, 200], [520, 440]], async () => (await texts(page, ".compartment")).length > 0);
+    const amounts = () => texts(page, ".compartment .stock-amount");
+    expect(await amounts()).toEqual(["0 of 500,000 L"]);
+    expect(await texts(page, ".storage-loader")).toEqual(["Buy a wheel loader, or a row-crop tractor with a front loader, to load grain from the flat grain storage."]);
+    await click(page, ".storage-divide", "2");
+    await until(frames, amounts).toEqual(["0 of 250,000 L", "0 of 250,000 L"]);
+    // Two that are kept for a grain each can't become one.
+    for (const [i, grain] of ["wheat", "barley"].entries()) await page.locator(".storage-grain").nth(i).selectOption(grain);
+    await until(frames, () => page.locator(".storage-divide").first().isDisabled()).toBe(true);
+    await until(frames, () => texts(page, ".storage-problem")).toEqual(["Not in 1: It takes 2 compartments of that size for the grain in it and what is kept free."]);
+    if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/flat-storage-card.png` });
+    // What may be kept there is what loads.
+    await click(page, ".bay-buy", "Buy");
+    await until(frames, () => texts(page, ".shop-tile:not(.unsuited)")).toEqual(["Tractors 3 machines", "Loaders 1 machine"]);
+    await click(page, ".shop-tile", "Loaders");
+    await until(frames, () => texts(page, ".shop-view .card-title")).toEqual(["Wheel loader"]);
+    await click(page, ".shop-buy", "Get it");
+    await until(frames, () => texts(page, ".shop-bought")).toHaveLength(1);
+    await click(page, ".shop-close", "×");
+    await until(frames, () => texts(page, ".storage-loader")).toEqual(["Ready to load."]);
+});
+
 // A seed silo sells every crop's seed, in stock at once. In the sandbox it is free.
 test("a seed silo sells seed until it is full", async ({ page }) => {
     test.setTimeout(TIMEOUT.browser * 3);

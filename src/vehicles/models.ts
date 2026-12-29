@@ -7,6 +7,7 @@ import {
     LargeFeedMixer, LargeLivestockHauler, LargeManureSpreader, LargeMilkTanker, LargeStrawBlower, LivestockHauler, MediumFeedMixer, MediumStrawBlower, MilkTanker, SmallFeedMixer, SmallLivestockHauler,
     SmallManureSpreader, SmallMilkTanker, SmallStrawBlower, TrailedManureSpreader,
 } from "./livestock";
+import { ARM_RANGE, armMotion, frontBucket, loaderParts, moveArms, WheelLoader } from "./loaders";
 import { BoxSemiTrailer, LargeSemiTruck, LongGrainSemiTrailer, MilkSemiTrailer, ShortGrainSemiTrailer, SmallSemiTruck } from "./semis";
 import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, HeaderWagon, Mower, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 
@@ -138,8 +139,8 @@ export class UtilityTractor extends Tractor {
 
 /** A modern four-wheel-drive tractor of the middle class (`public/models/tractor-medium.glb`, in meters). */
 export class RowCropTractor extends Tractor {
-    readonly model = "Row-crop tractor";
-    override readonly asset = "models/tractor-medium.glb";
+    readonly model: string = "Row-crop tractor";
+    override readonly asset: string = "models/tractor-medium.glb";
     override readonly power = 270;
     override readonly towCapacity = 24000;
     override readonly maxImplementWidth = 9;
@@ -152,6 +153,32 @@ export class RowCropTractor extends Tractor {
     override readonly length = 5.7;
     override readonly height = 3.09;
     override readonly color: [number, number, number] = [0.11, 0.29, 0.61];
+}
+
+/** The same one with a front loader on it (`public/models/tractor-medium-loader.glb`), to load grain off a floor. It does all that the other does. */
+export class LoaderRowCropTractor extends RowCropTractor {
+    override readonly model = "Row-crop tractor with loader";
+    override readonly optionOf = "Row-crop tractor";
+    override readonly asset = "models/tractor-medium-loader.glb";
+
+    readonly bucket = frontBucket();
+    armUp = 0;
+    tipped = 0;
+    readonly digsAt = 4.5;
+    readonly emptiesAt = 4.1;
+
+    protected override tick(step: number): void {
+        super.tick(step);
+        moveArms(this, step);
+    }
+
+    override nodeMotion(node: RigNode): Quat | null {
+        return armMotion(this, node, ARM_RANGE.tractor) ?? super.nodeMotion(node);
+    }
+
+    override parts(): VehiclePart[] {
+        return [...super.parts(), ...loaderParts(this.digsAt, 2.4, 2.6)];
+    }
 }
 
 /**
@@ -871,7 +898,9 @@ export const VEHICLE_MODELS = [
     LargeCombine,
     UtilityTractor,
     RowCropTractor,
+    LoaderRowCropTractor,
     TrackedTractor,
+    WheelLoader,
     GrainTruck,
     SmallSemiTruck,
     LargeSemiTruck,
@@ -946,7 +975,9 @@ export const SHOP = [
     DraperHeader,
     UtilityTractor,
     RowCropTractor,
+    LoaderRowCropTractor,
     TrackedTractor,
+    WheelLoader,
     GrainTruck,
     SmallSemiTruck,
     LargeSemiTruck,

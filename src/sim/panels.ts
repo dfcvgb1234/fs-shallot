@@ -10,7 +10,7 @@ import { field, fields, rotations } from "../fields/panels";
 import { buildMenu, dock, earthworks, newest, plan, planMap, projects } from "../planning/panels";
 import { production } from "../production/panels";
 import { network, road } from "../roads/panels";
-import { bounds, building, parking, shop, water } from "../structures/panels";
+import { bounds, building, flatStorage, parking, shop, water } from "../structures/panels";
 import { machine, machines, paths, routes } from "../vehicles/panels";
 import { moment, report as weatherReport, today as weather } from "../weather/panels";
 import { drivers, housing } from "../workers/panels";
@@ -22,7 +22,7 @@ import { debugReply } from "./debug";
  */
 export const PANELS = {
     topBar, bank, bankNews, loanOffers, difficulty,
-    building, parking, shop, market, supplies, production, barn, manure, water, housing,
+    building, parking, flatStorage, shop, market, supplies, production, barn, manure, water, housing,
     road, area, barrier,
     fields, field, rotations, sample, contracts, contractNews, weather, weatherReport,
     dock, land, plot, auctionNews, auction, plan, projects, planMap, buildMenu, earthworks, newest,

@@ -4,8 +4,8 @@ import type { Point2 } from "../fields/geometry";
 import { amountText } from "../goods";
 import { Intake } from "../planning/intake";
 import { homeParking } from "../structures";
-import { driverOf } from "../workers";
-import { BaleTrailer, cargoOf, Harvester, HeaderWagon, Implement, type StatSection, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from ".";
+import { driverOf, hasLentDriver } from "../workers";
+import { BaleTrailer, cargoOf, Harvester, HeaderWagon, Implement, isLoader, type StatSection, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from ".";
 
 /** What the panels about machines show, as plain data (see ../sim/panels). */
 
@@ -13,6 +13,7 @@ import { BaleTrailer, cargoOf, Harvester, HeaderWagon, Implement, type StatSecti
 export function machineStatus(vehicle: Vehicle): string {
     const task = vehicleActivity(vehicle);
     if (vehicle instanceof BaleTrailer && vehicle.count > 0) return `${task} · ${balesText(vehicle.count, vehicle)}`;
+    if (isLoader(vehicle) && vehicle.bucket.load >= 1) return `${task} · ${amountText(vehicle.bucket.crop, vehicle.bucket.load)}`;
     const { good, amount } = vehicle instanceof Harvester ? { good: vehicle.crop, amount: vehicle.grain } : (cargoOf(vehicle) ?? suppliesIn(vehicle) ?? { good: "wheat", amount: 0 } as const);
     return Math.round(amount) > 0 ? `${task} · ${amountText(good, amount)}` : task;
 }
@@ -24,7 +25,7 @@ export const machines = (world: World) => world.resource(Vehicles).list.filter((
 function sections(world: World, vehicle: Vehicle): StatSection[] {
     const [now, ...rest] = vehicleStats(vehicle);
     if (vehicle instanceof Implement || world.resource(Intake).sandbox) return [now!, ...rest];
-    const driver = driverOf(world, vehicle) ?? (vehicle.task === null ? "–" : "Waiting for one");
+    const driver = driverOf(world, vehicle) ?? (vehicle.task === null ? "–" : hasLentDriver(world, vehicle) ? "Working the loader" : "Waiting for one");
     return [{ ...now!, rows: [...now!.rows, ["Driver", driver]] }, ...rest];
 }
 

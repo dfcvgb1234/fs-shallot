@@ -1,5 +1,6 @@
 import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, HeaderWagon, Implement, Mower, Plough, SelfPropelledSprayer, SemiTruck, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 import { BarnWagon, BoxTrailer, LivestockTrailer, Tanker } from "./cargo";
+import { isLoader } from "./loaders";
 import { amountText, goodName } from "../goods";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
@@ -8,6 +9,7 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     harvester: "Harvester",
     tractor: "Tractor",
     truck: "Truck",
+    loader: "Loader",
     trailer: "Trailer",
     "semi-trailer": "Semi-trailer",
     drill: "Seed drill",
@@ -60,12 +62,18 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Power", `${whole(vehicle.power)} hp`],
             ["Towing capacity", `${whole(vehicle.towCapacity)} kg`],
             ["Widest implement", `${vehicle.maxImplementWidth} m`],
+            ...(isLoader(vehicle) ? [["Front loader", `${whole(vehicle.bucket.capacity)} L`] as [string, string]] : []),
         ];
     if (vehicle instanceof SemiTruck)
         return [
             ["Power", `${whole(vehicle.power)} hp`],
             ["Towing capacity", `${whole(vehicle.towCapacity)} kg`],
             ["Pulls", "Semi-trailers"],
+        ];
+    if (isLoader(vehicle))
+        return [
+            ["Bucket", `${whole(vehicle.bucket.capacity)} L`],
+            ["Loads", "Grain from a flat grain storage"],
         ];
     if (vehicle instanceof Truck || vehicle instanceof Trailer)
         return [

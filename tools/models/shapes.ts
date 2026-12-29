@@ -202,6 +202,23 @@ export function wheel(part: Part, side: 1 | -1, { radius: r, width: w, rim, tyre
 
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
+/** A glTF and its data as one binary file. */
+function pack(json: { buffers: { byteLength: number }[] }, chunks: Uint8Array[]): Uint8Array {
+    const size = json.buffers[0]!.byteLength;
+    let text = JSON.stringify(json);
+    text += " ".repeat((4 - (Buffer.byteLength(text) % 4)) % 4);
+    const head = Buffer.alloc(20);
+    head.write("glTF", 0);
+    head.writeUInt32LE(2, 4);
+    head.writeUInt32LE(28 + Buffer.byteLength(text) + size, 8);
+    head.writeUInt32LE(Buffer.byteLength(text), 12);
+    head.write("JSON", 16);
+    const body = Buffer.alloc(8);
+    body.writeUInt32LE(size, 0);
+    body.write("BIN\0", 4);
+    return Buffer.concat([head, Buffer.from(text), body, ...chunks]);
+}
+
 /** The parts as a binary glTF: a node each, with a primitive for each of its paints. */
 export function glb(name: string, root: Part): Uint8Array {
     const nodes: Record<string, unknown>[] = [{ name, children: [1] }];
@@ -255,16 +272,45 @@ export function glb(name: string, root: Part): Uint8Array {
     };
     place(root);
     const json = { asset: { version: "2.0", generator: "tools/models" }, scene: 0, scenes: [{ nodes: [0] }], nodes, meshes, materials, accessors, bufferViews, buffers: [{ byteLength: size }] };
-    let text = JSON.stringify(json);
-    text += " ".repeat((4 - (Buffer.byteLength(text) % 4)) % 4);
-    const head = Buffer.alloc(20);
-    head.write("glTF", 0);
-    head.writeUInt32LE(2, 4);
-    head.writeUInt32LE(28 + Buffer.byteLength(text) + size, 8);
-    head.writeUInt32LE(Buffer.byteLength(text), 12);
-    head.write("JSON", 16);
-    const body = Buffer.alloc(8);
-    body.writeUInt32LE(size, 0);
-    body.write("BIN\0", 4);
-    return Buffer.concat([head, Buffer.from(text), body, ...chunks]);
+    return pack(json, chunks);
+}
+
+interface Gltf {
+    nodes: { mesh?: number; children?: number[]; name: string }[];
+    meshes: { primitives: { attributes: Record<string, number>; indices: number; material: number }[] }[];
+    materials: unknown[];
+    accessors: { bufferView: number }[];
+    bufferViews: { byteOffset?: number }[];
+    buffers: { byteLength: number }[];
+}
+
+const open = (file: Uint8Array): { json: Gltf; data: Uint8Array } => {
+    const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+    const text = view.getUint32(12, true);
+    return { json: JSON.parse(new TextDecoder().decode(file.subarray(20, 20 + text))), data: file.subarray(28 + text, 28 + text + view.getUint32(20 + text, true)) };
+};
+
+/** A model that is there already with a part more on its `Body`. */
+export function withPart(file: Uint8Array, name: string, part: Part): Uint8Array {
+    const { json, data } = open(file);
+    const more = open(glb(name, part));
+    const start = Math.ceil(data.length / 4) * 4;
+    const at = { node: json.nodes.length, mesh: json.meshes.length, material: json.materials.length, accessor: json.accessors.length, view: json.bufferViews.length };
+    // Its first node only names it.
+    json.nodes.push(...more.json.nodes.slice(1).map((node) => ({ ...node, ...(node.mesh !== undefined && { mesh: node.mesh + at.mesh }), ...(node.children && { children: node.children.map((i) => i - 1 + at.node) }) })));
+    (json.nodes.find((node) => node.name === "Body")!.children ??= []).push(at.node);
+    json.nodes[0]!.name = name;
+    json.meshes.push(...more.json.meshes.map((mesh) => ({
+        ...mesh,
+        primitives: mesh.primitives.map(({ attributes, indices, material }) => ({
+            attributes: Object.fromEntries(Object.entries(attributes).map(([key, i]) => [key, i + at.accessor])),
+            indices: indices + at.accessor,
+            material: material + at.material,
+        })),
+    })));
+    json.materials.push(...more.json.materials);
+    json.accessors.push(...more.json.accessors.map((a) => ({ ...a, bufferView: a.bufferView + at.view })));
+    json.bufferViews.push(...more.json.bufferViews.map((v) => ({ ...v, byteOffset: (v.byteOffset ?? 0) + start })));
+    json.buffers = [{ byteLength: start + more.data.length }];
+    return pack(json, [data, new Uint8Array(start - data.length), more.data]);
 }

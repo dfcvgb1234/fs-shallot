@@ -13,12 +13,12 @@ import { GoodsHaul } from "../haul/goods-jobs";
 import { Intake } from "../planning/intake";
 import { Roads } from "../roads";
 import { RoadGraph } from "../roads/graph";
-import { STRUCTURE_TYPES, Structures } from "../structures";
+import { Compartment, LoadingPlace, STRUCTURE_TYPES, Structures } from "../structures";
 import { GoodTrade } from "../structures/market";
 import { Terrain } from "../terrain";
 import { Vegetation } from "../vegetation";
 import { Planted } from "../vegetation/planted";
-import { Driving, Flow, Hold, TippingBed, VEHICLE_MODELS, Vehicles } from "../vehicles";
+import { Bucket, Driving, Flow, Hold, TippingBed, VEHICLE_MODELS, Vehicles } from "../vehicles";
 import { Weather } from "../weather";
 
 /**
@@ -55,7 +55,7 @@ export const COPIED = [
 ];
 
 /** The classes of all that is copied, but for plain objects, arrays and maps. The two sides know them by their place here, as they may each call them something else. */
-export const CLASSES: readonly (new (...args: never[]) => object)[] = [Object, Array, Map, ...VEHICLE_MODELS, ...STRUCTURE_TYPES, TippingBed, Hold, Flow, GoodTrade, RoadGraph] as never;
+export const CLASSES: readonly (new (...args: never[]) => object)[] = [Object, Array, Map, ...VEHICLE_MODELS, ...STRUCTURE_TYPES, Compartment, LoadingPlace, Bucket, TippingBed, Hold, Flow, GoodTrade, RoadGraph] as never;
 
 /** Lists that nobody adds to or changes once they are made, and large ones: another list takes their place. */
 export const FIXED: ReadonlySet<string> = new Set(["path", "points"]);

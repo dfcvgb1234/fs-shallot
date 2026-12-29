@@ -66,7 +66,7 @@ function contractRow(world: World, contract: Data): HTMLElement {
     if (state === "offered") {
         rows.push(note(contract.for, contract.needs));
         if (grainTo !== null) rows.push(note(`The grain is theirs: it goes to ${grainTo}`));
-        if (price !== null) rows.push(note(`${formatMoney(price)} for 1,000 L, out of your silos`));
+        if (price !== null) rows.push(note(`${formatMoney(price)} for 1,000 L, out of your stores`));
         rows.push(note(`You have ${contract.months} for it`, `the offer ends ${contract.offerEnds}`), element("div", { className: "contract-buttons" }, ...offerButtons(world, contract)));
     } else if (state === "active") {
         rows.push(note(contract.for, `until ${contract.until}`), progressLine(contract), ...(problem ? [hint(problem)] : []), element("div", { className: "contract-buttons" }, ...workButtons(world, contract)));
