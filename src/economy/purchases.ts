@@ -5,6 +5,7 @@ import { confirmPlan, planCost, planJobs, Planning, planProblem } from "../plann
 import { modelNamed, orderVehicle, Parking, spaceProblem } from "../structures";
 import { buildingOf } from "../sim/building";
 import { type Every, type LoanKind, offers } from "./credit";
+import { buyingPrice, Difficulty } from "./difficulty";
 import { borrowable, borrowProblem, buyOnLoan, Loans } from "./loans";
 import { vehiclePrice } from "./prices";
 
@@ -41,7 +42,7 @@ function terms(world: World, purchase: Purchase): Terms {
             return {
                 label: `a ${purchase.model.toLowerCase()}`,
                 kind: "machine",
-                cost: vehiclePrice(new Model()).cost,
+                cost: buyingPrice(world, vehiclePrice(new Model())).cost,
                 problem: bay && !ref ? GONE : spaceProblem(world, Model, ref),
                 buy: (loan) => orderVehicle(world, Model, ref, loan) !== null,
             };
@@ -69,7 +70,7 @@ function terms(world: World, purchase: Purchase): Terms {
 export function loanOffers(world: World, { purchase, every }: { purchase: Purchase; every: Every }) {
     const { label, kind, cost, problem } = terms(world, purchase);
     const { score } = world.resource(Loans);
-    return { label, cost, score, problem: problem ?? borrowProblem(world, cost), borrowable: borrowable(world), offers: offers(kind, cost, every, score) };
+    return { label, cost, score, problem: problem ?? borrowProblem(world, cost), borrowable: borrowable(world), offers: offers(kind, cost, every, score, world.resource(Difficulty).interest) };
 }
 
 /** Buy something on the loan of so many years. `payment` is the installment the player saw. Returns why it can't be, or null. */

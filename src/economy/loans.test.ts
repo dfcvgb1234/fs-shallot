@@ -10,6 +10,7 @@ import { UtilityTractor, Vehicles } from "../vehicles";
 import { hire, workers, workersStep } from "../workers";
 import { Clock, MONTH } from "./clock";
 import { makeOffer, overdraftRate, SCORE, STARTING_SCORE } from "./credit";
+import { Difficulty } from "./difficulty";
 import { advanceLoans, borrowable, borrowProblem, buyOnLoan, creditLimit, type Loan, loanDebt, Loans, LoansPlugin, payOff, repay, worth } from "./loans";
 import { canAfford, Money, spend } from "./money";
 import { vehicleValue } from "./net-worth";
@@ -115,7 +116,7 @@ test("below zero no installment is paid: the score drops, a fee is added, new lo
     withBank((world, pass) => {
         const state = world.resource(Loans);
         const money = world.resource(Money);
-        state.repossession = false;
+        world.resource(Difficulty).repossession = false;
         Object.assign(world.resource(Land).plots[0]!, { owner: PLAYER, price: 1_000_000 });
         // Once a year, so that what is missed again is the same one.
         const loan = borrow(world, 60_000, 12);
@@ -194,7 +195,7 @@ describe("repossession", () => {
             expect(world.resource(Vehicles).list).toEqual([tractor]);
             tractor.task = null;
             const owed = loan.owed + loan.overdue;
-            const value = vehicleValue(tractor, world.resource(Clock).elapsed / MONTH + 1);
+            const value = vehicleValue(world, tractor, world.resource(Clock).elapsed / MONTH + 1);
             pass(0.01);
             expect(world.resource(Vehicles).list).toHaveLength(0);
             expect(parking.bays[0]).toBeNull();
@@ -233,7 +234,7 @@ describe("repossession", () => {
 
     test("with the rule off nothing is ever taken", () =>
         withBank((world, pass) => {
-            world.resource(Loans).repossession = false;
+            world.resource(Difficulty).repossession = false;
             const [land] = world.resource(Land).plots;
             land!.owner = PLAYER;
             land!.loan = borrow(world).id;

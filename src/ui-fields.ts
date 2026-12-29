@@ -257,7 +257,7 @@ const Picked = { create: () => new Map<number, Crop>() };
 function sowRows(world: World, field: FieldData, again: () => void): HTMLElement[] {
     const { id, note, sow: data, unsampled } = field;
     if (!data) return [];
-    const { crop: chosen, problem, seed, part, total } = data;
+    const { crop: chosen, problem, seed, part, total, worth } = data;
     const known = unsampled.length === 0;
     const rows = data.crops.map(({ crop, now, suits, yield: gives }) => {
         const { name } = CROP_TYPES[crop];
@@ -288,7 +288,7 @@ function sowRows(world: World, field: FieldData, again: () => void): HTMLElement
         sow,
         ...(problem ? [element("div", { className: "field-hint harvest-hint" }, `${problem}.`)] : []),
         ...(part ? [element("div", { className: "field-hint muted" }, `${part}.`)] : []),
-        element("div", { className: "field-hint muted" }, known ? `About ${chosen === "grass" ? `${amountText("hay", total)} of hay in each of up to three cuts a year` : liters(total)}, worth ${formatMoney((total / 1000) * CROP_TYPES[chosen].price)} at usual prices.` : "A soil sample tells which crop does best here."),
+        element("div", { className: "field-hint muted" }, known ? `About ${chosen === "grass" ? `${amountText("hay", total)} of hay in each of up to three cuts a year` : liters(total)}, worth ${formatMoney(worth)} at usual prices.` : "A soil sample tells which crop does best here."),
     ];
 }
 

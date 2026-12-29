@@ -1,6 +1,7 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Clock, ClockPlugin, MONTH, today } from "../economy/clock";
 import { canAfford, formatMoney, refund, spend } from "../economy/money";
+import { buyingPrice } from "../economy/difficulty";
 import { vehiclePrice } from "../economy/prices";
 import { fieldAt, FieldsPlugin } from "../fields";
 import { type Point2, pointInPolygon } from "../fields/geometry";
@@ -326,7 +327,7 @@ export function spaceProblem(world: World, Model: Model, bay: BayRef | null = nu
 export function orderProblem(world: World, Model: Model, bay: BayRef | null = null): string | null {
     const problem = spaceProblem(world, Model, bay);
     if (problem) return problem;
-    const { cost } = vehiclePrice(new Model());
+    const { cost } = buyingPrice(world, vehiclePrice(new Model()));
     return world.resource(Intake).sandbox || canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`;
 }
 
@@ -334,7 +335,7 @@ export function orderProblem(world: World, Model: Model, bay: BayRef | null = nu
 export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, loan?: number): BayRef | null {
     const vehicle = new Model();
     if (orderProblem(world, Model, bay)) return null;
-    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : vehiclePrice(vehicle);
+    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : buyingPrice(world, vehiclePrice(vehicle));
     const ref = bay ?? pickBay(world, vehicle);
     if (!ref || !spend(world, cost)) return null;
     const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH, loan };

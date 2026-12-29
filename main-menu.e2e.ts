@@ -23,7 +23,11 @@ test("the main menu has only a new game and settings, and leads to a game and ba
 
     // Its settings have no farm to go back to and no map to replace.
     await click(page, ".main-menu-button", "Settings");
-    await shows(".settings-tab", ["Graphics", "Controls", "Back"]);
+    await shows(".settings-tab", ["Graphics", "Audio", "Controls", "Gameplay", "Back"]);
+    // There is no game yet whose difficulty it could be.
+    await click(page, ".settings-tab", "Gameplay");
+    await shows(".settings-tab.active", ["Gameplay"]);
+    expect(await texts(page, ".difficulty-section")).toEqual([]);
     expect(await texts(page, ".main-menu")).toEqual([]);
     await page.keyboard.press("Escape");
     await shows(".main-menu button", ["New game", "Settings"]);
@@ -32,10 +36,14 @@ test("the main menu has only a new game and settings, and leads to a game and ba
     await click(page, ".main-menu-button", "New game");
     await shows(".settings-tab", ["Back"]);
     await page.locator(".seed").fill("00000abc");
-    // Whether the bank may take things back is chosen here.
-    const rule = page.locator(".repossession input");
-    expect(await rule.isChecked()).toBe(true);
+    // How hard it is is chosen here: a level, or each rule by itself.
+    const land = page.locator(".settings-page:not([hidden])");
+    const level = land.locator(".difficulty select");
+    const rule = land.locator(".repossession input");
+    expect([await level.inputValue(), await rule.isChecked()]).toEqual(["normal", true]);
+    await level.selectOption("hard", { force: true });
     await rule.evaluate((input: HTMLInputElement) => input.click());
+    await until(frames, () => level.inputValue()).toBe("custom");
     expect(await rule.isChecked()).toBe(false);
     await shot("new-game");
     await click(page, ".create", "Start farming");
@@ -43,6 +51,7 @@ test("the main menu has only a new game and settings, and leads to a game and ba
     expect(await texts(page, ".main-menu, .settings-window")).toEqual([]);
     expect((await texts(page, ".top-bar"))[0]).toContain("1 February, year 1");
     await shows(".speed.active", ["1×"]);
+    await until(frames, async () => (await texts(page, ".top-bar"))[0]).toContain("350,000");
     await shot("new-farm");
 
     // Going back loses the farm, so it is asked for twice.

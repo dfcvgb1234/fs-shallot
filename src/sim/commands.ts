@@ -9,7 +9,8 @@ import { buyPlot, buyProblem as landProblem, Land } from "../countryside/land";
 import { type MapChoice, makeMap } from "../countryside/choice";
 import { sampleProblem, takeSample } from "../countryside/samples";
 import { Clock, type Speed } from "../economy/clock";
-import { Loans, payOff, payOffProblem } from "../economy/loans";
+import type { DifficultyChoice } from "../economy/difficulty";
+import { Loans, payOff, payOffProblem, setDifficulty } from "../economy/loans";
 import { markets, setSellOrder } from "../economy/market";
 import { type Bay, borrow } from "../economy/purchases";
 import { buyProblem, buySupply, liquidProblem, setAutoBuy, setLiquid } from "../economy/supplies";
@@ -309,6 +310,11 @@ export const COMMANDS = {
     /** Sell an amount: 0 for no more, Infinity for all there is. To the first market there is, if none is named. */
     sell(world: World, { market = markets(world)[0]?.id, good, amount }: { market?: number; good: MarketGood; amount: number }) {
         return market === undefined ? "There is no market" : at(world, market, Market, (to) => setSellOrder(world, to, good, amount));
+    },
+    /** Change how hard the game is, as far as it is said. */
+    setDifficulty(world: World, { change }: { change: Partial<DifficultyChoice> }) {
+        setDifficulty(world, change);
+        return null;
     },
     payOff: (world: World, { loan }: { loan: number }) => attempt(payOffProblem(world, loan), () => payOff(world, loan)),
     borrow,

@@ -1,5 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { today } from "../economy/clock";
+import { Difficulty, scaled } from "../economy/difficulty";
 import { shortage, spend } from "../economy/money";
 import { type Price, samplePrice } from "../economy/prices";
 import { Fields } from "../fields";
@@ -15,7 +16,7 @@ export function sampleState(world: World, plot: Plot): SampleState {
     return today(world) >= plot.sampledAt ? "known" : "lab";
 }
 
-export const priceOfSample = (plot: Plot): Price => samplePrice(polygonArea(plot.points));
+export const priceOfSample = (world: World, plot: Plot): Price => scaled(samplePrice(polygonArea(plot.points)), world.resource(Difficulty).running);
 
 /** The player's land that has its results. */
 export const sampledPlots = (world: World): Plot[] => ownPlots(world).filter((p) => sampleState(world, p) === "known");
@@ -35,7 +36,7 @@ export function sampleProblem(world: World, id: number): string | null {
     if (!plot) return "That land is gone";
     if (plot.owner !== PLAYER) return "It isn't your land";
     if (plot.sampledAt !== undefined) return "It has been sampled already";
-    return shortage(world, priceOfSample(plot).cost);
+    return shortage(world, priceOfSample(world, plot).cost);
 }
 
 /** What is known about the soil changed: cards of land and fields show it. */
@@ -48,7 +49,7 @@ function changed(world: World): void {
 export function takeSample(world: World, id: number): boolean {
     const plot = plotOf(world, id);
     if (!plot || sampleProblem(world, id)) return false;
-    const { cost, months } = priceOfSample(plot);
+    const { cost, months } = priceOfSample(world, plot);
     if (!spend(world, cost)) return false;
     plot.sampledAt = today(world) + months;
     changed(world);

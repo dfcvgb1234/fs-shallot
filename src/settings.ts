@@ -6,6 +6,7 @@ import { planOpen } from "./open-plan";
 import { Console } from "./console";
 import { DepthOfField } from "./depth-of-field";
 import { Dock, DockPlugin } from "./dock";
+import { LEVELS } from "./economy/difficulty";
 import { FrameStats } from "./frame-stats";
 import { newWorld } from "./game";
 import { applyGameplay, currentGameplay, GAMEPLAY } from "./gameplay";
@@ -33,7 +34,7 @@ export const Settings = {
     create: () => ({
         open: false,
         page: "graphics" as SettingsPage,
-        draft: { ...DEFAULT_SETTINGS, trees: 0, bushes: 0, repossession: true } as MapDraft,
+        draft: { ...DEFAULT_SETTINGS, trees: 0, bushes: 0, difficulty: { ...LEVELS.normal } } as MapDraft,
         /** goes up when the draft or the page changes other than by its own controls */
         version: 0,
         /** whether the game was paused before the menu paused it */

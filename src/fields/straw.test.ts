@@ -37,12 +37,15 @@ test("straw lies on a field without its cells becoming another's, until the soil
     }
 });
 
-test("every crop but maize leaves straw, and what is stored of it is worth something", () => {
+test("every crop but maize leaves straw, and what is stored of it is worth something", async () => {
+    const app = await createApp({ defaults: false, plugins: [] });
+    const { world } = app;
     expect([strawOf("wheat") > 0, strawOf("oats") > 0, strawOf("maize")]).toEqual([true, true, 0]);
     const shelter = new HayShelter();
-    expect(goodsValue(shelter)).toBe(0);
+    expect(goodsValue(world, shelter)).toBe(0);
     for (let i = 0; i < 4; i++) shelter.put("medium");
     // A ton of it: something less than it sells for.
-    expect(goodsValue(shelter)).toBeGreaterThan(300);
-    expect(goodsValue(shelter)).toBeLessThan(600);
+    expect(goodsValue(world, shelter)).toBeGreaterThan(300);
+    expect(goodsValue(world, shelter)).toBeLessThan(600);
+    app.dispose();
 });

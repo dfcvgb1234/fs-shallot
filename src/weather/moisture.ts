@@ -1,5 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { calendarAt, Clock, DAYS_PER_MONTH, MONTH } from "../economy/clock";
+import { Difficulty } from "../economy/difficulty";
 import { type Field, Fields, lookAt, type Point2, statsFor } from "../fields";
 import { Terrain } from "../terrain";
 import { addLosses, dayLosses, DRY, exposed, WET } from "./loss";
@@ -72,6 +73,8 @@ export function snowAhead(world: World, day: Day): number {
 function step(world: World, i: number, own: readonly Field[]): void {
     const state = world.resource(Weather);
     const now = calendarAt(i * STEP);
+    // How hard the game is counts as so many more or fewer days.
+    const { weather: harm } = world.resource(Difficulty);
     const weather = weatherOn(world, dayOf(now));
     const { snow, melts } = lieSnow(state.snow, weather, 1 / A_DAY);
     state.snow = snow;
@@ -81,7 +84,7 @@ function step(world: World, i: number, own: readonly Field[]): void {
         const { crop, growth } = field;
         const stands = crop !== null && growth !== null && field.bareSince === null;
         wetness.level = soak(wetness.level, wetness.soil, weather, stands ? lookAt(growth, now).height : 0, melts, 1 / A_DAY);
-        if (stands && exposed(growth, now)) addLosses(growth, dayLosses(crop, growth, now, weather, wetness.level, snow), 1 / A_DAY);
+        if (stands && exposed(growth, now)) addLosses(growth, dayLosses(crop, growth, now, weather, wetness.level, snow), harm / A_DAY);
     }
 }
 

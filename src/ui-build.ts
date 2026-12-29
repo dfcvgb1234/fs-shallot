@@ -22,6 +22,7 @@ import { draftArea, FieldDraft } from "./fields/draft";
 import { ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, type RoadShape } from "./roads";
 import { choosingBend, draftLength, draftPieces, RoadDraft, setRoadShape } from "./roads/draft";
 import { durationText } from "./economy/clock";
+import { scaled } from "./economy/difficulty";
 import { formatMoney } from "./economy/money";
 import { areaPrice, barrierPrice, bridgePrice, CLEAR_COST, earthworksPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
 import { lineLength } from "./planning";
@@ -141,13 +142,13 @@ const TERRAIN_HINTS = {
 };
 
 /** What the road being drawn costs with its bridges, how long the slowest part of it takes, and how much of it is bridge. */
-function roadDraft(world: World): Price & { bridges: number } {
+function roadDraft(world: World, buying: number): Price & { bridges: number } {
     const type = world.resource(RoadDraft).drafting;
     const sum = { cost: 0, months: 0, bridges: 0 };
     if (!type) return sum;
     for (const { points, bridge } of draftPieces(world)) {
         const length = lineLength(points);
-        const { cost, months } = (bridge ? bridgePrice : roadPrice)(type, length);
+        const { cost, months } = scaled((bridge ? bridgePrice : roadPrice)(type, length), buying);
         sum.cost += cost;
         sum.months = Math.max(sum.months, months);
         if (bridge) sum.bridges += length;
@@ -155,14 +156,15 @@ function roadDraft(world: World): Price & { bridges: number } {
     return sum;
 }
 
-/** What is being drawn costs, for the hint line: per piece for what is placed one by one. */
-function draftPrice(tool: Tool, { length, road, area, volume }: { length: number; road: Price; area: number; volume: number }): string {
-    const say = ({ cost, months }: Price) => (cost > 0 ? `${formatMoney(cost)}, ${durationText(months)}` : "Free");
+/** What is being drawn costs, for the hint line, with prices `buying` times those of a normal game: per piece for what is placed one by one. */
+function draftPrice(tool: Tool, buying: number, { length, road, area, volume }: { length: number; road: Price; area: number; volume: number }): string {
+    const text = ({ cost, months }: Price) => (cost > 0 ? `${formatMoney(cost)}, ${durationText(months)}` : "Free");
+    const say = (price: Price) => text(scaled(price, buying));
     if (isStructureTool(tool)) return say(STRUCTURE_PRICES[tool]);
     if (tool === "gate") return say(GATE_PRICE);
-    if (isPlantTool(tool)) return `${formatMoney(plantCost(tool))} each`;
-    if (tool === "clear-plants") return `${formatMoney(CLEAR_COST)} per plant`;
-    if (isRoadTool(tool) && road.cost > 0) return say(road);
+    if (isPlantTool(tool)) return `${formatMoney(Math.round(plantCost(tool) * buying))} each`;
+    if (tool === "clear-plants") return `${formatMoney(Math.round(CLEAR_COST * buying))} per plant`;
+    if (isRoadTool(tool) && road.cost > 0) return text(road);
     if (isBarrierTool(tool) && length > 0) return say(barrierPrice(tool, length));
     if (isAreaTool(tool) && area > 0) return say(areaPrice(tool, area));
     if (tool === "field" && area > 0) return "Free, ploughed by your tractor";
@@ -262,7 +264,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const tool = build.tool;
             const menu = look(world, "buildMenu");
             if (!menu) return;
-            const { sandbox, markets, plough, strokes, cleared } = menu;
+            const { sandbox, buying, markets, plough, strokes, cleared } = menu;
             const fields = world.resource(FieldDraft);
             const roads = world.resource(RoadDraft);
             const structures = world.resource(Placing);
@@ -274,7 +276,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 : isBarrierTool(tool)
                   ? Math.round(barrierDraftLength(world))
                   : 0;
-            const road = roadDraft(world);
+            const road = roadDraft(world, buying);
             const area = isAreaTool(tool) ? formatArea(world, draftSurface(world)) : "";
             const field = tool === "field" ? Math.round(draftArea(world)) : 0;
             // Adding up the earth is not for every frame.
@@ -345,7 +347,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                     (road.bridges > 0 ? `, bridge ${Math.round(road.bridges)} m` : "");
                 problem = roads.message;
             }
-            const price = sandbox ? "" : draftPrice(tool, { length, road, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
+            const price = sandbox ? "" : draftPrice(tool, buying, { length, road, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
             if (price) text = `${price} · ${text}`;
             message.textContent = inUnits(world, problem);
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));

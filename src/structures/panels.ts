@@ -3,7 +3,8 @@ import { AnimalBarn, ManureStore } from "../animals";
 import { BALE_GOODS, BALE_KINDS, balesText } from "../bales";
 import { Clock, durationText, MONTH } from "../economy/clock";
 import type { Bay } from "../economy/purchases";
-import { vehiclePrice } from "../economy/prices";
+import { buyingPrice, Difficulty, running } from "../economy/difficulty";
+import { SPRINKLER_DAY, vehiclePrice, WATER_PRICE } from "../economy/prices";
 import { Fields } from "../fields";
 import { fieldsInReach, sprinklerText } from "../fields/sprinkling";
 import { GOODS } from "../goods";
@@ -121,7 +122,9 @@ export function shop(world: World, { model, bay }: { model: string; bay: Bay | n
     const listed = chosen && !open.some((ref) => ref.parking === chosen.parking && ref.bay === chosen.bay) ? [chosen, ...open] : open;
     const { orderedFor } = world.resource(Structures);
     return {
-        ...vehiclePrice(vehicle),
+        ...buyingPrice(world, vehiclePrice(vehicle)),
+        /** what the prices of all machines are multiplied by (see ../economy/difficulty) */
+        buying: world.resource(Difficulty).buying,
         /** why it can't be bought, and why not whatever it costs, or null */
         problem: orderProblem(world, Model, chosen),
         spaceProblem: spaceProblem(world, Model, chosen),
@@ -138,7 +141,7 @@ export function water(world: World, { id }: { id: number }) {
     const structure = buildingOf(world, id, Structure);
     const { sandbox } = world.resource(Intake);
     if (structure instanceof WaterPump) return { kind: "pump" as const };
-    if (structure instanceof WaterTank) return { kind: "tank" as const, sandbox, there: structure.stockOf("water"), room: structure.capacityOf("water"), unpaid: structure.unpaid };
+    if (structure instanceof WaterTank) return { kind: "tank" as const, sandbox, there: structure.stockOf("water"), room: structure.capacityOf("water"), unpaid: structure.unpaid, price: running(world, WATER_PRICE) };
     if (!(structure instanceof Sprinkler)) return null;
     return {
         kind: "sprinkler" as const,
@@ -146,6 +149,8 @@ export function water(world: World, { id }: { id: number }) {
         on: structure.on,
         status: sprinklerText(world, structure),
         reach: structure.reach,
+        /** euros a day that it runs */
+        price: running(world, SPRINKLER_DAY),
         fields: reached(world, structure),
     };
 }

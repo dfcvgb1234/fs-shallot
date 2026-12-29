@@ -1,6 +1,5 @@
 import type { World } from "@dylanebert/shallot";
 import { formatMoney } from "./economy/money";
-import { SPRINKLER_DAY, WATER_PRICE } from "./economy/prices";
 import { TANK_FILLS } from "./fields/sprinkling";
 import { look, send } from "./protocol";
 import { element, type FieldData, row } from "./ui-fields";
@@ -35,6 +34,7 @@ export function waterRows(world: World, id: number): { rows: HTMLElement[]; upda
     if (!first) return null;
     if (first.kind === "pump") return { rows: [row("Water", "As much as you need, for nothing"), element("div", { className: "field-hint muted" }, "Water tankers fill up here.")], update() {} };
     const live = element("span", { className: "water-status" });
+    const price = element("span", {});
     const write = (node: HTMLElement, text: string) => {
         if (node.textContent !== text) node.textContent = text;
     };
@@ -44,6 +44,7 @@ export function waterRows(world: World, id: number): { rows: HTMLElement[]; upda
             const tank = look(world, "water", { id });
             if (tank?.kind !== "tank") return;
             write(live, `${liters(tank.there)} of ${liters(tank.room)}`);
+            write(price, `${formatMoney(tank.price)} for 1,000 L`);
             unpaid.hidden = !tank.unpaid;
         };
         update();
@@ -51,7 +52,7 @@ export function waterRows(world: World, id: number): { rows: HTMLElement[]; upda
             rows: [
                 row("Water", live),
                 row("Fills up", `${liters(TANK_FILLS)} a day`),
-                ...(first.sandbox ? [] : [row("Price", `${formatMoney(WATER_PRICE)} for 1,000 L`)]),
+                ...(first.sandbox ? [] : [row("Price", price)]),
                 unpaid,
                 element("div", { className: "field-hint muted" }, "Water tankers fill up here."),
             ],
@@ -67,6 +68,7 @@ export function waterRows(world: World, id: number): { rows: HTMLElement[]; upda
         if (sprinkler?.kind !== "sprinkler") return;
         on = sprinkler.on;
         write(live, sprinkler.status);
+        write(price, `${formatMoney(sprinkler.price)} a day while it runs`);
         write(button, on ? "Switch off" : "Switch on");
         write(reached, sprinkler.fields.map(({ name, share }) => `${name} (${Math.max(1, Math.round(share * 100))}%)`).join(", ") || "No field");
     };
@@ -76,7 +78,7 @@ export function waterRows(world: World, id: number): { rows: HTMLElement[]; upda
             row("Now", live),
             row("Waters", reached, "The share of each field that it reaches"),
             row("Reach", `${first.reach} m`),
-            ...(first.sandbox ? [] : [row("Cost", `${formatMoney(SPRINKLER_DAY)} a day while it runs`)]),
+            ...(first.sandbox ? [] : [row("Cost", price)]),
             button,
             element("div", { className: "field-hint muted" }, "It runs by itself when a crop in reach is dry, and stops when it has enough."),
         ],

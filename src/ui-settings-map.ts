@@ -6,7 +6,8 @@ import { createMap, createProblem, draftMap, type MapDraft, Settings } from "./s
 import { MAP_SIZES, PRESETS, randomSeed, type TerrainSettings } from "./terrain";
 import { element } from "./ui-fields";
 import { icon } from "./ui-icons";
-import { type Page, pageNode, section, type Slider, sliderRow, switchRow } from "./ui-settings-rows";
+import { difficultyRows } from "./ui-settings-difficulty";
+import { type Page, pageNode, section, type Slider, sliderRow } from "./ui-settings-rows";
 
 type NumericKey = Exclude<keyof TerrainSettings, "seed" | "size">;
 
@@ -110,10 +111,9 @@ export function mapPage(world: World): Page {
     const dice = element("button", { className: "button dice", title: "Another seed" }, icon("dice"), "Random");
     dice.addEventListener("click", () => draftMap(world, { seed: randomSeed() }));
 
-    const repossession = switchRow("The bank takes back what isn't paid for", (on) => (state.draft.repossession = on));
-    repossession.node.classList.add("repossession");
+    const difficulty = difficultyRows(false, (change) => draftMap(world, { difficulty: { ...state.draft.difficulty, ...change } }));
 
-    type SliderKey = Exclude<keyof MapDraft, "repossession">;
+    type SliderKey = Exclude<keyof MapDraft, "difficulty">;
     const sliders: { key: SliderKey; show(value: number): void }[] = [];
     const slider = (key: SliderKey, spec: Slider) => {
         const row = sliderRow(spec, (value) => {
@@ -140,9 +140,9 @@ export function mapPage(world: World): Page {
         element("label", { className: "row" }, element("span", {}, "Size"), size),
         element("label", { className: "row" }, element("span", {}, "Preset"), preset),
         element("div", { className: "row" }, element("span", {}, "Seed"), element("span", { className: "seed-row" }, seed, dice)),
-        section("Rules"),
-        repossession.node,
-        element("div", { className: "hint" }, "Leave a loan overdue for three months, and what it paid for is sold. Without this you only lose credit."),
+        section("Difficulty"),
+        element("div", { className: "hint" }, "Everything but the starting money can still be changed during the game, on the Gameplay page."),
+        ...difficulty.nodes,
         section("Plants"),
         ...plants,
         section("Landscape"),
@@ -175,7 +175,7 @@ export function mapPage(world: World): Page {
             if (state.version === shownDraft) return;
             shownDraft = state.version;
             const { draft } = state;
-            repossession.input.checked = draft.repossession;
+            difficulty.show(draft.difficulty);
             size.value = String(draft.size);
             seed.value = seedText();
             const is = Object.entries(PRESETS).find(([, values]) => Object.entries(values).every(([k, value]) => draft[k as keyof MapDraft] === value));

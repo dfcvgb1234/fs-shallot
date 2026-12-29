@@ -1,18 +1,19 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { amountText, type Good, goodName, worthOf } from "../goods";
+import { amountText, type Good, goodName } from "../goods";
 import { Intake } from "../planning/intake";
 import { DREGS, type Liquid, type LiquidTank, stores, Structures, StructuresPlugin, SupplyStore } from "../structures";
 import { ClockPlugin } from "./clock";
+import { worthHere } from "./difficulty";
 import { earn, shortage, spend } from "./money";
 
-/** Buying seed, fertilizer and herbicide for the stores that keep them: in stock and paid at once, at a price that stays the same. */
+/** Buying seed, fertilizer and herbicide for the stores that keep them: in stock and paid at once, at a price that only the difficulty changes. */
 
 /** Share of what a store holds at which a good is bought by itself, and how much is bought then. */
 export const AUTO_LOW = 0.1;
 export const AUTO_AMOUNT = 0.2;
 
 /** Euros an amount of a supply costs. */
-export const supplyCost = (world: World, good: Good, amount: number): number => (world.resource(Intake).sandbox ? 0 : worthOf(good, amount));
+export const supplyCost = (world: World, good: Good, amount: number): number => (world.resource(Intake).sandbox ? 0 : worthHere(world, good, amount));
 
 /** Why so much of a good can't be bought for a store, or null. */
 export function buyProblem(world: World, store: SupplyStore, good: Good, amount: number): string | null {

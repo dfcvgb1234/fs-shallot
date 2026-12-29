@@ -8,6 +8,7 @@ import { Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
 import { Neighbours } from "../countryside/neighbours";
 import { Clock } from "../economy/clock";
+import { Difficulty } from "../economy/difficulty";
 import { Loans } from "../economy/loans";
 import { Trade } from "../economy/market";
 import { Money } from "../economy/money";
@@ -47,6 +48,7 @@ const PARTS = {
     chance: (w) => w.resource(Chance),
     money: (w) => [w.resource(Money).balance, w.resource(Trade)],
     loans: (w) => w.resource(Loans),
+    difficulty: (w) => w.resource(Difficulty),
     vehicles: (w) => w.resource(Vehicles).list,
     structures: (w) => w.resource(Structures).list,
     roads: (w) => w.resource(Roads).graph,

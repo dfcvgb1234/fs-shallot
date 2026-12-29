@@ -1,5 +1,7 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, test } from "playwright/test";
+import { vehiclePrice } from "./src/economy/prices";
+import { UtilityTractor } from "./src/vehicles/tractor";
 import { click, open, texts, until } from "./tests/browser-helpers";
 
 // The menu under Esc and the dock, in the browser. What each choice does is checked in src/settings.test.ts.
@@ -46,6 +48,47 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
     await click(page, ".settings-tab", "Controls");
     await until(frames, active).toEqual(["Controls"]);
     await shot("menu-controls");
+    // Another key opens the shop: the old one no longer does.
+    await page.locator("[data-shortcut=shop] .shortcut-key").first().click({ force: true });
+    await page.keyboard.press("k");
+    await until(frames, () => page.locator("[data-shortcut=shop] .shortcut-key").first().textContent()).toBe("K");
+
+    await click(page, ".settings-tab", "Audio");
+    await until(frames, active).toEqual(["Audio"]);
+    await shot("menu-audio");
+
+    // The difficulty of the game that goes on.
+    await click(page, ".settings-tab", "Gameplay");
+    await until(frames, () => texts(page, ".difficulty-section")).toHaveLength(1);
+    const level = page.locator(".difficulty-section .difficulty select");
+    expect(await level.inputValue()).toBe("normal");
+    await level.selectOption("very-hard", { force: true });
+    await until(frames, () => page.locator(".difficulty-section .slider .value").allTextContents()).toEqual(["80 %", "125 %", "130 %", "150 %", "150 %"]);
+    await page.locator(".difficulty-section .repossession input").evaluate((input: HTMLInputElement) => input.click());
+    await until(frames, () => level.inputValue()).toBe("custom");
+    await page.getByLabel("While the plan is open").evaluate((input: HTMLInputElement) => input.click());
+    await page.getByLabel("Land is measured in").selectOption("ac", { force: true });
+    await shot("menu-gameplay");
+
+    // Both count in the game: a tractor costs a quarter more, and an open plan stops the time.
+    await press("Escape");
+    await shows(".settings-window", []);
+    await press("v");
+    for (let i = 0; i < 5; i++) await frames.run();
+    expect(await texts(page, ".shop-window")).toEqual([]);
+    await press("k");
+    await until(frames, () => texts(page, ".shop-window")).toHaveLength(1);
+    const { cost } = vehiclePrice(new UtilityTractor());
+    await until(frames, async () => (await texts(page, ".shop-item")).find((text) => text.startsWith(new UtilityTractor().model))).toContain((cost * 1.25).toLocaleString("en"));
+    await press("Escape");
+    await shows(".shop-window", []);
+    await shows(".speed.active", ["1×"]);
+    await click(page, ".dock-button", "Plan");
+    await shows(".speed.active", ["❚❚"]);
+    await click(page, ".dock-button", "Plan");
+    await shows(".speed.active", ["1×"]);
+    await click(page, ".menu-button", "");
+    await until(frames, () => texts(page, ".settings-window")).toHaveLength(1);
 
     // A new map is only drafted until it is asked for twice.
     await click(page, ".settings-tab", "New map");
@@ -86,16 +129,21 @@ test("the screen starts clear, and Esc opens a menu that holds the game, the gra
         node.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await page.getByLabel("Shadows", { exact: true }).selectOption("soft", { force: true });
+    await page.getByLabel("Interface size").selectOption("1.25", { force: true });
     await page.getByLabel("Show frames per second").evaluate((node: HTMLInputElement) => node.click());
     await until(frames, () => texts(page, ".fps")).toHaveLength(1);
     await press("Escape");
     await shows(".settings-window", []);
     await frames.run();
     const stored = await page.evaluate(() => localStorage.getItem("farm-graphics"));
-    expect(JSON.parse(stored!)).toMatchObject({ depthOfField: false, resolution: 0.75, shadows: "soft", fps: true });
+    expect(JSON.parse(stored!)).toMatchObject({ depthOfField: false, resolution: 0.75, shadows: "soft", fps: true, interfaceSize: 1.25 });
     await open(page, frames);
     expect(await texts(page, ".fps")).toHaveLength(1);
     expect(await page.getByLabel("Depth of field", { exact: true }).isChecked()).toBe(false);
     expect(await page.getByLabel("Resolution").inputValue()).toBe("75");
     expect(await page.getByLabel("Shadows", { exact: true }).inputValue()).toBe("soft");
+    expect(await page.locator(".hud").evaluate((hud) => getComputedStyle(hud).zoom)).toBe("1.25");
+    // So are the keys and the units, but not the difficulty.
+    expect(await page.locator("[data-shortcut=shop] .shortcut-key").first().textContent()).toBe("K");
+    expect(await page.getByLabel("Land is measured in").inputValue()).toBe("ac");
 });

@@ -3,6 +3,7 @@ import { Areas, AreasPlugin, createArea, setSurface, SURFACE_LABELS } from "../a
 import { addBarrier, addGate, type Barrier, Barriers, BarriersPlugin } from "../barriers";
 import { Land, landProblem, PLAYER } from "../countryside/land";
 import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
+import { Difficulty, scaled } from "../economy/difficulty";
 import { refund, shortage, spend } from "../economy/money";
 import { createField, Fields, FieldsPlugin } from "../fields";
 import { ploughProblem, startTilling, TillagePlugin } from "../fields/tillage";
@@ -49,6 +50,9 @@ export const Planning = {
         /** what the caches below were last worked out for */
         jobsFor: -1,
         jobs: [] as Job[],
+        /** what building was multiplied by (see ../economy/difficulty) when the jobs got their prices, and the jobs with those */
+        jobsAt: NaN,
+        pricedJobs: [] as Job[],
         checkedFor: "",
         roadsFor: "",
         shape: -1,
@@ -198,8 +202,14 @@ export function planJobs(world: World): readonly Job[] {
     if (state.jobsFor !== state.version) {
         state.jobsFor = state.version;
         state.jobs = jobsOf(state.items, state.draft, mapSize(world), LABELS);
+        state.jobsAt = NaN;
     }
-    return state.jobs;
+    const { buying } = world.resource(Difficulty);
+    if (state.jobsAt !== buying) {
+        state.jobsAt = buying;
+        state.pricedJobs = state.jobs.map((job) => ({ ...job, price: scaled(job.price, buying) }));
+    }
+    return state.pricedJobs;
 }
 
 export const planCost = (world: World) => planJobs(world).reduce((sum, job) => sum + job.price.cost, 0);

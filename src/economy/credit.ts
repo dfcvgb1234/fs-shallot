@@ -58,9 +58,10 @@ const OVERDRAFT_RATE = 0.06;
 const round = (rate: number) => Math.round(rate * 1000) / 1000;
 const risk = (score: number) => RISK_RATE * (1 - standing(score));
 
-export const loanRate = (kind: LoanKind, years: number, score: number): number => round(BASE_RATE + (kind === "machine" ? MACHINE_RATE : 0) + RATE_PER_YEAR * years + risk(score));
+/** What a new loan costs. `interest` is what rates are multiplied by in this game (see ./difficulty), here and below. */
+export const loanRate = (kind: LoanKind, years: number, score: number, interest = 1): number => round((BASE_RATE + (kind === "machine" ? MACHINE_RATE : 0) + RATE_PER_YEAR * years + risk(score)) * interest);
 /** What a balance below zero costs. */
-export const overdraftRate = (score: number): number => round(BASE_RATE + OVERDRAFT_RATE + risk(score));
+export const overdraftRate = (score: number, interest = 1): number => round((BASE_RATE + OVERDRAFT_RATE + risk(score)) * interest);
 
 /** Months from one installment to the next. */
 export type Every = 1 | 3 | 12;
@@ -98,19 +99,19 @@ export interface Offer {
     interest: number;
 }
 
-export function makeOffer(kind: LoanKind, principal: number, years: number, every: Every, score: number): Offer {
-    const rate = loanRate(kind, years, score);
+export function makeOffer(kind: LoanKind, principal: number, years: number, every: Every, score: number, interest = 1): Offer {
+    const rate = loanRate(kind, years, score, interest);
     const count = (years * 12) / every;
     const payment = installment(principal, rate, every, count);
     let owed = principal;
-    let interest = 0;
+    let total = 0;
     for (let left = count; left > 0; left--) {
         const next = nextInstallment({ owed, rate, every, payment, left });
         owed -= next.principal;
-        interest += next.interest;
+        total += next.interest;
     }
-    return { kind, principal, years, every, rate, count, payment, firstInterest: (principal * rate * every) / 12, interest };
+    return { kind, principal, years, every, rate, count, payment, firstInterest: (principal * rate * every) / 12, interest: total };
 }
 
 /** The four loans to choose from. */
-export const offers = (kind: LoanKind, principal: number, every: Every, score: number): Offer[] => LOAN_YEARS[kind].map((years) => makeOffer(kind, principal, years, every, score));
+export const offers = (kind: LoanKind, principal: number, every: Every, score: number, interest = 1): Offer[] => LOAN_YEARS[kind].map((years) => makeOffer(kind, principal, years, every, score, interest));

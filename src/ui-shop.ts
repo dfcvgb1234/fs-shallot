@@ -1,5 +1,6 @@
 import type { World } from "@dylanebert/shallot";
 import { durationText } from "./economy/clock";
+import { scaled } from "./economy/difficulty";
 import { formatMoney } from "./economy/money";
 import { vehiclePrice } from "./economy/prices";
 import type { Bay } from "./economy/purchases";
@@ -22,18 +23,19 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
 
     const entries = SHOP.map((Model) => {
         const vehicle = new Model();
-        const price = vehiclePrice(vehicle).cost;
+        const usual = vehiclePrice(vehicle);
+        const price = element("span", { className: "shop-price" });
         const button = element(
             "button",
             { className: "button shop-item" },
             element("span", {}, vehicle.model),
-            ...(sandbox ? [] : [element("span", { className: "shop-price" }, formatMoney(price))]),
+            ...(sandbox ? [] : [price]),
         );
         button.addEventListener("click", () => {
             shop.Model = Model;
             shop.version++;
         });
-        return { Model, button, category: vehicle.category };
+        return { Model, button, category: vehicle.category, price, usual };
     });
     // A heading over each kind.
     const list = entries.flatMap(({ button, category }, i) =>
@@ -108,7 +110,10 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             if (key === shown) return;
             shown = key;
 
-            for (const { Model, button } of entries) button.classList.toggle("active", Model === shop.Model);
+            for (const { Model, button, price, usual } of entries) {
+                button.classList.toggle("active", Model === shop.Model);
+                price.textContent = formatMoney(scaled(usual, now.buying).cost);
+            }
             if (shownModel !== shop.Model) {
                 shownModel = shop.Model;
                 bought = null;

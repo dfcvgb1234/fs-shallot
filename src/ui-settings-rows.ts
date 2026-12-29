@@ -9,6 +9,8 @@ export interface Slider {
     step: number;
     unit?: string;
     hint?: string;
+    /** what to write for a value, where a number and a unit won't do */
+    text?(value: number): string;
 }
 
 export function format(value: number, step: number, unit = ""): string {
@@ -17,10 +19,10 @@ export function format(value: number, step: number, unit = ""): string {
 }
 
 /** A labelled slider with its value beside it. `show` moves it to a value set elsewhere. */
-export function sliderRow({ label, min, max, step, unit, hint }: Slider, change: (value: number) => void): { node: HTMLElement; input: HTMLInputElement; show(value: number): void } {
+export function sliderRow({ label, min, max, step, unit, hint, text }: Slider, change: (value: number) => void): { node: HTMLElement; input: HTMLInputElement; show(value: number): void } {
     const input = element("input", { type: "range", min: String(min), max: String(max), step: String(step) });
     const readout = element("span", { className: "value" });
-    const write = (value: number) => (readout.textContent = format(value, step, unit));
+    const write = (value: number) => (readout.textContent = text?.(value) ?? format(value, step, unit));
     input.addEventListener("input", () => {
         change(Number(input.value));
         write(Number(input.value));
