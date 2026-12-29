@@ -6,7 +6,7 @@ import { dirname, join, relative } from "node:path";
 
 const SRC = join(import.meta.dir, "..");
 /** Our own files that draw or listen, by how they are named. */
-const OUTSIDE = /^(view|sound|console|bench)\/|^(ui|main|game|build|dock|shop|settings|rts-camera|picture|boxes)[^/]*\.ts$|(^|\/|-)(view|input|meshes|materials?|textures)\.ts$/;
+const OUTSIDE = /^(view|sound|console|bench)\/|^(ui|main|game|build|dock|shop|settings|preferences|fullscreen|shortcuts|units|rts-camera|picture|boxes)[^/]*\.ts$|(^|\/|-)(view|input|meshes|materials?|textures)\.ts$/;
 
 function fileOf(from: string, module: string): string {
     const path = join(dirname(from), module);

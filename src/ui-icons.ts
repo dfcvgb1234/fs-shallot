@@ -15,6 +15,7 @@ const PATHS = {
     plan: "M6 3h12v18H6zM9 7h6M9 11h6M9 15h3M15 17l1.5 1.5",
     menu: "M4 7h16M4 12h16M4 17h16",
     graphics: "M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    audio: "M3 9.5v5h4l5 4.5V5L7 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
     controls: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8",
     map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
     resume: "M7 4l12 8-12 8z",

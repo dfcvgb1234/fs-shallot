@@ -11,13 +11,15 @@ import { LoanDesk } from "./loan-desk";
 import type { MapChoice } from "./countryside/choice";
 import { startOver } from "./new-game";
 import { LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
+import { type Checks, type Group, group, oneOf, readChoices, within, yesNo } from "./preferences";
 import { look, send } from "./protocol";
 import { confirmRemoval } from "./removal";
 import { Shop } from "./shop";
-import { DEFAULT_SETTINGS } from "./terrain";
 import { Selection } from "./selection";
+import { applyAudio, AUDIO, currentAudio } from "./sound/volumes";
+import { DEFAULT_SETTINGS } from "./terrain";
 
-export type SettingsPage = "graphics" | "controls" | "map";
+export type SettingsPage = "graphics" | "audio" | "controls" | "map";
 
 /** A map as it is being thought up on the New map page: nothing of it is real until it is created. */
 export type MapDraft = MapChoice;
@@ -36,8 +38,8 @@ export const Settings = {
         heard: true,
         /** whether something was in hand, selected or open over the map at the last look: Esc is for that first */
         busy: false,
-        /** the graphics choices as last stored */
-        stored: "",
+        /** the choices as last stored, by group */
+        stored: [] as string[],
     }),
 };
 
@@ -94,7 +96,7 @@ export function createMap(world: World): boolean {
     return true;
 }
 
-/** The choices kept between visits. */
+/** The choices on the Graphics page. */
 export interface Graphics {
     depthOfField: boolean;
     blur: number;
@@ -105,28 +107,17 @@ export interface Graphics {
     fps: boolean;
 }
 
-const STORED_AS = "farm-graphics";
+const GRAPHICS: Checks<Graphics> = {
+    depthOfField: yesNo,
+    blur: within(0, 1),
+    grass: within(0, 1),
+    resolution: within(LEAST_RESOLUTION, 1),
+    shadows: oneOf(SHADOWS),
+    fps: yesNo,
+};
 
 /** The stored choices that make sense. */
-export function readGraphics(text: string | null): Partial<Graphics> {
-    let stored: unknown;
-    try {
-        stored = JSON.parse(text ?? "");
-    } catch {
-        return {};
-    }
-    if (typeof stored !== "object" || stored === null) return {};
-    const found = stored as Record<string, unknown>;
-    const graphics: Partial<Graphics> = {};
-    for (const key of ["depthOfField", "fps"] as const) if (typeof found[key] === "boolean") graphics[key] = found[key];
-    for (const key of ["blur", "grass"] as const) {
-        const value = found[key];
-        if (typeof value === "number" && value >= 0 && value <= 1) graphics[key] = value;
-    }
-    if (typeof found.resolution === "number" && found.resolution >= LEAST_RESOLUTION && found.resolution <= 1) graphics.resolution = found.resolution;
-    if (SHADOWS.includes(found.shadows as Shadows)) graphics.shadows = found.shadows as Shadows;
-    return graphics;
-}
+export const readGraphics = (text: string | null): Partial<Graphics> => readChoices(GRAPHICS, text);
 
 export function applyGraphics(world: World, { depthOfField, blur, grass, resolution, shadows, fps }: Partial<Graphics>): void {
     const effect = world.resource(DepthOfField);
@@ -144,14 +135,11 @@ export function currentGraphics(world: World): Graphics {
     return { depthOfField: enabled, blur: strength, ...world.resource(Picture), fps: world.resource(FrameStats).shown };
 }
 
-/** The browser's storage, or null where there is none or it is not allowed. */
-function storage(): Storage | null {
-    try {
-        return typeof localStorage === "undefined" ? null : localStorage;
-    } catch {
-        return null;
-    }
-}
+/** Everything the player chooses for themselves, kept from one visit to the next. A game's own rules aren't among it. */
+const KEPT: readonly Group[] = [
+    group({ storedAs: "farm-graphics", checks: GRAPHICS, now: currentGraphics, apply: applyGraphics }),
+    group({ storedAs: "farm-audio", checks: AUDIO, now: currentAudio, apply: applyAudio }),
+];
 
 /** Whether Esc has something to put away, deselect or close before it is the menu's turn. */
 function busy(world: World): boolean {
@@ -168,13 +156,7 @@ export const SettingsPlugin: Plugin = {
     name: "Settings",
     dependencies: [DockPlugin],
     initialize(world) {
-        const state = world.resource(Settings);
-        try {
-            applyGraphics(world, readGraphics(storage()?.getItem(STORED_AS) ?? null));
-        } catch {
-            // Storage that can't be read holds no choices.
-        }
-        state.stored = JSON.stringify(currentGraphics(world));
+        world.resource(Settings).stored = KEPT.map((choices) => choices.load(world));
     },
     systems: [
         {
@@ -194,15 +176,8 @@ export const SettingsPlugin: Plugin = {
         {
             name: "Settings/Keep",
             update(world) {
-                const state = world.resource(Settings);
-                const text = JSON.stringify(currentGraphics(world));
-                if (text === state.stored) return;
-                state.stored = text;
-                try {
-                    storage()?.setItem(STORED_AS, text);
-                } catch {
-                    // Full or not allowed: the choices last for this visit.
-                }
+                const { stored } = world.resource(Settings);
+                for (const [i, choices] of KEPT.entries()) stored[i] = choices.keep(world, stored[i]!);
             },
         },
     ],
