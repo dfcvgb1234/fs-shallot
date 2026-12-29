@@ -95,15 +95,20 @@ An RTS-style farming demo built on the [Shallot](https://github.com/dylanebert/s
 | ![feeding](docs/feeding.png) | ![milk](docs/milk.png) | ![manure](docs/manure.png) |
 
 - **The screen**: a farm ledger of paper sheets over the map. The bar at the top has the date, how fast time goes and your money. The dock at the bottom opens the rest: **Build** (**L**), **Fields**, **Machines**, **Land**, **Overlays**, **Contracts**, **Bank**, **Weather**, **Shop** (**V**) and **Plan**. The first eight open a panel above it, one at a time. The card of whatever is selected is on the left, and the plan and what is under construction are on the right.
-- **Main menu**: **New game** and **Settings**, over a slow turn around the land in June. **New game** lets you choose the difficulty and change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
+- **Main menu**: **Continue**, once there is a saved farm, **New game**, **Load game** and **Settings**, over a slow turn around the land in June. **New game** lets you name the farm, choose the difficulty and change the land, or start at once on the one you saw. `?sandbox` in the address skips it.
 - **Menu** (**Esc**, or the button in the top right): **Esc** first puts away, deselects or closes what is in hand, and opens the menu when nothing is left. The game stands still behind it.
   - **Graphics**: a **quality** (low, medium or high) that sets depth of field, how thick the grass is, how sharp shadows are, the resolution the world is drawn at and how far crops are drawn. Each can be set by itself too. Also the **interface size** (80% to 150%), **full screen** and the FPS counter (off to begin with).
   - **Audio**: how loud everything, the music, machines and the weather are, and whether the game is quiet while another window is in front.
   - **Controls**: how fast the view moves, turns and zooms, whether it moves at the edge of the screen, and which way the wheel zooms. Below that is every shortcut: click its key and press another, or **Esc** to leave it. Each can have two. A key that was in use moves over, and the shortcut that lost it is marked. **Esc**, **Enter**, **Backspace**, **Shift**, **Ctrl** and the mouse stay as they are.
   - **Gameplay**: the **difficulty** of this game (below), when the game pauses by itself (while the plan is open, when an auction is announced, when the bank has news), and whether land is measured in hectares or acres.
   - All of these but the difficulty and full screen are kept for the next visit.
-  - **New map**: difficulty, size, preset, seed, trees, bushes and all the terrain sliders. Nothing changes until you press **Create map**, twice. This starts a new game on the new land: the farm you have is lost. Not while a plan is open.
-  - **Main menu**, pressed twice, leaves the farm. There is no saving yet, so it is lost.
+  - **New map**: difficulty, size, preset, seed, trees, bushes and all the terrain sliders. Nothing changes until you press **Create map**, twice. This saves the farm you have, and starts a new game on the new land. Not while a plan is open.
+  - **Saves**: below.
+  - **Main menu** saves the farm and leaves it. Only when it can't be saved do you have to press it twice.
+- **Saving**: there can be many farms, each with as many saves as you like. **Saves** in the menu keeps the farm under a name, and lists its saves; **Load game** in the main menu lists those of all farms. The game also saves by itself: every five minutes of play, when you go to another tab, and when you leave. It keeps the last three of those for each farm, and never replaces or removes one you named. A loaded farm waits, paused, where you were looking.
+  - **Download** gives you a save as a file, and **Load a file** opens one, also on another computer. It is text, with each part of the game on a line of its own: `bun tools/save.ts farm.json` shows what is in it, also when it is damaged, and what differs between two of them.
+  - They are kept in the browser: clearing its data for this site removes them. Until the game is finished, a new version may not open older saves. They stay in the list, say so, and can still be downloaded.
+  - An auction you are at can't be saved, so saving waits until it is over. The sandbox doesn't save by itself.
 - **Sound**: four songs play one after another in random order, never the same one twice in a row; browsers hold them back until your first click or key. Tractors and combines have an engine sound that loops while they drive, louder the closer the camera is and from the side they are on. It stops when they stand still or the game is paused. All of it rests while the tab is hidden.
 - **Economy**: you start with €500,000, or as much as you chose, and no land in February of year 1. Buy a first piece of land, plan and build a farm, fill a seed silo, sow and harvest grain, store it in silos and sell it to markets. The bar at the top shows the date, the season and your money.
   - **Difficulty** is chosen for a new game, and can be changed at any time on the menu's **Gameplay** page. Pick a level, or set each rule by hand, which makes it **Custom**. All prices in this text are those of a normal game.
@@ -412,6 +417,9 @@ The rules run in a world of their own, on a thread of their own (`src/protocol/w
 | `src/protocol/copy.ts` | `Copy`: puts those changes in place in the page's world |
 | `src/sim/debug.ts` | what the console has the rules do or tell, by the command's name |
 | `src/sim/chance.ts` | what the rules leave to chance, from the map's seed |
+| `src/sim/saved.ts` | what of the rules is saved, what isn't and why, and `SAVE_FORMAT` |
+| `src/sim/save.ts` | `writeSave` and `readSave`: that as text, and back in place in a new game |
+| `src/sim/save-file.ts` | the file: what is said of the farm, and each part with a checksum, to be read also when it is damaged |
 | `src/sim/hash.ts` | `hashSim`: a hash of each part of the game's state, to tell whether two runs went the same |
 | `src/view/index.ts` | `ViewPlugin`: everything that draws or listens, in the order it runs, and the lights and sky |
 | `src/view/vehicles.ts` | the model (or box) entities of each vehicle, posed from its state |
@@ -613,6 +621,8 @@ The rules run in a world of their own, on a thread of their own (`src/protocol/w
 | `src/gameplay.ts`, `src/auto-pause.ts`, `src/units.ts` | the player's choices on the Gameplay page; pausing by itself; hectares and acres |
 | `src/fullscreen.ts` | full screen, in the browser and in the desktop shell |
 | `src/main-menu.ts`, `src/ui-main-menu.ts` | `MainMenuPlugin`: the menu before a game, the view going around behind it, and starting the game |
+| `src/saves.ts` | where saves are kept in the browser, and which the game takes away again |
+| `src/saving.ts`, `src/ui-saves.ts` | `SavingPlugin`: saving the farm, by the player or by itself, and opening one, for which the page is loaded again; the menu's page for it |
 | `src/ui-structures.ts` | the parking card (bays and their filters) and the road card |
 | `src/ui-vehicle.ts` | the vehicle card |
 | `src/ui-shop.ts` | the shop's window |
@@ -668,6 +678,7 @@ Heights are absolute meters, with the water at 0. Coverage sliders use the mask 
 bun check                          # typecheck
 bun test                           # noise, heightmap, camera, picking, geometry, soil, crop, harvest-path, vehicle, road, route, barn, terrain brush and vegetation logic, and the console
 bun tools/sim.ts --months 12        # plays a farm without a picture, and prints how it goes and where the time went; `--help` for more
+bun tools/save.ts farm.json          # shows what is in a saved farm, damaged or not; compares two, or plays one on
 bun test ./tests/countryside.test.ts  # a map's own roads, bridges and markets, and a truck that sells at one
 bun test ./tests/crew.test.ts      # two combines, then two tractors, share a field, join on the way, and help on rotations; a farmer alone harvests
 bun test ./tests/headers.test.ts   # combines tow their headers to the field, take them on there, harvest and tow them back

@@ -75,6 +75,7 @@ Those marked ° are `tests/*.test.ts`, which need no graphics and take seconds: 
 | depth of field | `depth-of-field` | |
 | console, map debugging | `map-debug` | `console` |
 | dock, menus, settings, starting a game | | `settings`, `main-menu` |
+| saving and loading, what the rules keep | `save`; `src/sim/save.test.ts`, `src/saves.test.ts` and `src/protocol/remote.test.ts` | `main-menu` |
 | sound | | `sound` |
 | `index.html`, loading, new shaders or pipelines | `terrain` | `startup` |
 
