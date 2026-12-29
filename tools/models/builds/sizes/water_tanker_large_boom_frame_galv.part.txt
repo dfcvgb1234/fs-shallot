@@ -1,0 +1,34 @@
+partdown 3
+part "Water tanker, 24,000 L: boom frame, galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Middle of the boom
+  sketch middle_of_the_boom_plan on xz(-30 mm) {
+    s0 = rect(2400 mm, 60 mm, center: [0, -280 mm])
+    s1 = rect(2400 mm, 60 mm, center: [0, 280 mm])
+    s2 = stroke([[-1200 mm, 280 mm], [-800 mm, -280 mm], [-400 mm, 280 mm], [0, -280 mm], [400 mm, 280 mm], [800 mm, -280 mm], [1200 mm, 280 mm]], width: 35 mm)
+    outline = s0 + s1 + s2
+  }
+  middle_of_the_boom = extrude(middle_of_the_boom_plan, 60 mm)
+  // Slides on the mast
+  sketch slides_on_the_mast_plan on xz {
+    s0 = rect(100 mm, 1010 mm, center: [380 mm, 170 mm])
+    s1 = rect(100 mm, 1010 mm, center: [-380 mm, 170 mm])
+    outline = s0 + s1
+  }
+  slides_on_the_mast = extrude(slides_on_the_mast_plan, 130 mm)
+  // Slide head
+  sketch slide_head_plan on xz {
+    s0 = rect(840 mm, 80 mm, center: [0, 630 mm])
+  }
+  slide_head = extrude(slide_head_plan, 120 mm)
+  // Hinge pin
+  hinge_pin = tube(along: [[1200 mm, 0, -358.4 mm], [1200 mm, 0, 448 mm]], d: 100 mm)
+  // Hinge pin
+  hinge_pin_2 = tube(along: [[-1200 mm, 0, -358.4 mm], [-1200 mm, 0, 448 mm]], d: 100 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,18 @@
+partdown 3
+part "Boom section: spray line" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by saw then bend
+
+  param length = 3600 mm in 1000..9000 mm "Length of the section"
+  param drop = 250 mm in 50..500 mm "Bottom chord below the hinge's middle"
+  param shift = 0 mm in -200..200 mm "To the left of the hinge"
+  param way: count = 1 in -1..1 "1 runs forward, -1 back"
+
+  // The pipe that feeds the nozzles
+  sketch pipe_plan on yz(shift - 16 mm) { pipe = rect(length - 100 mm, 30 mm, center: [-way * length / 2, -drop - 70 mm]) }
+  pipe = extrude(pipe_plan, 32 mm)
+
+  // The hinge of the boom section
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

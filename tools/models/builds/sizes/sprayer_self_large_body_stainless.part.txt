@@ -1,0 +1,18 @@
+partdown 3
+part "Self-propelled sprayer, 48 m: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by laser then bend then weld
+
+  // Exhaust
+  exhaust = tube(along: [[520 mm, 1350 mm, 2800 mm], [520 mm, 1350 mm, 3600 mm]], d: 130 mm)
+  // Exhaust
+  exhaust_2 = tube(along: [[-520 mm, 1350 mm, 2800 mm], [-520 mm, 1350 mm, 3600 mm]], d: 130 mm)
+  // Hopper for chemicals
+  frame hopper_for_chemicals_at = place(origin: [-1000 mm, -950 mm, 1450 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch hopper_for_chemicals_plan on hopper_for_chemicals_at { half = polygon([[0, -340 mm], [50 mm, -340 mm], [210 mm, -20 mm], [210 mm, 80 mm], [0, 80 mm]]) }
+  hopper_for_chemicals = revolve(hopper_for_chemicals_plan, axis: y)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

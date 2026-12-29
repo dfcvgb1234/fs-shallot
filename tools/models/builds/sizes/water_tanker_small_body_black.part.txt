@@ -1,0 +1,27 @@
+partdown 3
+part "Water tanker, 8,000 L: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Mudguard
+  sketch mudguard_plan on yz(780 mm) {
+    s0 = polygon([[-223.18 mm, 1132.24 mm], [-123.88 mm, 1257.37 mm], [-1.71 mm, 1360.27 mm], [138.47 mm, 1436.85 mm], [291.06 mm, 1484.05 mm], [450 mm, 1500 mm], [608.94 mm, 1484.05 mm], [761.53 mm, 1436.85 mm], [901.71 mm, 1360.27 mm], [1023.88 mm, 1257.37 mm], [1123.18 mm, 1132.24 mm], [1097.93 mm, 1116.03 mm], [1002.36 mm, 1236.46 mm], [884.77 mm, 1335.51 mm], [749.85 mm, 1409.22 mm], [602.98 mm, 1454.65 mm], [450 mm, 1470 mm], [297.02 mm, 1454.65 mm], [150.15 mm, 1409.22 mm], [15.23 mm, 1335.51 mm], [-102.36 mm, 1236.46 mm], [-197.93 mm, 1116.03 mm]])
+  }
+  mudguard = extrude(mudguard_plan, 500 mm)
+  // Mudguard
+  sketch mudguard_2_plan on yz(-1280 mm) {
+    s0 = polygon([[-223.18 mm, 1132.24 mm], [-123.88 mm, 1257.37 mm], [-1.71 mm, 1360.27 mm], [138.47 mm, 1436.85 mm], [291.06 mm, 1484.05 mm], [450 mm, 1500 mm], [608.94 mm, 1484.05 mm], [761.53 mm, 1436.85 mm], [901.71 mm, 1360.27 mm], [1023.88 mm, 1257.37 mm], [1123.18 mm, 1132.24 mm], [1097.93 mm, 1116.03 mm], [1002.36 mm, 1236.46 mm], [884.77 mm, 1335.51 mm], [749.85 mm, 1409.22 mm], [602.98 mm, 1454.65 mm], [450 mm, 1470 mm], [297.02 mm, 1454.65 mm], [150.15 mm, 1409.22 mm], [15.23 mm, 1335.51 mm], [-102.36 mm, 1236.46 mm], [-197.93 mm, 1116.03 mm]])
+  }
+  mudguard_2 = extrude(mudguard_2_plan, 500 mm)
+  // Filling lid
+  sketch filling_lid_plan on xy(2540 mm) {
+    s0 = circle(d: 500 mm, center: [0, -850 mm])
+  }
+  filling_lid = extrude(filling_lid_plan, 170 mm)
+  // Suction coupling
+  suction_coupling = tube(along: [[-1000 mm, -2300 mm, 750 mm], [-1120 mm, -2300 mm, 750 mm]], d: 170 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

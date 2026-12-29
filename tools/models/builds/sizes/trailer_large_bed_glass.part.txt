@@ -1,0 +1,15 @@
+partdown 3
+part "Grain trailer, 18 t: bed, windows" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#24333a"
+  made by form
+
+  // Window in the front wall
+  sketch window_in_the_front_wall_plan on xz(7740 mm) {
+    s0 = rect(500 mm, 260 mm, center: [0, 1070 mm])
+  }
+  window_in_the_front_wall = extrude(window_in_the_front_wall_plan, 70 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

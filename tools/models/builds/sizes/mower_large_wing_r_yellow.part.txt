@@ -1,0 +1,15 @@
+partdown 3
+part "Disc mower, 8.7 m: wing r, yellow parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#d9a51e"
+  made by laser then bend then weld then coat
+
+  // Marker at the end
+  sketch marker_at_the_end_plan on xy(2680 mm) {
+    s0 = rect(260 mm, 340 mm, center: [-300 mm, 0])
+  }
+  marker_at_the_end = extrude(marker_at_the_end_plan, 60 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,8 +1,12 @@
 import { axisAngle, compose, IDENTITY, type Pose, type Quat, type Vec3 } from "./rig";
+import type { BedSpace } from "./bed";
 import type { RigNode, VehiclePart } from "./vehicle";
 import type { BaleGood, BaleKind, Deck } from "../bales/stack";
 import type { Point2 } from "../fields/geometry";
-import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower, TrailedManureSpreader } from "./livestock";
+import {
+    LargeFeedMixer, LargeLivestockHauler, LargeManureSpreader, LargeMilkTanker, LargeStrawBlower, LivestockHauler, MediumFeedMixer, MediumStrawBlower, MilkTanker, SmallFeedMixer, SmallLivestockHauler,
+    SmallManureSpreader, SmallMilkTanker, SmallStrawBlower, TrailedManureSpreader,
+} from "./livestock";
 import { BoxSemiTrailer, LargeSemiTruck, LongGrainSemiTrailer, MilkSemiTrailer, ShortGrainSemiTrailer, SmallSemiTruck } from "./semis";
 import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, HeaderWagon, Mower, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 
@@ -189,6 +193,20 @@ export class GrainTruck extends Truck {
     override readonly height = 3.1;
 }
 
+/** A light trailer on one axle. */
+export class SmallGrainTrailer extends Trailer {
+    readonly model = "Grain trailer 6 t";
+    override readonly asset = "models/trailer-small.glb";
+    override readonly width = 2.3;
+    override readonly length = 4.2;
+    override readonly height = 2.34;
+    override readonly drawbar: Vec3 = [0, 0.49, 3.1];
+    override readonly axle = -0.55;
+    override readonly mass = 2000;
+    override readonly cargoCapacity = 6000;
+    override readonly space: BedSpace = { bottom: 1.86, top: 2.1, height: 1.05, from: 0.05, to: 3.85, floor: 0.07 };
+}
+
 /**
  * A tandem-axle tipping trailer (`public/models/trailer.glb`, in meters). Its `Hitch` node is the drawbar eye,
  * and `Bed` and `Tailgate` hinge as the truck's do.
@@ -199,6 +217,20 @@ export class GrainTrailer extends Trailer {
     override readonly width = 2.64;
     override readonly length = 5.2;
     override readonly height = 2.32;
+}
+
+/** A long trailer on three axles. */
+export class LargeGrainTrailer extends Trailer {
+    readonly model = "Grain trailer 18 t";
+    override readonly asset = "models/trailer-large.glb";
+    override readonly width = 2.68;
+    override readonly length = 8.1;
+    override readonly height = 2.69;
+    override readonly drawbar: Vec3 = [0, 0.49, 5.4];
+    override readonly axle = -0.75;
+    override readonly mass = 5800;
+    override readonly cargoCapacity = 18_000;
+    override readonly space: BedSpace = { bottom: 2.22, top: 2.44, height: 1.3, from: 0.05, to: 7.75, floor: 0.07 };
 }
 
 // Seed drills in three sizes (`public/models/`, in meters, with a `Hitch` node at the drawbar).
@@ -500,6 +532,21 @@ export class MediumSprayer extends Sprayer {
     readonly boom = -2.72;
 }
 
+/** A small tank on one axle. */
+export class SmallWaterTanker extends WaterTanker {
+    readonly model = "Water tanker 8,000 L";
+    override readonly asset = "models/water-tanker-small.glb";
+    override readonly width = 2.93;
+    override readonly length = 6.27;
+    override readonly height = 3.02;
+    override readonly drawbar: Vec3 = [0, 0.49, 3.7];
+    override readonly axle = -0.45;
+    override readonly mass = 3800;
+    readonly tank = 8000;
+    readonly boomWidth = 12;
+    readonly boom = -2.42;
+}
+
 /** A long tank on two axles, with a boom that folds along its sides in three sections. Full, it takes one of the larger tractors. */
 export class TandemWaterTanker extends WaterTanker {
     readonly model = "Water tanker";
@@ -513,6 +560,35 @@ export class TandemWaterTanker extends WaterTanker {
     readonly tank = 16_000;
     readonly boomWidth = 24;
     readonly boom = -3.25;
+}
+
+/** A long tank on three axles, too heavy for most tractors when it is full. */
+export class LargeWaterTanker extends WaterTanker {
+    readonly model = "Water tanker 24,000 L";
+    override readonly asset = "models/water-tanker-large.glb";
+    override readonly width = 3.27;
+    override readonly length = 10.2;
+    override readonly height = 3.27;
+    override readonly drawbar: Vec3 = [0, 0.49, 5.6];
+    override readonly axle = -0.65;
+    override readonly mass = 9000;
+    readonly tank = 24_000;
+    readonly boomWidth = 36;
+    readonly boom = -4.45;
+}
+
+/** A small sprayer with its engine at the front. */
+export class CompactSelfPropelledSprayer extends SelfPropelledSprayer {
+    readonly model = "Self-propelled sprayer 24 m";
+    override readonly asset = "models/sprayer-self-small.glb";
+    override readonly width = 3.3;
+    override readonly length = 6.7;
+    override readonly height = 3.38;
+    readonly power = 180;
+    readonly mass = 8000;
+    readonly tank = 3000;
+    readonly boomWidth = 24;
+    readonly boom = -3;
 }
 
 /** The cab sits ahead of the tank and the engine behind it, high above the crop. */
@@ -529,8 +605,43 @@ export class LargeSprayer extends SelfPropelledSprayer {
     readonly boom = -3.72;
 }
 
+/** The widest boom there is. */
+export class WideSelfPropelledSprayer extends SelfPropelledSprayer {
+    readonly model = "Self-propelled sprayer 48 m";
+    override readonly asset = "models/sprayer-self-large.glb";
+    override readonly width = 3.32;
+    override readonly length = 9;
+    override readonly height = 3.88;
+    readonly power = 380;
+    readonly mass = 16_000;
+    readonly tank = 8000;
+    readonly boomWidth = 48;
+    readonly boom = -4.42;
+}
+
 // A mower for grass, balers in three sizes and the trailers for what they make (`public/models/`, in meters, with a `Hitch` node at the
 // drawbar). A baler's `Pickup` and `Flywheel` nodes turn as it works.
+
+/** A light mower on the tractor's arms. */
+export class SmallDiscMower extends Mower {
+    readonly model = "Disc mower 2.1 m";
+    override readonly asset = "models/mower-small.glb";
+    override readonly width = 2.34;
+    override readonly length = 2.5;
+    override readonly height = 1.33;
+    readonly drawbar: Vec3 = [0, 0.49, 1.25];
+    readonly axle = -0.3;
+    readonly mass = 650;
+    override readonly mounted = true;
+    override readonly powerNeeded = 40;
+    readonly cuttingWidth = 2.1;
+    readonly bar = 0.07;
+    protected override readonly reelLift = 0;
+
+    override parts(): VehiclePart[] {
+        return [{ offset: [0, 0.5, -0.2], size: [2.2, 0.6, 1.3], color: this.color }, { offset: [0, 0.6, 0.85], size: [0.8, 0.8, 0.6], color: this.color }];
+    }
+}
 
 /** Rides behind the tractor on two wheels: a bar of discs under a hood, with a reel over it (`mower.glb`, with a `Reel` node). */
 export class DiscMower extends Mower {
@@ -552,6 +663,31 @@ export class DiscMower extends Mower {
             { offset: [0, 0.3, 0.55], size: [3.1, 0.2, 0.3], color: [0.2, 0.2, 0.2] },
             { offset: [0, 0.55, 2.1], size: [0.2, 0.2, 3.1], color: this.color },
             ...[-1, 1].map((side): VehiclePart => ({ offset: [side * 1.42, 0.44, -1.3], size: [0.3, 0.88, 0.88], color: [0.08, 0.08, 0.08] })),
+        ];
+    }
+}
+
+/** Three mowers in one: its wings stand up on the road and lie down to cut. */
+export class LargeDiscMower extends Mower {
+    readonly model = "Disc mower 8.7 m";
+    override readonly asset = "models/mower-large.glb";
+    override readonly width = 4.82;
+    override readonly length = 6.95;
+    override readonly height = 3.54;
+    readonly drawbar: Vec3 = [0, 0.49, 4.6];
+    readonly axle = -1.75;
+    readonly mass = 5200;
+    override readonly powerNeeded = 200;
+    override readonly folds = true;
+    readonly cuttingWidth = 8.7;
+    readonly bar = 0.1;
+    protected override readonly reelLift = 0.1;
+
+    override parts(): VehiclePart[] {
+        return [
+            { offset: [0, 0.6, 0], size: [3.2, 0.7, 1.4], color: this.color },
+            ...[-1, 1].map((side): VehiclePart => ({ offset: [side * 2, 2.1, 0], size: [0.7, 2.7, 1.4], color: this.color })),
+            { offset: [0, 0.55, 2.6], size: [0.2, 0.2, 4], color: this.color },
         ];
     }
 }
@@ -739,7 +875,9 @@ export const VEHICLE_MODELS = [
     GrainTruck,
     SmallSemiTruck,
     LargeSemiTruck,
+    SmallGrainTrailer,
     GrainTrailer,
+    LargeGrainTrailer,
     ShortGrainSemiTrailer,
     LongGrainSemiTrailer,
     MilkSemiTrailer,
@@ -764,19 +902,35 @@ export const VEHICLE_MODELS = [
     LargeSpreader,
     SmallSprayer,
     MediumSprayer,
+    CompactSelfPropelledSprayer,
     LargeSprayer,
+    WideSelfPropelledSprayer,
+    SmallDiscMower,
     DiscMower,
+    LargeDiscMower,
+    SmallWaterTanker,
     TandemWaterTanker,
+    LargeWaterTanker,
     SmallBaler,
     MediumBaler,
     LargeBaler,
     SelfLoadingBaleTrailer,
     FlatBaleTrailer,
-    FeedMixer,
-    StrawBlower,
+    SmallFeedMixer,
+    MediumFeedMixer,
+    LargeFeedMixer,
+    SmallStrawBlower,
+    MediumStrawBlower,
+    LargeStrawBlower,
+    SmallMilkTanker,
     MilkTanker,
+    LargeMilkTanker,
+    SmallLivestockHauler,
     LivestockHauler,
+    LargeLivestockHauler,
+    SmallManureSpreader,
     TrailedManureSpreader,
+    LargeManureSpreader,
     GrainHeader,
     DraperHeader,
     ShortHeaderWagon,
@@ -796,7 +950,9 @@ export const SHOP = [
     GrainTruck,
     SmallSemiTruck,
     LargeSemiTruck,
+    SmallGrainTrailer,
     GrainTrailer,
+    LargeGrainTrailer,
     ShortGrainSemiTrailer,
     LongGrainSemiTrailer,
     MilkSemiTrailer,
@@ -821,17 +977,33 @@ export const SHOP = [
     LargeSpreader,
     SmallSprayer,
     MediumSprayer,
+    CompactSelfPropelledSprayer,
     LargeSprayer,
+    WideSelfPropelledSprayer,
+    SmallDiscMower,
     DiscMower,
+    LargeDiscMower,
+    SmallWaterTanker,
     TandemWaterTanker,
+    LargeWaterTanker,
     SmallBaler,
     MediumBaler,
     LargeBaler,
     SelfLoadingBaleTrailer,
     FlatBaleTrailer,
-    FeedMixer,
-    StrawBlower,
+    SmallFeedMixer,
+    MediumFeedMixer,
+    LargeFeedMixer,
+    SmallStrawBlower,
+    MediumStrawBlower,
+    LargeStrawBlower,
+    SmallMilkTanker,
     MilkTanker,
+    LargeMilkTanker,
+    SmallLivestockHauler,
     LivestockHauler,
+    LargeLivestockHauler,
+    SmallManureSpreader,
     TrailedManureSpreader,
+    LargeManureSpreader,
 ] as const;

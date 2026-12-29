@@ -1,0 +1,15 @@
+partdown 3
+part "Disc mower, 8.7 m: wing l, dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Cutter bar
+  sketch cutter_bar_plan on xy(100 mm) {
+    s0 = polygon([[750 mm, -480 mm], [700 mm, -520 mm], [660 mm, -400 mm], [660 mm, -80 mm], [750 mm, -80 mm]])
+  }
+  cutter_bar = extrude(cutter_bar_plan, 2570 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

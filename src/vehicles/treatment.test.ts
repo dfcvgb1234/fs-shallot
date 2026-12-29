@@ -3,8 +3,8 @@ import { loadGltf } from "@dylanebert/shallot/gltf";
 import { vehiclePrice } from "../economy/prices";
 import { fitsIn, LargeCarport, LargeSpace, SmallCarport, SmallSpace } from "../structures";
 import {
-    buildRig, type CareTool, CropCare, isCareTool, LargeSpreader, LargeSprayer, MediumSpreader, MediumSprayer, ManureSpreader, RowCropTractor, SHOP, SmallSpreader, SmallSprayer, TrackedTractor,
-    UtilityTractor, vehicleStats,
+    buildRig, type CareTool, CropCare, isCareTool, LargeSpreader, MediumSpreader, MediumSprayer, ManureSpreader, RowCropTractor, SelfPropelledSprayer, SHOP, SmallSpreader, SmallSprayer, Sprayer, TrackedTractor,
+    UtilityTractor, vehicleStats, WaterTanker,
 } from ".";
 import { compose, multiply, type Pose, type Quat, type Vec3 } from "./rig";
 import type { RigNode } from "./vehicle";
@@ -12,9 +12,10 @@ import type { RigNode } from "./vehicle";
 const tools = SHOP.map((Model) => new Model()).filter((v) => isCareTool(v) && !(v instanceof ManureSpreader)) as CareTool[];
 const load = (tool: CareTool) => loadGltf(new URL(`../../public/${tool.asset}`, import.meta.url));
 
-test("there are three spreaders and three sprayers, wider, heavier and dearer from small to large", () => {
-    expect(tools.map((t) => [t.care, t.toolWidth])).toEqual([["spreader", 12], ["spreader", 24], ["spreader", 36], ["sprayer", 12], ["sprayer", 24], ["sprayer", 36]]);
-    for (const [a, b] of [[0, 1], [1, 2], [3, 4], [4, 5]] as const) {
+test("there are three spreaders, two sprayers and three that drive themselves, wider, heavier and dearer from small to large", () => {
+    expect(tools.map((t) => [t.care, t.toolWidth])).toEqual([["spreader", 12], ["spreader", 24], ["spreader", 36], ["sprayer", 12], ["sprayer", 24], ["sprayer", 24], ["sprayer", 36], ["sprayer", 48]]);
+    // Of sprayers, those in tow and those that drive themselves each by themselves.
+    for (const [a, b] of [[0, 1], [1, 2], [3, 4], [5, 6], [6, 7]] as const) {
         expect(tools[b]!.mass).toBeGreaterThan(tools[a]!.mass);
         expect(tools[b]!.tank).toBeGreaterThan(tools[a]!.tank);
         expect(vehiclePrice(tools[b]!).cost).toBeGreaterThan(vehiclePrice(tools[a]!).cost);
@@ -63,10 +64,12 @@ test("all of them fit a large space, open or covered, and the mounted ones a sma
     for (const tool of [new SmallSpreader(), new MediumSpreader(), new SmallSprayer()]) for (const Type of [SmallSpace, SmallCarport]) expect(fitsIn(new Type(), tool)).toBe(true);
 });
 
+const boomed = SHOP.map((Model) => new Model()).filter((v) => v instanceof WaterTanker || v instanceof SelfPropelledSprayer || v instanceof Sprayer);
+
 test("booms open to about the working width just above the crop, and fold back to the size on the road", async () => {
-    for (const make of [() => new SmallSprayer(), () => new MediumSprayer(), () => new LargeSprayer()]) {
-        const tool: CareTool = make();
-        const gltf = await load(tool);
+    expect(boomed).toHaveLength(8);
+    for (const tool of boomed) {
+        const gltf = await loadGltf(new URL(`../../public/${tool.asset}`, import.meta.url));
         const rig = buildRig({ nodes: gltf.nodes, primitives: [] });
         const moving = tool as unknown as { nodeMotion(node: RigNode): Quat | null; nodeShift(node: RigNode): Vec3 | null };
         /** How far to the side the boom reaches, and how low and high. */

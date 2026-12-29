@@ -1,0 +1,15 @@
+partdown 3
+part "Feed mixer wagon, 16 t: white parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e6e6df"
+  made by laser then bend then weld then coat
+
+  // Panel on the housing
+  sketch panel_on_the_housing_plan on xz(2290 mm) {
+    s0 = rect(1000 mm, 400 mm, center: [0, 1360 mm])
+  }
+  panel_on_the_housing = extrude(panel_on_the_housing_plan, 20 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

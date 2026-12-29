@@ -1,0 +1,12 @@
+partdown 3
+part "Disc mower, 2.1 m: reel, bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Reel tube
+  reel_tube = tube(along: [[-1020 mm, 0, 0], [1020 mm, 0, 0]], d: 130 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

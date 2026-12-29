@@ -1,0 +1,37 @@
+partdown 3
+part "Feed mixer wagon, 16 t: galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Platform
+  sketch platform_plan on xy(1700 mm) {
+    s0 = rect(720 mm, 600 mm, center: [720 mm, -2520 mm])
+  }
+  platform = extrude(platform_plan, 40 mm)
+  // Hand rail
+  hand_rail = tube(along: [[1060 mm, -2780 mm, 1720 mm], [1060 mm, -2780 mm, 2700 mm], [1060 mm, -2260 mm, 2700 mm], [1060 mm, -2260 mm, 1720 mm]], d: 36 mm, bend: 100 mm)
+  // Ladder rail
+  ladder_rail = tube(along: [[930 mm, -3060 mm, 450 mm], [930 mm, -2800 mm, 1740 mm]], d: 36 mm)
+  // Ladder rail
+  ladder_rail_2 = tube(along: [[510 mm, -3060 mm, 450 mm], [510 mm, -2800 mm, 1740 mm]], d: 36 mm)
+  // Ladder rung
+  frame ladder_rung_at = place(origin: [499.5 mm, -3027.5 mm, 611.25 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_plan on ladder_rung_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung = extrude(ladder_rung_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_2_at = place(origin: [499.5 mm, -2962.5 mm, 933.75 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_2_plan on ladder_rung_2_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_2 = extrude(ladder_rung_2_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_3_at = place(origin: [499.5 mm, -2897.5 mm, 1256.25 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_3_plan on ladder_rung_3_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_3 = extrude(ladder_rung_3_plan, 441 mm)
+  // Ladder rung
+  frame ladder_rung_4_at = place(origin: [499.5 mm, -2832.5 mm, 1578.75 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch ladder_rung_4_plan on ladder_rung_4_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_4 = extrude(ladder_rung_4_plan, 441 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

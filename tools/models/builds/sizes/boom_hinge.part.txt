@@ -1,0 +1,21 @@
+partdown 3
+part "Hinge between two boom sections" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  param height = 400 mm in 100..900 mm "Height of the boom here"
+  param drop = 250 mm in 50..500 mm "Bottom chord below the hinge's middle"
+
+  // Plates at the bottom and the top
+  sketch low_plan on xy(-drop - 5 mm) { plate = rect(240 mm, 100 mm) }
+  low_plate = extrude(low_plan, 50 mm)
+  sketch high_plan on xy(height - drop - 45 mm) { plate = rect(240 mm, 100 mm) }
+  high_plate = extrude(high_plan, 50 mm)
+  // Pin
+  sketch pin_plan on xy(-drop - 40 mm) { pin = circle(d: 60 mm) }
+  pin = extrude(pin_plan, height + 100 mm)
+
+  // The middle of the pin
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

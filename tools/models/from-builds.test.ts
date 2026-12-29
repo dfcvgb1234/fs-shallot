@@ -5,15 +5,37 @@ import type { V3 } from "./shapes";
 import { simplify } from "./simplify";
 
 const TANDEM = ["Wheel_Front_L", "Wheel_Front_R", "Wheel_Rear_L", "Wheel_Rear_R", "Hitch"];
+const SINGLE = ["Wheel_L", "Wheel_R", "Hitch"];
+const TRIPLE = ["Wheel_Middle_L", "Wheel_Middle_R", ...TANDEM];
+/** A boom of three sections on each side, or of those that are named. */
+const boom = (...sections: string[]) => ["Boom_Frame", ...["L", "R"].flatMap((side) => ["", ...sections].map((section) => `Boom_${side}${section}`))];
 /** What the game needs of each model from 3D Builds: its size in meters, its lowest point, its most kilobytes, and the parts it turns. */
 const MODELS: [file: string, size: V3, bottom: number, kilobytes: number, nodes: string[]][] = [
     ["manure-spreader", [2.55, 2.6, 8.9], 0, 400, ["Beater_L", "Beater_R", "Wheel_L", "Wheel_R", "Hitch"]],
-    ["water-tanker", [3.27, 3.01, 8], 0, 700, [...["Frame", "L", "L_Mid", "L_Tip", "R", "R_Mid", "R_Tip"].map((name) => `Boom_${name}`), ...TANDEM]],
+    ["water-tanker", [3.27, 3.01, 8], 0, 700, [...boom("_Mid", "_Tip"), ...TANDEM]],
     ["mower", [3.37, 1.53, 5.44], 0, 400, ["Reel", "Wheel_L", "Wheel_R", "Hitch"]],
     ["feed-mixer", [2.5, 2.8, 5.56], 0, 400, ["Auger", "Wheel_L", "Wheel_R", "Hitch"]],
     ["straw-blower", [2.4, 3.18, 5.74], 0, 400, ["Chute", "Wheel_L", "Wheel_R", "Hitch"]],
     ["milk-tanker", [2.48, 2.81, 8.41], 0, 400, TANDEM],
     ["livestock-trailer", [2.55, 2.91, 8.79], 0, 400, ["Ramp", ...TANDEM]],
+    ["trailer-small", [2.3, 2.34, 5.28], 0, 300, ["Bed", "Tailgate", ...SINGLE]],
+    ["trailer-large", [2.68, 2.69, 9.53], 0, 500, ["Bed", "Tailgate", ...TRIPLE]],
+    ["mower-small", [2.34, 1.31, 2.5], 0.02, 200, ["Reel", "Hitch"]],
+    ["mower-large", [4.82, 3.54, 6.95], 0, 400, ["Reel", "Reel_L", "Reel_R", "Wing_L", "Wing_R", ...SINGLE]],
+    ["sprayer-self-small", [3.3, 3.38, 6.52], 0, 700, [...boom("_Mid", "_Tip"), ...TANDEM.slice(0, 4)]],
+    ["sprayer-self-large", [3.32, 3.88, 8.97], 0, 750, [...boom("_Mid", "_Tip"), ...TANDEM.slice(0, 4)]],
+    ["water-tanker-small", [2.93, 3.02, 6.27], 0, 400, [...boom("_Mid"), ...SINGLE]],
+    ["water-tanker-large", [3.27, 3.27, 10.2], 0, 750, [...boom("_Mid", "_Tip"), ...TRIPLE]],
+    ["feed-mixer-small", [2.31, 2.36, 4.17], 0, 400, ["Auger", ...SINGLE]],
+    ["feed-mixer-large", [2.48, 2.98, 7.88], 0, 500, ["Auger_Front", "Auger_Rear", ...TANDEM]],
+    ["straw-blower-small", [2.04, 2.33, 5.05], 0, 400, ["Chute", ...SINGLE]],
+    ["straw-blower-large", [2.5, 3.24, 8.77], 0, 400, ["Chute", ...TANDEM]],
+    ["milk-tanker-small", [2.2, 2.51, 5.18], 0, 400, SINGLE],
+    ["milk-tanker-large", [2.48, 3.07, 10.38], 0, 500, TRIPLE],
+    ["livestock-trailer-small", [2.01, 2.64, 5.2], 0, 400, ["Ramp", ...SINGLE]],
+    ["livestock-trailer-large", [2.58, 3.06, 11.5], 0, 500, ["Ramp", ...TRIPLE]],
+    ["manure-spreader-small", [2.32, 2.13, 6.33], 0, 400, ["Beater_L", "Beater_R", ...SINGLE]],
+    ["manure-spreader-large", [2.56, 2.9, 10.46], 0, 500, ["Beater_L", "Beater_R", ...TANDEM]],
     ["pallet", [1.2, 1.14, 0.8], 0, 40, []],
     ["seed-silo", [6, 8.56, 6], -1, 300, []],
     ["fertilizer-silo", [5, 11.03, 5.1], -1, 300, []],
@@ -60,7 +82,6 @@ test.each(MODELS)("%s has its size, stands where it should and has its parts", a
     // The eye of a drawbar is where tractors have their pin.
     const hitch = found.find((node) => node.name === "Hitch");
     if (hitch) expect(hitch.translation[1]).toBeCloseTo(0.49, 3);
-    expect(hitch !== undefined).toBe(names.some((name) => name.startsWith("Wheel")));
 });
 
 test("simplifying keeps a box a box", () => {

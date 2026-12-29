@@ -1175,6 +1175,8 @@ export abstract class Mower extends FieldTool {
     abstract readonly cuttingWidth: number;
     /** z of the cutting bar */
     abstract readonly bar: number;
+    /** meters its reels rise by while it is moved */
+    protected readonly reelLift: number = BAR_LIFT;
     private reelAngle = 0;
 
     override get toolWidth(): number {
@@ -1190,13 +1192,18 @@ export abstract class Mower extends FieldTool {
         if (this.tractor?.working && !this.tractor.heldUp) this.reelAngle += 14 * step;
     }
 
-    /** The reel's fingers sweep the grass back over the bar. */
+    /** The reel's fingers sweep the grass back over the bar. Those on wings stand upright in them until the wings are down. */
     override nodeMotion(node: RigNode): Quat | null {
+        if (node.name === "Reel_L") return axisAngle([0, 1, 0], -this.reelAngle);
+        if (node.name === "Reel_R") return axisAngle([0, 1, 0], this.reelAngle);
         return node.name === "Reel" ? axisAngle([1, 0, 0], -this.reelAngle) : super.nodeMotion(node);
     }
 
     override nodeShift(node: RigNode): Vec3 | null {
-        return node.name === "Reel" ? [0, BAR_LIFT * this.lift, 0] : super.nodeShift(node);
+        const up = this.reelLift * this.lift;
+        if (node.name === "Reel_L") return [-up * this.open, 0, 0];
+        if (node.name === "Reel_R") return [up * this.open, 0, 0];
+        return node.name === "Reel" ? [0, up, 0] : super.nodeShift(node);
     }
 }
 

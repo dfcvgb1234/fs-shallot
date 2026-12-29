@@ -1,0 +1,24 @@
+partdown 3
+part "Self-propelled sprayer, 24 m: headlights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#f0efe2"
+  made by injection_mold
+
+  // Headlights
+  sketch headlights_plan on xz(3300 mm) {
+    s0 = rect(160 mm, 80 mm, center: [270 mm, 1890 mm])
+    s1 = rect(160 mm, 80 mm, center: [-270 mm, 1890 mm])
+    outline = s0 + s1
+  }
+  headlights = extrude(headlights_plan, 140 mm)
+  // Work lights
+  sketch work_lights_plan on xz(1380 mm) {
+    s0 = rect(240 mm, 100 mm, center: [510 mm, 3140 mm])
+    s1 = rect(240 mm, 100 mm, center: [-510 mm, 3140 mm])
+    outline = s0 + s1
+  }
+  work_lights = extrude(work_lights_plan, 60 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

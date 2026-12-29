@@ -1,0 +1,16 @@
+partdown 3
+part "Warning boards" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e6e6df"
+  made by shear then coat
+  param width = 2000 mm in 1000..3000 mm "Width over the boards"
+
+  sketch boards_plan on xz(-25 mm) {
+    board = rect(280 mm, 280 mm, center: [width / 2 - 160 mm, 0])
+    outline = board + mirror(board, across: y)
+  }
+  boards = extrude(boards_plan, 25 mm)
+
+  // The middle of the light bar's back
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

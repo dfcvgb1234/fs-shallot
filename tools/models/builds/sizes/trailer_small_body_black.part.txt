@@ -1,0 +1,20 @@
+partdown 3
+part "Grain trailer, 6 t: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Mudguard
+  sketch mudguard_plan on yz(700 mm) {
+    s0 = polygon([[154.65 mm, 924.38 mm], [222.51 mm, 978.69 mm], [297.72 mm, 1022.26 mm], [378.6 mm, 1054.1 mm], [463.33 mm, 1073.49 mm], [550 mm, 1080 mm], [636.67 mm, 1073.49 mm], [721.4 mm, 1054.1 mm], [802.28 mm, 1022.26 mm], [877.49 mm, 978.69 mm], [945.35 mm, 924.38 mm], [924.9 mm, 902.43 mm], [860.55 mm, 953.93 mm], [789.23 mm, 995.25 mm], [712.54 mm, 1025.44 mm], [632.19 mm, 1043.82 mm], [550 mm, 1050 mm], [467.81 mm, 1043.82 mm], [387.46 mm, 1025.44 mm], [310.77 mm, 995.25 mm], [239.45 mm, 953.93 mm], [175.1 mm, 902.43 mm]])
+  }
+  mudguard = extrude(mudguard_plan, 440 mm)
+  // Mudguard
+  sketch mudguard_2_plan on yz(-1140 mm) {
+    s0 = polygon([[154.65 mm, 924.38 mm], [222.51 mm, 978.69 mm], [297.72 mm, 1022.26 mm], [378.6 mm, 1054.1 mm], [463.33 mm, 1073.49 mm], [550 mm, 1080 mm], [636.67 mm, 1073.49 mm], [721.4 mm, 1054.1 mm], [802.28 mm, 1022.26 mm], [877.49 mm, 978.69 mm], [945.35 mm, 924.38 mm], [924.9 mm, 902.43 mm], [860.55 mm, 953.93 mm], [789.23 mm, 995.25 mm], [712.54 mm, 1025.44 mm], [632.19 mm, 1043.82 mm], [550 mm, 1050 mm], [467.81 mm, 1043.82 mm], [387.46 mm, 1025.44 mm], [310.77 mm, 995.25 mm], [239.45 mm, 953.93 mm], [175.1 mm, 902.43 mm]])
+  }
+  mudguard_2 = extrude(mudguard_2_plan, 440 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

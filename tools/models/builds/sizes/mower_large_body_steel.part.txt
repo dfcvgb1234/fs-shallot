@@ -1,0 +1,107 @@
+partdown 3
+part "Disc mower, 8.7 m: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Disc
+  sketch disc_plan on xy(130 mm) {
+    s0 = circle(d: 380.86 mm, center: [-1328.57 mm, -420 mm])
+  }
+  disc = extrude(disc_plan, 45 mm)
+  // Skid
+  sketch skid_plan on yz(-1428.57 mm) {
+    s0 = polygon([[-600 mm, 45 mm], [-600 mm, 60 mm], [-50 mm, 50 mm], [-50 mm, 20 mm], [-400 mm, 20 mm]])
+  }
+  skid = extrude(skid_plan, 200 mm)
+  // Disc
+  sketch disc_2_plan on xy(130 mm) {
+    s0 = circle(d: 380.86 mm, center: [-885.71 mm, -420 mm])
+  }
+  disc_2 = extrude(disc_2_plan, 45 mm)
+  // Skid
+  sketch skid_2_plan on yz(-985.71 mm) {
+    s0 = polygon([[-600 mm, 45 mm], [-600 mm, 60 mm], [-50 mm, 50 mm], [-50 mm, 20 mm], [-400 mm, 20 mm]])
+  }
+  skid_2 = extrude(skid_2_plan, 200 mm)
+  // Disc
+  sketch disc_3_plan on xy(130 mm) {
+    s0 = circle(d: 380.86 mm, center: [-442.86 mm, -420 mm])
+  }
+  disc_3 = extrude(disc_3_plan, 45 mm)
+  // Skid
+  sketch skid_3_plan on yz(-542.86 mm) {
+    s0 = polygon([[-600 mm, 45 mm], [-600 mm, 60 mm], [-50 mm, 50 mm], [-50 mm, 20 mm], [-400 mm, 20 mm]])
+  }
+  skid_3 = extrude(skid_3_plan, 200 mm)
+  // Disc
+  sketch disc_4_plan on xy(130 mm) {
+    s0 = circle(d: 380.86 mm, center: [0, -420 mm])
+  }
+  disc_4 = extrude(disc_4_plan, 45 mm)
+  // Skid
+  sketch skid_4_plan on yz(-100 mm) {
+    s0 = polygon([[-600 mm, 45 mm], [-600 mm, 60 mm], [-50 mm, 50 mm], [-50 mm, 20 mm], [-400 mm, 20 mm]])
+  }
+  skid_4 = extrude(skid_4_plan, 200 mm)
+  // Disc
+  sketch disc_5_plan on xy(130 mm) {
+    s0 = circle(d: 380.86 mm, center: [442.86 mm, -420 mm])
+  }
+  disc_5 = extrude(disc_5_plan, 45 mm)
+  // Skid
+  sketch skid_5_plan on yz(342.86 mm) {
+    s0 = polygon([[-600 mm, 45 mm], [-600 mm, 60 mm], [-50 mm, 50 mm], [-50 mm, 20 mm], [-400 mm, 20 mm]])
+  }
+  skid_5 = extrude(skid_5_plan, 200 mm)
+  // Disc
+  sketch disc_6_plan on xy(130 mm) {
+    s0 = circle(d: 380.86 mm, center: [885.71 mm, -420 mm])
+  }
+  disc_6 = extrude(disc_6_plan, 45 mm)
+  // Skid
+  sketch skid_6_plan on yz(785.71 mm) {
+    s0 = polygon([[-600 mm, 45 mm], [-600 mm, 60 mm], [-50 mm, 50 mm], [-50 mm, 20 mm], [-400 mm, 20 mm]])
+  }
+  skid_6 = extrude(skid_6_plan, 200 mm)
+  // Disc
+  sketch disc_7_plan on xy(130 mm) {
+    s0 = circle(d: 380.86 mm, center: [1328.57 mm, -420 mm])
+  }
+  disc_7 = extrude(disc_7_plan, 45 mm)
+  // Skid
+  sketch skid_7_plan on yz(1228.57 mm) {
+    s0 = polygon([[-600 mm, 45 mm], [-600 mm, 60 mm], [-50 mm, 50 mm], [-50 mm, 20 mm], [-400 mm, 20 mm]])
+  }
+  skid_7 = extrude(skid_7_plan, 200 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -4600 mm])
+    c0 = circle(d: 90 mm, center: [0, -4600 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 160 mm, center: [0, -4450 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-320 mm, -3200 mm, 100 mm], [-320 mm, -3200 mm, 1050 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-320 mm, -3200 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+  // Hinge pin
+  hinge_pin = tube(along: [[1630 mm, 380 mm, 800 mm], [1630 mm, -600 mm, 800 mm]], d: 70 mm)
+  // Hinge pin
+  hinge_pin_2 = tube(along: [[-1630 mm, 380 mm, 800 mm], [-1630 mm, -600 mm, 800 mm]], d: 70 mm)
+  // Folding ram
+  folding_ram = tube(along: [[300 mm, -100 mm, 1120 mm], [1450 mm, -100 mm, 1050 mm]], d: 90 mm)
+  // Folding ram
+  folding_ram_2 = tube(along: [[-300 mm, -100 mm, 1120 mm], [-1450 mm, -100 mm, 1050 mm]], d: 90 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

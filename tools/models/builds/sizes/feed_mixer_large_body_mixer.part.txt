@@ -1,0 +1,26 @@
+partdown 3
+part "Feed mixer wagon, 16 t: green tub" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#3d7a3a"
+  made by laser then bend then weld then coat
+
+  // Long tub over two augers
+  sketch long_tub_over_two_augers_0 on xy(900 mm) {
+    s0 = rect(1950 mm, 4650 mm, center: [0, 550 mm], corner: 950 mm)
+  }
+  sketch long_tub_over_two_augers_1 on xy(2780 mm) {
+    s0 = rect(2420 mm, 5600 mm, center: [0, 550 mm], corner: 1150 mm)
+  }
+  long_tub_over_two_augers = loft([long_tub_over_two_augers_0, long_tub_over_two_augers_1])
+  // Inside of the tub
+  sketch inside_of_the_tub_0 on xy(980 mm) {
+    s0 = rect(1880 mm, 4580 mm, center: [0, 550 mm], corner: 920 mm)
+  }
+  sketch inside_of_the_tub_1 on xy(2790 mm) {
+    s0 = rect(2350 mm, 5530 mm, center: [0, 550 mm], corner: 1120 mm)
+  }
+  inside_of_the_tub = cut(loft: [inside_of_the_tub_0, inside_of_the_tub_1])
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

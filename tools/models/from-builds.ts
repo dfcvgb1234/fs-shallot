@@ -35,9 +35,9 @@ const SOURCES = new URL("./builds/", import.meta.url);
 /** Partdown is in mm with z up and the front toward -y; the game is in meters with y up and the front toward +z. */
 const place = (x: number, y: number, z: number): V3 => [x / 1000, z / 1000, -y / 1000];
 const words = (name: string) => name.split("_").map((word) => word[0]!.toUpperCase() + word.slice(1)).join("_");
-/** Sections of a boom hang on the one before. */
+/** Sections of a boom hang on the one before, a tailgate on its bed, and what turns on a wing on that wing. */
 const parent = (name: string, all: ReadonlyMap<string, V3>) =>
-    [name.replace(/_tip$/, "_mid"), name.replace(/_(mid|tip)$/, ""), /^boom_[lr]/.test(name) ? "boom_frame" : ""].find((other) => other !== name && all.has(other));
+    [name.replace(/_tip$/, "_mid"), name.replace(/_(mid|tip)$/, ""), /^boom_[lr]/.test(name) ? "boom_frame" : "", name === "tailgate" ? "bed" : "", name.replace(/^reel_/, "wing_")].find((other) => other !== name && all.has(other));
 
 /** One design as a tree of parts: a node for each frame `node_…` of its assembly, with the bodies named after it. */
 export function assemble(source: string, built: Built): Part {

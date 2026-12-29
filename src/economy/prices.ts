@@ -81,7 +81,7 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     "livestock-trailer": { cost: 14_000, months: 1 },
 };
 
-/** Models that are not priced as their kind is: the larger ones. */
+/** Models that are not priced as their kind is: other sizes. */
 const MODEL_PRICES: Record<string, Price> = {
     "Row-crop tractor": { cost: 110_000, months: 2 },
     "Tracked tractor": { cost: 320_000, months: 3 },
@@ -109,6 +109,24 @@ const MODEL_PRICES: Record<string, Price> = {
     "Medium baler": { cost: 65_000, months: 2 },
     "Large baler": { cost: 160_000, months: 2 },
     "Self-loading bale trailer": { cost: 48_000, months: 1 },
+    "Grain trailer 6 t": { cost: 8_000, months: 1 },
+    "Grain trailer 18 t": { cost: 34_000, months: 1 },
+    "Disc mower 2.1 m": { cost: 7_000, months: 1 },
+    "Disc mower 8.7 m": { cost: 58_000, months: 2 },
+    "Self-propelled sprayer 24 m": { cost: 190_000, months: 3 },
+    "Self-propelled sprayer 48 m": { cost: 430_000, months: 4 },
+    "Water tanker 8,000 L": { cost: 24_000, months: 1 },
+    "Water tanker 24,000 L": { cost: 95_000, months: 2 },
+    "Feed mixer wagon 5 t": { cost: 14_000, months: 1 },
+    "Feed mixer wagon 16 t": { cost: 52_000, months: 2 },
+    "Straw blower 2 t": { cost: 8_000, months: 1 },
+    "Straw blower 8 t": { cost: 29_000, months: 1 },
+    "Milk tanker 5,000 L": { cost: 10_000, months: 1 },
+    "Milk tanker 18,000 L": { cost: 36_000, months: 1 },
+    "Livestock trailer, 4 cattle": { cost: 7_500, months: 1 },
+    "Livestock trailer, 18 cattle": { cost: 27_000, months: 1 },
+    "Manure spreader 5,000 L": { cost: 14_000, months: 1 },
+    "Manure spreader 18,000 L": { cost: 54_000, months: 2 },
 };
 
 /** Euros 1,000 L of water from the mains cost, and a sprinkler for a day that it runs. A pump's water is free. */

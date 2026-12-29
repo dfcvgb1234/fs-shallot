@@ -1,0 +1,29 @@
+partdown 3
+part "Wheel rim" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e6e6df"
+  made by spin then weld then coat
+
+  param width = 500 mm in 60..900 mm "Width of the tyre"
+  param rim = 400 mm in 50..800 mm "Radius of the rim"
+  let half = width / 2
+
+  // The rim's rings and dish, turned about the axle, which is X. The outside is +X
+  sketch section on xy {
+    ring = rect(half * 1.7, rim * 0.1, center: [0, rim * 0.97])
+    dish = polygon([[half * 0.1, rim * 0.95], [half * 0.45, rim * 0.5], [half * 0.45, 0], [half * 0.38, 0], [half * 0.38, rim * 0.48], [0, rim * 0.95]])
+    outline = ring + dish
+  }
+  dish = revolve(section, axis: x)
+
+  // The hub
+  sketch hub_plan on yz(half * 0.4) { hub = circle(r: rim * 0.24) }
+  hub = extrude(hub_plan, half * 0.35)
+
+  // Wheel nuts
+  sketch nuts_plan on yz(half * 0.4) { nuts = spin(ngon(6, across: rim * 0.09, center: [rim * 0.37, 0]), count: 8) }
+  nuts = extrude(nuts_plan, half * 0.05 + rim * 0.06)
+
+  // The middle of the axle
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

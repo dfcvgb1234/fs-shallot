@@ -1,0 +1,16 @@
+partdown 3
+part "Grain trailer, 18 t: bed, bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Bow over the bed
+  bow_over_the_bed = tube(along: [[1240 mm, -1950 mm, 1370 mm], [0, -1950 mm, 1500 mm], [-1240 mm, -1950 mm, 1370 mm]], d: 35 mm, bend: 300 mm)
+  // Bow over the bed
+  bow_over_the_bed_2 = tube(along: [[1240 mm, -3900 mm, 1370 mm], [0, -3900 mm, 1500 mm], [-1240 mm, -3900 mm, 1370 mm]], d: 35 mm, bend: 300 mm)
+  // Bow over the bed
+  bow_over_the_bed_3 = tube(along: [[1240 mm, -5850 mm, 1370 mm], [0, -5850 mm, 1500 mm], [-1240 mm, -5850 mm, 1370 mm]], d: 35 mm, bend: 300 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,56 @@
+partdown 3
+part "Self-propelled sprayer, 48 m: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Suspension strut
+  suspension_strut = tube(along: [[630 mm, -2400 mm, 1200 mm], [630 mm, -2400 mm, 1740 mm]], d: 100 mm)
+  // Suspension strut
+  suspension_strut_2 = tube(along: [[-630 mm, -2400 mm, 1200 mm], [-630 mm, -2400 mm, 1740 mm]], d: 100 mm)
+  // Suspension strut
+  suspension_strut_3 = tube(along: [[630 mm, 2000 mm, 1200 mm], [630 mm, 2000 mm, 1740 mm]], d: 100 mm)
+  // Suspension strut
+  suspension_strut_4 = tube(along: [[-630 mm, 2000 mm, 1200 mm], [-630 mm, 2000 mm, 1740 mm]], d: 100 mm)
+  // Service deck
+  sketch service_deck_plan on xy(2980 mm) {
+    s0 = rect(1100 mm, 1500 mm, center: [0, 2600 mm])
+  }
+  service_deck = extrude(service_deck_plan, 40 mm)
+  // Ladder rail
+  ladder_rail = tube(along: [[1080 mm, -1020 mm, 500 mm], [980 mm, -1020 mm, 1850 mm]], d: 36 mm)
+  // Ladder rail
+  ladder_rail_2 = tube(along: [[1080 mm, -580 mm, 500 mm], [980 mm, -580 mm, 1850 mm]], d: 36 mm)
+  // Ladder rung
+  frame ladder_rung_at = place(origin: [1071.67 mm, -569 mm, 612.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_plan on ladder_rung_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung = extrude(ladder_rung_plan, 462 mm)
+  // Ladder rung
+  frame ladder_rung_2_at = place(origin: [1055 mm, -569 mm, 837.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_2_plan on ladder_rung_2_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_2 = extrude(ladder_rung_2_plan, 462 mm)
+  // Ladder rung
+  frame ladder_rung_3_at = place(origin: [1038.33 mm, -569 mm, 1062.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_3_plan on ladder_rung_3_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_3 = extrude(ladder_rung_3_plan, 462 mm)
+  // Ladder rung
+  frame ladder_rung_4_at = place(origin: [1021.67 mm, -569 mm, 1287.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_4_plan on ladder_rung_4_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_4 = extrude(ladder_rung_4_plan, 462 mm)
+  // Ladder rung
+  frame ladder_rung_5_at = place(origin: [1005 mm, -569 mm, 1512.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_5_plan on ladder_rung_5_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_5 = extrude(ladder_rung_5_plan, 462 mm)
+  // Ladder rung
+  frame ladder_rung_6_at = place(origin: [988.33 mm, -569 mm, 1737.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_6_plan on ladder_rung_6_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_6 = extrude(ladder_rung_6_plan, 462 mm)
+  // Walkway to the door
+  sketch walkway_to_the_door_plan on xy(1860 mm) {
+    s0 = rect(240 mm, 1100 mm, center: [1020 mm, -950 mm])
+  }
+  walkway_to_the_door = extrude(walkway_to_the_door_plan, 40 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

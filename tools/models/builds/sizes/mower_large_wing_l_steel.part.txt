@@ -1,0 +1,70 @@
+partdown 3
+part "Disc mower, 8.7 m: wing l, bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Disc
+  sketch disc_plan on yz(625 mm) {
+    s0 = circle(d: 382.7 mm, center: [-320 mm, 272.5 mm])
+  }
+  disc = extrude(disc_plan, 45 mm)
+  // Skid
+  sketch skid_plan on xy(172.5 mm) {
+    s0 = polygon([[755 mm, -500 mm], [740 mm, -500 mm], [750 mm, 50 mm], [780 mm, 50 mm], [780 mm, -300 mm]])
+  }
+  skid = extrude(skid_plan, 200 mm)
+  // Disc
+  sketch disc_2_plan on yz(625 mm) {
+    s0 = circle(d: 382.7 mm, center: [-320 mm, 717.5 mm])
+  }
+  disc_2 = extrude(disc_2_plan, 45 mm)
+  // Skid
+  sketch skid_2_plan on xy(617.5 mm) {
+    s0 = polygon([[755 mm, -500 mm], [740 mm, -500 mm], [750 mm, 50 mm], [780 mm, 50 mm], [780 mm, -300 mm]])
+  }
+  skid_2 = extrude(skid_2_plan, 200 mm)
+  // Disc
+  sketch disc_3_plan on yz(625 mm) {
+    s0 = circle(d: 382.7 mm, center: [-320 mm, 1162.5 mm])
+  }
+  disc_3 = extrude(disc_3_plan, 45 mm)
+  // Skid
+  sketch skid_3_plan on xy(1062.5 mm) {
+    s0 = polygon([[755 mm, -500 mm], [740 mm, -500 mm], [750 mm, 50 mm], [780 mm, 50 mm], [780 mm, -300 mm]])
+  }
+  skid_3 = extrude(skid_3_plan, 200 mm)
+  // Disc
+  sketch disc_4_plan on yz(625 mm) {
+    s0 = circle(d: 382.7 mm, center: [-320 mm, 1607.5 mm])
+  }
+  disc_4 = extrude(disc_4_plan, 45 mm)
+  // Skid
+  sketch skid_4_plan on xy(1507.5 mm) {
+    s0 = polygon([[755 mm, -500 mm], [740 mm, -500 mm], [750 mm, 50 mm], [780 mm, 50 mm], [780 mm, -300 mm]])
+  }
+  skid_4 = extrude(skid_4_plan, 200 mm)
+  // Disc
+  sketch disc_5_plan on yz(625 mm) {
+    s0 = circle(d: 382.7 mm, center: [-320 mm, 2052.5 mm])
+  }
+  disc_5 = extrude(disc_5_plan, 45 mm)
+  // Skid
+  sketch skid_5_plan on xy(1952.5 mm) {
+    s0 = polygon([[755 mm, -500 mm], [740 mm, -500 mm], [750 mm, 50 mm], [780 mm, 50 mm], [780 mm, -300 mm]])
+  }
+  skid_5 = extrude(skid_5_plan, 200 mm)
+  // Disc
+  sketch disc_6_plan on yz(625 mm) {
+    s0 = circle(d: 382.7 mm, center: [-320 mm, 2497.5 mm])
+  }
+  disc_6 = extrude(disc_6_plan, 45 mm)
+  // Skid
+  sketch skid_6_plan on xy(2397.5 mm) {
+    s0 = polygon([[755 mm, -500 mm], [740 mm, -500 mm], [750 mm, 50 mm], [780 mm, 50 mm], [780 mm, -300 mm]])
+  }
+  skid_6 = extrude(skid_6_plan, 200 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

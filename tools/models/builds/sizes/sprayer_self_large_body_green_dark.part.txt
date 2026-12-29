@@ -1,0 +1,39 @@
+partdown 3
+part "Self-propelled sprayer, 48 m: dark green parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#204a31"
+  made by laser then bend then weld then coat
+
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-4050 mm) {
+    s0 = rect(130 mm, 280 mm, center: [460 mm, 1580 mm])
+    s1 = rect(130 mm, 280 mm, center: [-460 mm, 1580 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 7950 mm)
+  // Cross members
+  sketch cross_members_plan on xy(1482 mm) {
+    s0 = rect(920 mm, 100 mm, center: [0, 3950 mm])
+    s1 = rect(920 mm, 100 mm, center: [0, 3000 mm])
+    s2 = rect(920 mm, 100 mm, center: [0, 1400 mm])
+    s3 = rect(920 mm, 100 mm, center: [0, 600 mm])
+    s4 = rect(920 mm, 100 mm, center: [0, -1000 mm])
+    s5 = rect(920 mm, 100 mm, center: [0, -2600 mm])
+    s6 = rect(920 mm, 100 mm, center: [0, -3800 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  cross_members = extrude(cross_members_plan, 196 mm)
+  // Hood sill
+  sketch hood_sill_plan on yz(740 mm) {
+    s0 = rect(2300 mm, 160 mm, center: [2250 mm, 1800 mm])
+  }
+  hood_sill = extrude(hood_sill_plan, 85 mm)
+  // Hood sill
+  sketch hood_sill_2_plan on yz(-825 mm) {
+    s0 = rect(2300 mm, 160 mm, center: [2250 mm, 1800 mm])
+  }
+  hood_sill_2 = extrude(hood_sill_2_plan, 85 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

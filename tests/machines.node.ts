@@ -36,7 +36,7 @@ afterAll(() => app?.dispose());
 test("each machine in the shop is drawn from its model", async () => {
     const { world } = app;
     const machines = SHOP.map((Model, i) => addVehicle(rules, new Model().place([((i % ROW) - ROW / 2) * 12, Math.floor(i / ROW) * 22])));
-    Object.assign(world.resource(RtsCamera), { focusX: 0, focusZ: 40, distance: 110 });
+    Object.assign(world.resource(RtsCamera), { focusX: 0, focusZ: 58, distance: 150 });
     snapPose(world);
     world.step(1 / 60);
     // Its model, not boxes.

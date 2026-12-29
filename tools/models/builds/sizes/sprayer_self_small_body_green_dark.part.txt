@@ -1,0 +1,27 @@
+partdown 3
+part "Self-propelled sprayer, 24 m: dark green parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#204a31"
+  made by laser then bend then weld then coat
+
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-2750 mm) {
+    s0 = rect(110 mm, 220 mm, center: [400 mm, 1380 mm])
+    s1 = rect(110 mm, 220 mm, center: [-400 mm, 1380 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 5950 mm)
+  // Cross members
+  sketch cross_members_plan on xy(1303 mm) {
+    s0 = rect(800 mm, 100 mm, center: [0, 2650 mm])
+    s1 = rect(800 mm, 100 mm, center: [0, 1000 mm])
+    s2 = rect(800 mm, 100 mm, center: [0, -100 mm])
+    s3 = rect(800 mm, 100 mm, center: [0, -1200 mm])
+    s4 = rect(800 mm, 100 mm, center: [0, -3100 mm])
+    outline = s0 + s1 + s2 + s3 + s4
+  }
+  cross_members = extrude(cross_members_plan, 154 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

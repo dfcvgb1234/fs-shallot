@@ -1,0 +1,101 @@
+partdown 3
+part "Milk tanker, 18,000 L: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-4200 mm) {
+    s0 = rect(100 mm, 220 mm, center: [450 mm, 860 mm])
+    s1 = rect(100 mm, 220 mm, center: [-450 mm, 860 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 8100 mm)
+  // Cross members
+  sketch cross_members_plan on xy(783 mm) {
+    s0 = rect(900 mm, 100 mm, center: [0, 4100 mm])
+    s1 = rect(900 mm, 100 mm, center: [0, 2700 mm])
+    s2 = rect(900 mm, 100 mm, center: [0, 1400 mm])
+    s3 = rect(900 mm, 100 mm, center: [0, 150 mm])
+    s4 = rect(900 mm, 100 mm, center: [0, -1600 mm])
+    s5 = rect(900 mm, 100 mm, center: [0, -3700 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  cross_members = extrude(cross_members_plan, 154 mm)
+  // Tank saddle
+  sketch tank_saddle_plan on xz(-3270 mm) {
+    s0 = polygon([[-500 mm, 900 mm], [500 mm, 900 mm], [980 mm, 1450 mm], [-980 mm, 1450 mm]])
+  }
+  tank_saddle = extrude(tank_saddle_plan, 140 mm)
+  // Tank saddle
+  sketch tank_saddle_2_plan on xz(-1470 mm) {
+    s0 = polygon([[-500 mm, 900 mm], [500 mm, 900 mm], [980 mm, 1450 mm], [-980 mm, 1450 mm]])
+  }
+  tank_saddle_2 = extrude(tank_saddle_2_plan, 140 mm)
+  // Tank saddle
+  sketch tank_saddle_3_plan on xz(830 mm) {
+    s0 = polygon([[-500 mm, 900 mm], [500 mm, 900 mm], [980 mm, 1450 mm], [-980 mm, 1450 mm]])
+  }
+  tank_saddle_3 = extrude(tank_saddle_3_plan, 140 mm)
+  // Tank saddle
+  sketch tank_saddle_4_plan on xz(3330 mm) {
+    s0 = polygon([[-500 mm, 900 mm], [500 mm, 900 mm], [980 mm, 1450 mm], [-980 mm, 1450 mm]])
+  }
+  tank_saddle_4 = extrude(tank_saddle_4_plan, 140 mm)
+  // Axle
+  axle = tube(along: [[-1000 mm, -450 mm, 500 mm], [1000 mm, -450 mm, 500 mm]], d: 120 mm)
+  // Axle
+  axle_2 = tube(along: [[-1000 mm, 800 mm, 500 mm], [1000 mm, 800 mm, 500 mm]], d: 120 mm)
+  // Axle
+  axle_3 = tube(along: [[-1000 mm, 2050 mm, 500 mm], [1000 mm, 2050 mm, 500 mm]], d: 120 mm)
+  // Spring seats
+  sketch spring_seats_plan on xy(480 mm) {
+    s0 = rect(140 mm, 420 mm, center: [450 mm, -450 mm])
+    s1 = rect(140 mm, 420 mm, center: [-450 mm, -450 mm])
+    s2 = rect(140 mm, 420 mm, center: [450 mm, 800 mm])
+    s3 = rect(140 mm, 420 mm, center: [-450 mm, 800 mm])
+    s4 = rect(140 mm, 420 mm, center: [450 mm, 2050 mm])
+    s5 = rect(140 mm, 420 mm, center: [-450 mm, 2050 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  spring_seats = extrude(spring_seats_plan, 300 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [450 mm, -3700 mm, 860 mm], z: [-0.24842, -0.95547, -0.15925], x: [0.96782, -0.25163, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 170 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 1569.9 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-450 mm, -3700 mm, 860 mm], z: [0.24842, -0.95547, -0.15925], x: [0.96782, 0.25163, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 170 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 1569.9 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -5130 mm, 585 mm], z: [0, -0.99205, -0.12586], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 675.37 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-370 mm, -5030 mm, 640 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 320 mm)
+  // Door opening
+  sketch door_opening_plan on xz(-4320 mm) {
+    s0 = rect(1300 mm, 1500 mm, center: [0, 1750 mm])
+    s1 = rect(420 mm, 1500 mm, center: [930 mm, 1750 mm])
+    s2 = rect(420 mm, 1500 mm, center: [-930 mm, 1750 mm])
+    outline = s0 + s1 + s2
+  }
+  door_opening = extrude(door_opening_plan, 40 mm)
+  // Box hangers
+  sketch box_hangers_plan on xy(870 mm) {
+    s0 = rect(500 mm, 900 mm, center: [750 mm, -2200 mm])
+    s1 = rect(500 mm, 900 mm, center: [-750 mm, -2200 mm])
+    outline = s0 + s1
+  }
+  box_hangers = extrude(box_hangers_plan, 60 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-4330 mm) {
+    s0 = rect(2260 mm, 50 mm, center: [0, 660 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

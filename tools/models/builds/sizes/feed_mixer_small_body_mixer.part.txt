@@ -1,0 +1,30 @@
+partdown 3
+part "Feed mixer wagon, 5 t: green tub" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#3d7a3a"
+  made by laser then bend then weld then coat
+
+  // Round tub, wider toward the top
+  sketch round_tub_wider_toward_the_top_0 on xy(720 mm) {
+    s0 = circle(d: 1620 mm, center: [0, 250 mm])
+  }
+  sketch round_tub_wider_toward_the_top_1 on xy(2200 mm) {
+    s0 = circle(d: 2100 mm, center: [0, 250 mm])
+  }
+  round_tub_wider_toward_the_top = loft([round_tub_wider_toward_the_top_0, round_tub_wider_toward_the_top_1])
+  // Inside of the tub
+  sketch inside_of_the_tub_0 on xy(790 mm) {
+    s0 = circle(d: 1560 mm, center: [0, 250 mm])
+  }
+  sketch inside_of_the_tub_1 on xy(2210 mm) {
+    s0 = circle(d: 2040 mm, center: [0, 250 mm])
+  }
+  inside_of_the_tub = cut(loft: [inside_of_the_tub_0, inside_of_the_tub_1])
+  // Discharge chute
+  frame discharge_chute_at = place(origin: [920 mm, 130 mm, 820 mm], z: [0.81373, 0, -0.58124], x: [0, 1, 0])
+  sketch discharge_chute_plan on discharge_chute_at { outline = rect(540 mm, 40 mm) }
+  discharge_chute = extrude(discharge_chute_plan, 344.09 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

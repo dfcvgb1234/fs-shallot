@@ -1,0 +1,53 @@
+partdown 3
+part "Feed mixer wagon, 5 t: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Side door
+  sketch side_door_plan on yz(840 mm) {
+    s0 = rect(520 mm, 500 mm, center: [130 mm, 1030 mm])
+  }
+  side_door = extrude(side_door_plan, 140 mm)
+  // Door slides
+  sketch door_slides_plan on yz(920 mm) {
+    s0 = rect(50 mm, 1100 mm, center: [-160 mm, 1300 mm])
+    s1 = rect(50 mm, 1100 mm, center: [420 mm, 1300 mm])
+    outline = s0 + s1
+  }
+  door_slides = extrude(door_slides_plan, 120 mm)
+  // Door ram
+  door_ram = tube(along: [[1000 mm, 130 mm, 1250 mm], [1050 mm, 130 mm, 1850 mm]], d: 60 mm)
+  // Counter knife
+  sketch counter_knife_plan on yz(780 mm) {
+    s0 = rect(50 mm, 100 mm, center: [1000 mm, 1050 mm])
+  }
+  counter_knife = extrude(counter_knife_plan, 220 mm)
+  // Counter knife
+  sketch counter_knife_2_plan on yz(-1000 mm) {
+    s0 = rect(50 mm, 100 mm, center: [1000 mm, 1050 mm])
+  }
+  counter_knife_2 = extrude(counter_knife_2_plan, 220 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -2600 mm])
+    c0 = circle(d: 90 mm, center: [0, -2600 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -2460 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -1880 mm, 100 mm], [-370 mm, -1880 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -1880 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

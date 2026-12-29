@@ -1,0 +1,78 @@
+partdown 3
+part "Disc mower, 8.7 m: reel r, black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Fingers
+  sketch fingers_plan on xz(-20 mm) {
+    s0 = rect(160 mm, 30 mm, center: [130 mm, -1175 mm])
+    s1 = rect(160 mm, 30 mm, center: [130 mm, -979.17 mm])
+    s2 = rect(160 mm, 30 mm, center: [130 mm, -783.33 mm])
+    s3 = rect(160 mm, 30 mm, center: [130 mm, -587.5 mm])
+    s4 = rect(160 mm, 30 mm, center: [130 mm, -391.67 mm])
+    s5 = rect(160 mm, 30 mm, center: [130 mm, -195.83 mm])
+    s6 = rect(160 mm, 30 mm, center: [130 mm, 0])
+    s7 = rect(160 mm, 30 mm, center: [130 mm, 195.83 mm])
+    s8 = rect(160 mm, 30 mm, center: [130 mm, 391.67 mm])
+    s9 = rect(160 mm, 30 mm, center: [130 mm, 587.5 mm])
+    s10 = rect(160 mm, 30 mm, center: [130 mm, 783.33 mm])
+    s11 = rect(160 mm, 30 mm, center: [130 mm, 979.17 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11
+  }
+  fingers = extrude(fingers_plan, 40 mm)
+  // Fingers
+  sketch fingers_2_plan on yz(-20 mm) {
+    s0 = rect(160 mm, 30 mm, center: [-130 mm, -1077.08 mm])
+    s1 = rect(160 mm, 30 mm, center: [-130 mm, -881.25 mm])
+    s2 = rect(160 mm, 30 mm, center: [-130 mm, -685.42 mm])
+    s3 = rect(160 mm, 30 mm, center: [-130 mm, -489.58 mm])
+    s4 = rect(160 mm, 30 mm, center: [-130 mm, -293.75 mm])
+    s5 = rect(160 mm, 30 mm, center: [-130 mm, -97.92 mm])
+    s6 = rect(160 mm, 30 mm, center: [-130 mm, 97.92 mm])
+    s7 = rect(160 mm, 30 mm, center: [-130 mm, 293.75 mm])
+    s8 = rect(160 mm, 30 mm, center: [-130 mm, 489.58 mm])
+    s9 = rect(160 mm, 30 mm, center: [-130 mm, 685.42 mm])
+    s10 = rect(160 mm, 30 mm, center: [-130 mm, 881.25 mm])
+    s11 = rect(160 mm, 30 mm, center: [-130 mm, 1077.08 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11
+  }
+  fingers_2 = extrude(fingers_2_plan, 40 mm)
+  // Fingers
+  sketch fingers_3_plan on xz(-20 mm) {
+    s0 = rect(160 mm, 30 mm, center: [-130 mm, -1175 mm])
+    s1 = rect(160 mm, 30 mm, center: [-130 mm, -979.17 mm])
+    s2 = rect(160 mm, 30 mm, center: [-130 mm, -783.33 mm])
+    s3 = rect(160 mm, 30 mm, center: [-130 mm, -587.5 mm])
+    s4 = rect(160 mm, 30 mm, center: [-130 mm, -391.67 mm])
+    s5 = rect(160 mm, 30 mm, center: [-130 mm, -195.83 mm])
+    s6 = rect(160 mm, 30 mm, center: [-130 mm, 0])
+    s7 = rect(160 mm, 30 mm, center: [-130 mm, 195.83 mm])
+    s8 = rect(160 mm, 30 mm, center: [-130 mm, 391.67 mm])
+    s9 = rect(160 mm, 30 mm, center: [-130 mm, 587.5 mm])
+    s10 = rect(160 mm, 30 mm, center: [-130 mm, 783.33 mm])
+    s11 = rect(160 mm, 30 mm, center: [-130 mm, 979.17 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11
+  }
+  fingers_3 = extrude(fingers_3_plan, 40 mm)
+  // Fingers
+  sketch fingers_4_plan on yz(-20 mm) {
+    s0 = rect(160 mm, 30 mm, center: [130 mm, -1077.08 mm])
+    s1 = rect(160 mm, 30 mm, center: [130 mm, -881.25 mm])
+    s2 = rect(160 mm, 30 mm, center: [130 mm, -685.42 mm])
+    s3 = rect(160 mm, 30 mm, center: [130 mm, -489.58 mm])
+    s4 = rect(160 mm, 30 mm, center: [130 mm, -293.75 mm])
+    s5 = rect(160 mm, 30 mm, center: [130 mm, -97.92 mm])
+    s6 = rect(160 mm, 30 mm, center: [130 mm, 97.92 mm])
+    s7 = rect(160 mm, 30 mm, center: [130 mm, 293.75 mm])
+    s8 = rect(160 mm, 30 mm, center: [130 mm, 489.58 mm])
+    s9 = rect(160 mm, 30 mm, center: [130 mm, 685.42 mm])
+    s10 = rect(160 mm, 30 mm, center: [130 mm, 881.25 mm])
+    s11 = rect(160 mm, 30 mm, center: [130 mm, 1077.08 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11
+  }
+  fingers_4 = extrude(fingers_4_plan, 40 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

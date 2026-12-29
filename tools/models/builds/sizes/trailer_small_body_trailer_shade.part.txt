@@ -1,0 +1,42 @@
+partdown 3
+part "Grain trailer, 6 t: dark red parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#7d2417"
+  made by laser then bend then weld then coat
+
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-1900 mm) {
+    s0 = rect(100 mm, 200 mm, center: [420 mm, 930 mm])
+    s1 = rect(100 mm, 200 mm, center: [-420 mm, 930 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 3500 mm)
+  // Cross members
+  sketch cross_members_plan on xy(860 mm) {
+    s0 = rect(840 mm, 100 mm, center: [0, 1800 mm])
+    s1 = rect(840 mm, 100 mm, center: [0, 550 mm])
+    s2 = rect(840 mm, 100 mm, center: [0, -700 mm])
+    s3 = rect(840 mm, 100 mm, center: [0, -1500 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  cross_members = extrude(cross_members_plan, 140 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [420 mm, -1450 mm, 930 mm], z: [-0.33799, -0.89191, -0.30043], x: [0.93511, -0.35436, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 170 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 1065.13 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-420 mm, -1450 mm, 930 mm], z: [0.33799, -0.89191, -0.30043], x: [0.93511, 0.35436, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 170 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 1065.13 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -2330 mm, 585 mm], z: [0, -0.99205, -0.12586], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 675.37 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-370 mm, -2230 mm, 640 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 320 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

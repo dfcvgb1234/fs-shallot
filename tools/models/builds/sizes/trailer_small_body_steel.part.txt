@@ -1,0 +1,33 @@
+partdown 3
+part "Grain trailer, 6 t: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -3100 mm])
+    c0 = circle(d: 90 mm, center: [0, -3100 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -2960 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -2230 mm, 100 mm], [-370 mm, -2230 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -2230 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+  // Tipping ram
+  tipping_ram = tube(along: [[0, -300 mm, 800 mm], [0, -300 mm, 1080 mm]], d: 200 mm)
+  // Hinge shaft
+  hinge_shaft = tube(along: [[-600 mm, 1950 mm, 1070 mm], [600 mm, 1950 mm, 1070 mm]], d: 70 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

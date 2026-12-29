@@ -1,0 +1,37 @@
+partdown 3
+part "Manure spreader, 5,000 L: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Grille in the front wall
+  sketch grille_in_the_front_wall_plan on xz(2065 mm) {
+    s0 = rect(22 mm, 440 mm, center: [-361.2 mm, 1730 mm])
+    s1 = rect(22 mm, 440 mm, center: [-240.8 mm, 1730 mm])
+    s2 = rect(22 mm, 440 mm, center: [-120.4 mm, 1730 mm])
+    s3 = rect(22 mm, 440 mm, center: [0, 1730 mm])
+    s4 = rect(22 mm, 440 mm, center: [120.4 mm, 1730 mm])
+    s5 = rect(22 mm, 440 mm, center: [240.8 mm, 1730 mm])
+    s6 = rect(22 mm, 440 mm, center: [361.2 mm, 1730 mm])
+    s7 = rect(900 mm, 22 mm, center: [0, 1730 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7
+  }
+  grille_in_the_front_wall = extrude(grille_in_the_front_wall_plan, 25 mm)
+  // Axle
+  axle = tube(along: [[-760 mm, 400 mm, 700 mm], [760 mm, 400 mm, 700 mm]], d: 120 mm)
+  // Spring seats
+  sketch spring_seats_plan on xy(680 mm) {
+    s0 = rect(140 mm, 420 mm, center: [450 mm, 400 mm])
+    s1 = rect(140 mm, 420 mm, center: [-450 mm, 400 mm])
+    outline = s0 + s1
+  }
+  spring_seats = extrude(spring_seats_plan, 30 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-2720 mm) {
+    s0 = rect(1498.4 mm, 50 mm, center: [0, 580 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,88 @@
+partdown 3
+part "Manure spreader, 18,000 L: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Floor slats
+  sketch floor_slats_plan on xy(1030 mm) {
+    s0 = rect(1280 mm, 55 mm, center: [0, 3330 mm])
+    s1 = rect(1280 mm, 55 mm, center: [0, 2910 mm])
+    s2 = rect(1280 mm, 55 mm, center: [0, 2490 mm])
+    s3 = rect(1280 mm, 55 mm, center: [0, 2070 mm])
+    s4 = rect(1280 mm, 55 mm, center: [0, 1650 mm])
+    s5 = rect(1280 mm, 55 mm, center: [0, 1230 mm])
+    s6 = rect(1280 mm, 55 mm, center: [0, 810 mm])
+    s7 = rect(1280 mm, 55 mm, center: [0, 390 mm])
+    s8 = rect(1280 mm, 55 mm, center: [0, -30 mm])
+    s9 = rect(1280 mm, 55 mm, center: [0, -450 mm])
+    s10 = rect(1280 mm, 55 mm, center: [0, -870 mm])
+    s11 = rect(1280 mm, 55 mm, center: [0, -1290 mm])
+    s12 = rect(1280 mm, 55 mm, center: [0, -1710 mm])
+    s13 = rect(1280 mm, 55 mm, center: [0, -2130 mm])
+    s14 = rect(1280 mm, 55 mm, center: [0, -2550 mm])
+    s15 = rect(1280 mm, 55 mm, center: [0, -2970 mm])
+    s16 = rect(1280 mm, 55 mm, center: [0, -3390 mm])
+    s17 = rect(1280 mm, 55 mm, center: [0, -3810 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11 + s12 + s13 + s14 + s15 + s16 + s17
+  }
+  floor_slats = extrude(floor_slats_plan, 30 mm)
+  // Floor chains
+  sketch floor_chains_plan on xy(1030 mm) {
+    s0 = rect(50 mm, 7290 mm, center: [489.6 mm, -225 mm])
+    s1 = rect(50 mm, 7290 mm, center: [-489.6 mm, -225 mm])
+    outline = s0 + s1
+  }
+  floor_chains = extrude(floor_chains_plan, 20 mm)
+  // Gate
+  sketch gate_plan on xz(-3450 mm) {
+    s0 = rect(1260 mm, 725.4 mm, center: [0, 2385 mm])
+  }
+  gate = extrude(gate_plan, 45 mm)
+  // Gate ram
+  gate_ram = tube(along: [[640 mm, 3430 mm, 1280 mm], [640 mm, 3430 mm, 2820 mm]], d: 60 mm)
+  // Gate ram
+  gate_ram_2 = tube(along: [[-640 mm, 3430 mm, 1280 mm], [-640 mm, 3430 mm, 2820 mm]], d: 60 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -5700 mm])
+    c0 = circle(d: 90 mm, center: [0, -5700 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -5560 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -4830 mm, 100 mm], [-370 mm, -4830 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -4830 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+  // Ladder rail
+  ladder_rail = tube(along: [[-820 mm, -3680 mm, 930 mm], [-1230 mm, -3680 mm, 2450 mm]], d: 36 mm)
+  // Ladder rail
+  ladder_rail_2 = tube(along: [[-820 mm, -3320 mm, 930 mm], [-1230 mm, -3320 mm, 2450 mm]], d: 36 mm)
+  // Ladder rung
+  frame ladder_rung_at = place(origin: [-871.25 mm, -3311 mm, 1120 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_plan on ladder_rung_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung = extrude(ladder_rung_plan, 378 mm)
+  // Ladder rung
+  frame ladder_rung_2_at = place(origin: [-973.75 mm, -3311 mm, 1500 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_2_plan on ladder_rung_2_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_2 = extrude(ladder_rung_2_plan, 378 mm)
+  // Ladder rung
+  frame ladder_rung_3_at = place(origin: [-1076.25 mm, -3311 mm, 1880 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_3_plan on ladder_rung_3_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_3 = extrude(ladder_rung_3_plan, 378 mm)
+  // Ladder rung
+  frame ladder_rung_4_at = place(origin: [-1178.75 mm, -3311 mm, 2260 mm], z: [0, -1, 0], x: [1, 0, 0])
+  sketch ladder_rung_4_plan on ladder_rung_4_at { outline = rect(60 mm, 25 mm) }
+  ladder_rung_4 = extrude(ladder_rung_4_plan, 378 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

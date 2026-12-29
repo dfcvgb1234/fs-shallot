@@ -1,0 +1,12 @@
+partdown 3
+part "Water tanker, 8,000 L: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by laser then bend then weld
+
+  // Level glass
+  level_glass = tube(along: [[450 mm, -2030 mm, 1230 mm], [450 mm, -2030 mm, 2200 mm]], d: 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
