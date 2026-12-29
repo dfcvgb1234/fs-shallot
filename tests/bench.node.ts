@@ -70,6 +70,9 @@ test("it names the side that takes longest", () => {
     expect(bottleneck({ rules: 5, picture: 3, gpu: 4 })).toContain("rules");
     expect(bottleneck({ rules: 3, picture: 5, gpu: 4 })).toContain("drawing");
     expect(bottleneck({ rules: 3, picture: 5, gpu: 9 })).toContain("graphics card");
+    // Side by side they don't add up.
+    expect(bottleneck({ rules: 5, picture: 5, gpu: 6 })).toContain("drawing");
+    expect(bottleneck({ rules: 5, picture: 5, gpu: 6 }, true)).toContain("graphics card");
 });
 
 test("what is part of something else is not counted twice", () => {

@@ -10,8 +10,9 @@ import { ViewPlugin } from "./view";
 const NewWorld = { create: () => ({ pending: false }) };
 
 /** Have another map made in the background, and look at where it starts once it is there. */
-export function newWorld(world: World, choice: Partial<MapChoice>): void {
-    send(world, { type: "newMap", choice });
+export async function newWorld(world: World, choice: Partial<MapChoice>): Promise<void> {
+    // Until it is taken up, the map there is counts as the one asked for.
+    await send(world, { type: "newMap", choice });
     world.resource(NewWorld).pending = true;
 }
 

@@ -2,7 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { confirmRemoval } from "../removal";
 import { pick, picked } from "../selection";
-import { look, send } from "../protocol";
+import { ask, send } from "../protocol";
 import { cornerOnLand, outlineClick, pickAt } from "../view/ground";
 import { addCorner, cancelDrawing, FieldDraft, finishField, undoCorner } from "./draft";
 
@@ -30,7 +30,9 @@ export const FieldsInputPlugin: Plugin = {
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishField(world);
                 } else if (selected && keys.pressed.has("Delete")) {
                     // A neighbour's stays.
-                    if (look(world, "field", { id: selected, crop: null })?.neighbour === null && confirmRemoval(world, `field ${selected}`)) send(world, { type: "removeField", field: selected });
+                    ask(world, "field", { id: selected, crop: null }).then((field) => {
+                        if (field?.neighbour === null && confirmRemoval(world, `field ${selected}`)) send(world, { type: "removeField", field: selected });
+                    });
                 } else if (selected && keys.pressed.has("Escape")) pick(world, null);
 
                 // What is under the cursor, for the preview line.

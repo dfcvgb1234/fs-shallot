@@ -150,14 +150,15 @@ export function fieldsPanel(world: World): { node: HTMLElement; update(): void }
             plans.node.hidden = tab !== "rotations";
             if (tab === "rotations") return plans.update();
 
-            fields = look(world, "fields") ?? [];
+            const [there, rotations] = [look(world, "fields"), look(world, "rotations")];
+            if (!there || !rotations) return;
+            fields = there;
             for (const id of ticked) if (!fields.some((f) => f.id === id)) ticked.delete(id);
             bar.hidden = fields.length === 0;
             tickAll.checked = ticked.size > 0 && ticked.size === fields.length;
             tickAll.indeterminate = ticked.size > 0 && ticked.size < fields.length;
             count.textContent = ticked.size ? `${ticked.size} ticked` : "Tick fields to give them a rotation";
             choice.hidden = assign.hidden = ticked.size === 0;
-            const rotations = look(world, "rotations") ?? [];
             const choices = rotations.map((r) => `${r.id}${r.name}`).join();
             if (choices !== choiceShown && !inUse(bar)) {
                 choiceShown = choices;
@@ -522,6 +523,17 @@ function lasting({ work: _, growth, neighbour, ...rest }: FieldData): unknown[] 
     return [rest, crop, live && [live.expected === null, live.lost > 0], other, contract && { ...contract, progress: "" }];
 }
 
+/**
+ * Whether a card has something else on it than what is picked now, whose data (`known`) may still be on its way. It is put
+ * away then, as its buttons would do things to the other. While only the latest of the same is on its way it stays.
+ */
+export function outdated(node: HTMLElement, id: number | string, known: unknown): boolean {
+    if (known !== undefined) node.dataset.of = String(id);
+    if (node.dataset.of === String(id)) return false;
+    node.hidden = true;
+    return true;
+}
+
 /** The card for the selected field. */
 export function fieldCard(world: World): { node: HTMLElement; update(): void } {
     const node = element("div", { className: "field-card" });
@@ -536,6 +548,8 @@ export function fieldCard(world: World): { node: HTMLElement; update(): void } {
     const update = () => {
         const id = picked(world, "field");
         const field = id ? look(world, "field", { id, crop: world.resource(Picked).get(id) ?? null }) : null;
+        if (outdated(node, id, field)) shown = "";
+        if (field === undefined) return;
         if (field && cardOf === id) {
             write(".work-line", field.work);
             write(".contract-progress", field.neighbour?.contract?.progress ?? "");

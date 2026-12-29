@@ -32,6 +32,9 @@ beforeAll(async () => {
     withoutWeather(rules);
     regenerate(rules, { ...DEFAULT_SETTINGS, ...PRESETS.Farmland, seed: 1234 });
     app.world.step(1 / 60);
+    // The game opened on a map by chance, and looks where that one had dry ground: here it may be a lake.
+    Object.assign(app.world.resource(RtsCamera), { focusX: 0, focusZ: 0 });
+    snapPose(app.world);
 });
 afterAll(() => app?.dispose());
 

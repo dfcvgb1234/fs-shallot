@@ -8,7 +8,7 @@ import { Overlay } from "./overlays";
 import { latest, look, type PanelData, send } from "./protocol";
 import { RtsCamera } from "./rts-camera";
 import { pick, picked } from "./selection";
-import { element, formatArea, row } from "./ui-fields";
+import { element, formatArea, outdated, row } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
 import { sampleRow, soilMapButton, swatch } from "./ui-overlays";
 
@@ -73,6 +73,8 @@ export function plotCard(world: World): { node: HTMLElement; update(): void } {
         update() {
             const id = picked(world, "plot");
             const plot = id ? look(world, "plot", { id }) : null;
+            if (outdated(node, id, plot)) shown = "";
+            if (plot === undefined) return;
             const key = `${JSON.stringify(plot)}:${overlay.shown}`;
             if (key === shown) return;
             shown = key;

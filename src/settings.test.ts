@@ -16,13 +16,13 @@ import { Vegetation } from "./vegetation";
 import { Selection } from "./selection";
 
 /** The menu's and the dock's own systems, without the rest of the game around them. */
-async function withWorld(check: (world: World, frame: (key?: string) => void) => void) {
+async function withWorld(check: (world: World, frame: (key?: string) => void) => unknown) {
     const app = await createApp({ defaults: false, plugins: [InputPlugin] });
     try {
         const { world } = app;
         connect(world, inProcess(world));
         const systems = [...DockPlugin.systems!, ...SettingsPlugin.systems!];
-        check(world, (key) => {
+        await check(world, (key) => {
             const { keys } = world.resource(Devices);
             if (key) pressKey(world, key);
             for (const system of systems) system.update!(world);
@@ -98,7 +98,7 @@ test("the menu stops time and the game's keys, and closing it leaves the game as
     }));
 
 test("a drafted map is nothing until it is asked for twice, and never while planning", () =>
-    withWorld((world) => {
+    withWorld(async (world) => {
         const terrain = world.resource(Terrain);
         const plants = world.resource(Vegetation).settings;
         const before = { ...terrain.settings };
@@ -124,6 +124,8 @@ test("a drafted map is nothing until it is asked for twice, and never while plan
         expect(plants.trees).toBe(0.9);
         expect(terrain.pendingAt).toBeGreaterThanOrEqual(0);
         expect(world.resource(Settings).open).toBe(false);
+        // What comes once the order for it is answered.
+        await Bun.sleep(0);
     }));
 
 test("graphics choices come back as they were stored, and nonsense is left out", () =>

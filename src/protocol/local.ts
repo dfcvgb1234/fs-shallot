@@ -1,78 +1,96 @@
-import { type Plugin, resolvePlugins, World } from "@dylanebert/shallot";
-import { FarmsPlugin, startOnFarm } from "../bench/farms";
-import { SimPlugin } from "../sim";
-import { Copier } from "../sim/copy";
-import { inProcess, prepare, type Start } from "../sim/serve";
+import type { Plugin, World } from "@dylanebert/shallot";
+import { inProcess } from "../sim/serve";
+import { randomSeed } from "../terrain";
 import { connect } from ".";
 import { Copy } from "./copy";
+import { Host, type HostStart } from "./host";
+import { Remote } from "./remote";
 
 /** What the page has a game start with. It is read once, when the rules start. */
 export const Starting = {
-    create: (): Start & {
-        /** machines on the farm it starts with, in place of a new game */
-        farm?: number;
-        /** whether the rest of the rules go on when one of them fails, as they do in the game but not in checks */
-        carryOn?: boolean;
+    create: (): HostStart & {
+        /** whether the rules get a thread of their own. Checks go without, so that a step has everything done when it returns. */
+        thread?: boolean;
     } => ({}),
 };
 
-const Local = { create: () => ({ rules: null as World | null, plugins: [] as readonly Plugin[], update: () => {} }) };
+const Local = {
+    create: () => ({
+        /** the rules, when they are on this thread */
+        host: null as Host | null,
+        step: (_world: World) => {},
+        update: (_world: World) => {},
+        dispose: () => {},
+    }),
+};
 
 /** The world the rules are in. For checks alone: the page reaches them through `send` and `look`, and draws from its own copy, which has what is changed here after the next step. */
 export function rulesOf(world: World): World {
-    const { rules } = world.resource(Local);
-    if (!rules) throw new Error("the rules of the game haven't been started");
-    return rules;
+    const { host } = world.resource(Local);
+    if (!host) throw new Error("the rules of the game haven't been started, or are on another thread");
+    return host.world;
 }
 
-/** All that some plugins are made of, in the order `createApp` starts them. That can't be used here: it waits for the app that is being made. */
-function allOf(...plugins: Plugin[]): readonly Plugin[] {
-    const all = new Set(plugins);
-    for (const plugin of all) for (const other of plugin.dependencies ?? []) all.add(other);
-    return resolvePlugins([...all]).plugins;
+async function startThread(world: World, start: HostStart): Promise<boolean> {
+    if (typeof Worker === "undefined") return false;
+    let remote: Remote;
+    try {
+        // The limit is for sharing this thread; on its own it has another.
+        remote = await Remote.start({ ...start, budget: undefined });
+    } catch (error) {
+        console.warn("the rules of the game can't have a thread of their own here, and share that of the page:", error);
+        return false;
+    }
+    const copy = new Copy(world);
+    connect(world, remote);
+    globalThis.farmUnanswered = () => remote.unanswered;
+    Object.assign(world.resource(Local), {
+        step(page: World) {
+            // What was done since the last frame first, as there is no other step before that is taken in.
+            remote.update(page, copy);
+            remote.step(page.time.rawDeltaTime, page.recordSink !== undefined);
+        },
+        update: (page: World) => remote.update(page, copy),
+        dispose: () => remote.dispose(),
+    });
+    return true;
+}
+
+async function startHere(world: World, start: HostStart): Promise<void> {
+    const host = await Host.start(start);
+    const copy = new Copy(world);
+    connect(world, inProcess(host.world));
+    Object.assign(world.resource(Local), {
+        host,
+        step(page: World) {
+            // The profiler shows each of them too, as a part of this.
+            const record = page.recordSink;
+            host.world.recordSink = record && ((name, measurement) => record(`Connect/Rules/${name}`, measurement));
+            host.world.step(page.time.rawDeltaTime);
+        },
+        // Copied as it is between threads, so that neither side holds on to what belongs to the other.
+        update: () => copy.apply(structuredClone(host.changes())),
+        dispose: () => host.dispose(),
+    });
 }
 
 /**
- * Runs the rules of the game on this thread, in a world of their own, and connects the page to them. In each frame they
- * go first, and then the page's copy of what it draws is brought up to date. What draws from that, or asks something of
- * the rules as it starts, has to depend on this.
+ * Starts the rules of the game, in a world of their own and on a thread of their own if they are to have one, and
+ * connects the page to them. In each frame it first lets them go on, and then brings the page's copy of what it draws up
+ * to date. What draws from that, or asks something of the rules as it starts, has to depend on this.
  */
 export const ConnectPlugin: Plugin = {
     name: "Connect",
     async initialize(world) {
-        const local = world.resource(Local);
-        const { farm, carryOn, ...start } = world.resource(Starting);
-        const rules = (local.rules = new World());
-        if (carryOn) rules.logAndPauseSystemErrors();
-        local.plugins = allOf(SimPlugin, FarmsPlugin);
-        for (const plugin of local.plugins) for (const system of plugin.systems ?? []) rules.addSystem(system, plugin.name);
-        prepare(rules, start);
-        if (farm) startOnFarm(rules, farm);
-        for (const plugin of local.plugins) await plugin.initialize?.(rules);
-        connect(world, inProcess(rules));
-        const [copier, copy] = [new Copier(rules), new Copy(world)];
-        // Copied as it is between threads, so that neither side holds on to what belongs to the other.
-        local.update = () => copy.apply(structuredClone(copier.look()));
-        local.update();
+        const { thread, choice, ...options } = world.resource(Starting);
+        // Chance has its say on the page: from there on the same seed gives the same game.
+        const start: HostStart = { ...options, choice: { seed: randomSeed(), ...choice } };
+        if (!(thread && (await startThread(world, start)))) await startHere(world, start);
+        world.resource(Local).update(world);
     },
     systems: [
-        {
-            name: "Rules",
-            first: true,
-            update(world) {
-                const { rules } = world.resource(Local);
-                // The profiler shows each of them too, as a part of this.
-                const record = world.recordSink;
-                rules!.recordSink = record && ((name, measurement) => record(`Connect/Rules/${name}`, measurement));
-                rules!.step(world.time.rawDeltaTime);
-            },
-        },
-        { name: "Copy", first: true, update: (world) => world.resource(Local).update() },
+        { name: "Rules", first: true, update: (world) => world.resource(Local).step(world) },
+        { name: "Copy", first: true, update: (world) => world.resource(Local).update(world) },
     ],
-    dispose(world) {
-        const { rules, plugins } = world.resource(Local);
-        if (!rules) return;
-        for (const plugin of plugins.toReversed()) plugin.dispose?.(rules);
-        rules.dispose();
-    },
+    dispose: (world) => world.resource(Local).dispose(),
 };

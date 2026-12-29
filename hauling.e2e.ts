@@ -30,7 +30,7 @@ test("a silo shows what it holds, a market takes an order, and a cabin a worker"
     for (const row of grains) expect(row).toMatch(/^\w+ €(1,\d|\d)\d{2} [▲▼–] 0 (L|kg)$/);
     await click(page, ".grain-row", "Barley");
     await until(frames, () => texts(page, ".grain-row.active .grain-price")).toHaveLength(1);
-    expect((await texts(page, ".decor-card .card-section")).map((s) => s.toLowerCase())).toContain("sell barley");
+    await until(frames, async () => (await texts(page, ".decor-card .card-section")).map((s) => s.toLowerCase())).toContain("sell barley");
     await page.evaluate(() => {
         document.querySelector<HTMLInputElement>(".market-amount")!.value = "12000";
         document.querySelector<HTMLElement>(".market-sell")!.click();

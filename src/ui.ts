@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { FrameStats } from "./frame-stats";
 import { openSettings } from "./settings";
+import { answers } from "./protocol";
 import { auctionNote, auctionWindow } from "./ui-auction";
 import { bankNote, bankPanel } from "./ui-bank";
 import { buildBar } from "./ui-build";
@@ -125,6 +126,9 @@ export function hud(container: HTMLElement, world: World): () => void {
     const parts = [barnCard, vehicle, road, decor, plot, note, auction, bank, deals, loan, economy, plan, ...foot.filter((part) => part !== overlays), shop, commands, title, settings];
     let updated = 0;
     let touched = 0;
+    let answered = 0;
+    /** frames to refresh in because of an answer */
+    let fresh = 0;
     const update = () => {
         updated = performance.now();
         card.update();
@@ -139,7 +143,13 @@ export function hud(container: HTMLElement, world: World): () => void {
         fps.frame(now);
         for (const part of following) part.update();
         const time = performance.now();
-        if (time - updated >= REFRESH || time - touched < TOUCHED) update();
+        // A card that opens waits for its answer, which may come after that. What was waiting for one may do something
+        // with it first, such as pick what was built, so the next frame shows it as well.
+        const news = answers(world);
+        if (news !== answered) fresh = 2;
+        answered = news;
+        if (time - updated >= REFRESH || time - touched < TOUCHED || fresh > 0) update();
+        fresh = Math.max(0, fresh - 1);
         frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);

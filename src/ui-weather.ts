@@ -90,6 +90,7 @@ export function weatherPanel(world: World): { node: HTMLElement; update(): void 
         node,
         update() {
             const report = dock.panel === "weather" ? look(world, "weatherReport") : null;
+            if (report === undefined) return;
             node.hidden = !report;
             if (!report) return;
             const { days: told, warnings: wise, snow: depth } = report;

@@ -4,7 +4,7 @@ import { BALE_KINDS } from "../bales";
 import { CROPS, GRAINS } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { MapDebug } from "../map-debug";
-import { look, send } from "../protocol";
+import { ask, look, send } from "../protocol";
 import { RtsCamera, snapPose } from "../rts-camera";
 import { picked } from "../selection";
 import type { Subject } from "../sim/debug";
@@ -27,10 +27,10 @@ export const asked = (name: string, usage: string, help: string): Command => ({
     usage,
     help,
     async run(world, args) {
-        const ask = ++world.resource(Console).asked;
-        const problem = await send(world, { type: "debug", ask, name, args: [...args], subject: subject(world) });
+        const number = ++world.resource(Console).asked;
+        const problem = await send(world, { type: "debug", ask: number, name, args: [...args], subject: subject(world) });
         if (problem) throw new CommandError(problem);
-        return look(world, "debugReply", { ask }) ?? "";
+        return (await ask(world, "debugReply", { ask: number })) ?? "";
     },
 });
 

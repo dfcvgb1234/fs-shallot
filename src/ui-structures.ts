@@ -4,7 +4,7 @@ import { ROAD_TYPES } from "./roads";
 import { pick, picked } from "./selection";
 import { openShop } from "./shop";
 import { type BayFilter, FILTER_TREE, type FilterNode, filterText, nodeState, withNode } from "./structures";
-import { deleteButton, element, row } from "./ui-fields";
+import { deleteButton, element, outdated, row } from "./ui-fields";
 import { swatch } from "./ui-vehicle";
 
 type Kept = PanelData<"parking">;
@@ -46,6 +46,8 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
         update() {
             const id = picked(world, "structure");
             const parking = id ? look(world, "parking", { id }) : null;
+            if (outdated(node, id, parking)) shown = "";
+            if (parking === undefined) return;
             const key = JSON.stringify([parking && { ...parking, bays: parking.bays.map(({ vehicle, ordered, filter, movedBy }) => [vehicle, ordered, filter, movedBy]) }, choosing]);
             if (key === shown) {
                 // Grain on board changes all the time: written in place, so the card's buttons stay put.
@@ -128,6 +130,8 @@ export function roadCard(world: World): { node: HTMLElement; update(): void } {
         update() {
             const id = picked(world, "road");
             const road = id ? look(world, "road", { id }) : null;
+            if (outdated(node, id, road)) shown = "";
+            if (road === undefined) return;
             const key = JSON.stringify(road);
             if (key === shown) return;
             shown = key;

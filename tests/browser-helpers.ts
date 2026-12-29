@@ -2,7 +2,6 @@ import type { holdFrames } from "@dylanebert/shallot/testing";
 import { TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page } from "playwright/test";
 import type {} from "../src/light-drawing";
-import type {} from "../src/weather/state";
 
 type Frames = Awaited<ReturnType<typeof holdFrames>>;
 
@@ -96,10 +95,12 @@ export async function clickSpots(page: Page, frames: Frames, spots: readonly (re
         await page.mouse.down();
         await frames.run();
         await page.mouse.up();
-        // A slow adapter takes several frames to get to a click; the next one must not come before that.
-        for (let i = 0; i < 8; i++) {
+        // A slow adapter takes several frames to get to a click, and the rules take their own time to answer it, however
+        // fast the frames are. The next one must not come before that, or both would count.
+        for (let quiet = 0; quiet < 8; ) {
             await frames.run();
             if (await done()) return;
+            quiet = (await page.evaluate(() => globalThis.farmUnanswered?.() ?? false)) ? 0 : quiet + 1;
         }
     }
     throw new Error("no spot on the map took it");

@@ -46,6 +46,7 @@ test("a rotation is made, given to several fields at once, and runs them", async
     await click(page, ".panel-tab", "Rotations");
     await until(frames, () => texts(page, ".rotation-row")).toEqual(["Wheat, maize, barley 3 harvests in 3 years 0 fields", "Barley, rye 2 harvests in 2 years 0 fields"]);
     await click(page, ".new-rotation", "New");
+    await until(frames, async () => (await texts(page, ".add-step")).length).toBeGreaterThan(0);
     for (const [i, step] of ["Oats", "Oats", "Fallow", "Rye"].entries()) {
         await click(page, ".add-step", step);
         await until(frames, () => texts(page, ".step-row")).toHaveLength(i + 1);

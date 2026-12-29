@@ -12,10 +12,14 @@ export type { Command, PanelData, PanelName };
 
 /** The way to the rules. */
 export interface Transport {
-    /** Resolves to why it can't be done, for the player, or to null once it is. */
+    /** Resolves to why it can't be done, for the player, or to null once it is and the page is about to draw it: what looks for it in the page's copy finds it in the next frame. */
     send(command: Command): Promise<string | null>;
-    /** The latest there is to show, or null while there is nothing yet. */
-    look<P extends PanelName>(panel: P, ...subject: PanelSubject<P>): PanelData<P> | null;
+    /** The latest there is to show: null when there is nothing, and undefined while that isn't known yet. */
+    look<P extends PanelName>(panel: P, ...subject: PanelSubject<P>): PanelData<P> | null | undefined;
+    /** What there is to show after all that was sent before. */
+    ask<P extends PanelName>(panel: P, ...subject: PanelSubject<P>): Promise<PanelData<P> | null>;
+    /** counts the answers that came later than what they answer. None do where the rules are on the same thread. */
+    readonly answers?: number;
 }
 
 /** The panels that are large and seldom change: asked with the version that was seen last, they answer null until there is another. */
@@ -38,8 +42,17 @@ function transportOf(world: World): Transport {
 /** Have something done. The answer may take a moment: why it can't be, for the player, or null once it is. */
 export const send = (world: World, command: Command): Promise<string | null> => transportOf(world).send(command);
 
-/** What a panel is to show now. Null when there is nothing (yet): ask again at the next refresh. */
-export const look = <P extends PanelName>(world: World, panel: P, ...subject: PanelSubject<P>): PanelData<P> | null => transportOf(world).look(panel, ...subject);
+/**
+ * What a panel is to show now, for what looks again at the next refresh: null when there is nothing, and undefined while
+ * that isn't known yet. Leave what is shown as it is then. Those in `STANDING` (./messages) are always known.
+ */
+export const look = <P extends PanelName>(world: World, panel: P, ...subject: PanelSubject<P>): PanelData<P> | null | undefined => transportOf(world).look(panel, ...subject);
+
+/** What a panel is to show after all that was sent so far, for what looks only once. */
+export const ask = <P extends PanelName>(world: World, panel: P, ...subject: PanelSubject<P>): Promise<PanelData<P> | null> => transportOf(world).ask(panel, ...subject);
+
+/** Another number whenever an answer has come that was waited for: there is something new to show, and to wait on would only make it later. */
+export const answers = (world: World): number => transportOf(world).answers ?? 0;
 
 /** The latest of what is large and seldom changes. The same object until it does, so it can be drawn from in every frame. */
 export function latest<P extends KeptPanel>(world: World, panel: P): PanelData<P> | null {

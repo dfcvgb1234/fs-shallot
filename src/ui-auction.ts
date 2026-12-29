@@ -85,6 +85,7 @@ export function auctionWindow(world: World): { node: HTMLElement; update(): void
         node,
         update() {
             const now = look(world, "auction");
+            if (now === undefined) return;
             const key = JSON.stringify(now);
             if (key === shown) return;
             shown = key;

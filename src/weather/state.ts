@@ -3,15 +3,12 @@ import { today } from "../economy/clock";
 import { Terrain } from "../terrain";
 import { type Day, dayLike, dayOf, type DayWeather, dayWeather, isWet, usualWarmth, type WeatherKind } from "./spells";
 
-declare global {
-    /** Set to false by the browser checks before the page loads, to go without weather; see tests/browser-helpers.ts. */
-    var farmWeather: boolean | undefined;
-}
-
 export const Weather = {
     create: () => ({
         /** Without the plugin there is no weather: it is always clear, and takes nothing off the crops. */
         on: false,
+        /** set before the plugin starts, for a game without */
+        none: false,
         /** weather that was asked for, in place of the map's own, for days on end */
         forced: null as { kind: WeatherKind; from: Day; days: number } | null,
         /** mm of water in the snow that has fallen and still lies */

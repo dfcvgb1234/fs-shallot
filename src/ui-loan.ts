@@ -69,6 +69,7 @@ export function loanWindow(world: World): { node: HTMLElement; update(): void } 
         update() {
             const { request, every } = desk;
             const now = request && look(world, "loanOffers", { purchase: request.purchase, every });
+            if (now === undefined) return;
             node.hidden = !now;
             if (!now) return void (shown = "");
             const { label, cost, score, problem, borrowable: most, offers } = now;

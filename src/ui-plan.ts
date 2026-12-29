@@ -46,6 +46,8 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
     const projects = element("div", { className: "plan-list" });
     const building = element("div", { className: "plan-panel construction" }, element("div", { className: "plan-title" }, "Under construction"), projects);
     const node = element("div", { className: "plan-side" }, plan, building);
+    // Until it is known what is in them.
+    plan.hidden = building.hidden = confirm.disabled = true;
 
     let shownPlan = "";
     let shownProjects = "";
@@ -53,7 +55,8 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
     return {
         node,
         update() {
-            const now = look(world, "plan");
+            const [now, going] = [look(world, "plan"), look(world, "projects")];
+            if (now === undefined || !going) return;
             plan.hidden = !now;
             const asked = removalAsked(world, "plan");
             const key = `${JSON.stringify(now)}:${asked}`;
@@ -88,7 +91,6 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
                 undo.disabled = discard.disabled = now.empty;
                 discard.textContent = asked ? "Sure?" : "Discard";
             }
-            const going = look(world, "projects") ?? [];
             building.hidden = going.length === 0;
             const ids = going.map(({ id }) => id).join();
             if (ids !== shownProjects) {

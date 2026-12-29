@@ -52,7 +52,7 @@ test("the console opens over the top, runs what is typed, and keeps it from the 
     await frames.run();
     await input.fill("where");
     await keyboard.press("Enter");
-    expect((await texts(page, ".console-output > *")).at(-4)).toMatch(/^Under the mouse: -?\d+ -?\d+$/);
+    await until(frames, async () => (await texts(page, ".console-output > *")).at(-4)).toMatch(/^Under the mouse: -?\d+ -?\d+$/);
 
     await keyboard.press("Escape");
     expect(await texts(page, ".console")).toEqual([]);

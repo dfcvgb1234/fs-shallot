@@ -105,7 +105,8 @@ export function pathOverlay(world: World): { labels: HTMLElement; panel: HTMLEle
         update() {
             labels.hidden = panel.hidden = !debug.enabled;
             if (!debug.enabled) return;
-            const all = look(world, "paths") ?? [];
+            const all = look(world, "paths");
+            if (!all) return;
             const key = all.map(({ model, steps }) => `${model}:${steps.map((s) => `${numbers(s)}${stepText(s)}`).join()}`).join("|");
             if (key !== shown) {
                 shown = key;

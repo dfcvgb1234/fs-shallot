@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { look } from "./protocol";
 import { pick, picked } from "./selection";
-import { element, row } from "./ui-fields";
+import { element, outdated, row } from "./ui-fields";
 
 const hex = ([r, g, b]: readonly number[]) =>
     `rgb(${Math.round(r! * 255)}, ${Math.round(g! * 255)}, ${Math.round(b! * 255)})`;
@@ -25,6 +25,8 @@ export function vehicleCard(world: World): { node: HTMLElement; update(): void }
         update() {
             const id = picked(world, "vehicle");
             const vehicle = id ? look(world, "machine", { id }) : null;
+            if (outdated(node, id, vehicle)) shown = "";
+            if (vehicle === undefined) return;
             const { sections = [], home = null } = vehicle ?? {};
             const key = JSON.stringify([vehicle?.id, home]);
             if (key === shown) {

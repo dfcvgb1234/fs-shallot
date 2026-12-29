@@ -11,6 +11,7 @@ import { Land, plotAt } from "./countryside/land";
 import { fieldAt, Fields } from "./fields";
 import { cancelDrawing, FieldDraft, startDrawing } from "./fields/draft";
 import { click as fieldClick, FieldsInputPlugin } from "./fields/input";
+import { openPlan, planOpen } from "./open-plan";
 import { Intake } from "./planning";
 import { look, send } from "./protocol";
 import { ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, roadAt, Roads, type RoadType } from "./roads";
@@ -129,7 +130,7 @@ export function endStroke(world: World): void {
 /** Close the plan, putting away the tool in hand. What is planned stays for the next time. */
 export function leavePlanning(world: World): void {
     setTool(world, null);
-    send(world, { type: "openPlan", open: false });
+    openPlan(world, false);
 }
 
 /**
@@ -151,8 +152,7 @@ export function setTool(world: World, tool: Tool): void {
     const build = world.resource(Build);
     const next = tool === build.tool || (tool === "market" && !look(world, "buildMenu")?.markets) ? null : tool;
     endStroke(world);
-    // In the sandbox there is no plan.
-    if (next !== null) send(world, { type: "openPlan", open: true });
+    if (next !== null) openPlan(world, true);
     build.brushAt = null;
     build.clearing = false;
     if (next !== "field" && world.resource(FieldDraft).drawing) cancelDrawing(world);
@@ -338,8 +338,8 @@ export const BuildPlugin: Plugin = {
                 }
                 if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) send(world, { type: "undoPlant" });
                 if (keys.pressed.has("KeyL")) {
-                    if (look(world, "dock")?.planning) leavePlanning(world);
-                    else send(world, { type: "openPlan", open: true });
+                    if (planOpen(world)) leavePlanning(world);
+                    else openPlan(world, true);
                 }
 
                 if (pointer.buttonEvents.some((e) => e.button === "left" && e.pressed)) build.presses++;

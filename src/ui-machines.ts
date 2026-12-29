@@ -21,7 +21,8 @@ export function machinesPanel(world: World): { node: HTMLElement; update(): void
             node.hidden = dock.panel !== "machines";
             if (node.hidden) return;
             people.update();
-            const machines = look(world, "machines") ?? [];
+            const machines = look(world, "machines");
+            if (!machines) return;
             const key = machines.map((v) => v.id).join();
             if (key !== shown) {
                 shown = key;

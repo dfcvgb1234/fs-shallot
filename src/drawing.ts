@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
+import { planOpen } from "./open-plan";
 import type { Drawn } from "./planning/drawn";
-import { look, send } from "./protocol";
+import { ask, send } from "./protocol";
 import { pick } from "./selection";
 
 /**
@@ -8,10 +9,10 @@ import { pick } from "./selection";
  * picked. Resolves to why it can't be, or "".
  */
 export async function build(world: World, drawn: Drawn, kind?: "field" | "area" | "structure"): Promise<string> {
-    const planning = look(world, "dock")?.planning;
-    const problem = await send(world, { type: "build", drawn });
+    const planning = planOpen(world);
+    // Asked along with it, so that there is one answer to wait for and not two.
+    const [problem, id] = await Promise.all([send(world, { type: "build", drawn }), kind && !planning ? ask(world, "newest", { kind }) : null]);
     if (problem) return problem;
-    const id = kind && !planning ? look(world, "newest", { kind }) : null;
     if (kind && id) pick(world, { kind, id });
     return "";
 }
