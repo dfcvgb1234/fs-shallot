@@ -10,6 +10,8 @@ export const NewGame = {
     create: () => ({
         /** whether the page was loaded to start a game on land chosen before */
         chosen: false,
+        /** what the farm of that game is called, or "" */
+        name: "",
     }),
 };
 
@@ -28,10 +30,10 @@ export function readLand(text: string | null): MapChoice | null {
     }
 }
 
-/** Start a new game on some land, by loading the page again: nothing of the old farm can be left. Returns false where there is no page. */
-export function startOver(land: MapChoice): boolean {
+/** Start a new game on some land, with a farm of some name, by loading the page again: nothing of the old farm can be left. Returns false where there is no page. */
+export function startOver(land: MapChoice, name = ""): boolean {
     if (typeof sessionStorage === "undefined" || typeof location === "undefined") return false;
-    sessionStorage.setItem(STORED_AS, JSON.stringify(land));
+    sessionStorage.setItem(STORED_AS, JSON.stringify({ ...land, name }));
     location.reload();
     return true;
 }
@@ -41,11 +43,13 @@ export const NewGamePlugin: Plugin = {
     name: "NewGame",
     initialize(world) {
         if (typeof sessionStorage === "undefined") return;
-        const land = readLand(sessionStorage.getItem(STORED_AS));
+        const stored = sessionStorage.getItem(STORED_AS);
+        const land = readLand(stored);
         // Only once: loading the page by hand goes to the main menu.
         sessionStorage.removeItem(STORED_AS);
         if (!land) return;
         world.resource(Starting).choice = land;
-        world.resource(NewGame).chosen = true;
+        const { name } = JSON.parse(stored!) as { name?: unknown };
+        Object.assign(world.resource(NewGame), { chosen: true, name: typeof name === "string" ? name : "" });
     },
 };

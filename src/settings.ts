@@ -14,6 +14,7 @@ import { LoanDesk } from "./loan-desk";
 import { applyControls, CONTROLS, currentControls } from "./controls";
 import type { MapChoice } from "./countryside/choice";
 import { startOver } from "./new-game";
+import { freeName, leaveAsked, leaveFarm, Saving, tell } from "./saving";
 import { CROP_DISTANCES, INTERFACE_SIZES, LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
 import { type Checks, type Group, group, oneOf, readChoices, within, yesNo } from "./preferences";
 import { look, send } from "./protocol";
@@ -24,7 +25,7 @@ import { readLayout } from "./shortcuts";
 import { applyAudio, AUDIO, currentAudio } from "./sound/volumes";
 import { DEFAULT_SETTINGS } from "./terrain";
 
-export type SettingsPage = "graphics" | "audio" | "controls" | "gameplay" | "map";
+export type SettingsPage = "graphics" | "audio" | "controls" | "gameplay" | "saves" | "map";
 
 /** A map as it is being thought up on the New map page: nothing of it is real until it is created. */
 export type MapDraft = MapChoice;
@@ -35,6 +36,8 @@ export const Settings = {
         open: false,
         page: "graphics" as SettingsPage,
         draft: { ...DEFAULT_SETTINGS, trees: 0, bushes: 0, difficulty: { ...LEVELS.normal } } as MapDraft,
+        /** what the farm on it is to be called */
+        farmName: "",
         /** goes up when the draft or the page changes other than by its own controls */
         version: 0,
         /** whether the game was paused before the menu paused it */
@@ -56,7 +59,9 @@ export function openSettings(world: World): void {
     state.paused = look(world, "topBar")?.paused ?? false;
     state.heard = world.resource(Devices).enabled;
     state.draft = look(world, "map")!.choice;
+    state.farmName = freeName(world.resource(Saving).list ?? []);
     state.version++;
+    tell(world, "");
     send(world, { type: "pause", on: true });
     // Nobody can bid from here.
     send(world, { type: "holdAuction", on: true });
@@ -91,10 +96,17 @@ export async function applyDraft(world: World): Promise<void> {
     else await send(world, { type: "newMap", choice: draft });
 }
 
-/** Start a new game on the drafted map. It has to be asked for twice; returns whether it was. */
+/** Start a new game on the drafted map, once the farm there is has been saved. It has to be asked for twice; returns whether it was. */
 export function createMap(world: World): boolean {
-    if (createProblem(world) || !confirmRemoval(world, "map")) return false;
-    if (startOver(world.resource(Settings).draft)) return true;
+    if (createProblem(world)) return false;
+    const { draft, farmName } = world.resource(Settings);
+    const unsaved = leaveAsked(world);
+    if (!unsaved && !confirmRemoval(world, "map")) return false;
+    if (world.resource(Saving).auto && !unsaved) {
+        void leaveFarm(world, () => startOver(draft, farmName));
+        return true;
+    }
+    if (startOver(draft, farmName)) return true;
     // Without a page to load again (checks), at least the land is new.
     applyDraft(world);
     closeSettings(world);

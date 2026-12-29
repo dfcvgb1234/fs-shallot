@@ -4,6 +4,7 @@ import { LandView } from "./countryside/land-view";
 import { look, send } from "./protocol";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { Scenery } from "./seasons";
+import { beginFarm } from "./saving";
 import { applyDraft, closeSettings, openSettings, Settings, SettingsPlugin } from "./settings";
 
 /** The menu before a game: its land lies behind it, with the camera going slowly around. */
@@ -41,6 +42,12 @@ export function chooseLand(world: World): void {
     world.resource(Settings).page = "map";
 }
 
+/** Choose a farm to go on with. */
+export function chooseSave(world: World): void {
+    openSettings(world);
+    world.resource(Settings).page = "saves";
+}
+
 /** Start a game on the drafted land. */
 export async function startGame(world: World): Promise<void> {
     const applied = applyDraft(world);
@@ -56,6 +63,7 @@ export async function startGame(world: World): Promise<void> {
 function play(world: World): void {
     const menu = world.resource(MainMenu);
     menu.open = menu.starting = false;
+    beginFarm(world, world.resource(Settings).farmName);
     send(world, { type: "pause", on: false });
     world.resource(Scenery).month = null;
     world.resource(LandView).hidden = false;

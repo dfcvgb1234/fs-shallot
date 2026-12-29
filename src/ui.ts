@@ -110,7 +110,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     const title = mainMenu(world, sheet);
     const overlays = overlaysPanel(world);
     const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlays, contractsPanel(world), bankPanel(world), weatherPanel(world), dockBar(world)];
-    const menu = element("button", { className: "button menu-button", title: "Menu: settings and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
+    const menu = element("button", { className: "button menu-button", title: "Menu: settings, saves and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
     menu.addEventListener("click", () => openSettings(world));
 
     const nodes = [
