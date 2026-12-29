@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, test } from "playwright/test";
-import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
+import { click, clickSpots, open, pickMachine, texts, until } from "./tests/browser-helpers";
 
 // Building a parking space, choosing what it is for, and buying from the shop, in the browser. What the machines
 // do from there is checked in tests/parking.test.ts.
@@ -17,7 +17,16 @@ test("a space is built and set to tractors, and the shop shows a tractor and par
 
     // Without anywhere to keep it, nothing can be bought.
     await press("v");
+    await until(frames, () => texts(page, ".shop-tile")).toHaveLength(22);
+    expect((await texts(page, ".shop-tile")).slice(0, 2)).toEqual(["Combines 3 machines", "Tractors 3 machines"]);
+    await shot("shop-categories");
+    await click(page, ".shop-tile", "Combines");
+    await until(frames, () => texts(page, ".shop-item")).toHaveLength(3);
     await until(frames, () => texts(page, ".shop-problem")).toEqual(["Build a parking space or a vehicle barn first."]);
+    // Esc goes back to the categories, and closes the shop from there.
+    await press("Escape");
+    await until(frames, () => texts(page, ".shop-tile")).toHaveLength(22);
+    expect(await texts(page, ".shop-item, .shop-order")).toEqual([]);
     await press("Escape");
     await until(frames, () => texts(page, ".shop-window")).toEqual([]);
 
@@ -49,7 +58,7 @@ test("a space is built and set to tractors, and the shop shows a tractor and par
     await until(frames, () => texts(page, ".bay-filter")).toEqual(["For: Tractors"]);
     await shot("parking-card");
 
-    // The shop opens for this space, with a machine that may be kept there.
+    // The shop opens for this space, at the tractors: nothing else may be kept there.
     await click(page, ".bay-buy", "Buy");
     await until(frames, () => texts(page, ".shop-view .card-title")).toEqual(["Utility tractor"]);
     expect(await texts(page, ".shop-problem")).toEqual([]);
@@ -73,9 +82,11 @@ test("a space is built and set to tractors, and the shop shows a tractor and par
     await until(frames, colors).toBeGreaterThan(60);
     await shot("shop");
 
-    await click(page, ".shop-item", "Seed drill 4 m");
+    await click(page, ".shop-back", "‹");
+    await until(frames, () => texts(page, ".shop-tile:not(.unsuited)")).toEqual(["Tractors 3 machines"]);
+    await pickMachine(page, frames, "Seeders", "Seed drill 4 m");
     await until(frames, () => texts(page, ".shop-problem")).toEqual(["That space is set to other machines."]);
-    await click(page, ".shop-item", "Utility tractor");
+    await pickMachine(page, frames, "Tractors", "Utility tractor");
     await until(frames, () => texts(page, ".shop-problem")).toEqual([]);
     await click(page, ".shop-buy", "Get it");
     await until(frames, () => texts(page, ".shop-bought")).toHaveLength(1);

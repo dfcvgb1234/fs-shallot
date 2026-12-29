@@ -76,18 +76,27 @@ const GROUPS: Record<VehicleCategory, "Vehicles" | "Implements"> = {
     header: "Implements",
 };
 
+/** The categories with something for sale, each with its models from small to large. */
+export const CATEGORIES = (Object.keys(GROUPS) as VehicleCategory[])
+    .map((category) => ({
+        category,
+        label: PLURALS[category],
+        group: GROUPS[category],
+        Models: SHOP.filter((_, i) => FOR_SALE[i]!.category === category) as readonly Model[],
+        /** the models' names */
+        models: FOR_SALE.filter((v) => v.category === category).map((v) => v.model as string),
+    }))
+    .filter(({ models }) => models.length > 0);
+
 function group(label: "Vehicles" | "Implements"): FilterNode {
-    const categories = (Object.keys(GROUPS) as VehicleCategory[]).filter((category) => GROUPS[category] === label);
-    const children = categories.flatMap((category): FilterNode[] => {
-        const models = FOR_SALE.filter((v) => v.category === category).map((v) => v.model);
-        if (!models.length) return [];
+    const children = CATEGORIES.filter((c) => c.group === label).map(
         // A category's models are told apart only where there are several.
-        return [{ label: PLURALS[category], models, children: models.length > 1 ? models.map((model) => ({ label: model, models: [model], children: [] })) : [] }];
-    });
+        ({ label, models }): FilterNode => ({ label, models, children: models.length > 1 ? models.map((model) => ({ label: model, models: [model], children: [] })) : [] }),
+    );
     return { label, models: children.flatMap((c) => c.models), children };
 }
 
-/** Everything a bay can be set to, from broad to narrow. A category shows once one of its models is for sale. */
+/** Everything a bay can be set to, from broad to narrow. */
 export const FILTER_TREE: readonly FilterNode[] = [group("Vehicles"), group("Implements")];
 
 /** Whether a filter lets a model in. */

@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, test } from "playwright/test";
-import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
+import { click, clickSpots, open, pickMachine, texts, until } from "./tests/browser-helpers";
 
 // Working a field's soil from its card, in the browser. What the machines do is checked in tests/tillage.test.ts.
 test.use(pipelineWarnings);
@@ -23,10 +23,9 @@ test("a harvested field's soil is worked from its card", async ({ page }) => {
     const ground = async () => (await texts(page, ".stat-row")).filter((row) => row.startsWith("Ground"));
     await press("b");
     await clickSpots(page, frames, [[465, 330], [390, 330], [540, 330], [465, 375], [390, 285], [540, 285]], async () => (await texts(page, ".structure-card")).length > 0);
-    for (const model of ["Combine harvester", "Utility tractor", "Seedbed cultivator 4 m"]) {
+    for (const [category, model] of [["Combines", "Combine harvester"], ["Tractors", "Utility tractor"], ["Seedbed cultivators", "Seedbed cultivator 4 m"]] as const) {
         await click(page, ".bay-buy", "Buy");
-        await click(page, ".shop-item", model);
-        await until(frames, () => texts(page, ".shop-view .card-title")).toEqual([model]);
+        await pickMachine(page, frames, category, model);
         if (model.startsWith("Seedbed")) expect(await texts(page, ".shop-view .stat-row")).toContain("Next crop's yield +5%");
         await click(page, ".shop-buy", "Get it");
         await until(frames, () => texts(page, ".shop-bought")).toHaveLength(1);
