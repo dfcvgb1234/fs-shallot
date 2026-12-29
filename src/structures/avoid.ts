@@ -2,6 +2,9 @@ import type { Point2 } from "../fields/geometry";
 import type { Waypoint } from "../vehicles/vehicle";
 import type { Structure } from "./structure";
 
+/** What a way is found round: a building, or something that stands about. */
+export type Obstacle = Pick<Structure, "position" | "width" | "depth" | "name" | "label" | "toLocal" | "toWorld" | "contains">;
+
 /** Meters a vehicle's line keeps from a building's walls, and how far out it rounds the corners: a trailer cuts in. */
 export const CLEARANCE = 3.5;
 export const CORNER = 6;
@@ -9,7 +12,7 @@ export const CORNER = 6;
 const REACH = 80;
 
 /** Whether a → b crosses a building's footprint grown by the clearance. */
-function crosses(structure: Structure, a: Point2, b: Point2): boolean {
+function crosses(structure: Obstacle, a: Point2, b: Point2): boolean {
     const p = structure.toLocal(...a);
     const q = structure.toLocal(...b);
     const half = [structure.width / 2 + CLEARANCE, structure.depth / 2 + CLEARANCE];
@@ -32,11 +35,11 @@ function crosses(structure: Structure, a: Point2, b: Point2): boolean {
 /** A corner to round, and the building it belongs to. */
 interface Corner {
     at: Point2;
-    building: Structure;
+    building: Obstacle;
 }
 
 /** The corners to round on the shortest way from a to b past the buildings; none if the way is clear or shut. */
-function around(structures: readonly Structure[], a: Point2, b: Point2): Corner[] {
+function around(structures: readonly Obstacle[], a: Point2, b: Point2): Corner[] {
     // A building the leg starts or ends beside doesn't bar that leg.
     const beside = (p: Point2) => new Set(structures.filter((s) => s.contains(...p, CLEARANCE)));
     const atStart = beside(a);
@@ -45,7 +48,7 @@ function around(structures: readonly Structure[], a: Point2, b: Point2): Corner[
         !structures.some((s) => !(i === 0 && atStart.has(s)) && !(j === 1 && atEnd.has(s)) && crosses(s, p, q));
     if (clear(0, 1, a, b)) return [];
     const points: Point2[] = [a, b];
-    const owners: (Structure | null)[] = [null, null];
+    const owners: (Obstacle | null)[] = [null, null];
     for (const s of structures) {
         const w = s.width / 2 + CORNER;
         const d = s.depth / 2 + CORNER;
@@ -81,7 +84,7 @@ function around(structures: readonly Structure[], a: Point2, b: Point2): Corner[
  * A path from `from` that goes round the buildings its straight legs would cut through. A leg that starts or ends
  * beside a building, such as out of a barn's bay, is left alone with that building; so is reversing.
  */
-export function avoidBuildings(structures: readonly Structure[], from: Point2, path: readonly Waypoint[]): Waypoint[] {
+export function avoidBuildings(structures: readonly Obstacle[], from: Point2, path: readonly Waypoint[]): Waypoint[] {
     const out: Waypoint[] = [];
     let a = from;
     for (const point of path) {

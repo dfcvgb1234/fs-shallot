@@ -337,7 +337,7 @@ export const COMMANDS = {
     },
     /** Which models a bay is for, by name, or null for any. */
     setFilter: (world: World, { parking, bay, models }: { parking: number; bay: number; models: string[] | null }) =>
-        at(world, parking, Parking, (kept) => (bay in kept.filters ? setFilter(world, { parking: kept, bay }, models && new Set(models)) : GONE)),
+        at(world, parking, Parking, (kept) => (bay in kept.filters && kept.filterable(bay) ? setFilter(world, { parking: kept, bay }, models && new Set(models)) : GONE)),
     switchProduction: (world: World, { building, on }: { building: number; on: boolean }) => at(world, building, Production, (mill) => setSwitched(world, mill, on)),
     /** Have a good brought to a mill or the like, or to a barn with animals, whenever there is room. */
     keepSupplied: (world: World, { building, good, on }: { building: number; good: Good; on: boolean }) =>

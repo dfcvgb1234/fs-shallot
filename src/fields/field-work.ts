@@ -4,6 +4,7 @@ import { avoidBuildings, Structures, type Parking } from "../structures";
 import { FIELD_ID, Ground, PAGE } from "../terrain";
 import type { Vehicle, Waypoint } from "../vehicles";
 import { center, type Point2, pointInPolygon } from "./geometry";
+import { backToWagon, overField, type WagonStand } from "./wagon-stand";
 import type { Field } from ".";
 
 /** What harvesting, sowing and working the soil share: lanes over a field, the trip there and back, and marking the ground worked. */
@@ -257,19 +258,12 @@ export interface Berth {
     parking: Parking;
     bay: number;
     forward?: number;
-    /** set where it drives in front first: how far ahead of its middle it reaches with what it fetches or brings */
-    front?: number;
 }
 
-/** The way from a point back into a bay. */
-export function wayHome(world: World, vehicle: Vehicle, from: Point2, { parking, bay, forward, front }: Berth): Waypoint[] {
-    if (front !== undefined) {
-        const [first, ...last] = parking.driveInto(bay, forward ?? 0, front);
-        return avoidBuildings(world.resource(Structures).list, from, [
-            ...route(world.resource(Roads).graph, from, [first!.x, first!.z], vehicle.topSpeed, { preferRoads: true, arrive: first!.why }),
-            ...last,
-        ]);
-    }
+/** The way from a point back into a bay, or for a combine to the wagon it left at the field. */
+export function wayHome(world: World, vehicle: Vehicle, from: Point2, berth: Berth | WagonStand): Waypoint[] {
+    if ("wagon" in berth) return backToWagon(world, berth, from);
+    const { parking, bay, forward } = berth;
     const { length, towed, topSpeed } = vehicle;
     return avoidBuildings(world.resource(Structures).list, from, [
         ...route(world.resource(Roads).graph, from, parking.apron(bay, length, towed), topSpeed, { preferRoads: true, arrive: `Reach the front of the ${parking.bayCount > 1 ? "barn" : "parking space"}` }),
@@ -293,12 +287,7 @@ export interface Departure {
 }
 
 /** Setting off from a bay. */
-export function leaving(vehicle: Vehicle, { parking, bay, front }: Berth, towed = vehicle.towed): Departure {
-    if (front !== undefined) {
-        const exit = parking.backOut(bay, front);
-        const { x, z } = exit[exit.length - 1]!;
-        return { from: [x, z], exit };
-    }
+export function leaving(vehicle: Vehicle, { parking, bay }: Berth, towed = vehicle.towed): Departure {
     return { from: parking.apron(bay, vehicle.length, towed), exit: parking.leaveBay(bay, vehicle.length, towed) };
 }
 
@@ -313,11 +302,16 @@ export function approachField(world: World, field: Field, vehicle: Vehicle, from
     return { approach, entry: last ? [last.x, last.z] : nearestEdgePoint(field.points, from) };
 }
 
-/** The way from a point to the first lane of a strip: round to its end, rather than through what stands beside it. */
-function approachLane(world: World, field: Field, vehicle: Vehicle, from: Point2, { start, end }: Lane): { approach: Waypoint[]; entry: Point2 } {
+/** The point where a machine lines up with a lane, before it. */
+function beforeLane({ start, end }: Lane): Point2 {
     const length = Math.hypot(end[0] - start[0], end[1] - start[1]) || 1;
     const back = LINE_UP / length;
-    const entry: Point2 = [start[0] - (end[0] - start[0]) * back, start[1] - (end[1] - start[1]) * back];
+    return [start[0] - (end[0] - start[0]) * back, start[1] - (end[1] - start[1]) * back];
+}
+
+/** The way from a point to the first lane of a strip: round to its end, rather than through what stands beside it. */
+function approachLane(world: World, field: Field, vehicle: Vehicle, from: Point2, lane: Lane): { approach: Waypoint[]; entry: Point2 } {
+    const entry = beforeLane(lane);
     const approach = route(world.resource(Roads).graph, from, entry, vehicle.topSpeed, { preferRoads: true, arrive: `Reach its part of ${field.name}` });
     return { approach, entry };
 }
@@ -340,20 +334,22 @@ export function laneMeters(lanes: readonly Lane[]): number {
 
 /**
  * A trip to a field and into a bay: along the roads (when they are quicker) to where they come closest to the
- * field, or with `part` to the first of the lanes, over the lanes, and back into `berth`. `verb` says what is done
- * in a lane.
+ * field, or with `part` to the first of the lanes, over the lanes, and back into `berth`. From a wagon that stands at
+ * the field, and back to that, it keeps off the roads. `verb` says what is done in a lane.
  */
 export function planFieldTrip(
     world: World,
     field: Field,
     vehicle: Vehicle,
     lanes: readonly Lane[],
-    berth: Berth,
+    berth: Berth | WagonStand,
     verb: string,
-    { from, exit }: Departure,
+    departure: Departure,
     part = false,
 ): FieldTrip {
-    const { approach, entry } = part ? approachLane(world, field, vehicle, from, lanes[0]!) : approachField(world, field, vehicle, from);
+    const { from, exit } = departure;
+    const beside = "wagon" in berth;
+    const { approach, entry } = beside ? { approach: [], entry: beforeLane(lanes[0]!) } : part ? approachLane(world, field, vehicle, from, lanes[0]!) : approachField(world, field, vehicle, from);
     const work = lanes.flatMap(({ start, end }, i): Waypoint[] => {
         const lane = `lane ${i + 1} of ${lanes.length}`;
         return [
@@ -361,7 +357,9 @@ export function planFieldTrip(
             { x: end[0], z: end[1], working: true, why: `${verb} ${lane}` },
         ];
     });
-    const out = avoidBuildings(world.resource(Structures).list, vehicle.position, [...exit, ...approach]);
+    const out = beside
+        ? overField(world, berth, departure, { x: entry[0], z: entry[1], why: `Reach the first lane of ${field.name}` })
+        : avoidBuildings(world.resource(Structures).list, vehicle.position, [...exit, ...approach]);
     return {
         path: [...out, ...work, ...wayHome(world, vehicle, lanes[lanes.length - 1]?.end ?? entry, berth)],
         workFrom: out.length,

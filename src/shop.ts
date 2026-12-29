@@ -28,8 +28,8 @@ export function suitsBay(world: World): (model: string) => boolean {
     const { bay } = world.resource(Shop);
     const kept = bay && look(world, "parking", { id: bay.parking });
     if (!kept) return () => true;
-    const filter = kept.bays[bay.bay]?.filter;
-    return (model) => kept.fitting.includes(model) && (filter?.includes(model) ?? true);
+    const { filter, fitting } = kept.bays[bay.bay]!;
+    return (model) => fitting.includes(model) && (filter?.includes(model) ?? true);
 }
 
 /** List a category's machines, with the first that suits the bay in view. */

@@ -2,7 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { Clock, ClockPlugin, DRIVE_STEP, gameDelta, smoothCost } from "../economy/clock";
 import { Terrain, TerrainPlugin } from "../terrain";
 import { rayBox } from "../picking";
-import { Carrier, Implement } from "./categories";
+import { Carrier, Header, HeaderWagon, Implement } from "./categories";
 import { noteAfter, noteBefore } from "./last-tick";
 import { compose, IDENTITY, type Vec3 } from "./rig";
 import type { Vehicle } from "./vehicle";
@@ -24,21 +24,24 @@ export const Vehicles = {
     }),
 };
 
-/** Put a vehicle in the world and start driving it. */
+/** Put a vehicle in the world and start driving it. A header comes with its wagon. */
 export function addVehicle<V extends Vehicle>(world: World, vehicle: V): V {
     const vehicles = world.resource(Vehicles);
-    vehicle.id = vehicles.nextId++;
-    vehicles.list.push(vehicle);
+    for (const v of vehicle instanceof Header ? [vehicle, vehicle.wagon] : [vehicle]) {
+        v.id = vehicles.nextId++;
+        vehicles.list.push(v);
+    }
     return vehicle;
 }
 
-/** Take a vehicle out of the world. */
+/** Take a vehicle out of the world, a header with its wagon. */
 export function removeVehicle(world: World, vehicle: Vehicle): void {
     const vehicles = world.resource(Vehicles);
-    vehicles.list = vehicles.list.filter((v) => v !== vehicle);
+    const wagon = vehicle instanceof Header ? vehicle.wagon : null;
+    vehicles.list = vehicles.list.filter((v) => v !== vehicle && v !== wagon);
 }
 
-/** The first vehicle a ray meets, and how far along the ray, or null. */
+/** The first vehicle a ray meets, and how far along the ray, or null. A header's wagon stands for the header. */
 export function vehicleOnRay(world: World, origin: Vec3, direction: Vec3): { vehicle: Vehicle; distance: number } | null {
     let best: { vehicle: Vehicle; distance: number } | null = null;
     for (const vehicle of world.resource(Vehicles).list) {
@@ -46,7 +49,7 @@ export function vehicleOnRay(world: World, origin: Vec3, direction: Vec3): { veh
         for (const part of vehicle.parts()) {
             const pose = compose(root, { translation: part.offset, rotation: IDENTITY, scale: 1 });
             const distance = rayBox(origin, direction, pose, part.size);
-            if (distance !== null && distance < (best?.distance ?? Infinity)) best = { vehicle, distance };
+            if (distance !== null && distance < (best?.distance ?? Infinity)) best = { vehicle: (vehicle instanceof HeaderWagon && vehicle.header) || vehicle, distance };
         }
     }
     return best;
@@ -71,11 +74,16 @@ const SETTLED = 12;
 /** Whether a machine stands in its bay with nothing on it that moves. */
 export const atRest = (vehicle: Vehicle): boolean => vehicle.rested > SETTLED;
 
+/** Whether a machine stands in its bay with nothing to do. A header's wagon does when the header does. */
+function isParked(vehicle: Vehicle): boolean {
+    if (vehicle instanceof HeaderWagon && vehicle.header) return !vehicle.tractor && isParked(vehicle.header);
+    return vehicle.home !== null && vehicle.task === null && !vehicle.engaged && !vehicle.moving && !(vehicle instanceof Implement && vehicle.tractor) && !(vehicle instanceof Carrier && vehicle.implement);
+}
+
 /** Drive every vehicle forward by `seconds`, and let the jobs decide what comes next. */
 export function advanceVehicles(world: World, seconds: number): void {
     for (const vehicle of world.resource(Vehicles).list) {
-        const parked = vehicle.home !== null && vehicle.task === null && !vehicle.engaged && !vehicle.moving && !(vehicle instanceof Implement && vehicle.tractor) && !(vehicle instanceof Carrier && vehicle.implement);
-        vehicle.rested = parked ? vehicle.rested + seconds : 0;
+        vehicle.rested = isParked(vehicle) ? vehicle.rested + seconds : 0;
         if (!atRest(vehicle)) vehicle.advance(seconds);
     }
     for (const job of world.resource(VehicleJobs)) job(world, seconds);

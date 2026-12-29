@@ -2,6 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import type { Vehicle } from "../vehicles";
 import { type Berth, type Cutter, type Departure, LANE_OVERLAP, type Lane, laneMeters, lanesFor, pathLength, planFieldTrip, type Strip, wayHome } from "./field-work";
 import type { Point2 } from "./geometry";
+import type { WagonStand } from "./wagon-stand";
 import type { Field } from ".";
 
 /**
@@ -19,8 +20,8 @@ export interface Share {
     /** what drives */
     vehicle: Vehicle;
     cutter: Cutter;
-    /** where it goes when its lanes are done */
-    berth: Berth;
+    /** where it goes when its lanes are done: a bay, or the wagon that it left at the field */
+    berth: Berth | WagonStand;
     lanes: Lane[];
     /** whether it joined others, rather than beginning the field */
     joined: boolean;
@@ -46,6 +47,8 @@ export interface Machine {
     /** what it has to fetch before it sets out from there */
     fetching: boolean;
     from: Point2;
+    /** seconds it is busy at the field before it begins */
+    settingUp?: number;
 }
 
 export type ShareState = "fetching" | "travelling" | "working" | "waiting" | "returning";
@@ -79,7 +82,7 @@ const apart = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function arrival({ stage, vehicle, berth, lanes, workFrom }: Share): number {
     const ahead = pathLength(vehicle.position, vehicle.path.slice(vehicle.target, stage === "working" ? Math.max(vehicle.target, workFrom) : undefined));
     const end = vehicle.path[vehicle.path.length - 1];
-    const from = stage === "fetching" ? berth.parking.bayPose(berth.bay).at : ([end?.x ?? vehicle.position[0], end?.z ?? vehicle.position[1]] as Point2);
+    const from = stage === "fetching" ? ("wagon" in berth ? berth.at : berth.parking.bayPose(berth.bay).at) : ([end?.x ?? vehicle.position[0], end?.z ?? vehicle.position[1]] as Point2);
     const after = stage === "working" ? 0 : apart(from, lanes[0]!.start);
     return (ahead + after) / vehicle.topSpeed;
 }
@@ -102,7 +105,7 @@ interface Split {
  * that would not have the share done more than `saving` seconds sooner. The busiest are helped first. Lanes that
  * were begun stay with the machine in them.
  */
-export function findSplit(crew: readonly Share[], { vehicle, cutter, fetching, from }: Machine, saving = 0): Split | null {
+export function findSplit(crew: readonly Share[], { vehicle, cutter, fetching, from, settingUp = 0 }: Machine, saving = 0): Split | null {
     const busiest = crew.filter(unfinished).map((share) => ({ share, time: timeLeft(share) }));
     busiest.sort((a, b) => b.time - a.time);
     for (const { share, time } of busiest) {
@@ -115,7 +118,7 @@ export function findSplit(crew: readonly Share[], { vehicle, cutter, fetching, f
             const after = lanes[keep + 1];
             given += apart(at, end) + (after ? apart(end, after.start) : 0);
             const start = (fetching ? apart(vehicle.position, from) : 0) + apart(from, lanes[keep]!.start);
-            const theirs = start / vehicle.topSpeed + (given * share.cutter.workWidth) / cutter.workWidth / vehicle.workingSpeed;
+            const theirs = settingUp + start / vehicle.topSpeed + (given * share.cutter.workWidth) / cutter.workWidth / vehicle.workingSpeed;
             const until = Math.max(theirs, time - given / share.vehicle.workingSpeed);
             if (!best || until < best.time) best = { keep, time: until };
         }

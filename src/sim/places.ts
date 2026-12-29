@@ -3,7 +3,8 @@ import type { Point2 } from "../fields/geometry";
 import type { Good } from "../goods";
 import { Terrain } from "../terrain";
 import { hire, Workers } from "../workers";
-import { addStructure, type Housing, type Liquid, LiquidTank, makeStructure, type Parking, placementProblem, type Structure, type StructureKind, Structures, type SupplyStore, VehicleBarn } from "../structures";
+import { Harvester, Header, type Vehicle } from "../vehicles";
+import { addStructure, buyVehicle, CombineParking, type Housing, type Liquid, LiquidTank, makeStructure, type Parking, parkings, placementProblem, type Structure, type StructureKind, Structures, type SupplyStore, VehicleBarn } from "../structures";
 
 export { buyVehicle, deleteStructure } from "../structures";
 
@@ -58,17 +59,31 @@ export function placeSupplies<S extends SupplyStore = SupplyStore>(world: World,
     return store;
 }
 
-/** Put a large parking space at the first free spot on rings around `near`, facing it: for what a barn has no room for. */
-export function placeSpaceNear(world: World, near: Point2, from = 100): Parking {
+/** Put a large parking space, or another kind, at the first free spot on rings around `near`, facing it: for what a barn has no room for. */
+export function placeSpaceNear(world: World, near: Point2, from = 100, kind: StructureKind = "parking-large"): Parking {
     const state = world.resource(Structures);
     for (let radius = from; radius < from + 160; radius += 10)
         for (let a = 0; a < 24; a++) {
             const angle = (a / 24) * Math.PI * 2;
-            const space = addStructure(world, "parking-large", [near[0] + Math.sin(angle) * radius, near[1] + Math.cos(angle) * radius], angle + Math.PI) as Parking;
+            const space = addStructure(world, kind, [near[0] + Math.sin(angle) * radius, near[1] + Math.cos(angle) * radius], angle + Math.PI) as Parking;
             if (!placementProblem(world, space)) return space;
             state.list = state.list.filter((s) => s !== space);
         }
     throw new Error("no place for a parking space");
+}
+
+/** Buy a machine and give it a place on rings around `near`: a parking space of its own, or for a combine that tows its header, and for headers, a combine parking. */
+export function buyWithSpace(world: World, Model: new () => Vehicle, near: Point2, from = 100): Vehicle {
+    const sample = new Model();
+    const paired = sample instanceof Header || (sample instanceof Harvester && sample.detachable);
+    const spaces = paired ? parkings(world).filter((parking) => parking instanceof CombineParking) : [];
+    // One that a header or a combine waits in comes first.
+    spaces.sort((a, b) => Number(b.bays.some(Boolean)) - Number(a.bays.some(Boolean)));
+    for (const parking of spaces) {
+        const bought = buyVehicle(world, parking, Model);
+        if (bought) return bought;
+    }
+    return buyVehicle(world, placeSpaceNear(world, near, from, paired ? "combine-parking" : "parking-large"), Model)!;
 }
 
 /** Have workers live in farmhouses in a corner of the map, for checks that run several machines at once. They are paid already. */

@@ -9,6 +9,7 @@ import { attention, plansText, runDry } from "./automation";
 import { baleStatus } from "./baling";
 import { FieldWorks } from "./crew";
 import { harvestJobs, type HarvestStatus, harvestStatus } from "./harvest";
+import { tripOf } from "./header-trip";
 import { irrigationStatus, type WaterStatus } from "./irrigation";
 import { mowingStatus, type MowStatus } from "./mowing";
 import { refillProblem } from "./refill";
@@ -199,13 +200,15 @@ function harvestText(world: World, id: number, status: Exclude<HarvestStatus, { 
         case "waiting":
             return waitingTexts(world, id).join("\n");
         case "fetching":
-            return "Combine fetching its header…";
+            return "Combine taking its header off the wagon…";
         case "travelling":
             return "Combine driving to the field…";
         case "harvesting":
             return [`Harvesting… ${Math.floor(status.progress * 100)}%`, ...waitingTexts(world, id)].join("\n");
         case "returning":
-            return "Harvested · combine returning to its space";
+            return harvestJobs(world, id).some(({ done, vehicle }) => !done && (tripOf(world, vehicle)?.phase ?? "home") !== "home")
+                ? "Harvested · combine putting its header on the wagon"
+                : "Harvested · combine returning to its space";
         case "done":
             return "Harvested";
     }

@@ -19,7 +19,7 @@ import { cancelRoad, choosingBend, clearDraft, RoadDraft, setRoadShape, startRoa
 import { roadClick, RoadsInputPlugin } from "./roads/input";
 import { RtsCamera } from "./rts-camera";
 import { pick, picked, pointedAt, Selection, type Target } from "./selection";
-import { PARKING_KINDS, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
+import { PARKING_KINDS, ROW_KINDS, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
 import { StructuresInputPlugin } from "./structures/input";
 import { cancelPlacing, Placing, placeStructure, startPlacing } from "./structures/placing";
 import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, shownMap, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
@@ -260,7 +260,7 @@ export function buildClick(world: World, x: number, y: number): void {
         // It can't be there.
         if (world.resource(Placing).ghost) return;
         // Parking spaces are built in rows: the next one is in hand at once.
-        if (tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)) startPlacing(world, tool);
+        if (ROW_KINDS.includes(tool)) startPlacing(world, tool);
         else setTool(world, null);
         return;
     }

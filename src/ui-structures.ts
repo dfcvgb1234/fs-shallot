@@ -14,7 +14,7 @@ export const filterOf = (models: readonly string[] | null): BayFilter => models 
 /** Tick boxes for what a bay is for, from everything down to single models. What is too big for it can't be ticked. */
 function filterChoice(world: World, parking: Kept, bay: number): HTMLElement {
     const filter = filterOf(parking.bays[bay]!.filter);
-    const fitting = new Set(parking.fitting);
+    const fitting = new Set(parking.bays[bay]!.fitting);
     const line = (node: FilterNode, depth: number): HTMLElement[] => {
         // Only what fits counts, so that a group is ticked once all of it that can be is.
         const within: FilterNode = { ...node, models: node.models.filter((model) => fitting.has(model)) };
@@ -73,11 +73,11 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
 
             const used = parking.bays.filter(({ vehicle, ordered }) => vehicle || ordered).length;
             statusLines = parking.bays.map(({ status }) => element("span", { className: "bay-status" }, status));
-            const bays = parking.bays.flatMap(({ vehicle, ordered, filter: models, movedBy }, bay) => {
+            const bays = parking.bays.flatMap(({ vehicle, ordered, filter: models, movedBy, name: place, filterable }, bay) => {
                 const cells = [
-                    element("span", { className: "bay-number" }, String(bay + 1)),
+                    element("span", { className: "bay-number" }, place.match(/\d+$/)?.[0] ?? ""),
                     vehicle ? swatch(vehicle) : element("span", { className: "swatch" }),
-                    element("span", { className: "bay-name" }, vehicle?.model ?? ordered ?? "Empty"),
+                    element("span", { className: "bay-name" }, vehicle?.model ?? ordered ?? (place.endsWith("header") ? "No header" : "Empty")),
                     statusLines[bay]!,
                 ];
                 let line: HTMLElement;
@@ -93,7 +93,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
                     `For: ${filterText(filterOf(models))}`,
                 );
                 filter.addEventListener("click", () => (choosing = choosing === own ? "" : own));
-                const tools = [filter];
+                const tools = filterable ? [filter] : [];
                 if (!vehicle && !ordered) {
                     const buy = element("button", { className: "button bay-buy", title: "Open the shop for this space" }, "Buy");
                     buy.addEventListener("click", () => openShop(world, { parking: id, bay }));
@@ -101,11 +101,11 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
                 }
                 return [
                     line,
-                    element("div", { className: "bay-tools" }, ...tools),
+                    ...(tools.length ? [element("div", { className: "bay-tools" }, ...tools)] : []),
                     ...(movedBy !== null
                         ? [element("div", { className: "field-hint harvest-hint" }, movedBy ? `It moves once another space for it and a ${movedBy} are free.` : "It moves once another space for it is free.")]
                         : []),
-                    ...(choosing === own ? [filterChoice(world, parking, bay)] : []),
+                    ...(filterable && choosing === own ? [filterChoice(world, parking, bay)] : []),
                 ];
             });
             node.replaceChildren(
@@ -113,7 +113,7 @@ export function structureCard(world: World): { node: HTMLElement; update(): void
                 ...(parking.unfinished
                     ? [element("div", { className: "field-hint muted" }, "Under construction. What you order now comes when it is finished, or later if it takes longer.")]
                     : []),
-                element("div", { className: "card-section" }, parking.bays.length > 1 ? `Bays · ${used} of ${parking.bays.length} used` : parking.label),
+                element("div", { className: "card-section" }, parking.bays.length > 1 ? `${parking.bays.every(({ filterable }) => filterable) ? "Bays" : "Places"} · ${used} of ${parking.bays.length} used` : parking.label),
                 ...bays,
             );
         },

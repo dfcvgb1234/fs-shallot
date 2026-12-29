@@ -14,6 +14,7 @@ import { Money } from "../economy/money";
 import { Fields } from "../fields";
 import { Baling } from "../fields/baling";
 import { Harvest } from "../fields/harvest";
+import { HeaderTrips } from "../fields/header-trip";
 import { Irrigating } from "../fields/irrigation";
 import { Mowing } from "../fields/mowing";
 import { Rotations } from "../fields/rotation";
@@ -52,7 +53,7 @@ const PARTS = {
     roads: (w) => w.resource(Roads).graph,
     fields: (w) => w.resource(Fields).list,
     rotations: (w) => w.resource(Rotations).list,
-    work: (w) => [Harvest, Sowing, Tilling, Treating, Irrigating, Mowing, Baling].map((work) => w.resource<object>(work)),
+    work: (w) => [Harvest, HeaderTrips, Sowing, Tilling, Treating, Irrigating, Mowing, Baling].map((work) => w.resource<object>(work)),
     haul: (w) => [Haul, GoodsHaul, BaleHaul, Moves].map((work) => w.resource<object>(work)),
     bales: (w) => w.resource(Bales).onFields,
     animals: (w) => w.resource(AnimalClock),

@@ -5,7 +5,7 @@ import { amountText } from "../goods";
 import { Intake } from "../planning/intake";
 import { homeParking } from "../structures";
 import { driverOf } from "../workers";
-import { BaleTrailer, cargoOf, Harvester, Implement, type StatSection, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from ".";
+import { BaleTrailer, cargoOf, Harvester, HeaderWagon, Implement, type StatSection, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from ".";
 
 /** What the panels about machines show, as plain data (see ../sim/panels). */
 
@@ -17,8 +17,8 @@ export function machineStatus(vehicle: Vehicle): string {
     return Math.round(amount) > 0 ? `${task} · ${amountText(good, amount)}` : task;
 }
 
-/** Every machine, and what it is doing. */
-export const machines = (world: World) => world.resource(Vehicles).list.map((vehicle) => ({ id: vehicle.id, model: vehicle.model, color: vehicle.color, status: machineStatus(vehicle) }));
+/** Every machine, and what it is doing. A header's wagon is part of the header. */
+export const machines = (world: World) => world.resource(Vehicles).list.filter((vehicle) => !(vehicle instanceof HeaderWagon)).map((vehicle) => ({ id: vehicle.id, model: vehicle.model, color: vehicle.color, status: machineStatus(vehicle) }));
 
 /** A vehicle's stats, with who drives it. */
 function sections(world: World, vehicle: Vehicle): StatSection[] {

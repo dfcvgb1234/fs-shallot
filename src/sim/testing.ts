@@ -15,7 +15,7 @@ import { SimPlugin } from ".";
 import { type Command, perform } from "./commands";
 import { setMonth } from "./dates";
 import { hashSim } from "./hash";
-import { placeBarnNear, placeNear, placeSpaceNear, placeSupplies, staff } from "./places";
+import { buyWithSpace, placeBarnNear, placeNear, placeSupplies, staff } from "./places";
 
 /**
  * Runs the rules of the game without a picture, for checks and for tools/sim.ts:
@@ -50,7 +50,7 @@ export interface FarmOptions {
     /** meters from the middle that the buildings keep clear */
     around?: number;
     near?: Point2;
-    /** each gets a place in the barn, or a space of its own when that is full */
+    /** each gets a place in the barn, or a space of its own when that is full; larger combines and headers share a combine parking */
     machines?: readonly Model[];
     buildings?: readonly StructureKind[];
     /** stores of supplies, and what is in them */
@@ -104,7 +104,7 @@ export class Sim {
     farm({ around = 90, near = [0, 0], machines = [], buildings = [], supplies = {}, workers = 0 }: FarmOptions): { barn: VehicleBarn; machines: Vehicle[]; buildings: Structure[] } {
         const { world } = this;
         const barn = placeBarnNear(world, near, around);
-        const bought = machines.map((Model) => buyVehicle(world, barn, Model) ?? buyVehicle(world, placeSpaceNear(world, near, around + 10), Model)!);
+        const bought = machines.map((Model) => buyVehicle(world, barn, Model) ?? buyWithSpace(world, Model, near, around + 10));
         const built = buildings.map((kind) => placeNear(world, kind, near, barn, around));
         for (const [kind, stock] of Object.entries(supplies)) built.push(placeSupplies(world, kind as SupplyStore["kind"], stock, near, barn, around));
         if (workers) staff(world, workers);

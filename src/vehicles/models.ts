@@ -3,7 +3,7 @@ import type { RigNode, VehiclePart } from "./vehicle";
 import type { BaleGood, BaleKind, Deck } from "../bales/stack";
 import type { Point2 } from "../fields/geometry";
 import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower, TrailedManureSpreader } from "./livestock";
-import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, Mower, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
+import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, HeaderWagon, Mower, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 
 /**
  * Concrete vehicle models. A new vehicle is a class here that extends its category and overrides only
@@ -70,7 +70,32 @@ export class LargeCombine extends Harvester {
     override readonly width = 3.6;
     override readonly length = 11.6;
     override readonly height = 3.88;
+    override readonly pin: Vec3 = [0, 0.55, -5.4];
     override readonly color: [number, number, number] = [0.7, 0.09, 0.11];
+}
+
+/** The wagon of a grain header (`public/models/header-wagon-short.glb`, in meters, with a `Hitch` node at the drawbar eye). */
+export class ShortHeaderWagon extends HeaderWagon {
+    readonly model = "Header wagon 9 m";
+    override readonly asset = "models/header-wagon-short.glb";
+    override readonly length = 10;
+    readonly drawbar: Vec3 = [0, 0.55, 6.2];
+    readonly axle = -2.2;
+}
+
+/** The wagon of a draper header (`public/models/header-wagon-long.glb`). */
+export class LongHeaderWagon extends HeaderWagon {
+    readonly model = "Header wagon 12 m";
+    override readonly asset = "models/header-wagon-long.glb";
+    override readonly length = 12.9;
+    readonly drawbar: Vec3 = [0, 0.55, 7.65];
+    readonly axle = -2.9;
+}
+
+/** A header with its wagon. */
+function wagonFor<W extends HeaderWagon>(header: Header, wagon: W): W {
+    wagon.header = header;
+    return wagon;
 }
 
 /** A header with a cross auger (`public/models/header-medium.glb`, in meters) for either of the larger combines. */
@@ -80,6 +105,7 @@ export class GrainHeader extends Header {
     override readonly cuttingWidth = 9.3;
     override readonly width = 9.5;
     override readonly color: [number, number, number] = [0.66, 0.75, 0.12];
+    readonly wagon: HeaderWagon = wagonFor(this, new ShortHeaderWagon());
 }
 
 /** A header that carries the crop to the middle on belts (`public/models/header-large.glb`, in meters), for the largest combine. */
@@ -90,6 +116,7 @@ export class DraperHeader extends Header {
     override readonly width = 12.4;
     override readonly mass = 4200;
     override readonly color: [number, number, number] = [0.7, 0.09, 0.11];
+    readonly wagon: HeaderWagon = wagonFor(this, new LongHeaderWagon());
 }
 
 /**
@@ -745,6 +772,8 @@ export const VEHICLE_MODELS = [
     TrailedManureSpreader,
     GrainHeader,
     DraperHeader,
+    ShortHeaderWagon,
+    LongHeaderWagon,
 ] as const;
 
 /** What the shop sells, category by category, each from small to large. */
