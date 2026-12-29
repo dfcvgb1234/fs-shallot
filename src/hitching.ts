@@ -2,14 +2,14 @@ import type { World } from "@dylanebert/shallot";
 import { type Berth, type Departure, leaving, wayHome } from "./fields/field-work";
 import type { Point2 } from "./fields/geometry";
 import { homeParking, parkVehicle } from "./structures";
-import { Implement, Tractor, type Vehicle, Vehicles } from "./vehicles";
+import { Implement, Puller, SemiTruck, type Tractor, type Vehicle, Vehicles } from "./vehicles";
 import { freeDrivers } from "./workers";
 
-/** Tractors picking up implements where they are kept, and bringing them back. Combines and their headers: ./fields/header-trip. */
+/** Tractors and semi-trucks picking up implements where they are kept, and bringing them back. Combines and their headers: ./fields/header-trip. */
 
-/** A tractor and an implement for it to pull. */
-export interface Rig<I extends Implement = Implement> {
-    tractor: Tractor;
+/** A tractor, or a semi-truck, and an implement for it to pull. */
+export interface Rig<I extends Implement = Implement, T extends Puller = Puller> {
+    tractor: T;
     implement: I;
 }
 
@@ -26,13 +26,14 @@ export const isIdle = (vehicle: Vehicle): boolean => vehicle.home !== null && ve
  * The parked tractor nearest a job that can pull one of the implements asked for, with the nearest such implement
  * to it that is free, or of those the one with the most `worth`. Null when no tractor or no implement is, and
  * when there is nobody of `drivers` to drive it. Who looks many times
- * over gives the `idle` machines, in the order of the list.
+ * over gives the `idle` machines, in the order of the list. Semi-trailers go behind semi-trucks and all else behind
+ * tractors: who asks for the former too says so with `T`.
  */
-export function findRig<I extends Implement>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I, worth: (implement: I) => number = () => 0, drivers = freeDrivers(world), idle: readonly Vehicle[] = world.resource(Vehicles).list.filter(isIdle)): Rig<I> | null {
+export function findRig<I extends Implement, T extends Puller = Tractor>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I, worth: (implement: I) => number = () => 0, drivers = freeDrivers(world), idle: readonly Vehicle[] = world.resource(Vehicles).list.filter(isIdle)): Rig<I, T> | null {
     if (drivers <= 0) return null;
     const implements_ = idle.filter(match);
     if (!implements_.length) return null;
-    const tractors = idle.filter((v): v is Tractor => v instanceof Tractor && implements_.some((i) => v.canTow(i)));
+    const tractors = idle.filter((v): v is T => v instanceof Puller && implements_.some((i) => v.canTow(i)));
     const tractor = nearest(tractors, near);
     if (!tractor) return null;
     const takes = implements_.filter((i) => tractor.canTow(i));
@@ -40,8 +41,17 @@ export function findRig<I extends Implement>(world: World, near: Point2, match: 
     return { tractor, implement: nearest(takes.filter((i) => worth(i) === most), tractor.position)! };
 }
 
+/** What is missing to pull any of the trailers there are, for the player, or null. */
+export function pullerProblem(list: readonly Vehicle[], trailers: readonly Implement[], name: string): string | null {
+    if (list.some((v) => v instanceof Puller && trailers.some((t) => v.canTow(t)))) return null;
+    const semi = trailers.every((t) => t.coupling === "plate");
+    // A semi-truck there is, is too weak for them.
+    const larger = semi && list.some((v) => v instanceof SemiTruck);
+    return `Buy a ${larger ? "larger " : ""}${semi ? "semi-truck" : "tractor"} to pull the ${name}`;
+}
+
 /** Where a vehicle is kept; for an implement, where the tractor that takes it along stands to couple or leave it there. */
-export function berthOf(world: World, vehicle: Vehicle, tractor?: Tractor): Berth | null {
+export function berthOf(world: World, vehicle: Vehicle, tractor?: Puller): Berth | null {
     const parking = homeParking(world, vehicle);
     if (!parking || !vehicle.home) return null;
     const { bay } = vehicle.home;

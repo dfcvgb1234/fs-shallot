@@ -35,7 +35,7 @@ test("a silo shows what it holds, a market takes an order, and a cabin a worker"
         document.querySelector<HTMLInputElement>(".market-amount")!.value = "12000";
         document.querySelector<HTMLElement>(".market-sell")!.click();
     });
-    await until(frames, async () => (await texts(page, ".market-status"))[0]).toMatch(/^12,000 L still to sell · Buy a truck, or a grain trailer, to haul the grain$/);
+    await until(frames, async () => (await texts(page, ".market-status"))[0]).toMatch(/^12,000 L still to sell · Buy a grain truck, or a grain trailer, to haul the grain$/);
     if (process.env.SHALLOT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.SHALLOT_CAPTURE_DIR}/market-card.png` });
     await click(page, ".market-stop", "Stop");
     // Straw is weighed, and has trailers of its own.

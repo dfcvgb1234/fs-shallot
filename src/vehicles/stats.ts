@@ -1,5 +1,5 @@
-import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, HeaderWagon, Implement, Mower, Plough, SelfPropelledSprayer, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck, WaterTanker } from "./categories";
-import { BarnWagon, LivestockTrailer, Tanker } from "./cargo";
+import { Baler, BaleTrailer, CropCare, DiscHarrow, Drill, Harvester, Header, HeaderWagon, Implement, Mower, Plough, SelfPropelledSprayer, SemiTruck, suppliesIn, Tillage, TILLAGE_GAIN, Tractor, Trailer, Truck, WaterTanker } from "./categories";
+import { BarnWagon, BoxTrailer, LivestockTrailer, Tanker } from "./cargo";
 import { amountText, goodName } from "../goods";
 import type { Vehicle, VehicleCategory } from "./vehicle";
 
@@ -9,6 +9,7 @@ export const VEHICLE_CATEGORIES: Record<VehicleCategory, string> = {
     tractor: "Tractor",
     truck: "Truck",
     trailer: "Trailer",
+    "semi-trailer": "Semi-trailer",
     drill: "Seed drill",
     header: "Header",
     "header-wagon": "Header wagon",
@@ -60,11 +61,25 @@ function kindRows(vehicle: Vehicle): StatSection["rows"] {
             ["Towing capacity", `${whole(vehicle.towCapacity)} kg`],
             ["Widest implement", `${vehicle.maxImplementWidth} m`],
         ];
+    if (vehicle instanceof SemiTruck)
+        return [
+            ["Power", `${whole(vehicle.power)} hp`],
+            ["Towing capacity", `${whole(vehicle.towCapacity)} kg`],
+            ["Pulls", "Semi-trailers"],
+        ];
     if (vehicle instanceof Truck || vehicle instanceof Trailer)
         return [
             ["Cargo capacity", `${whole(vehicle.cargoCapacity)} kg`],
             ["Grain it holds", `${whole(vehicle.bed.capacity)} L`],
             ["Unloading", `${whole(vehicle.bed.unloadRate)} L/s`],
+            // What a semi-truck has to be strong enough for.
+            ...(vehicle instanceof Trailer && vehicle.coupling === "plate" ? [["Weight, loaded", `${whole(vehicle.grossMass)} kg`] as [string, string]] : []),
+        ];
+    if (vehicle instanceof BoxTrailer)
+        return [
+            ["Cargo capacity", `${whole(vehicle.cargoCapacity)} kg`],
+            ["Use", "Goods on pallets"],
+            ["Weight, loaded", `${whole(vehicle.grossMass)} kg`],
         ];
     if (vehicle instanceof Drill)
         return [

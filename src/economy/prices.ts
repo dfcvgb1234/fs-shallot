@@ -58,6 +58,7 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     tractor: { cost: 45_000, months: 2 },
     truck: { cost: 60_000, months: 2 },
     trailer: { cost: 15_000, months: 1 },
+    "semi-trailer": { cost: 28_000, months: 1 },
     drill: { cost: 20_000, months: 1 },
     header: { cost: 35_000, months: 1 },
     // It comes with the header.
@@ -84,6 +85,11 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
 const MODEL_PRICES: Record<string, Price> = {
     "Row-crop tractor": { cost: 110_000, months: 2 },
     "Tracked tractor": { cost: 320_000, months: 3 },
+    "Small semi-truck": { cost: 75_000, months: 2 },
+    "Large semi-truck": { cost: 120_000, months: 2 },
+    "Long grain semi-trailer": { cost: 42_000, months: 1 },
+    "Milk semi-trailer": { cost: 45_000, months: 1 },
+    "Box semi-trailer": { cost: 32_000, months: 1 },
     "Medium combine": { cost: 240_000, months: 3 },
     "Large combine": { cost: 420_000, months: 4 },
     "Draper header": { cost: 65_000, months: 1 },

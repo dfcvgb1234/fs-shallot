@@ -3,6 +3,7 @@ import type { RigNode, VehiclePart } from "./vehicle";
 import type { BaleGood, BaleKind, Deck } from "../bales/stack";
 import type { Point2 } from "../fields/geometry";
 import { FeedMixer, LivestockHauler, MilkTanker, StrawBlower, TrailedManureSpreader } from "./livestock";
+import { BoxSemiTrailer, LargeSemiTruck, LongGrainSemiTrailer, MilkSemiTrailer, ShortGrainSemiTrailer, SmallSemiTruck } from "./semis";
 import { Baler, BaleTrailer, Cultivator, DiscHarrow, Drill, Harvester, Header, HeaderWagon, Mower, Plough, SeedbedCultivator, SelfPropelledSprayer, Sprayer, Spreader, Tractor, Trailer, Truck, WaterTanker } from "./categories";
 
 /**
@@ -736,7 +737,13 @@ export const VEHICLE_MODELS = [
     RowCropTractor,
     TrackedTractor,
     GrainTruck,
+    SmallSemiTruck,
+    LargeSemiTruck,
     GrainTrailer,
+    ShortGrainSemiTrailer,
+    LongGrainSemiTrailer,
+    MilkSemiTrailer,
+    BoxSemiTrailer,
     SmallSeedDrill,
     MediumSeedDrill,
     LargeSeedDrill,
@@ -787,7 +794,13 @@ export const SHOP = [
     RowCropTractor,
     TrackedTractor,
     GrainTruck,
+    SmallSemiTruck,
+    LargeSemiTruck,
     GrainTrailer,
+    ShortGrainSemiTrailer,
+    LongGrainSemiTrailer,
+    MilkSemiTrailer,
+    BoxSemiTrailer,
     SmallSeedDrill,
     MediumSeedDrill,
     LargeSeedDrill,

@@ -28,6 +28,7 @@ import {
     WaterTanker,
     FeedMixer,
     LivestockTrailer,
+    SemiTruck,
     ManureSpreader,
     StrawBlower,
     Tanker,
@@ -42,14 +43,15 @@ test("every model is a Vehicle of its category, with the category's standard val
     for (const Model of VEHICLE_MODELS) {
         const vehicle = new Model();
         expect(vehicle).toBeInstanceOf(Vehicle);
-        expect(vehicle).toBeInstanceOf(categories[vehicle.category]);
+        // Semi-trucks and their trailers are told apart in ./semis.test.ts.
+        if (vehicle.category !== "semi-trailer" && !(vehicle instanceof SemiTruck)) expect(vehicle).toBeInstanceOf(categories[vehicle.category]);
         expect(vehicle.topSpeed).toBeGreaterThan(vehicle.workingSpeed);
         expect(vehicle.turnSpeed).toBeLessThanOrEqual(vehicle.topSpeed);
         names.add(vehicle.model);
     }
     expect(names.size).toBe(VEHICLE_MODELS.length);
     expect(new Set(VEHICLE_MODELS.map((M) => new M().category))).toEqual(
-        new Set(Object.keys(categories) as (keyof typeof categories)[]),
+        new Set([...(Object.keys(categories) as (keyof typeof categories)[]), "semi-trailer"]),
     );
 
     // Category values reach the models, and a model overrides only what it sets.

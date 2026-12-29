@@ -9,14 +9,14 @@ import { SowingPlugin } from "./fields/sowing";
 import { TillagePlugin } from "./fields/tillage";
 import { TreatmentPlugin } from "./fields/treatment";
 import { Terrain } from "./terrain";
-import { Carrier, Harvester, type Header, Implement, type Tractor, type Vehicle, VehicleJobs, VehiclesPlugin } from "./vehicles";
+import { Carrier, Harvester, type Header, Implement, type Puller, type Vehicle, VehicleJobs, VehiclesPlugin } from "./vehicles";
 import { freeDrivers } from "./workers";
 
 /** A machine on its way to another bay, because the one it had is not meant for it any more. */
 interface Move {
     vehicle: Vehicle;
     /** what pulls it, if it is an implement */
-    tractor: Tractor | null;
+    tractor: Puller | null;
     /** what a combine tows along to its new bay */
     header?: Header | null;
     /** "parking" is the tractor going back to its own bay */
@@ -53,7 +53,7 @@ function relocate(world: World, vehicle: Vehicle): void {
     if (!bay) return;
     const { list } = world.resource(Moves);
     if (vehicle instanceof Implement) {
-        const rig = findRig<Implement>(world, vehicle.position, (v): v is Implement => v === vehicle);
+        const rig = findRig<Implement, Puller>(world, vehicle.position, (v): v is Implement => v === vehicle);
         if (!rig) return;
         // Fetched from where it stands, before the new bay is its own.
         fetchImplement(world, rig, "Moving to another space");

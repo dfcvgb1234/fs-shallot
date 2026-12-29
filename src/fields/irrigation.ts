@@ -149,7 +149,7 @@ function isSpare(world: World, tractor: Vehicle): boolean {
     // One worker stays to haul the grain and, if a trailer is to do it, a tractor.
     if (isIdle(tractor) && freeDrivers(world) <= 1) return false;
     const { list } = world.resource(Vehicles);
-    return !list.some((v) => v instanceof Trailer) || list.filter((v) => v instanceof Tractor && isIdle(v)).length > 1;
+    return !list.some((v) => v instanceof Trailer && v.coupling === "drawbar") || list.filter((v) => v instanceof Tractor && isIdle(v)).length > 1;
 }
 
 /** Send tankers to the fields that wait, first come first served. */

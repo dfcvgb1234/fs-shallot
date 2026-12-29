@@ -6,7 +6,7 @@ import type { Point2 } from "../fields/geometry";
 import type { Good } from "../goods";
 import { HayShelter, Market, type Parking, Silo, Storehouse, type Structure, type StructurePart, Structures, VehicleBarn } from "../structures";
 import { Terrain } from "../terrain";
-import { FlatBaleTrailer, GrainTrailer, GrainTruck, LivestockTrailer, Tanker, TrackedTractor, type Vehicle, type VehiclePart, Vehicles } from "../vehicles";
+import { BoxSemiTrailer, FlatBaleTrailer, GrainTrailer, GrainTruck, LargeSemiTruck, LivestockTrailer, LongGrainSemiTrailer, MilkSemiTrailer, SmallSemiTruck, Tanker, TrackedTractor, type Vehicle, type VehiclePart, Vehicles } from "../vehicles";
 import { haulStep } from ".";
 import { haulBales } from "./bales";
 import { comingTo, GoodsHaul, type GoodsRequest, GoodsRequests, haulGoods, requestProblem, sellProblem } from "./goods";
@@ -167,6 +167,29 @@ test("hay is sold from a shelter by the bale, apart from the straw beside it, an
         expect(shelter.straw).toBe(5000);
     }));
 
+test("semi-trucks take milk to a store that asks and flour to a market, and put their trailers back", () => {
+    const [small, large, milk, box] = [new SmallSemiTruck(), new LargeSemiTruck(), new MilkSemiTrailer(), new BoxSemiTrailer()];
+    return onFarm([small, large, milk, box], ({ world, wanted, put, until }) => {
+        const farm = put(new Works({ milk: 30_000, flour: 30_000 }), [40, 0]);
+        farm.putIn("milk", 20_000);
+        farm.putIn("flour", 30_000);
+        const dairy = put(new Works({ milk: 40_000 }, ["milk"]), [140, 60]);
+        const market = put(new Market(), [140, 0]);
+        const asked: GoodsRequest = { good: "milk", to: dairy, amount: 20_000 };
+        wanted.push(asked);
+        setSellOrder(world, market, "flour", Infinity);
+        // There is one driver, so it is one after the other.
+        until(() => {
+            Object.assign(asked, { amount: 20_000 - dairy.stockOf("milk") });
+            return farm.stockOf("milk") + farm.stockOf("flour") === 0 && jobs(world).length === 0;
+        }, 6000);
+        expect(dairy.stockOf("milk")).toBeCloseTo(20_000, 3);
+        expect(market.trade.flour.unpaid).toBeCloseTo(30_000, 3);
+        expect([small, large, milk, box].map((v) => v.task)).toEqual([null, null, null, null]);
+        expect([milk.tractor, box.tractor]).toEqual([null, null]);
+    });
+});
+
 test("an order ends when it is filled, and the rest stays in store", () =>
     onFarm([new TrackedTractor(), new FlatBaleTrailer()], ({ world, put, until }) => {
         const store = put(new Works({ flour: 20_000 }), [40, 0]);
@@ -246,7 +269,7 @@ test("it is said what is missing", () =>
             setSellOrder(world, market, good, 5000);
             return sellProblem(world, market, good);
         };
-        expect([text("milk"), text("cloth"), text("sheep")]).toEqual(["Buy a tanker to haul the milk", "Buy a bale trailer to haul the cloth", "Buy a livestock trailer to haul the sheep"]);
+        expect([text("milk"), text("cloth"), text("sheep")]).toEqual(["Buy a tanker to haul the milk", "Buy a bale trailer or box semi-trailer to haul the cloth", "Buy a livestock trailer to haul the sheep"]);
         list.push(new MilkTanker());
         expect(text("milk")).toBe("Buy a tractor to pull the tanker");
         list.push(new TrackedTractor());
@@ -258,6 +281,23 @@ test("it is said what is missing", () =>
         expect(text("milk")).toBe("Waiting for more milk: there is only 100 L");
         dairy.putIn("milk", 9000);
         expect(text("milk")).toBeNull();
+    }));
+
+test("what a semi-trailer lacks is a semi-truck strong enough, not a tractor", () =>
+    onFarm([new TrackedTractor(), new BoxSemiTrailer(), new LongGrainSemiTrailer()], ({ world, put }) => {
+        const market = put(new Market(), [140, 0]);
+        put(new Works({ flour: 9000 }), [40, 0]).putIn("flour", 9000);
+        put(new Silo(), [40, 60]).putIn("wheat", 60_000);
+        const { list } = world.resource(Vehicles);
+        const text = (good: "flour" | "wheat") => {
+            setSellOrder(world, market, good, 5000);
+            return sellProblem(world, market, good);
+        };
+        expect([text("flour"), text("wheat")]).toEqual(["Buy a semi-truck to pull the box semi-trailer", "Buy a semi-truck to pull the grain trailer"]);
+        list.push(new SmallSemiTruck());
+        expect(text("wheat")).toBe("Buy a larger semi-truck to pull the grain trailer");
+        list.push(new LargeSemiTruck());
+        expect(text("wheat")).not.toContain("Buy");
     }));
 
 test("a store that is pulled down on the way sends the load elsewhere, or home until there is room again", () =>

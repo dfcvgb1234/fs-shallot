@@ -85,6 +85,17 @@ export function syncGrain(world: World): void {
     const { jobs } = world.resource(Haul);
     /** the top of the grain in the middle of each bed */
     const tops: Vec3[] = [];
+    /** the top of the grain in a bed under a point, or null */
+    const topUnder = (x: number, z: number): number | null => {
+        for (const { from, to } of surfaces) {
+            const [dx, dz] = [to[0] - from[0], to[2] - from[2]];
+            const t = Math.max(0, Math.min(1, ((x - from[0]) * dx + (z - from[2]) * dz) / (dx * dx + dz * dz || 1)));
+            if (Math.hypot(from[0] + dx * t - x, from[2] + dz * t - z) < 1.5) return from[1] + (to[1] - from[1]) * t;
+        }
+        return null;
+    };
+    /** the top of the grain along the middle of each bed, from its back to its front */
+    const surfaces: { from: Vec3; to: Vec3 }[] = [];
     for (const vehicle of beds) {
         const { bed } = vehicle;
         const { bottom, top, height, from, to, floor } = bed.space;
@@ -97,7 +108,8 @@ export function syncGrain(world: World): void {
         // Its share of the fill heaped up in the middle.
         const crown = Math.min(0.35, level * 0.8);
         const surface = floor + Math.max(0.03, level * height - crown * 0.3);
-        const place = (y: number): Pose => compose(pose, { translation: [0, y, middle], rotation: IDENTITY, scale: 1 });
+        const place = (y: number, z = middle): Pose => compose(pose, { translation: [0, y, z], rotation: IDENTITY, scale: 1 });
+        surfaces.push({ from: place(surface + crown, from).translation, to: place(surface + crown, to).translation });
         tops.push(place(surface + crown).translation);
         if (bed.load <= 1) continue;
         pieces.push({ good: bed.good, shape: "box", at: place(surface - 0.02).translation, size: [width, 0.04, length], rotation: pose.rotation });
@@ -124,8 +136,7 @@ export function syncGrain(world: World): void {
         if (!(dock instanceof Silo) || bed.load >= amount) continue;
         const [x, z] = dock.toWorld(dock.spout[0], dock.spout[2]);
         const mouth = dock.floor + dock.spout[1] - 0.3;
-        const under = tops.find((t) => Math.hypot(t[0] - x, t[2] - z) < 4);
-        pieces.push(stream(bed.good, [x, mouth, z], [x, under ? under[1] : dock.floor, z], 0.32, 0.32, 0));
+        pieces.push(stream(bed.good, [x, mouth, z], [x, topUnder(x, z) ?? dock.floor, z], 0.32, 0.32, 0));
     }
     for (const silo of docks) {
         if (silo.heap < 1) continue;

@@ -4,10 +4,10 @@ import { deliverTo, MarketPlugin, markets } from "../economy/market";
 import { isGrain } from "../fields/crop-types";
 import type { Point2 } from "../fields/geometry";
 import { amountText, type Carried, type Good, goodName, GOODS, lotOf, MARKET_GOODS, type MarketGood } from "../goods";
-import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, returnImplement, shelve, unhitch } from "../hitching";
+import { berthOf, canTurnBack, distance, fetchImplement, findRig, isIdle, nearest, pullerProblem, returnImplement, shelve, unhitch } from "../hitching";
 import { DREGS, dregsOf, HayShelter, isStore, Market, parkVehicle, type StoreDock, storesFor, storesWith, Structures, StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
-import { BaleTrailer, type BarnUse, BarnWagon, type Cargo, cargoOf, type Implement, LivestockTrailer, Tanker, TippingBed, Tractor, Trailer, Truck, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
+import { BaleTrailer, type BarnUse, BarnWagon, BoxTrailer, Carrier, type Cargo, cargoOf, type Implement, LivestockTrailer, type Puller, Tanker, TippingBed, Tractor, Trailer, Truck, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, type Waypoint } from "../vehicles";
 import { driverStays, freeDrivers } from "../workers";
 import { grainClaimed, HaulPlugin, onTheWay, saleProblem } from ".";
 import { BaleHaulPlugin, baleSaleProblem, balesOnTheWay, baleWeightClaimed } from "./bales";
@@ -17,7 +17,7 @@ import { backUpTo, DockUsers, reachDock, setOff, travel } from "./trips";
 export { type Destination, GoodsHaul, KeptGoods, keptOf } from "./goods-jobs";
 
 /**
- * Goods on the road: whatever a store or a market asks for is fetched from a store that has it, by a truck or a tractor
+ * Goods on the road: whatever a store or a market asks for is fetched from a store that has it, by a truck, or a tractor or semi-truck
  * with the right trailer. Grain from the field, grain to market, straw and hay to market go their own ways, see ./index and ./bales.
  */
 
@@ -173,9 +173,9 @@ function findPlace(world: World, wanted: readonly GoodsRequest[], cargo: Cargo, 
 /** Whether a vehicle carries goods as this does: not grain that ./index brings home, nor bales. */
 const ours = (vehicle: Vehicle, cargo: Cargo) => (vehicle instanceof Truck || vehicle instanceof Trailer ? !(cargo.amount > DREGS && isGrain(cargo.good)) : !(vehicle instanceof BaleTrailer && (vehicle.selfLoading || vehicle.count > 0)));
 
-/** A truck, or a tractor with what it is to fetch. */
+/** A truck, or a tractor or semi-truck with what it is to fetch. */
 interface Candidate {
-    vehicle: Truck | Tractor;
+    vehicle: Truck | Puller;
     trailer: Implement | null;
 }
 
@@ -194,20 +194,20 @@ function lookParked(world: World): Parked {
     for (const vehicle of world.resource(Vehicles).list) {
         if (!isIdle(vehicle)) continue;
         parked.idle.push(vehicle);
-        const cargo = vehicle instanceof Tractor ? null : cargoOf(vehicle);
+        const cargo = vehicle instanceof Carrier ? null : cargoOf(vehicle);
         if (cargo && ours(vehicle, cargo)) parked.carriers.set(vehicle, cargo);
     }
     return parked;
 }
 
-/** The parked truck, or tractor for a parked trailer, nearest a point whose cargo will do. */
+/** The parked truck, or tractor or semi-truck for a parked trailer, nearest a point whose cargo will do. */
 function findCarrier(world: World, near: Point2, suits: (cargo: Cargo, at: Point2) => boolean, { drivers, idle, carriers }: Parked = lookParked(world)): Candidate | null {
     if (drivers <= 0) return null;
     const will: Vehicle[] = [];
     for (const [vehicle, cargo] of carriers) if (suits(cargo, vehicle.position)) will.push(vehicle);
     if (!will.length) return null;
     const truck = nearest(will.filter((v) => v instanceof Truck), near);
-    const rig = findRig(world, near, (v): v is Trailer | BaleTrailer | Tanker | LivestockTrailer | BarnWagon => !(v instanceof Truck) && will.includes(v), undefined, drivers, idle);
+    const rig = findRig<Trailer | BaleTrailer | Tanker | BoxTrailer | LivestockTrailer | BarnWagon, Puller>(world, near, (v): v is Trailer | BaleTrailer | Tanker | BoxTrailer | LivestockTrailer | BarnWagon => !(v instanceof Truck) && will.includes(v), undefined, drivers, idle);
     if (rig && (!truck || distance(rig.tractor.position, near) < distance(truck.position, near))) return { vehicle: rig.tractor, trailer: rig.implement };
     return truck && { vehicle: truck, trailer: null };
 }
@@ -216,7 +216,7 @@ function findCarrier(world: World, near: Point2, suits: (cargo: Cargo, at: Point
 const CARRIERS: Record<Carried, [match: (v: Vehicle) => boolean, name: string]> = {
     bulk: [(v) => v instanceof Trailer, "grain trailer"],
     liquid: [(v) => v instanceof Tanker, "tanker"],
-    pallet: [(v) => v instanceof BaleTrailer && !v.selfLoading, "bale trailer"],
+    pallet: [(v) => v instanceof BoxTrailer || (v instanceof BaleTrailer && !v.selfLoading), "bale trailer or box semi-trailer"],
     bale: [(v) => v instanceof BaleTrailer && !v.selfLoading, "bale trailer"],
     livestock: [(v) => v instanceof LivestockTrailer, "livestock trailer"],
 };
@@ -237,8 +237,8 @@ export function carrierProblem(world: World, good: Good, use: BarnUse | null = n
     if (carried === "bulk" && list.some((v) => v instanceof Truck)) return null;
     const [match, name] = CARRIERS[carried];
     const trailers = list.filter((v): v is Implement => match(v) && (cargoOf(v)?.capacityOf(good) ?? 0) + (v instanceof BaleTrailer ? 1 : 0) > 0);
-    if (!trailers.length) return `Buy a ${carried === "bulk" ? "truck, or a grain trailer," : name} to haul the ${goodName(good)}`;
-    return list.some((v) => v instanceof Tractor && trailers.some((t) => v.canTow(t))) ? null : `Buy a tractor to pull the ${name}`;
+    if (!trailers.length) return `Buy a ${carried === "bulk" ? "grain truck, or a grain trailer," : name} to haul the ${goodName(good)}`;
+    return pullerProblem(list, trailers, carried === "pallet" ? (trailers[0] instanceof BoxTrailer ? "box semi-trailer" : "bale trailer") : name);
 }
 
 /** What holds a request up, for the player, or null when it is seen to. */
@@ -307,7 +307,7 @@ function goHome(world: World, job: GoodsJob): void {
     if (trailer) {
         const last = exit[exit.length - 1];
         trailer.task = "Returning to its space";
-        return returnImplement(world, { tractor: vehicle as Tractor, implement: trailer }, { from: last ? [last.x, last.z] : vehicle.position, exit });
+        return returnImplement(world, { tractor: vehicle as Puller, implement: trailer }, { from: last ? [last.x, last.z] : vehicle.position, exit });
     }
     const home = berthOf(world, vehicle);
     if (!home) return vehicle.drive([]);
@@ -344,7 +344,7 @@ function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: () => 
     switch (job.stage) {
         case "hitching": {
             if (vehicle.moving) return;
-            (vehicle as Tractor).couple(trailer!);
+            (vehicle as Puller).couple(trailer!);
             job.berth = berthOf(world, trailer!);
             // Things may have changed while it was fetched.
             const still = from && to && standsYet(world, from) && standsYet(world, to) && from.stockOf(good) > 0;
@@ -406,7 +406,7 @@ function advanceJob(world: World, job: GoodsJob, seconds: number, wanted: () => 
             if (vehicle.moving) return;
             if (!trailer) return parkVehicle(world, vehicle);
             job.stage = "parking";
-            return unhitch(world, { tractor: vehicle as Tractor, implement: trailer });
+            return unhitch(world, { tractor: vehicle as Puller, implement: trailer });
         case "parking":
             if (!vehicle.moving) parkVehicle(world, vehicle);
     }
@@ -421,7 +421,7 @@ export function haulGoods(world: World, seconds: number): void {
         state.terrainVersion = terrain.version;
         for (const { vehicle, trailer, cargo } of state.jobs) {
             if (cargo instanceof TippingBed) cargo.reset();
-            if (trailer) shelve(world, { tractor: vehicle as Tractor, implement: trailer });
+            if (trailer) shelve(world, { tractor: vehicle as Puller, implement: trailer });
             else parkVehicle(world, vehicle);
         }
         for (const vehicle of world.resource(Vehicles).list) {
@@ -454,7 +454,7 @@ function findWork(world: World, wanted: readonly GoodsRequest[]): void {
         state.jobs.push(job);
         if (trailer) {
             job.stage = "hitching";
-            fetchImplement(world, { tractor: vehicle as Tractor, implement: trailer }, "Hauling goods");
+            fetchImplement(world, { tractor: vehicle as Puller, implement: trailer }, "Hauling goods");
         } else {
             job.berth = berthOf(world, vehicle);
             vehicle.engaged = true;
