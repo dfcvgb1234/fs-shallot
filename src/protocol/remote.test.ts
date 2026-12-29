@@ -153,6 +153,11 @@ test("the rules keep up with a brush, so that the plan shows at once what is don
         latest(world, "earthworks");
         await Bun.sleep(5);
     };
+    // What is asked for with the version seen last can come a message after the answer: the ask for a new version may cross the order.
+    const drawUntil = async (there: () => boolean) => {
+        const from = performance.now();
+        while (!there() && performance.now() - from < 1500) await draw();
+    };
     for (let i = 0; i < 150; i++) {
         send(world, { type: "shapeGround", tool: "raise", at: [i / 10 - 1500, 1500], brush: { radius: 120, strength: 0.5 }, lower: false, seconds: 1 / 60 });
         await draw();
@@ -166,11 +171,13 @@ test("the rules keep up with a brush, so that the plan shows at once what is don
     expect(performance.now() - released).toBeLessThan(1500);
     expect(problem).toBeNull();
     expect(look(world, "plan")!.jobs.map(({ label }) => label)).toEqual(["Earthworks", "Grain silo"]);
+    await drawUntil(() => latest(world, "planMap")!.outlines.length > 0 && latest(world, "earthworks")!.volume > 0);
     expect(latest(world, "planMap")!.outlines).toHaveLength(1);
     expect(latest(world, "earthworks")!.volume).toBeGreaterThan(0);
     send(world, { type: "discardPlan" }).then((answer) => (problem = answer));
     problem = undefined;
     while (problem === undefined) await draw();
     expect(look(world, "plan")!.empty).toBe(true);
+    await drawUntil(() => latest(world, "planMap")!.outlines.length === 0);
     expect(latest(world, "planMap")!.outlines).toEqual([]);
 }, 60_000);
