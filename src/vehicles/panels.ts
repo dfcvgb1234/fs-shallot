@@ -4,7 +4,7 @@ import type { Point2 } from "../fields/geometry";
 import { amountText } from "../goods";
 import { Intake } from "../planning/intake";
 import { homeParking } from "../structures";
-import { driverOf } from "../workers";
+import { driverOf, hasLentDriver } from "../workers";
 import { BaleTrailer, cargoOf, Harvester, HeaderWagon, Implement, isLoader, type StatSection, suppliesIn, type Vehicle, vehicleActivity, Vehicles, vehicleStats } from ".";
 
 /** What the panels about machines show, as plain data (see ../sim/panels). */
@@ -25,7 +25,7 @@ export const machines = (world: World) => world.resource(Vehicles).list.filter((
 function sections(world: World, vehicle: Vehicle): StatSection[] {
     const [now, ...rest] = vehicleStats(vehicle);
     if (vehicle instanceof Implement || world.resource(Intake).sandbox) return [now!, ...rest];
-    const driver = driverOf(world, vehicle) ?? (vehicle.task === null ? "–" : "Waiting for one");
+    const driver = driverOf(world, vehicle) ?? (vehicle.task === null ? "–" : hasLentDriver(world, vehicle) ? "Working the loader" : "Waiting for one");
     return [{ ...now!, rows: [...now!.rows, ["Driver", driver]] }, ...rest];
 }
 

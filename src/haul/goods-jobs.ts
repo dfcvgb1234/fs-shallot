@@ -1,7 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import type { Berth } from "../fields/field-work";
 import type { Good } from "../goods";
-import { type Market, type StoreDock, storesWith } from "../structures";
+import { type LoadingPlace, type Market, type StoreDock, storesWith } from "../structures";
 import type { Cargo, Implement, Puller, Truck } from "../vehicles";
 import type { DockUser } from "./trips";
 

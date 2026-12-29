@@ -81,11 +81,6 @@ export class Compartment extends GrainDock implements Store {
         this.take(liters, crop);
     }
 
-    /** Nothing gets it out yet. */
-    gives(): boolean {
-        return false;
-    }
-
     stockOf(good: Good): number {
         return this.crop === good ? this.grain : 0;
     }
@@ -125,6 +120,11 @@ export class Compartment extends GrainDock implements Store {
     putBack(liters: number): void {
         this.lifted = Math.max(0, this.lifted - liters);
         this.grain += liters;
+    }
+
+    /** z where the heap begins: it lies against the back wall, and the more there is the further out it comes. */
+    get face(): number {
+        return -this.depth / 2 + 2 + (this.depth - 4) * Math.sqrt(Math.min(1, this.grain / this.capacity));
     }
 
     /** With its back over the floor, just inside the open front. */

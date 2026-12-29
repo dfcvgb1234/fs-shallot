@@ -10,6 +10,7 @@ import { fieldsInReach, sprinklerText } from "../fields/sprinkling";
 import { GRAINS } from "../fields/crop-types";
 import { GOODS } from "../goods";
 import { divideProblem, reserveProblem } from "../haul/dividing";
+import { loaderText } from "../haul/loading";
 import { Intake } from "../planning/intake";
 import { Production } from "../production";
 import { misplaced } from "../relocate";
@@ -127,6 +128,8 @@ export function flatStorage(world: World, { id }: { id: number }) {
             /** why it can't be kept for each grain, or null */
             problems: GRAINS.map((grain) => reserveProblem(compartment, grain)),
         })),
+        /** what its loader is doing, or why nothing can be loaded there */
+        loader: loaderText(world, storage),
         /** why it can't be divided in one compartment, in two and so on, or null */
         divide: Array.from({ length: MOST_COMPARTMENTS }, (_, i) => (i + 1 === storage.compartments.length ? null : divideProblem(world, storage, i + 1))),
     };

@@ -19,8 +19,8 @@ export const distance = (a: Point2, b: Point2) => Math.hypot(a[0] - b[0], a[1] -
 export const nearest = <T extends { position: Point2 }>(list: readonly T[], to: Point2): T | null =>
     list.reduce<T | null>((best, item) => (!best || distance(item.position, to) < distance(best.position, to) ? item : best), null);
 
-/** Whether a machine is in its bay with nothing to do. */
-export const isIdle = (vehicle: Vehicle): boolean => vehicle.home !== null && vehicle.task === null;
+/** Whether a machine is in its bay with nothing to do, and not waited for by anything. */
+export const isIdle = (vehicle: Vehicle): boolean => vehicle.home !== null && vehicle.task === null && !vehicle.engaged;
 
 /**
  * The parked tractor nearest a job that can pull one of the implements asked for, with the nearest such implement

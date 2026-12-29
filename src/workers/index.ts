@@ -13,6 +13,9 @@ import { Harvester, Implement, type Vehicle, Vehicles } from "../vehicles";
  *
  * A combine that stands still to have its tank emptied, or until it is dry, lends its driver to what empties one. It keeps its claim to
  * one: nothing else is started with that driver, and it drives on once somebody is free again.
+ *
+ * A truck that is to be loaded by the loader beside it lends its driver to that (see ../haul/loading). The two need one
+ * between them: the truck stands until somebody else is free to drive it, or the loader is back in its space.
  */
 
 export const Workers = {
@@ -22,6 +25,8 @@ export const Workers = {
         month: 0,
         /** what the farmer drives */
         farmer: null as Vehicle | null,
+        /** loaders worked by the driver of what they load */
+        swaps: [] as { loader: Vehicle; from: Vehicle }[],
         /** bumped on any change the UI should show */
         version: 0,
     }),
@@ -34,6 +39,32 @@ export const houses = (world: World): readonly Housing[] => finished(world, isHo
 const isHousing = (s: Structure): s is Housing => s instanceof Housing;
 
 export const workers = (world: World): FarmWorker[] => houses(world).flatMap((house) => house.residents);
+
+/** Whether a machine stands without its driver, who works a loader. */
+export const hasLentDriver = (world: World, vehicle: Vehicle): boolean => world.resource(Workers).swaps.some(({ from }) => from === vehicle);
+
+/** Put whoever is in one machine in another. */
+function change(world: World, from: Vehicle, to: Vehicle): void {
+    const state = world.resource(Workers);
+    if (state.farmer === from) state.farmer = to;
+    for (const worker of workers(world)) if (worker.vehicle === from) worker.vehicle = to;
+}
+
+/** Have the driver of a machine that is out work a loader. */
+export function lendDriver(world: World, from: Vehicle, loader: Vehicle): void {
+    if (world.resource(Intake).sandbox) return;
+    world.resource(Workers).swaps.push({ loader, from });
+    change(world, from, loader);
+}
+
+/** End that, for either of the two: the driver goes back, unless with `back` false, when somebody else is free to drive what they came with. */
+export function giveBackDriver(world: World, either: Vehicle, back = true): void {
+    const state = world.resource(Workers);
+    const swap = state.swaps.find(({ loader, from }) => loader === either || from === either);
+    if (!swap) return;
+    state.swaps.splice(state.swaps.indexOf(swap), 1);
+    if (back && isOut(swap.from)) change(world, swap.loader, swap.from);
+}
 
 /** Whether a machine is out, and so needs a driver. */
 const isOut = (vehicle: Vehicle): boolean => !(vehicle instanceof Implement) && vehicle.task !== null;
@@ -58,16 +89,19 @@ function countOf(world: World, is: (vehicle: Vehicle) => boolean): number {
     return count;
 }
 
+/** How many people there are to drive, busy or not. */
+export const staff = (world: World): number => (world.resource(Intake).sandbox ? Infinity : drivers(world));
+
 /** How many people are free to take out a machine. Below 0 while a combine waits for the driver it lent. */
 export function freeDrivers(world: World): number {
     if (world.resource(Intake).sandbox) return Infinity;
-    return drivers(world) - countOf(world, isOut);
+    return drivers(world) - countOf(world, isOut) + world.resource(Workers).swaps.length;
 }
 
 /** As `freeDrivers`, with those of combines that stand still: to empty one of those, or to drive it on. */
 export function lentDrivers(world: World): number {
     if (world.resource(Intake).sandbox) return Infinity;
-    return drivers(world) - countOf(world, (v) => isOut(v) && !standsStill(v));
+    return drivers(world) - countOf(world, (v) => isOut(v) && !standsStill(v)) + world.resource(Workers).swaps.length;
 }
 
 /** Whether a machine on its way home may be given something else to do: not with a driver who is leaving or not paid. */
@@ -91,7 +125,7 @@ function assignDrivers(world: World): void {
     for (const worker of list) if (worker.vehicle && !out.includes(worker.vehicle)) worker.vehicle = null;
     const driven = new Set([state.farmer, ...list.map((w) => w.vehicle)]);
     for (const vehicle of out) {
-        if (driven.has(vehicle) || standsStill(vehicle)) continue;
+        if (driven.has(vehicle) || standsStill(vehicle) || hasLentDriver(world, vehicle)) continue;
         if (!state.farmer) state.farmer = vehicle;
         else {
             const lent = (at: Vehicle | null) => at !== null && standsStill(at);

@@ -24,6 +24,7 @@ export function flatStorageRows(world: World, id: number): { rows: HTMLElement[]
         button.addEventListener("click", () => send(world, { type: "divideStorage", storage: id, count: i + 1 }).then(update));
         return button;
     });
+    const loader = element("div", { className: "field-hint muted storage-loader" });
     const why = element("div", { className: "field-hint muted storage-problem" });
 
     // The card is made anew when it is divided otherwise.
@@ -70,6 +71,7 @@ export function flatStorageRows(world: World, id: number): { rows: HTMLElement[]
             button.title = problem ?? (i ? `${i + 1} compartments of ${liters(whole / (i + 1))} L` : `One compartment of ${liters(whole)} L`);
             button.classList.toggle("active", i + 1 === now.compartments.length);
         }
+        write(loader, `${now.loader}.`);
         // What keeps it from more of them, or from fewer.
         const problems = now.divide.flatMap((problem, i) => (problem ? [{ problem, count: i + 1 }] : []));
         write(why, problems.length ? `${new Set(problems.map(({ problem }) => problem)).size === 1 && problems.length > 1 ? "" : `Not in ${problems[0]!.count}: `}${problems[0]!.problem}.` : "");
@@ -83,6 +85,8 @@ export function flatStorageRows(world: World, id: number): { rows: HTMLElement[]
             element("div", { className: "takes-row" }, ...counts),
             why,
             ...compartments.map(({ node }) => node),
+            section("Loader"),
+            loader,
             section("Parking space"),
             bays.node,
         ],
