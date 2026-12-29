@@ -2,6 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { LoanDesk } from "./loan-desk";
+import { takePictures } from "./shop-pictures";
 import { closePreview, turnPreview } from "./shop-preview";
 import type { Bay } from "./economy/purchases";
 import { look } from "./protocol";
@@ -92,6 +93,7 @@ export const ShopPlugin: Plugin = {
                 if (open && category) turnPreview(world, Model);
                 else closePreview(world);
                 if (!open) return;
+                takePictures(world);
                 const map = groundMap(world);
                 const corners = bay && look(world, "parking", { id: bay.parking })?.bays[bay.bay]!.corners;
                 if (!corners || !map) return;

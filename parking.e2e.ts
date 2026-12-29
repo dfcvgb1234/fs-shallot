@@ -19,6 +19,15 @@ test("a space is built and set to tractors, and the shop shows a tractor and par
     await press("v");
     await until(frames, () => texts(page, ".shop-tile")).toHaveLength(22);
     expect((await texts(page, ".shop-tile")).slice(0, 2)).toEqual(["Combines 3 machines", "Tractors 3 machines"]);
+    // Each has its picture: more than the empty backdrop.
+    await until(frames, () =>
+        page.evaluate(() =>
+            [...document.querySelectorAll<HTMLCanvasElement>(".shop-picture")].filter((picture) => {
+                const { data } = picture.getContext("2d")!.getImageData(0, 0, picture.width, picture.height);
+                return new Set(new Uint32Array(data.buffer)).size > 60;
+            }).length,
+        ),
+    ).toBe(22);
     await shot("shop-categories");
     await click(page, ".shop-tile", "Combines");
     await until(frames, () => texts(page, ".shop-item")).toHaveLength(3);

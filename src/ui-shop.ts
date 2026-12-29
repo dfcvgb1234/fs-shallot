@@ -5,10 +5,10 @@ import { vehiclePrice } from "./economy/prices";
 import type { Bay } from "./economy/purchases";
 import { look, send } from "./protocol";
 import { closeCategory, closeShop, openCategory, Shop, suitsBay } from "./shop";
+import { PICTURE, Pictures } from "./shop-pictures";
 import { Preview } from "./shop-preview";
 import { CATEGORIES, type Model } from "./structures";
 import { element, row } from "./ui-fields";
-import { CATEGORY_ICONS, icon } from "./ui-icons";
 import { loanButton, loanFits } from "./ui-loan";
 import { vehicleStats } from "./vehicles";
 
@@ -20,11 +20,13 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     const canvas = element("canvas", { className: "shop-canvas" });
     world.resource(Preview).canvas = canvas;
 
-    const tiles = CATEGORIES.map(({ category, label, group, models }) => {
+    const tiles = CATEGORIES.map(({ category, label, group, Models, models }) => {
+        const picture = element("canvas", { className: "shop-picture", ...PICTURE });
+        world.resource(Pictures).wanted.push({ vehicle: new Models[0]!(), canvas: picture });
         const tile = element(
             "button",
             { className: "button shop-tile" },
-            icon(CATEGORY_ICONS[category]),
+            picture,
             element("span", { className: "shop-kind" }, label),
             element("span", { className: "shop-count" }, `${models.length} ${models.length === 1 ? "machine" : "machines"}`),
         );

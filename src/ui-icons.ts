@@ -1,5 +1,4 @@
 import type { Tool } from "./build";
-import type { VehicleCategory } from "./vehicles";
 
 /** Line drawings on a 24 × 24 grid, as SVG path data. They take the color of the text around them. */
 const PATHS = {
@@ -67,29 +66,6 @@ const PATHS = {
     sheep: "M7 16a3.5 3.5 0 0 1-1-6.5 4 4 0 0 1 6-3 4 4 0 0 1 5.5 3.5A3.5 3.5 0 0 1 16 16zM9 16v4M14.5 16v4M17 9.5l3.5 1-1 3-2.5.5",
     pig: "M12 5a7 7 0 0 1 7 7 7 7 0 0 1-14 0 7 7 0 0 1 7-7zM6.5 7.5L5 3.5l4.5 2M17.5 7.5L19 3.5l-4.5 2M8.5 14a3.5 2.5 0 0 0 7 0 3.5 2.5 0 0 0-7 0zM11 14h.01M13 14h.01M9 10h.01M15 10h.01",
     heap: "M2 20h20M4 20c1-4 3-5 4.5-7S11 9 12.5 9s2.5 2 3.5 4 3.5 3 4 7M10 15h.01M13.5 13h.01M14.5 17h.01",
-    // Kinds of machines, seen from the side and facing left, unless they are easier told from above or behind
-    combine: "M8 16V7h11l2 3v6h-2M8 9H5l-1 4h4M12 7V4h6v3M11 17.5h5M8.5 20.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 16l-3 3.5M2 16l3 3.5",
-    header: "M2 8h20v5H2zM2 13l1.5 4L5 13l1.5 4L8 13l1.5 4 1.5-4 1.5 4 1.5-4 1.5 4 1.5-4 1.5 4 1.5-4 1.5 4 .5-4M10 8V5h4v3",
-    tractor: "M3 16v-5h8V5h7l1.5 7M6 11V7M13 8h3.5M8 17h3M16.5 21a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM16.5 16.5h.01M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
-    truck: "M2 17v-5l2-5h4v10M4 11h4M10 6h12v11H10zM7 17h2M14 17h1M5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    "self-propelled": "M4 9h3l1-4h4v7H4zM12 7h7v5h-7M5 12v4M17 12v4M19 11h3M22 8v7M5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM17 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
-    trailer: "M6 7h16l-2 9H8zM8 16l-6 1M11 7l1 9M17 7l-1 9M12 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    drill: "M4 4h16l-2 6H6zM7 10v6M12 10v6M17 10v6M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    plough: "M2 6h4l16 4M7 6.5v6M13 8v6M19 9.5v6M7 12.5c-3 1-4 3-4 5.5 3 0 5-2 4-5.5zM13 14c-3 1-4 3-4 5.5 3 0 5-2 4-5.5zM19 15.5c-3 1-4 3-4 5.5 3 0 5-2 4-5.5z",
-    cultivator: "M2 7h20M5 7c5 2 5 7 0 12M11 7c5 2 5 7 0 12M17 7c5 2 5 7 0 12",
-    "disc-harrow": "M2 6h20M6 6v5M12 6v5M18 6v5M6 19c-2.5-2-2.5-6 0-8 2.5 2 2.5 6 0 8zM12 19c-2.5-2-2.5-6 0-8 2.5 2 2.5 6 0 8zM18 19c-2.5-2-2.5-6 0-8 2.5 2 2.5 6 0 8z",
-    seedbed: "M2 6h13M4 6v8l-1 3M8 6v8l-1 3M12 6v8l-1 3M15 6l3 5M18 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM18 12v8M14 16h8",
-    spreader: "M5 4h14l-4 9H9zM12 13v3M8 16h8M6 17l-3 1M6 19.5l-2 1.5M18 17l3 1M18 19.5l2 1.5M10 20v.01M14 20v.01",
-    sprayer: "M8 4h8v7H8zM12 11v3M1 14h22M3 14v2M7.5 14v2M12 14v2M16.5 14v2M21 14v2M3 19v1.5M7.5 19v1.5M12 19v1.5M16.5 19v1.5M21 19v1.5",
-    mower: "M2 7h5v5M7 9h15v3H7zM9.5 17c-3.5 0-3.5-3 0-3s3.5 3 0 3zM19.5 17c-3.5 0-3.5-3 0-3s3.5 3 0 3zM14.5 17c-3.5 0-3.5-3 0-3s3.5 3 0 3zM5 21l1-2M10 21l1-2M15 21l1-2M20 21l1-2",
-    baler: "M7 16V9a6 6 0 0 1 12 0v7zM13 13.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM13 10h.01M7 14l-5 2M13 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
-    "bale-trailer": "M2 16h20M7 13.5a2.5 2.5 0 1 0 0 .01M12.5 13.5a2.5 2.5 0 1 0 0 .01M18 13.5a2.5 2.5 0 1 0 0 .01M22 16V8M13 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    "water-tanker": "M7 6h12a3 5 0 0 1 0 10H7A3 5 0 0 1 7 6zM4 13l-2 4M13 8c-2 2.5-2 5 0 5s2-2.5 0-5zM12 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    "milk-tanker": "M7 8h12a3 4 0 0 1 0 8H7a3 4 0 0 1 0-8zM4 13l-2 4M11 8V5h4v3M10 8v8M16 8v8M12 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    "livestock-trailer": "M6 5h16v11H6zM6 15l-4 2M9 8h2M13 8h2M17 8h2M9 11h2M13 11h2M17 11h2M12 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    "feed-mixer": "M5 5h17l-3 11H8zM8 15l-6 2M13.5 7v7M11 8.5l5 1.5M11 11l5 1.5M13.5 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    "straw-blower": "M10 9h12v7H10zM13 9V5H7L5 7M4 10l-2 1M4 7.5l-2-.5M5 12l-1.5 2M10 15l-6 2M16 14.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
-    "manure-spreader": "M5 8h11v8H5zM5 15l-3 2M5 8c2-3 4-1 5-2s4-1 6 2M18 6v10M17 8l2 1.5M17 11l2 1.5M21 7l1.5-1M21 11h2M21 15l1.5 1M11 20.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
     // Terrain tools
     flatten: "M2 18h20M6 5v8M6 13l-2-2M6 13l2-2M18 5v8M18 13l-2-2M18 13l2-2",
     raise: "M2 20c5 0 6-7 10-7s5 7 10 7M12 9V3M12 3L9.5 5.5M12 3l2.5 2.5",
@@ -154,30 +130,4 @@ export const TOOL_ICONS: Partial<Record<Exclude<Tool, null>, IconName>> = {
     flatten: "flatten",
     raise: "raise",
     smooth: "smooth",
-};
-
-/** The drawing for each kind of machine in the shop. */
-export const CATEGORY_ICONS: Record<VehicleCategory, IconName> = {
-    harvester: "combine",
-    tractor: "tractor",
-    truck: "truck",
-    trailer: "trailer",
-    drill: "drill",
-    header: "header",
-    plough: "plough",
-    cultivator: "cultivator",
-    "disc-harrow": "disc-harrow",
-    seedbed: "seedbed",
-    spreader: "spreader",
-    sprayer: "sprayer",
-    "self-propelled": "self-propelled",
-    mower: "mower",
-    baler: "baler",
-    "bale-trailer": "bale-trailer",
-    tanker: "milk-tanker",
-    "livestock-trailer": "livestock-trailer",
-    "water-tanker": "water-tanker",
-    "feed-mixer": "feed-mixer",
-    "straw-blower": "straw-blower",
-    "manure-spreader": "manure-spreader",
 };

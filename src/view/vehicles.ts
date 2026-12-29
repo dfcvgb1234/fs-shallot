@@ -63,7 +63,7 @@ export function writeVehiclePose(world: World, vehicle: Vehicle, view: VehicleVi
     };
     const { rig, entities } = view;
     if (rig) {
-        const model: Pose = { ...root, scale: vehicle.modelScale };
+        const model: Pose = { ...root, scale: root.scale * vehicle.modelScale };
         const globals: Pose[] = [];
         for (const node of rig.nodes) {
             const motion = vehicle.nodeMotion(node);
@@ -85,7 +85,7 @@ export function writeVehiclePose(world: World, vehicle: Vehicle, view: VehicleVi
     const parts = vehicle.parts();
     for (let i = 0; i < entities.length; i++) {
         const part = parts[i]!;
-        write(entities[i]!, compose(root, { translation: part.offset, rotation: IDENTITY, scale: 1 }), part.size);
+        write(entities[i]!, compose(root, { translation: part.offset, rotation: IDENTITY, scale: 1 }), [part.size[0] * root.scale, part.size[1] * root.scale, part.size[2] * root.scale]);
     }
 }
 
