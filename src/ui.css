@@ -279,12 +279,18 @@ button.bay-row > * { cursor: pointer !important; }
 /* The shop */
 .shop-window { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); width: min(780px, calc(100% - 24px)); max-height: calc(100% - 150px); overflow-y: auto; display: grid; grid-template-columns: 270px 1fr; gap: 8px 14px; padding: 12px 16px; }
 .shop-window .card-head, .shop-order { grid-column: 1 / -1; }
+.shop-categories { grid-column: 1 / -1; }
+.shop-categories .card-section:first-child { margin-top: 0; }
+.shop-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 6px; padding-top: 6px; }
+.shop-tile { display: grid; align-content: start; justify-items: center; padding: 0 0 6px; overflow: hidden; text-align: center; }
+.shop-picture { width: 100%; height: auto; margin-bottom: 4px; border-bottom: 1px solid var(--rule); background: #d9c9a5; }
+.shop-kind { padding: 0 6px; font-weight: 600; line-height: 17px; }
+.shop-count { color: var(--ink-soft); font-size: var(--small); line-height: 16px; }
+.shop-tile.unsuited { opacity: 0.45; }
 /* The list scrolls by itself, as tall as the picture and stats beside it. */
 .shop-list { display: grid; gap: 4px; align-content: start; height: 0; min-height: 100%; overflow-y: auto; padding-right: 4px; }
 .shop-item { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; padding: 5px 8px; text-align: left; }
 .shop-item > :first-child { font-weight: 600; }
-.shop-category { color: var(--ink-soft); font-size: var(--small); margin-top: 6px; }
-.shop-category:first-child { margin-top: 0; }
 .shop-view { min-width: 0; display: grid; gap: 6px; align-content: start; }
 .shop-canvas { display: block; width: 100%; height: clamp(130px, 26vh, 230px); border: 1px solid var(--rule-strong); border-radius: 3px; background: #d9c9a5; }
 .shop-stats { display: grid; gap: 1px; }

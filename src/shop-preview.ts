@@ -33,6 +33,17 @@ export const Preview = {
     }),
 };
 
+/** Light machines from the front, with entities that `make` puts where they are seen. */
+export function lightStage(world: World, make: () => number): void {
+    const { rotation } = world.storage(Transform);
+    const sun = make();
+    rotation.set(sun, ...lookAtRotation(0, 0, 0, 0.6, -1, -0.7));
+    world.add(sun, DirectionalLight, { color: 0xfff0d8, illuminance: 7000 });
+    const fill = make();
+    rotation.set(fill, ...lookAtRotation(0, 0, 0, -0.7, -0.5, 0.3));
+    world.add(fill, DirectionalLight, { color: 0xb8d0ff, illuminance: 2200 });
+}
+
 /** Put up the camera, the lights and the floor. */
 function openPreview(world: World, canvas: HTMLCanvasElement): void {
     const preview = world.resource(Preview);
@@ -43,14 +54,7 @@ function openPreview(world: World, canvas: HTMLCanvasElement): void {
         preview.entities.push(entity);
         return entity;
     };
-    const { rotation } = world.storage(Transform);
-
-    const sun = make();
-    rotation.set(sun, ...lookAtRotation(0, 0, 0, 0.6, -1, -0.7));
-    world.add(sun, DirectionalLight, { color: 0xfff0d8, illuminance: 7000 });
-    const fill = make();
-    rotation.set(fill, ...lookAtRotation(0, 0, 0, -0.7, -0.5, 0.3));
-    world.add(fill, DirectionalLight, { color: 0xb8d0ff, illuminance: 2200 });
+    lightStage(world, make);
 
     // Far enough that it fills the picture to the top.
     const floor = make();

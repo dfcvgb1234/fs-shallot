@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { CombineHarvester, DraperHeader, GrainHeader, Header, LargeCombine, MediumCombine, RowCropTractor, TrackedTractor, GrainTrailer, GrainTruck, Implement, REVERSE_SPEED, SmallSeedDrill, SHOP, UtilityTractor } from "../vehicles";
-import { accepts, breadth, FILTER_TREE, filterText, fitsIn, modelsFor, nodeState, withNode } from "./filter";
+import { accepts, breadth, CATEGORIES, FILTER_TREE, filterText, fitsIn, modelsFor, nodeState, withNode } from "./filter";
 import { HeaderSpace, LargeCarport, LargeSpace, PARKING_SPACES, SmallCarport, SmallSpace } from "./parking";
 
 const [vehicles, implements_] = FILTER_TREE as [(typeof FILTER_TREE)[number], (typeof FILTER_TREE)[number]];
@@ -26,6 +26,11 @@ test("a header space takes headers, and nothing else until it is told to", () =>
         const vehicle = new Model();
         expect(fitsIn(space, vehicle) && accepts(space.filters[0]!, vehicle.model)).toBe(vehicle instanceof Header);
     }
+});
+
+test("every machine for sale is in one category of the shop", () => {
+    expect(CATEGORIES.flatMap((c) => c.models).sort()).toEqual(SHOP.map((Model) => new Model().model as string).sort());
+    for (const { category, Models, models } of CATEGORIES) expect(Models.map((Model) => [new Model().category, new Model().model])).toEqual(models.map((model) => [category, model]));
 });
 
 test("a filter is narrowed and widened by group, by category and back to anything", () => {

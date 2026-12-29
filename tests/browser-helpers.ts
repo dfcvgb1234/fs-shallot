@@ -20,6 +20,19 @@ export const click = (page: Page, selector: string, text: string) =>
 export const until = <T>(frames: Frames, read: () => Promise<T>) =>
     expect.poll(async () => { await frames.run(); return read(); }, { timeout: TIMEOUT.browser, intervals: [0] });
 
+/** Look at a machine in the open shop: its category first, if the shop is not there yet. */
+export async function pickMachine(page: Page, frames: Frames, category: string, model: string) {
+    await until(frames, () => texts(page, ".shop-window")).toHaveLength(1);
+    if ((await texts(page, ".shop-window > .card-head .card-title"))[0] !== `Shop · ${category}`) {
+        if ((await texts(page, ".shop-back")).length) await click(page, ".shop-back", "‹");
+        await until(frames, () => texts(page, ".shop-tile")).not.toEqual([]);
+        await click(page, ".shop-tile", category);
+        await until(frames, () => texts(page, ".shop-window > .card-head .card-title")).toEqual([`Shop · ${category}`]);
+    }
+    await click(page, ".shop-item", model);
+    await until(frames, () => texts(page, ".shop-view .card-title")).toEqual([model]);
+}
+
 /** Give the page the same random numbers, and so the same map, every time: on a random one the spots the checks click may be too steep. Call before navigating. */
 const sameMap = (page: Page) =>
     page.addInitScript(() => {
