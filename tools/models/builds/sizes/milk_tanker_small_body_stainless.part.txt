@@ -1,0 +1,43 @@
+partdown 3
+part "Milk tanker, 5,000 L: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by laser then bend then weld
+
+  // Insulated tank
+  sketch insulated_tank_plan on xz(-1650 mm) {
+    s0 = ellipse(1800 mm, 1450 mm, center: [0, 1550 mm])
+  }
+  insulated_tank = extrude(insulated_tank_plan, 3200 mm)
+  insulated_tank_dished = fillet(edges(insulated_tank.start + insulated_tank.end, insulated_tank.sides), 220 mm)
+  // Mudguard
+  sketch mudguard_plan on yz(740 mm) {
+    s0 = polygon([[-181.26 mm, 666.54 mm], [-116.94 mm, 786.91 mm], [-25.85 mm, 888.53 mm], [86.79 mm, 965.59 mm], [214.51 mm, 1013.66 mm], [350 mm, 1030 mm], [485.49 mm, 1013.66 mm], [613.21 mm, 965.59 mm], [725.85 mm, 888.53 mm], [816.94 mm, 786.91 mm], [881.26 mm, 666.54 mm], [853.3 mm, 655.67 mm], [792.36 mm, 769.7 mm], [706.07 mm, 865.98 mm], [599.36 mm, 938.98 mm], [478.36 mm, 984.52 mm], [350 mm, 1000 mm], [221.64 mm, 984.52 mm], [100.64 mm, 938.98 mm], [-6.07 mm, 865.98 mm], [-92.36 mm, 769.7 mm], [-153.3 mm, 655.67 mm]])
+  }
+  mudguard = extrude(mudguard_plan, 360 mm)
+  // Mudguard
+  sketch mudguard_2_plan on yz(-1100 mm) {
+    s0 = polygon([[-181.26 mm, 666.54 mm], [-116.94 mm, 786.91 mm], [-25.85 mm, 888.53 mm], [86.79 mm, 965.59 mm], [214.51 mm, 1013.66 mm], [350 mm, 1030 mm], [485.49 mm, 1013.66 mm], [613.21 mm, 965.59 mm], [725.85 mm, 888.53 mm], [816.94 mm, 786.91 mm], [881.26 mm, 666.54 mm], [853.3 mm, 655.67 mm], [792.36 mm, 769.7 mm], [706.07 mm, 865.98 mm], [599.36 mm, 938.98 mm], [478.36 mm, 984.52 mm], [350 mm, 1000 mm], [221.64 mm, 984.52 mm], [100.64 mm, 938.98 mm], [-6.07 mm, 865.98 mm], [-92.36 mm, 769.7 mm], [-153.3 mm, 655.67 mm]])
+  }
+  mudguard_2 = extrude(mudguard_2_plan, 360 mm)
+  // Manhole
+  sketch manhole_plan on xy(2225 mm) {
+    s0 = circle(d: 500 mm, center: [0, 0])
+  }
+  manhole = extrude(manhole_plan, 170 mm)
+  // Outlet valve
+  sketch outlet_valve_plan on xz(-1950 mm) {
+    s0 = circle(d: 160 mm, center: [0, 1100 mm])
+    s1 = rect(340 mm, 80 mm, center: [0, 1100 mm])
+    outline = s0 + s1
+  }
+  outlet_valve = extrude(outlet_valve_plan, 400 mm)
+  // Sample box
+  sketch sample_box_plan on xy(990 mm) {
+    s0 = rect(360 mm, 300 mm, center: [550 mm, 1750 mm], corner: 30 mm)
+  }
+  sample_box = extrude(sample_box_plan, 420 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

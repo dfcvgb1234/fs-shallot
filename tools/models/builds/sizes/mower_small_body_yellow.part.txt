@@ -1,0 +1,17 @@
+partdown 3
+part "Disc mower, 2.1 m: yellow parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#d9a51e"
+  made by laser then bend then weld then coat
+
+  // Warning stripes
+  sketch warning_stripes_plan on xz(475 mm) {
+    s0 = rect(260 mm, 70 mm, center: [920 mm, 360 mm])
+    s1 = rect(260 mm, 70 mm, center: [-920 mm, 360 mm])
+    outline = s0 + s1
+  }
+  warning_stripes = extrude(warning_stripes_plan, 25 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

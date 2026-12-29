@@ -1,0 +1,38 @@
+partdown 3
+part "Milk tanker, 18,000 L: blue bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2b5f8a"
+  made by laser then bend then weld then coat
+
+  // Blue band along the tank
+  sketch blue_band_along_the_tank_plan on xz(-3700 mm) {
+    s0 = ellipse(2454 mm, 1974 mm, center: [0, 1920 mm])
+    c0 = rect(2600 mm, 1400 mm, center: [0, 2780 mm])
+    c1 = rect(2600 mm, 1400 mm, center: [0, 1200 mm])
+    outline = s0 - c0 - c1
+  }
+  blue_band_along_the_tank = extrude(blue_band_along_the_tank_plan, 7520 mm)
+  // Lower band
+  sketch lower_band_plan on xz(-3700 mm) {
+    s0 = ellipse(2454 mm, 1974 mm, center: [0, 1920 mm])
+    c0 = rect(2600 mm, 1600 mm, center: [0, 2600 mm])
+    c1 = rect(2600 mm, 1600 mm, center: [0, 940 mm])
+    outline = s0 - c0 - c1
+  }
+  lower_band = extrude(lower_band_plan, 7520 mm)
+  // Roller door
+  sketch roller_door_plan on xz(-4340 mm) {
+    s0 = rect(1240 mm, 185 mm, center: [0, 1100 mm])
+    s1 = rect(1240 mm, 185 mm, center: [0, 1305 mm])
+    s2 = rect(1240 mm, 185 mm, center: [0, 1510 mm])
+    s3 = rect(1240 mm, 185 mm, center: [0, 1715 mm])
+    s4 = rect(1240 mm, 185 mm, center: [0, 1920 mm])
+    s5 = rect(1240 mm, 185 mm, center: [0, 2125 mm])
+    s6 = rect(1240 mm, 185 mm, center: [0, 2330 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  roller_door = extrude(roller_door_plan, 40 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

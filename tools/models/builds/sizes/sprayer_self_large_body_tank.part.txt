@@ -1,0 +1,16 @@
+partdown 3
+part "Self-propelled sprayer, 48 m: plastic tank" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#e9e8dc"
+  made by mold
+
+  // Tank for 8,000 liters
+  sketch tank_for_8_000_liters_plan on xz(-750 mm) {
+    s0 = rect(1840 mm, 1600 mm, center: [0, 2500 mm], corner: 420 mm)
+  }
+  tank_for_8_000_liters = extrude(tank_for_8_000_liters_plan, 3150 mm)
+  tank_for_8_000_liters_dished = fillet(edges(tank_for_8_000_liters.start + tank_for_8_000_liters.end, tank_for_8_000_liters.sides), 160 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

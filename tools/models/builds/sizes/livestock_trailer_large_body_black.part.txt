@@ -1,0 +1,15 @@
+partdown 3
+part "Livestock trailer, 18 cattle: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Door latch
+  sketch door_latch_plan on yz(1260 mm) {
+    s0 = rect(60 mm, 200 mm, center: [-3450 mm, 1550 mm])
+  }
+  door_latch = extrude(door_latch_plan, 40 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

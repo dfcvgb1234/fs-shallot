@@ -1,0 +1,39 @@
+partdown 3
+part "Livestock trailer, 4 cattle: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Roof bows
+  sketch roof_bows_plan on xz(-611.67 mm) {
+    s0 = stroke([[-970 mm, 2480 mm], [-698.4 mm, 2580 mm], [-349.2 mm, 2620 mm], [349.2 mm, 2620 mm], [698.4 mm, 2580 mm], [970 mm, 2480 mm]], width: 40 mm)
+  }
+  roof_bows = extrude(roof_bows_plan, 50 mm)
+  // Roof bows
+  sketch roof_bows_2_plan on xz(561.67 mm) {
+    s0 = stroke([[-970 mm, 2480 mm], [-698.4 mm, 2580 mm], [-349.2 mm, 2620 mm], [349.2 mm, 2620 mm], [698.4 mm, 2580 mm], [970 mm, 2480 mm]], width: 40 mm)
+  }
+  roof_bows_2 = extrude(roof_bows_2_plan, 50 mm)
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -3200 mm])
+    c0 = circle(d: 90 mm, center: [0, -3200 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -3060 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -2530 mm, 100 mm], [-370 mm, -2530 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -2530 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,33 @@
+partdown 3
+part "Disc mower, 8.7 m: wing l, dark green parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#204a31"
+  made by laser then bend then weld then coat
+
+  // Hood ribs
+  sketch hood_ribs_plan on xy(360 mm) {
+    s0 = stroke([[360 mm, -720 mm], [120 mm, -600 mm], [20 mm, -200 mm], [20 mm, 400 mm], [230 mm, 750 mm]], width: 50 mm)
+  }
+  hood_ribs = extrude(hood_ribs_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_2_plan on xy(1345 mm) {
+    s0 = stroke([[360 mm, -720 mm], [120 mm, -600 mm], [20 mm, -200 mm], [20 mm, 400 mm], [230 mm, 750 mm]], width: 50 mm)
+  }
+  hood_ribs_2 = extrude(hood_ribs_2_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_3_plan on xy(2330 mm) {
+    s0 = stroke([[360 mm, -720 mm], [120 mm, -600 mm], [20 mm, -200 mm], [20 mm, 400 mm], [230 mm, 750 mm]], width: 50 mm)
+  }
+  hood_ribs_3 = extrude(hood_ribs_3_plan, 80 mm)
+  // Wing arm
+  frame wing_arm_at = place(origin: [-30 mm, 350 mm, -20 mm], z: [-0.0189, -0.14492, 0.98926], x: [0.99982, -0.00274, 0.0187])
+  sketch wing_arm_plan on wing_arm_at { outline = rect(90 mm, 100 mm) }
+  wing_arm = extrude(wing_arm_plan, 1587.04 mm)
+  // Wing arm
+  frame wing_arm_2_at = place(origin: [-30 mm, -350 mm, -20 mm], z: [-0.0189, 0.14492, 0.98926], x: [0.99982, 0.00274, 0.0187])
+  sketch wing_arm_2_plan on wing_arm_2_at { outline = rect(90 mm, 100 mm) }
+  wing_arm_2 = extrude(wing_arm_2_plan, 1587.04 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

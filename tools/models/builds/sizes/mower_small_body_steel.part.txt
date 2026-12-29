@@ -1,0 +1,74 @@
+partdown 3
+part "Disc mower, 2.1 m: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Disc
+  sketch disc_plan on xy(130 mm) {
+    s0 = circle(d: 378.4 mm, center: [-880 mm, -70 mm])
+  }
+  disc = extrude(disc_plan, 45 mm)
+  // Skid
+  sketch skid_plan on yz(-980 mm) {
+    s0 = polygon([[-250 mm, 45 mm], [-250 mm, 60 mm], [300 mm, 50 mm], [300 mm, 20 mm], [-50 mm, 20 mm]])
+  }
+  skid = extrude(skid_plan, 200 mm)
+  // Disc
+  sketch disc_2_plan on xy(130 mm) {
+    s0 = circle(d: 378.4 mm, center: [-440 mm, -70 mm])
+  }
+  disc_2 = extrude(disc_2_plan, 45 mm)
+  // Skid
+  sketch skid_2_plan on yz(-540 mm) {
+    s0 = polygon([[-250 mm, 45 mm], [-250 mm, 60 mm], [300 mm, 50 mm], [300 mm, 20 mm], [-50 mm, 20 mm]])
+  }
+  skid_2 = extrude(skid_2_plan, 200 mm)
+  // Disc
+  sketch disc_3_plan on xy(130 mm) {
+    s0 = circle(d: 378.4 mm, center: [0, -70 mm])
+  }
+  disc_3 = extrude(disc_3_plan, 45 mm)
+  // Skid
+  sketch skid_3_plan on yz(-100 mm) {
+    s0 = polygon([[-250 mm, 45 mm], [-250 mm, 60 mm], [300 mm, 50 mm], [300 mm, 20 mm], [-50 mm, 20 mm]])
+  }
+  skid_3 = extrude(skid_3_plan, 200 mm)
+  // Disc
+  sketch disc_4_plan on xy(130 mm) {
+    s0 = circle(d: 378.4 mm, center: [440 mm, -70 mm])
+  }
+  disc_4 = extrude(disc_4_plan, 45 mm)
+  // Skid
+  sketch skid_4_plan on yz(340 mm) {
+    s0 = polygon([[-250 mm, 45 mm], [-250 mm, 60 mm], [300 mm, 50 mm], [300 mm, 20 mm], [-50 mm, 20 mm]])
+  }
+  skid_4 = extrude(skid_4_plan, 200 mm)
+  // Disc
+  sketch disc_5_plan on xy(130 mm) {
+    s0 = circle(d: 378.4 mm, center: [880 mm, -70 mm])
+  }
+  disc_5 = extrude(disc_5_plan, 45 mm)
+  // Skid
+  sketch skid_5_plan on yz(780 mm) {
+    s0 = polygon([[-250 mm, 45 mm], [-250 mm, 60 mm], [300 mm, 50 mm], [300 mm, 20 mm], [-50 mm, 20 mm]])
+  }
+  skid_5 = extrude(skid_5_plan, 200 mm)
+  // Linkage pin
+  linkage_pin = tube(along: [[360 mm, -1250 mm, 490 mm], [540 mm, -1250 mm, 490 mm]], d: 60 mm)
+  // Linkage pin
+  linkage_pin_2 = tube(along: [[-360 mm, -1250 mm, 490 mm], [-540 mm, -1250 mm, 490 mm]], d: 60 mm)
+  // Top link pin
+  top_link_pin = tube(along: [[-120 mm, -1250 mm, 1260 mm], [120 mm, -1250 mm, 1260 mm]], d: 45 mm)
+  // Relief spring
+  relief_spring = tube(along: [[280 mm, -1030 mm, 1000 mm], [280 mm, -270 mm, 720 mm]], d: 80 mm)
+  // Relief spring
+  relief_spring_2 = tube(along: [[-280 mm, -1030 mm, 1000 mm], [-280 mm, -270 mm, 720 mm]], d: 80 mm)
+  // Parking stand
+  parking_stand = tube(along: [[750 mm, 770 mm, 820 mm], [750 mm, 1100 mm, 50 mm]], d: 50 mm)
+  // Parking stand
+  parking_stand_2 = tube(along: [[-750 mm, 770 mm, 820 mm], [-750 mm, 1100 mm, 50 mm]], d: 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,65 @@
+partdown 3
+part "Self-propelled sprayer, 48 m: green bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2f6b45"
+  made by laser then bend then weld then coat
+
+  // Engine hood
+  sketch engine_hood_0 on xz(-3550 mm) {
+    s0 = rect(1500 mm, 1160 mm, center: [0, 2270 mm], corner: 160 mm)
+  }
+  sketch engine_hood_1 on xz(-950 mm) {
+    s0 = rect(1620 mm, 1340 mm, center: [0, 2360 mm], corner: 160 mm)
+  }
+  engine_hood = loft([engine_hood_0, engine_hood_1])
+  // Hood end
+  sketch hood_end_0 on xz(-3900 mm) {
+    s0 = rect(1300 mm, 960 mm, center: [0, 2200 mm], corner: 160 mm)
+  }
+  sketch hood_end_1 on xz(-3550 mm) {
+    s0 = rect(1500 mm, 1160 mm, center: [0, 2270 mm], corner: 160 mm)
+  }
+  hood_end = loft([hood_end_0, hood_end_1])
+  // Cab roof
+  sketch cab_roof_0 on xy(3540 mm) {
+    s0 = rect(1660 mm, 1670 mm, center: [0, -3455 mm], corner: 180 mm)
+  }
+  sketch cab_roof_1 on xy(3660 mm) {
+    s0 = rect(1720 mm, 1770 mm, center: [0, -3475 mm], corner: 200 mm)
+  }
+  cab_roof = loft([cab_roof_0, cab_roof_1])
+  // Cab roof
+  sketch cab_roof_2_0 on xy(3660 mm) {
+    s0 = rect(1720 mm, 1770 mm, center: [0, -3475 mm], corner: 200 mm)
+  }
+  sketch cab_roof_2_1 on xy(3750 mm) {
+    s0 = rect(1400 mm, 1450 mm, center: [0, -3475 mm], corner: 160 mm)
+  }
+  cab_roof_2 = loft([cab_roof_2_0, cab_roof_2_1])
+  // Cab floor
+  sketch cab_floor_plan on xy(1870 mm) {
+    s0 = rect(1620 mm, 1670 mm, center: [0, -3475 mm], corner: 120 mm)
+  }
+  cab_floor = extrude(cab_floor_plan, 160 mm)
+  // Nose under the cab
+  sketch nose_under_the_cab_0 on xz(2700 mm) {
+    s0 = rect(1500 mm, 360 mm, center: [0, 1820 mm], corner: 100 mm)
+  }
+  sketch nose_under_the_cab_1 on xz(4300 mm) {
+    s0 = rect(1500 mm, 360 mm, center: [0, 1820 mm], corner: 100 mm)
+  }
+  nose_under_the_cab = loft([nose_under_the_cab_0, nose_under_the_cab_1])
+  // Nose under the cab
+  sketch nose_under_the_cab_2_0 on xz(4300 mm) {
+    s0 = rect(1500 mm, 360 mm, center: [0, 1820 mm], corner: 100 mm)
+  }
+  sketch nose_under_the_cab_2_1 on xz(4480 mm) {
+    s0 = rect(1200 mm, 220 mm, center: [0, 1820 mm], corner: 80 mm)
+  }
+  nose_under_the_cab_2 = loft([nose_under_the_cab_2_0, nose_under_the_cab_2_1])
+  // Row feeler
+  row_feeler = tube(along: [[0, -3850 mm, 1600 mm], [0, -4350 mm, 1450 mm], [0, -4400 mm, 1200 mm]], d: 70 mm, bend: 100 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -14,7 +14,7 @@ import { DockUsers } from "../haul/trips";
 import { Intake } from "../planning/intake";
 import { Dairy, gainOf, GrainMill, productionRequests, RECIPES } from "../production";
 import { contentsText, HayShelter, Market, type Parking, Silo, Storehouse, type Structure, type StructurePart, Structures, VehicleBarn } from "../structures";
-import { FeedMixer, FlatBaleTrailer, GrainTruck, LivestockHauler, MilkTanker, StrawBlower, TrackedTractor, type Vehicle, Vehicles } from "../vehicles";
+import { MediumFeedMixer, FlatBaleTrailer, GrainTruck, LivestockHauler, MilkTanker, MediumStrawBlower, TrackedTractor, type Vehicle, Vehicles } from "../vehicles";
 import {
     type AnimalBarn, animalRequests, atOncePrice, BARNS, barnStatus, breedingProblem, buyAnimals, buyProblem, CattleBarn, fillBarn, givingAt, keepAnimals, keepBack, keptForAnimals, MANURE_REACH, ManureStore,
     monthlyWorth, needs, Pigsty, sellAtOnce, sendProblem, sendToMarket, setBrought, SheepBarn,
@@ -323,7 +323,7 @@ test("the last animal is sold as well: one alone, and one more than the trailer 
 });
 
 test("a barn that has run out is brought the last of the hay, but no trip is made for a bale while there is enough", () =>
-    onFarm([new TrackedTractor(), new FeedMixer()], ({ world, put, until }) => {
+    onFarm([new TrackedTractor(), new MediumFeedMixer()], ({ world, put, until }) => {
         const barn = put(new CattleBarn(), [40, 0]);
         const shelter = put(new HayShelter(), [100, 0]);
         barn.herd = 30;
@@ -338,12 +338,12 @@ test("a barn that has run out is brought the last of the hay, but no trip is mad
     }));
 
 test("no straw is lost at a shelter with large bales, and a wagon goes home with less than a bale", () =>
-    onFarm([new TrackedTractor(), new StrawBlower()], ({ world, put, until }) => {
+    onFarm([new TrackedTractor(), new MediumStrawBlower()], ({ world, put, until }) => {
         const barn = put(new CattleBarn(), [40, 0]);
         const shelter = put(new HayShelter(), [100, 0]);
         for (let i = 0; i < 20; i++) shelter.put("large");
         barn.herd = 1;
-        const blower = world.resource(Vehicles).list.find((v) => v instanceof StrawBlower)!;
+        const blower = world.resource(Vehicles).list.find((v) => v instanceof MediumStrawBlower)!;
         const { hold } = blower;
         until(() => hold.amount > 3000 && blower.task!.startsWith("Taking"));
         expect(shelter.straw + hold.amount).toBe(6000);
@@ -367,7 +367,7 @@ test("in the sandbox animals cost nothing, want for nothing and use nothing up",
     }));
 
 test("hay and straw are brought by the wagons for it alone, and the milk is fetched for a dairy and a market", () =>
-    onFarm([new TrackedTractor(), new FeedMixer(), new TrackedTractor(), new StrawBlower(), new MilkTanker(), new FlatBaleTrailer()], ({ world, put, until }) => {
+    onFarm([new TrackedTractor(), new MediumFeedMixer(), new TrackedTractor(), new MediumStrawBlower(), new MilkTanker(), new FlatBaleTrailer()], ({ world, put, until }) => {
         const barn = put(new CattleBarn(), [0, 100]);
         const hay = put(new Keep({ hay: 30_000 }), [80, 100]);
         const straw = put(new Keep({ straw: 10_000 }), [160, 100]);
@@ -390,10 +390,10 @@ test("hay and straw are brought by the wagons for it alone, and the milk is fetc
     }));
 
 test("a trailer with straw or a truck with grain never goes to a barn, and a mixer brings what is left back to a store", () =>
-    onFarm([new TrackedTractor(), new FeedMixer(), new GrainTruck()], ({ world, put, until }) => {
+    onFarm([new TrackedTractor(), new MediumFeedMixer(), new GrainTruck()], ({ world, put, until }) => {
         const barn = put(new CattleBarn(), [0, 100]);
         const store = put(new Keep({ hay: 30_000 }, false), [80, 100]);
-        const mixer = world.resource(Vehicles).list[1] as FeedMixer;
+        const mixer = world.resource(Vehicles).list[1] as MediumFeedMixer;
         const truck = world.resource(Vehicles).list[2] as GrainTruck;
         const sty = put(new Pigsty(), [150, 100]);
         sty.herd = 10;
@@ -405,7 +405,7 @@ test("a trailer with straw or a truck with grain never goes to a barn, and a mix
     }));
 
 test("pigs get the cheapest grain that is ticked, one kind at a time, but not what is sold", () =>
-    onFarm([new TrackedTractor(), new FeedMixer()], ({ world, put, until }) => {
+    onFarm([new TrackedTractor(), new MediumFeedMixer()], ({ world, put, until }) => {
         const sty = put(new Pigsty(), [0, 100]);
         const store = put(new Keep({ barley: 9000, rye: 9000, wheat: 9000 }), [80, 100]);
         sty.herd = 40;
@@ -438,7 +438,7 @@ test("it tells what is missing and what to do", () =>
         barn.herd = 40;
         expect(barnStatus(world, barn)).toBe("Giving about 10,000 L of milk a month");
         expect(problems()).toEqual(["Buy a feed mixer wagon to bring the animals hay", "Buy a straw blower to bed the animals down with straw", null]);
-        world.resource(Vehicles).list.push(new FeedMixer(), new StrawBlower());
+        world.resource(Vehicles).list.push(new MediumFeedMixer(), new MediumStrawBlower());
         expect(problems()[0]).toBe("Buy a tractor to pull the feed mixer wagon");
         world.resource(Vehicles).list.push(new TrackedTractor());
         expect(problems()).toEqual(["There is no hay in store", "There is no straw in store", null]);
@@ -511,7 +511,7 @@ test("the feed grain of pigs is left by a market and a mill, which take the rest
     }));
 
 test("hay is fetched out of a shelter in whole bales, and not what a trailer is coming for", () =>
-    onFarm([new TrackedTractor(), new FeedMixer(), new TrackedTractor(), new FlatBaleTrailer()], ({ world, put, until }) => {
+    onFarm([new TrackedTractor(), new MediumFeedMixer(), new TrackedTractor(), new FlatBaleTrailer()], ({ world, put, until }) => {
         const shelter = put(new HayShelter(), [0, 100]);
         const barn = put(new CattleBarn(), [100, 100]);
         const market = put(new Market(), [0, 300]);

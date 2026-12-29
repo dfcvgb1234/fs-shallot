@@ -1,0 +1,31 @@
+partdown 3
+part "Livestock trailer, 18 cattle: ramp, dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Ramp frame
+  sketch ramp_frame_plan on xz(-55 mm) {
+    s0 = rect(90 mm, 1950 mm, center: [1100 mm, 975 mm])
+    s1 = rect(90 mm, 1950 mm, center: [-1100 mm, 975 mm])
+    s2 = rect(90 mm, 1950 mm, center: [0, 975 mm])
+    s3 = rect(2300 mm, 80 mm, center: [0, 1910 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  ramp_frame = extrude(ramp_frame_plan, 50 mm)
+  // Foot battens
+  sketch foot_battens_plan on xz(10 mm) {
+    s0 = rect(2100 mm, 40 mm, center: [0, 200 mm])
+    s1 = rect(2100 mm, 40 mm, center: [0, 490 mm])
+    s2 = rect(2100 mm, 40 mm, center: [0, 780 mm])
+    s3 = rect(2100 mm, 40 mm, center: [0, 1070 mm])
+    s4 = rect(2100 mm, 40 mm, center: [0, 1360 mm])
+    s5 = rect(2100 mm, 40 mm, center: [0, 1650 mm])
+    s6 = rect(2100 mm, 40 mm, center: [0, 1940 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  foot_battens = extrude(foot_battens_plan, 35 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

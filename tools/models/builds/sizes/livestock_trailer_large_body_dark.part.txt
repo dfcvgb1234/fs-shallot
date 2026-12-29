@@ -1,0 +1,129 @@
+partdown 3
+part "Livestock trailer, 18 cattle: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Chassis beams
+  sketch chassis_beams_plan on xz(-4750 mm) {
+    s0 = rect(100 mm, 180 mm, center: [450 mm, 620 mm])
+    s1 = rect(100 mm, 180 mm, center: [-450 mm, 620 mm])
+    outline = s0 + s1
+  }
+  chassis_beams = extrude(chassis_beams_plan, 9450 mm)
+  // Cross members
+  sketch cross_members_plan on xy(557 mm) {
+    s0 = rect(900 mm, 100 mm, center: [0, 4650 mm])
+    s1 = rect(900 mm, 100 mm, center: [0, -350 mm])
+    s2 = rect(900 mm, 100 mm, center: [0, 800 mm])
+    s3 = rect(900 mm, 100 mm, center: [0, 1950 mm])
+    s4 = rect(900 mm, 100 mm, center: [0, -2575 mm])
+    s5 = rect(900 mm, 100 mm, center: [0, -4600 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  cross_members = extrude(cross_members_plan, 126 mm)
+  // Floor
+  sketch floor_plan on xy(700 mm) {
+    s0 = rect(2480 mm, 9580 mm, center: [0, 0])
+  }
+  floor = extrude(floor_plan, 50 mm)
+  // Wheel boxes
+  sketch wheel_boxes_plan on yz(810 mm) {
+    s0 = polygon([[-890 mm, 650 mm], [-810 mm, 1000 mm], [2410 mm, 1000 mm], [2490 mm, 650 mm]])
+  }
+  wheel_boxes = extrude(wheel_boxes_plan, 410 mm)
+  // Wheel boxes
+  sketch wheel_boxes_2_plan on yz(-1220 mm) {
+    s0 = polygon([[-890 mm, 650 mm], [-810 mm, 1000 mm], [2410 mm, 1000 mm], [2490 mm, 650 mm]])
+  }
+  wheel_boxes_2 = extrude(wheel_boxes_2_plan, 410 mm)
+  // Posts
+  sketch posts_plan on xy(700 mm) {
+    s0 = rect(70 mm, 80 mm, center: [1250 mm, 4760 mm])
+    s1 = rect(70 mm, 80 mm, center: [-1250 mm, 4760 mm])
+    s2 = rect(70 mm, 80 mm, center: [1250 mm, 3570 mm])
+    s3 = rect(70 mm, 80 mm, center: [-1250 mm, 3570 mm])
+    s4 = rect(70 mm, 80 mm, center: [1250 mm, 2380 mm])
+    s5 = rect(70 mm, 80 mm, center: [-1250 mm, 2380 mm])
+    s6 = rect(70 mm, 80 mm, center: [1250 mm, 1190 mm])
+    s7 = rect(70 mm, 80 mm, center: [-1250 mm, 1190 mm])
+    s8 = rect(70 mm, 80 mm, center: [1250 mm, 0])
+    s9 = rect(70 mm, 80 mm, center: [-1250 mm, 0])
+    s10 = rect(70 mm, 80 mm, center: [1250 mm, -1190 mm])
+    s11 = rect(70 mm, 80 mm, center: [-1250 mm, -1190 mm])
+    s12 = rect(70 mm, 80 mm, center: [1250 mm, -2380 mm])
+    s13 = rect(70 mm, 80 mm, center: [-1250 mm, -2380 mm])
+    s14 = rect(70 mm, 80 mm, center: [1250 mm, -3570 mm])
+    s15 = rect(70 mm, 80 mm, center: [-1250 mm, -3570 mm])
+    s16 = rect(70 mm, 80 mm, center: [1250 mm, -4760 mm])
+    s17 = rect(70 mm, 80 mm, center: [-1250 mm, -4760 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10 + s11 + s12 + s13 + s14 + s15 + s16 + s17
+  }
+  posts = extrude(posts_plan, 2120 mm)
+  // Eaves
+  sketch eaves_plan on yz(1200 mm) {
+    s0 = rect(9600 mm, 70 mm, center: [0, 2820 mm])
+  }
+  eaves = extrude(eaves_plan, 70 mm)
+  // Eaves
+  sketch eaves_2_plan on yz(-1270 mm) {
+    s0 = rect(9600 mm, 70 mm, center: [0, 2820 mm])
+  }
+  eaves_2 = extrude(eaves_2_plan, 70 mm)
+  // Back frame
+  sketch back_frame_plan on xz(-4820 mm) {
+    s0 = rect(100 mm, 2150 mm, center: [1220 mm, 1775 mm])
+    s1 = rect(100 mm, 2150 mm, center: [-1220 mm, 1775 mm])
+    s2 = rect(2500 mm, 100 mm, center: [0, 2800 mm])
+    outline = s0 + s1 + s2
+  }
+  back_frame = extrude(back_frame_plan, 80 mm)
+  // Axle
+  axle = tube(along: [[-1050 mm, -350 mm, 440 mm], [1050 mm, -350 mm, 440 mm]], d: 120 mm)
+  // Axle
+  axle_2 = tube(along: [[-1050 mm, 800 mm, 440 mm], [1050 mm, 800 mm, 440 mm]], d: 120 mm)
+  // Axle
+  axle_3 = tube(along: [[-1050 mm, 1950 mm, 440 mm], [1050 mm, 1950 mm, 440 mm]], d: 120 mm)
+  // Spring seats
+  sketch spring_seats_plan on xy(420 mm) {
+    s0 = rect(140 mm, 420 mm, center: [450 mm, -350 mm])
+    s1 = rect(140 mm, 420 mm, center: [-450 mm, -350 mm])
+    s2 = rect(140 mm, 420 mm, center: [450 mm, 800 mm])
+    s3 = rect(140 mm, 420 mm, center: [-450 mm, 800 mm])
+    s4 = rect(140 mm, 420 mm, center: [450 mm, 1950 mm])
+    s5 = rect(140 mm, 420 mm, center: [-450 mm, 1950 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5
+  }
+  spring_seats = extrude(spring_seats_plan, 160 mm)
+  // Side door frame
+  sketch side_door_frame_plan on yz(1220 mm) {
+    s0 = rect(900 mm, 1600 mm, center: [-3750 mm, 1530 mm])
+    c0 = rect(800 mm, 1500 mm, center: [-3750 mm, 1530 mm])
+    outline = s0 - c0
+  }
+  side_door_frame = extrude(side_door_frame_plan, 58 mm)
+  // Drawbar leg
+  frame drawbar_leg_at = place(origin: [450 mm, -4550 mm, 620 mm], z: [-0.29783, -0.95459, -0.00764], x: [0.95462, -0.29784, 0])
+  sketch drawbar_leg_plan on drawbar_leg_at { outline = rect(100 mm, 170 mm) }
+  drawbar_leg = extrude(drawbar_leg_plan, 1309.47 mm)
+  // Drawbar leg
+  frame drawbar_leg_2_at = place(origin: [-450 mm, -4550 mm, 620 mm], z: [0.29783, -0.95459, -0.00764], x: [0.95462, 0.29784, 0])
+  sketch drawbar_leg_2_plan on drawbar_leg_2_at { outline = rect(100 mm, 170 mm) }
+  drawbar_leg_2 = extrude(drawbar_leg_2_plan, 1309.47 mm)
+  // Drawbar nose
+  frame drawbar_nose_at = place(origin: [0, -5730 mm, 585 mm], z: [0, -0.99205, -0.12586], x: [1, 0, 0])
+  sketch drawbar_nose_plan on drawbar_nose_at { outline = rect(160 mm, 140 mm) }
+  drawbar_nose = extrude(drawbar_nose_plan, 675.37 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-370 mm, -5630 mm, 640 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 320 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-4850 mm) {
+    s0 = rect(2110 mm, 50 mm, center: [0, 550 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

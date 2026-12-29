@@ -1,0 +1,23 @@
+partdown 3
+part "Livestock trailer, 18 cattle: white parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#e6e6df"
+  made by laser then bend then weld then coat
+
+  // Roof
+  sketch roof_plan on xz(-4800 mm) {
+    s0 = stroke([[-1250 mm, 2840 mm], [-900 mm, 2940 mm], [-450 mm, 2980 mm], [450 mm, 2980 mm], [900 mm, 2940 mm], [1250 mm, 2840 mm]], width: 35 mm)
+  }
+  roof = extrude(roof_plan, 9600 mm)
+  // Roof vents
+  sketch roof_vents_plan on xy(2970 mm) {
+    s0 = rect(500 mm, 600 mm, center: [0, 2880 mm], corner: 50 mm)
+    s1 = rect(500 mm, 600 mm, center: [0, 0], corner: 50 mm)
+    s2 = rect(500 mm, 600 mm, center: [0, -2880 mm], corner: 50 mm)
+    outline = s0 + s1 + s2
+  }
+  roof_vents = extrude(roof_vents_plan, 90 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

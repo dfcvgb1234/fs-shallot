@@ -1,0 +1,53 @@
+partdown 3
+part "Milk tanker, 18,000 L: stainless parts" {
+  material "304 stainless"
+  color "#b9bfc2"
+  made by laser then bend then weld
+
+  // Insulated tank
+  sketch insulated_tank_plan on xz(-3700 mm) {
+    s0 = ellipse(2440 mm, 1960 mm, center: [0, 1920 mm])
+  }
+  insulated_tank = extrude(insulated_tank_plan, 7800 mm)
+  insulated_tank_dished = fillet(edges(insulated_tank.end, insulated_tank.sides), 250 mm)
+  // Mudguard
+  sketch mudguard_plan on yz(820 mm) {
+    s0 = polygon([[-1045.19 mm, 633.59 mm], [-987.99 mm, 787.51 mm], [-891.82 mm, 920.59 mm], [-763.62 mm, 1023.2 mm], [-612.71 mm, 1087.9 mm], [-450 mm, 1110 mm], [2050 mm, 1110 mm], [2212.71 mm, 1087.9 mm], [2363.62 mm, 1023.2 mm], [2491.82 mm, 920.59 mm], [2587.99 mm, 787.51 mm], [2645.19 mm, 633.59 mm], [2615.92 mm, 627.02 mm], [2561.54 mm, 773.37 mm], [2470.09 mm, 899.91 mm], [2348.2 mm, 997.47 mm], [2204.7 mm, 1058.99 mm], [2050 mm, 1080 mm], [-450 mm, 1080 mm], [-604.7 mm, 1058.99 mm], [-748.2 mm, 997.47 mm], [-870.09 mm, 899.91 mm], [-961.54 mm, 773.37 mm], [-1015.92 mm, 627.02 mm]])
+  }
+  mudguard = extrude(mudguard_plan, 420 mm)
+  // Mudguard
+  sketch mudguard_2_plan on yz(-1240 mm) {
+    s0 = polygon([[-1045.19 mm, 633.59 mm], [-987.99 mm, 787.51 mm], [-891.82 mm, 920.59 mm], [-763.62 mm, 1023.2 mm], [-612.71 mm, 1087.9 mm], [-450 mm, 1110 mm], [2050 mm, 1110 mm], [2212.71 mm, 1087.9 mm], [2363.62 mm, 1023.2 mm], [2491.82 mm, 920.59 mm], [2587.99 mm, 787.51 mm], [2645.19 mm, 633.59 mm], [2615.92 mm, 627.02 mm], [2561.54 mm, 773.37 mm], [2470.09 mm, 899.91 mm], [2348.2 mm, 997.47 mm], [2204.7 mm, 1058.99 mm], [2050 mm, 1080 mm], [-450 mm, 1080 mm], [-604.7 mm, 1058.99 mm], [-748.2 mm, 997.47 mm], [-870.09 mm, 899.91 mm], [-961.54 mm, 773.37 mm], [-1015.92 mm, 627.02 mm]])
+  }
+  mudguard_2 = extrude(mudguard_2_plan, 420 mm)
+  // Pump room
+  sketch pump_room_plan on xz(-4300 mm) {
+    s0 = rect(2400 mm, 1860 mm, center: [0, 1720 mm], corner: 80 mm)
+  }
+  pump_room = extrude(pump_room_plan, 600 mm)
+  // Locker doors
+  sketch locker_doors_plan on xz(-4340 mm) {
+    s0 = rect(370 mm, 1440 mm, center: [930 mm, 1750 mm])
+    s1 = rect(370 mm, 1440 mm, center: [-930 mm, 1750 mm])
+    outline = s0 + s1
+  }
+  locker_doors = extrude(locker_doors_plan, 40 mm)
+  // Manholes
+  sketch manholes_plan on xy(2870 mm) {
+    s0 = circle(d: 540 mm, center: [0, -2700 mm])
+    s1 = circle(d: 540 mm, center: [0, -200 mm])
+    s2 = circle(d: 540 mm, center: [0, 2300 mm])
+    outline = s0 + s1 + s2
+  }
+  manholes = extrude(manholes_plan, 160 mm)
+  // Tool box
+  sketch tool_box_plan on xy(510 mm) {
+    s0 = rect(400 mm, 1300 mm, center: [1000 mm, -2200 mm], corner: 30 mm)
+    s1 = rect(400 mm, 1300 mm, center: [-1000 mm, -2200 mm], corner: 30 mm)
+    outline = s0 + s1
+  }
+  tool_box = extrude(tool_box_plan, 420 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

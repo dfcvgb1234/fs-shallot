@@ -1,0 +1,31 @@
+partdown 3
+part "Water tanker, 24,000 L: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Mudguard
+  sketch mudguard_plan on yz(760 mm) {
+    s0 = polygon([[-1372.69 mm, 1039.82 mm], [-1280.84 mm, 1155.56 mm], [-1167.84 mm, 1250.75 mm], [-1038.17 mm, 1321.59 mm], [-897.02 mm, 1365.25 mm], [-750 mm, 1380 mm], [2050 mm, 1380 mm], [2197.02 mm, 1365.25 mm], [2338.17 mm, 1321.59 mm], [2467.84 mm, 1250.75 mm], [2580.84 mm, 1155.56 mm], [2672.69 mm, 1039.82 mm], [2647.44 mm, 1023.61 mm], [2559.32 mm, 1134.66 mm], [2450.9 mm, 1225.99 mm], [2326.49 mm, 1293.95 mm], [2191.06 mm, 1335.85 mm], [2050 mm, 1350 mm], [-750 mm, 1350 mm], [-891.06 mm, 1335.85 mm], [-1026.49 mm, 1293.95 mm], [-1150.9 mm, 1225.99 mm], [-1259.32 mm, 1134.66 mm], [-1347.44 mm, 1023.61 mm]])
+  }
+  mudguard = extrude(mudguard_plan, 480 mm)
+  // Mudguard
+  sketch mudguard_2_plan on yz(-1240 mm) {
+    s0 = polygon([[-1372.69 mm, 1039.82 mm], [-1280.84 mm, 1155.56 mm], [-1167.84 mm, 1250.75 mm], [-1038.17 mm, 1321.59 mm], [-897.02 mm, 1365.25 mm], [-750 mm, 1380 mm], [2050 mm, 1380 mm], [2197.02 mm, 1365.25 mm], [2338.17 mm, 1321.59 mm], [2467.84 mm, 1250.75 mm], [2580.84 mm, 1155.56 mm], [2672.69 mm, 1039.82 mm], [2647.44 mm, 1023.61 mm], [2559.32 mm, 1134.66 mm], [2450.9 mm, 1225.99 mm], [2326.49 mm, 1293.95 mm], [2191.06 mm, 1335.85 mm], [2050 mm, 1350 mm], [-750 mm, 1350 mm], [-891.06 mm, 1335.85 mm], [-1026.49 mm, 1293.95 mm], [-1150.9 mm, 1225.99 mm], [-1259.32 mm, 1134.66 mm], [-1347.44 mm, 1023.61 mm]])
+  }
+  mudguard_2 = extrude(mudguard_2_plan, 480 mm)
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -3200 mm, 960 mm], [0, -5400 mm, 720 mm]], d: 100 mm)
+  // Filling lids
+  sketch filling_lids_plan on xy(3100 mm) {
+    s0 = circle(d: 500 mm, center: [0, -1700 mm])
+    s1 = circle(d: 500 mm, center: [0, 1700 mm])
+    outline = s0 + s1
+  }
+  filling_lids = extrude(filling_lids_plan, 170 mm)
+  // Suction coupling
+  suction_coupling = tube(along: [[-1250 mm, -3850 mm, 800 mm], [-1380 mm, -3850 mm, 800 mm]], d: 230 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

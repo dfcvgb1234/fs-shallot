@@ -1,0 +1,15 @@
+partdown 3
+part "Self-propelled sprayer, 48 m: clean water tank" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#3f7fa8"
+  made by mold
+
+  // Clean water tank
+  sketch clean_water_tank_plan on xy(1120 mm) {
+    s0 = rect(400 mm, 900 mm, center: [-720 mm, -200 mm], corner: 100 mm)
+  }
+  clean_water_tank = extrude(clean_water_tank_plan, 460 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

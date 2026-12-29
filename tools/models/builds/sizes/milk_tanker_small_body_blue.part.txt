@@ -1,0 +1,23 @@
+partdown 3
+part "Milk tanker, 5,000 L: blue bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#2b5f8a"
+  made by laser then bend then weld then coat
+
+  // Blue band along the tank
+  sketch blue_band_along_the_tank_plan on xz(-1410 mm) {
+    s0 = ellipse(1814 mm, 1464 mm, center: [0, 1550 mm])
+    c0 = rect(2200 mm, 940 mm, center: [0, 2100 mm])
+    c1 = rect(2200 mm, 940 mm, center: [0, 930 mm])
+    outline = s0 - c0 - c1
+  }
+  blue_band_along_the_tank = extrude(blue_band_along_the_tank_plan, 2720 mm)
+  // Valve lever
+  sketch valve_lever_plan on xz(-1930 mm) {
+    s0 = rect(50 mm, 280 mm, center: [120 mm, 1220 mm])
+  }
+  valve_lever = extrude(valve_lever_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,17 @@
+partdown 3
+part "Self-propelled sprayer, 24 m: amber lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#e08a1c"
+  made by injection_mold
+
+  // Beacons
+  sketch beacons_plan on xy(3200 mm) {
+    s0 = circle(d: 120 mm, center: [550 mm, -150 mm])
+    s1 = circle(d: 120 mm, center: [-550 mm, -150 mm])
+    outline = s0 + s1
+  }
+  beacons = extrude(beacons_plan, 180 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

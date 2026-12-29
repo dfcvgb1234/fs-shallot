@@ -1,0 +1,15 @@
+partdown 3
+part "Milk tanker, 5,000 L: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Manhole seal
+  sketch manhole_seal_plan on xy(2375 mm) {
+    s0 = circle(d: 380 mm, center: [0, 0])
+  }
+  manhole_seal = extrude(manhole_seal_plan, 60 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

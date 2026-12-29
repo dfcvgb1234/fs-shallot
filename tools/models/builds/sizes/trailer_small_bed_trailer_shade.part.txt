@@ -1,0 +1,59 @@
+partdown 3
+part "Grain trailer, 6 t: bed, dark red parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#7d2417"
+  made by laser then bend then weld then coat
+
+  // Top rails
+  sketch top_rails_plan on xz(-20 mm) {
+    s0 = rect(100 mm, 100 mm, center: [1090 mm, 1120 mm])
+    s1 = rect(100 mm, 100 mm, center: [-1090 mm, 1120 mm])
+    outline = s0 + s1
+  }
+  top_rails = extrude(top_rails_plan, 3950 mm)
+  // Side ribs
+  sketch side_ribs_plan on xz(20 mm) {
+    s0 = polygon([[960 mm, 20 mm], [1030 mm, 20 mm], [1030 mm, 350 mm], [1150 mm, 1080 mm], [1080 mm, 1080 mm], [960 mm, 370 mm]])
+    s1 = polygon([[-960 mm, 370 mm], [-1080 mm, 1080 mm], [-1150 mm, 1080 mm], [-1030 mm, 350 mm], [-1030 mm, 20 mm], [-960 mm, 20 mm]])
+    outline = s0 + s1
+  }
+  side_ribs = extrude(side_ribs_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_2_plan on xz(965 mm) {
+    s0 = polygon([[960 mm, 20 mm], [1030 mm, 20 mm], [1030 mm, 350 mm], [1150 mm, 1080 mm], [1080 mm, 1080 mm], [960 mm, 370 mm]])
+    s1 = polygon([[-960 mm, 370 mm], [-1080 mm, 1080 mm], [-1150 mm, 1080 mm], [-1030 mm, 350 mm], [-1030 mm, 20 mm], [-960 mm, 20 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_2 = extrude(side_ribs_2_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_3_plan on xz(1910 mm) {
+    s0 = polygon([[960 mm, 20 mm], [1030 mm, 20 mm], [1030 mm, 350 mm], [1150 mm, 1080 mm], [1080 mm, 1080 mm], [960 mm, 370 mm]])
+    s1 = polygon([[-960 mm, 370 mm], [-1080 mm, 1080 mm], [-1150 mm, 1080 mm], [-1030 mm, 350 mm], [-1030 mm, 20 mm], [-960 mm, 20 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_3 = extrude(side_ribs_3_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_4_plan on xz(2855 mm) {
+    s0 = polygon([[960 mm, 20 mm], [1030 mm, 20 mm], [1030 mm, 350 mm], [1150 mm, 1080 mm], [1080 mm, 1080 mm], [960 mm, 370 mm]])
+    s1 = polygon([[-960 mm, 370 mm], [-1080 mm, 1080 mm], [-1150 mm, 1080 mm], [-1030 mm, 350 mm], [-1030 mm, 20 mm], [-960 mm, 20 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_4 = extrude(side_ribs_4_plan, 80 mm)
+  // Side ribs
+  sketch side_ribs_5_plan on xz(3800 mm) {
+    s0 = polygon([[960 mm, 20 mm], [1030 mm, 20 mm], [1030 mm, 350 mm], [1150 mm, 1080 mm], [1080 mm, 1080 mm], [960 mm, 370 mm]])
+    s1 = polygon([[-960 mm, 370 mm], [-1080 mm, 1080 mm], [-1150 mm, 1080 mm], [-1030 mm, 350 mm], [-1030 mm, 20 mm], [-960 mm, 20 mm]])
+    outline = s0 + s1
+  }
+  side_ribs_5 = extrude(side_ribs_5_plan, 80 mm)
+  // Bed runners
+  sketch bed_runners_plan on xy(-60 mm) {
+    s0 = rect(100 mm, 3800 mm, center: [420 mm, -1950 mm])
+    s1 = rect(100 mm, 3800 mm, center: [-420 mm, -1950 mm])
+    outline = s0 + s1
+  }
+  bed_runners = extrude(bed_runners_plan, 70 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

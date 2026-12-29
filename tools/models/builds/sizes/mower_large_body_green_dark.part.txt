@@ -1,0 +1,74 @@
+partdown 3
+part "Disc mower, 8.7 m: dark green parts" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#204a31"
+  made by laser then bend then weld then coat
+
+  // Hood ribs
+  sketch hood_ribs_plan on yz(-1240 mm) {
+    s0 = stroke([[-820 mm, 440 mm], [-700 mm, 680 mm], [-300 mm, 780 mm], [300 mm, 780 mm], [650 mm, 570 mm]], width: 50 mm)
+  }
+  hood_ribs = extrude(hood_ribs_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_2_plan on yz(-440 mm) {
+    s0 = stroke([[-820 mm, 440 mm], [-700 mm, 680 mm], [-300 mm, 780 mm], [300 mm, 780 mm], [650 mm, 570 mm]], width: 50 mm)
+  }
+  hood_ribs_2 = extrude(hood_ribs_2_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_3_plan on yz(360 mm) {
+    s0 = stroke([[-820 mm, 440 mm], [-700 mm, 680 mm], [-300 mm, 780 mm], [300 mm, 780 mm], [650 mm, 570 mm]], width: 50 mm)
+  }
+  hood_ribs_3 = extrude(hood_ribs_3_plan, 80 mm)
+  // Hood ribs
+  sketch hood_ribs_4_plan on yz(1160 mm) {
+    s0 = stroke([[-820 mm, 440 mm], [-700 mm, 680 mm], [-300 mm, 780 mm], [300 mm, 780 mm], [650 mm, 570 mm]], width: 50 mm)
+  }
+  hood_ribs_4 = extrude(hood_ribs_4_plan, 80 mm)
+  // Main beam
+  main_beam = tube(along: [[0, 1500 mm, 1020 mm], [0, -600 mm, 1060 mm], [0, -1600 mm, 1000 mm], [0, -3700 mm, 660 mm], [0, -4350 mm, 550 mm]], d: 200 mm, bend: 400 mm)
+  // Jack bracket
+  frame jack_bracket_at = place(origin: [-320 mm, -3200 mm, 780 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch jack_bracket_plan on jack_bracket_at { outline = rect(80 mm, 80 mm) }
+  jack_bracket = extrude(jack_bracket_plan, 320 mm)
+  // Cross beam
+  frame cross_beam_at = place(origin: [-1580 mm, 250 mm, 920 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch cross_beam_plan on cross_beam_at { outline = rect(130 mm, 130 mm) }
+  cross_beam = extrude(cross_beam_plan, 3160 mm)
+  // Cross beam
+  frame cross_beam_2_at = place(origin: [-1580 mm, -450 mm, 920 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch cross_beam_2_plan on cross_beam_2_at { outline = rect(130 mm, 130 mm) }
+  cross_beam_2 = extrude(cross_beam_2_plan, 3160 mm)
+  // Hinge plates
+  sketch hinge_plates_plan on xz(-300 mm) {
+    s0 = polygon([[1450 mm, 860 mm], [1560 mm, 700 mm], [1690 mm, 720 mm], [1690 mm, 880 mm], [1550 mm, 980 mm]])
+    s1 = polygon([[-1550 mm, 980 mm], [-1690 mm, 880 mm], [-1690 mm, 720 mm], [-1560 mm, 700 mm], [-1450 mm, 860 mm]])
+    outline = s0 + s1
+  }
+  hinge_plates = extrude(hinge_plates_plan, 100 mm)
+  // Hinge plates
+  sketch hinge_plates_2_plan on xz(400 mm) {
+    s0 = polygon([[1450 mm, 860 mm], [1560 mm, 700 mm], [1690 mm, 720 mm], [1690 mm, 880 mm], [1550 mm, 980 mm]])
+    s1 = polygon([[-1550 mm, 980 mm], [-1690 mm, 880 mm], [-1690 mm, 720 mm], [-1560 mm, 700 mm], [-1450 mm, 860 mm]])
+    outline = s0 + s1
+  }
+  hinge_plates_2 = extrude(hinge_plates_2_plan, 100 mm)
+  // Wheel beam
+  frame wheel_beam_at = place(origin: [-720 mm, 1350 mm, 1000 mm], z: [1, 0, 0], x: [0, 1, 0])
+  sketch wheel_beam_plan on wheel_beam_at { outline = rect(140 mm, 140 mm) }
+  wheel_beam = extrude(wheel_beam_plan, 1440 mm)
+  // Wheel arm
+  frame wheel_arm_at = place(origin: [700 mm, 1300 mm, 1000 mm], z: [0, 0.69253, -0.72139], x: [-1, 0, 0])
+  sketch wheel_arm_plan on wheel_arm_at { outline = rect(120 mm, 160 mm) }
+  wheel_arm = extrude(wheel_arm_plan, 693.11 mm)
+  // Wheel arm
+  frame wheel_arm_2_at = place(origin: [-700 mm, 1300 mm, 1000 mm], z: [0, 0.69253, -0.72139], x: [-1, 0, 0])
+  sketch wheel_arm_2_plan on wheel_arm_2_at { outline = rect(120 mm, 160 mm) }
+  wheel_arm_2 = extrude(wheel_arm_2_plan, 693.11 mm)
+  // Axle stubs
+  axle_stubs = tube(along: [[-980 mm, 1750 mm, 500 mm], [-680 mm, 1750 mm, 500 mm]], d: 90 mm)
+  // Axle stubs
+  axle_stubs_2 = tube(along: [[980 mm, 1750 mm, 500 mm], [680 mm, 1750 mm, 500 mm]], d: 90 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

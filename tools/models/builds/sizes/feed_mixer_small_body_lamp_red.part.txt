@@ -1,0 +1,15 @@
+partdown 3
+part "Feed mixer wagon, 5 t: rear lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#a3161a"
+  made by injection_mold
+
+  // Weigh display digits
+  sketch weigh_display_digits_plan on xz(1170 mm) {
+    s0 = rect(260 mm, 100 mm, center: [-400 mm, 1700 mm])
+  }
+  weigh_display_digits = extrude(weigh_display_digits_plan, 20 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

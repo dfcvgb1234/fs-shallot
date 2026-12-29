@@ -1,0 +1,38 @@
+partdown 3
+part "Feed mixer wagon, 5 t: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Axle
+  axle = tube(along: [[-880 mm, 860 mm, 420 mm], [880 mm, 860 mm, 420 mm]], d: 120 mm)
+  // Spring seats
+  sketch spring_seats_plan on xy(400 mm) {
+    s0 = rect(140 mm, 420 mm, center: [450 mm, 860 mm])
+    s1 = rect(140 mm, 420 mm, center: [-450 mm, 860 mm])
+    outline = s0 + s1
+  }
+  spring_seats = extrude(spring_seats_plan, 130 mm)
+  // Gearbox under the auger
+  sketch gearbox_under_the_auger_plan on xy(320 mm) {
+    s0 = circle(d: 440 mm, center: [0, 250 mm])
+  }
+  gearbox_under_the_auger = extrude(gearbox_under_the_auger_plan, 380 mm)
+  // Weigh display
+  sketch weigh_display_plan on xy(1550 mm) {
+    s0 = rect(360 mm, 120 mm, center: [-400 mm, -1120 mm], corner: 20 mm)
+  }
+  weigh_display = extrude(weigh_display_plan, 260 mm)
+  // Display arm
+  frame display_arm_at = place(origin: [-400 mm, -1100 mm, 1580 mm], z: [0, 1, 0], x: [-1, 0, 0])
+  sketch display_arm_plan on display_arm_at { outline = rect(50 mm, 50 mm) }
+  display_arm = extrude(display_arm_plan, 330 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-1420 mm) {
+    s0 = rect(1760 mm, 50 mm, center: [0, 620 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

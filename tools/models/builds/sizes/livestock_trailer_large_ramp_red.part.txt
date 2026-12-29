@@ -1,0 +1,15 @@
+partdown 3
+part "Livestock trailer, 18 cattle: ramp, red bodywork" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#a3221b"
+  made by laser then bend then weld then coat
+
+  // Ramp panel
+  sketch ramp_panel_plan on xz(-20 mm) {
+    s0 = rect(2300 mm, 643.5 mm, center: [0, 331.5 mm])
+  }
+  ramp_panel = extrude(ramp_panel_plan, 40 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

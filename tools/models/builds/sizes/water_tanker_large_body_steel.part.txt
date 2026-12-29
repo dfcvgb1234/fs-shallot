@@ -1,0 +1,31 @@
+partdown 3
+part "Water tanker, 24,000 L: bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Towing eye
+  sketch towing_eye_plan on xy(455 mm) {
+    s0 = circle(d: 200 mm, center: [0, -5600 mm])
+    c0 = circle(d: 90 mm, center: [0, -5600 mm])
+    outline = s0 - c0
+  }
+  towing_eye = extrude(towing_eye_plan, 70 mm)
+  // Eye shank
+  sketch eye_shank_plan on xy(460 mm) {
+    s0 = rect(100 mm, 120 mm, center: [0, -5460 mm])
+  }
+  eye_shank = extrude(eye_shank_plan, 60 mm)
+  // Jack
+  jack = tube(along: [[-370 mm, -4730 mm, 100 mm], [-370 mm, -4730 mm, 950 mm]], d: 80 mm)
+  // Jack foot
+  sketch jack_foot_plan on xy(80 mm) {
+    s0 = rect(200 mm, 200 mm, center: [-370 mm, -4730 mm])
+  }
+  jack_foot = extrude(jack_foot_plan, 30 mm)
+  // Suction pipe
+  suction_pipe = tube(along: [[-320 mm, -3850 mm, 1200 mm], [-950 mm, -3850 mm, 1200 mm], [-950 mm, -3850 mm, 800 mm], [-1300 mm, -3850 mm, 800 mm]], d: 170 mm, bend: 180 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,17 @@
+partdown 3
+part "Disc mower, 8.7 m: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Curtain at the front
+  sketch curtain_at_the_front_plan on yz(-1520 mm) {
+    s0 = polygon([[-800 mm, 140 mm], [-800 mm, 440 mm], [-830 mm, 440 mm], [-830 mm, 140 mm]])
+  }
+  curtain_at_the_front = extrude(curtain_at_the_front_plan, 3040 mm)
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -1200 mm, 920 mm], [0, -4300 mm, 780 mm]], d: 100 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

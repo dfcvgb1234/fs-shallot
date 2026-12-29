@@ -29,13 +29,13 @@ test("a barn's bays sit side by side inside it, with aprons out in front", () =>
     expect(barn.contains(barn.position[0], barn.position[1])).toBe(true);
 });
 
-test("the shop sells every category, with three sizes of tractor, combine, spreader, sprayer, baler and every soil tool", () => {
+test("the shop sells every category, with three sizes of tractor, combine, sprayer, baler and nearly every other tool", () => {
     expect(new Set(SHOP.map((M) => new M().category))).toEqual(new Set(["harvester", "tractor", "truck", "trailer", "drill", "header", "plough", "cultivator", "disc-harrow", "seedbed", "spreader", "sprayer", "self-propelled", "mower", "baler", "bale-trailer", "water-tanker", "feed-mixer", "straw-blower", "tanker", "livestock-trailer", "manure-spreader"]));
     const count = (category: string) => SHOP.filter((M) => new M().category === category).length;
     expect([count("tractor"), count("harvester"), count("header")]).toEqual([3, 3, 2]);
-    for (const kind of ["plough", "cultivator", "disc-harrow", "seedbed", "spreader", "baler"]) expect(count(kind)).toBe(3);
-    // The largest sprayer drives itself.
-    expect([count("sprayer"), count("self-propelled")]).toEqual([2, 1]);
+    for (const kind of ["plough", "cultivator", "disc-harrow", "seedbed", "spreader", "baler", "trailer", "mower", "water-tanker", "feed-mixer", "straw-blower", "tanker", "livestock-trailer", "manure-spreader"]) expect(count(kind)).toBe(3);
+    // Three more sprayers drive themselves.
+    expect([count("sprayer"), count("self-propelled")]).toEqual([2, 3]);
 });
 
 test("vehicles leave a bay forwards and reverse back into it, ending parked facing out", () => {

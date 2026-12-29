@@ -1,0 +1,51 @@
+partdown 3
+part "Feed mixer wagon, 16 t: dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Axle
+  axle = tube(along: [[-1000 mm, 750 mm, 500 mm], [1000 mm, 750 mm, 500 mm]], d: 120 mm)
+  // Axle
+  axle_2 = tube(along: [[-1000 mm, 1950 mm, 500 mm], [1000 mm, 1950 mm, 500 mm]], d: 120 mm)
+  // Spring seats
+  sketch spring_seats_plan on xy(480 mm) {
+    s0 = rect(140 mm, 420 mm, center: [450 mm, 750 mm])
+    s1 = rect(140 mm, 420 mm, center: [-450 mm, 750 mm])
+    s2 = rect(140 mm, 420 mm, center: [450 mm, 1950 mm])
+    s3 = rect(140 mm, 420 mm, center: [-450 mm, 1950 mm])
+    outline = s0 + s1 + s2 + s3
+  }
+  spring_seats = extrude(spring_seats_plan, 210 mm)
+  // Gearboxes under the augers
+  sketch gearboxes_under_the_augers_plan on xy(400 mm) {
+    s0 = circle(d: 500 mm, center: [0, -770 mm])
+    s1 = circle(d: 500 mm, center: [0, 1870 mm])
+    outline = s0 + s1
+  }
+  gearboxes_under_the_augers = extrude(gearboxes_under_the_augers_plan, 480 mm)
+  // Shaft between the gearboxes
+  shaft_between_the_gearboxes = tube(along: [[0, -770 mm, 560 mm], [0, 1870 mm, 560 mm]], d: 100 mm)
+  // Trough of the cross belt
+  sketch trough_of_the_cross_belt_plan on yz(-1140 mm) {
+    s0 = polygon([[-2280 mm, 780 mm], [-2280 mm, 1080 mm], [-2320 mm, 1080 mm], [-2320 mm, 860 mm], [-2840 mm, 860 mm], [-2840 mm, 1080 mm], [-2880 mm, 1080 mm], [-2880 mm, 780 mm]])
+  }
+  trough_of_the_cross_belt = extrude(trough_of_the_cross_belt_plan, 2280 mm)
+  // Weigh display
+  sketch weigh_display_plan on xy(1730 mm) {
+    s0 = rect(360 mm, 120 mm, center: [-720 mm, -2500 mm], corner: 20 mm)
+  }
+  weigh_display = extrude(weigh_display_plan, 260 mm)
+  // Display arm
+  frame display_arm_at = place(origin: [-720 mm, -2480 mm, 1760 mm], z: [0, 1, 0], x: [-1, 0, 0])
+  sketch display_arm_plan on display_arm_at { outline = rect(50 mm, 50 mm) }
+  display_arm = extrude(display_arm_plan, 330 mm)
+  // Light bar
+  sketch light_bar_plan on xz(-3280 mm) {
+    s0 = rect(2160 mm, 50 mm, center: [0, 660 mm])
+  }
+  light_bar = extrude(light_bar_plan, 50 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

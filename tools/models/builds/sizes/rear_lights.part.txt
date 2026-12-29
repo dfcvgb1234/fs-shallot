@@ -1,0 +1,24 @@
+partdown 3
+part "Rear lights and stripes" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#a3161a"
+  made by injection_mold
+  param width = 2000 mm in 1000..3000 mm "Width over the boards"
+
+  // Stripes on the warning boards
+  let middle = width / 2 - 160 mm
+  sketch stripes_plan on xz(-40 mm) {
+    stripe = repeat(polygon([[-75 mm, -120 mm], [-30 mm, -120 mm], [75 mm, 120 mm], [30 mm, 120 mm]]), at: [[middle - 90 mm, 0], [middle, 0], [middle + 90 mm, 0]])
+    outline = stripe + mirror(stripe, across: y)
+  }
+  stripes = extrude(stripes_plan, 20 mm)
+  // Tail lights
+  sketch lamps_plan on xz(-50 mm) {
+    lamp = rect(180 mm, 90 mm, center: [middle - 250 mm, 0])
+    outline = lamp + mirror(lamp, across: y)
+  }
+  lamps = extrude(lamps_plan, 60 mm)
+
+  // The middle of the light bar's back
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,28 @@
+partdown 3
+part "Feed mixer wagon, 16 t: auger front, bare steel" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#8f969b"
+  made by laser then bend then weld
+
+  // Auger core
+  frame auger_core_at = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+  sketch auger_core_plan on auger_core_at { half = polygon([[0, 0], [316.8 mm, 0], [316.8 mm, 100 mm], [176 mm, 300 mm], [105.6 mm, 1500 mm], [0, 1500 mm]]) }
+  auger_core = revolve(auger_core_plan, axis: y)
+  // Bottom plate
+  sketch bottom_plate_plan on xy {
+    s0 = circle(d: 1760 mm, center: [0, 0])
+  }
+  bottom_plate = extrude(bottom_plate_plan, 30 mm)
+  // Flight, narrower toward the top
+  sketch flight_0_plan on xz { blade = rect(792 mm, 24 mm, center: [484 mm, 30 mm]) }
+  flight_0 = sweep(flight_0_plan, along: helix(pitch: 506 mm, turns: 0.85))
+  // Flight, narrower toward the top
+  sketch flight_1_plan on xz { blade = rect(581 mm, 24 mm, center: [378 mm, 460 mm]) }
+  flight_1 = sweep(flight_1_plan, along: helix(pitch: 506 mm, turns: 0.85))
+  // Flight, narrower toward the top
+  sketch flight_2_plan on xz { blade = rect(334 mm, 24 mm, center: [255 mm, 890 mm]) }
+  flight_2 = sweep(flight_2_plan, along: helix(pitch: 506 mm, turns: 0.85))
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

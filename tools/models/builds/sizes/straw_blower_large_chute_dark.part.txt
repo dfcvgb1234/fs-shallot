@@ -1,0 +1,25 @@
+partdown 3
+part "Straw blower, 8 t: chute, dark steel" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33373b"
+  made by laser then bend then weld then coat
+
+  // Turning ring
+  sketch turning_ring_plan on xy {
+    s0 = circle(d: 522 mm, center: [0, 0])
+  }
+  turning_ring = extrude(turning_ring_plan, 90 mm)
+  // Flap cheek
+  sketch flap_cheek_plan on yz(157.2 mm) {
+    s0 = polygon([[-828 mm, 853.2 mm], [-1440 mm, 745.2 mm], [-1404 mm, 619.2 mm], [-864 mm, 612 mm]])
+  }
+  flap_cheek = extrude(flap_cheek_plan, 24 mm)
+  // Flap cheek
+  sketch flap_cheek_2_plan on yz(-181.2 mm) {
+    s0 = polygon([[-828 mm, 853.2 mm], [-1440 mm, 745.2 mm], [-1404 mm, 619.2 mm], [-864 mm, 612 mm]])
+  }
+  flap_cheek_2 = extrude(flap_cheek_2_plan, 24 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

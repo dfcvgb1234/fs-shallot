@@ -1,0 +1,63 @@
+partdown 3
+part "Livestock trailer, 18 cattle: galvanized parts" {
+  material "Galvanized steel" (density: 7850 kg/m3)
+  color "#a9b0b3"
+  made by laser then bend then weld
+
+  // Side slats
+  sketch side_slats_plan on yz(1215 mm) {
+    s0 = rect(9520 mm, 112 mm, center: [0, 1544 mm])
+    s1 = rect(9520 mm, 112 mm, center: [0, 1744 mm])
+    s2 = rect(9520 mm, 112 mm, center: [0, 1944 mm])
+    s3 = rect(9520 mm, 112 mm, center: [0, 2144 mm])
+    s4 = rect(9520 mm, 112 mm, center: [0, 2344 mm])
+    s5 = rect(9520 mm, 112 mm, center: [0, 2544 mm])
+    s6 = rect(9520 mm, 112 mm, center: [0, 2744 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  side_slats = extrude(side_slats_plan, 25 mm)
+  // Side slats
+  sketch side_slats_2_plan on yz(-1240 mm) {
+    s0 = rect(9520 mm, 112 mm, center: [0, 1544 mm])
+    s1 = rect(9520 mm, 112 mm, center: [0, 1744 mm])
+    s2 = rect(9520 mm, 112 mm, center: [0, 1944 mm])
+    s3 = rect(9520 mm, 112 mm, center: [0, 2144 mm])
+    s4 = rect(9520 mm, 112 mm, center: [0, 2344 mm])
+    s5 = rect(9520 mm, 112 mm, center: [0, 2544 mm])
+    s6 = rect(9520 mm, 112 mm, center: [0, 2744 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  side_slats_2 = extrude(side_slats_2_plan, 25 mm)
+  // Front slats
+  sketch front_slats_plan on xz(4760 mm) {
+    s0 = rect(2440 mm, 112 mm, center: [0, 1544 mm])
+    s1 = rect(2440 mm, 112 mm, center: [0, 1744 mm])
+    s2 = rect(2440 mm, 112 mm, center: [0, 1944 mm])
+    s3 = rect(2440 mm, 112 mm, center: [0, 2144 mm])
+    s4 = rect(2440 mm, 112 mm, center: [0, 2344 mm])
+    s5 = rect(2440 mm, 112 mm, center: [0, 2544 mm])
+    s6 = rect(2440 mm, 112 mm, center: [0, 2744 mm])
+    outline = s0 + s1 + s2 + s3 + s4 + s5 + s6
+  }
+  front_slats = extrude(front_slats_plan, 25 mm)
+  // Front gable
+  sketch front_gable_plan on xz(4760 mm) {
+    s0 = polygon([[-1230 mm, 2780 mm], [-1250 mm, 2840 mm], [-900 mm, 2940 mm], [-450 mm, 2980 mm], [450 mm, 2980 mm], [900 mm, 2940 mm], [1250 mm, 2840 mm], [1230 mm, 2780 mm]])
+  }
+  front_gable = extrude(front_gable_plan, 25 mm)
+  // Side door
+  sketch side_door_plan on yz(1230 mm) {
+    s0 = rect(800 mm, 1500 mm, center: [-3750 mm, 1530 mm])
+  }
+  side_door = extrude(side_door_plan, 40 mm)
+  // Tool box
+  sketch tool_box_plan on xy(310 mm) {
+    s0 = rect(400 mm, 1100 mm, center: [1010 mm, -2900 mm], corner: 30 mm)
+    s1 = rect(400 mm, 1100 mm, center: [-1010 mm, -2900 mm], corner: 30 mm)
+    outline = s0 + s1
+  }
+  tool_box = extrude(tool_box_plan, 320 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

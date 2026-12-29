@@ -1,0 +1,22 @@
+partdown 3
+part "Manure spreader, 5,000 L: black plastic" {
+  material "Polyethylene" (density: 950 kg/m3)
+  color "#1f2123"
+  made by mold
+
+  // Mudguard
+  sketch mudguard_plan on yz(700 mm) {
+    s0 = polygon([[-218.83 mm, 1191.07 mm], [-120.91 mm, 1293.93 mm], [-6.17 mm, 1377.59 mm], [121.7 mm, 1439.36 mm], [258.57 mm, 1477.24 mm], [400 mm, 1490 mm], [541.43 mm, 1477.24 mm], [678.3 mm, 1439.36 mm], [806.17 mm, 1377.59 mm], [920.91 mm, 1293.93 mm], [1018.83 mm, 1191.07 mm], [995.33 mm, 1172.42 mm], [901.13 mm, 1271.37 mm], [790.74 mm, 1351.86 mm], [667.73 mm, 1411.28 mm], [536.06 mm, 1447.72 mm], [400 mm, 1460 mm], [263.94 mm, 1447.72 mm], [132.27 mm, 1411.28 mm], [9.26 mm, 1351.86 mm], [-101.13 mm, 1271.37 mm], [-195.33 mm, 1172.42 mm]])
+  }
+  mudguard = extrude(mudguard_plan, 460 mm)
+  // Mudguard
+  sketch mudguard_2_plan on yz(-1160 mm) {
+    s0 = polygon([[-218.83 mm, 1191.07 mm], [-120.91 mm, 1293.93 mm], [-6.17 mm, 1377.59 mm], [121.7 mm, 1439.36 mm], [258.57 mm, 1477.24 mm], [400 mm, 1490 mm], [541.43 mm, 1477.24 mm], [678.3 mm, 1439.36 mm], [806.17 mm, 1377.59 mm], [920.91 mm, 1293.93 mm], [1018.83 mm, 1191.07 mm], [995.33 mm, 1172.42 mm], [901.13 mm, 1271.37 mm], [790.74 mm, 1351.86 mm], [667.73 mm, 1411.28 mm], [536.06 mm, 1447.72 mm], [400 mm, 1460 mm], [263.94 mm, 1447.72 mm], [132.27 mm, 1411.28 mm], [9.26 mm, 1351.86 mm], [-101.13 mm, 1271.37 mm], [-195.33 mm, 1172.42 mm]])
+  }
+  mudguard_2 = extrude(mudguard_2_plan, 460 mm)
+  // Drive shaft guard
+  drive_shaft_guard = tube(along: [[0, -2000 mm, 780 mm], [0, -3250 mm, 720 mm]], d: 100 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

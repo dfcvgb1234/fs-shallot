@@ -1,0 +1,24 @@
+partdown 3
+part "Livestock trailer, 4 cattle: amber lights" {
+  material "Polycarbonate" (density: 1200 kg/m3)
+  color "#e08a1c"
+  made by injection_mold
+
+  // Side lights
+  sketch side_lights_plan on yz(960 mm) {
+    s0 = rect(120 mm, 50 mm, center: [1440 mm, 780 mm])
+    s1 = rect(120 mm, 50 mm, center: [-1350 mm, 780 mm])
+    outline = s0 + s1
+  }
+  side_lights = extrude(side_lights_plan, 22 mm)
+  // Side lights
+  sketch side_lights_2_plan on yz(-982 mm) {
+    s0 = rect(120 mm, 50 mm, center: [1440 mm, 780 mm])
+    s1 = rect(120 mm, 50 mm, center: [-1350 mm, 780 mm])
+    outline = s0 + s1
+  }
+  side_lights_2 = extrude(side_lights_2_plan, 22 mm)
+
+  // Where the machine takes hold of this part
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
