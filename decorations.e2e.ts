@@ -53,7 +53,6 @@ test("a shortcut opens its tab, an area gets a card, and typing its name presses
     expect(await seed.evaluate((node: HTMLInputElement) => node.value)).toBe(before);
     await name.evaluate((node: HTMLInputElement) => node.blur());
     await pick(page, ".decor-card button", "Gravel");
-    await frames.run();
-    expect(await visible(page, ".decor-card button.active")).toEqual(["Gravel"]);
+    await until(frames, () => visible(page, ".decor-card button.active")).toEqual(["Gravel"]);
     expect(await value()).toBe("xr");
 });

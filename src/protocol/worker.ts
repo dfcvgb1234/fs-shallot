@@ -46,7 +46,12 @@ function step(seconds: number, asks: Ask[], timed: boolean): void {
     const timings: Timings = [];
     world.recordSink = timed ? (name, [, ms]) => timings.push([name, ms!]) : undefined;
     world.resource(Clock).budget = budgetFor(seconds);
-    world.step(seconds);
+    try {
+        world.step(seconds);
+    } catch (error) {
+        // The page waits for this step before it asks for another: without an answer the game would stand still.
+        console.error("a step of the rules failed", error);
+    }
     const changes = host!.changes();
     const shown = showAll([...standing, ...asks]);
     post({ type: "stepped", changes, shown, timings: timed ? [["", performance.now() - now], ...timings] : null }, handedOver(changes));
@@ -61,7 +66,11 @@ function watching(): Shown[] {
 
 self.onmessage = async ({ data }: MessageEvent<ToRules>) => {
     if (data.type === "start") {
-        host = await Host.start(data.start);
+        try {
+            host = await Host.start(data.start);
+        } catch (error) {
+            return post({ type: "failed", id: 0, reason: String(error) });
+        }
         const changes = host.changes();
         return post({ type: "stepped", changes, shown: showAll(standing), timings: null }, handedOver(changes));
     }

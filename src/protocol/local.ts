@@ -42,6 +42,7 @@ async function startThread(world: World, start: HostStart): Promise<boolean> {
     }
     const copy = new Copy(world);
     connect(world, remote);
+    globalThis.farmUnanswered = () => remote.unanswered;
     Object.assign(world.resource(Local), {
         step(page: World) {
             // What was done since the last frame first, as there is no other step before that is taken in.

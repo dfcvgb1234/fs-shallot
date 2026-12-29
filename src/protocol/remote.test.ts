@@ -112,3 +112,25 @@ test("time adds up while the rules are at work, and what can't be done says so",
     await frame(0);
     expect([await wrong, await right]).toEqual(["failed", null]);
 }, 60_000);
+
+test("rules that can't start say so", async () => {
+    const nonsense = { countryside: false, choice: { size: 1024n as unknown as number } };
+    await expect(Remote.start(nonsense)).rejects.toThrow();
+});
+
+test("the page knows whether it has been answered", async () => {
+    const { world, frame } = await start();
+    expect(remote!.unanswered).toBe(false);
+    expect(look(world, "bank")).toBeUndefined();
+    expect(remote!.unanswered).toBe(true);
+    await frame(1 / 60);
+    expect(look(world, "bank")).toBeDefined();
+    expect(remote!.unanswered).toBe(false);
+    // An order is answered once the page's copy has what it did.
+    const done = send(world, { type: "speed", speed: 3 });
+    await ask(world, "topBar");
+    expect(remote!.unanswered).toBe(true);
+    await frame(1 / 60);
+    await done;
+    expect(remote!.unanswered).toBe(false);
+});

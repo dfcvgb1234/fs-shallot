@@ -8,6 +8,7 @@ import { startOver } from "../new-game";
 import { PathDebug } from "../path-debug";
 import { look, send } from "../protocol";
 import { randomSeed } from "../terrain";
+import { planOpen } from "../open-plan";
 import { asked, DEBUG_COMMANDS } from "./debug";
 import { clearLines, type Command, CommandError, Console, register, toggleCommand, usageOf } from ".";
 
@@ -69,7 +70,7 @@ const COMMANDS: Command[] = [
             const [seed] = args;
             if (args.length > 1 || (seed !== undefined && !/^[0-9a-f]{1,8}$/i.test(seed))) throw new CommandError("A seed is up to 8 digits, 0–9 and a–f.");
             // As in the menu: a new map would lose the plan.
-            if (look(world, "dock")?.planning) return "Leave the plan first: a new map would lose it.";
+            if (planOpen(world)) return "Leave the plan first: a new map would lose it.";
             const land = { ...look(world, "map")!.choice, seed: seed === undefined ? randomSeed() : Number.parseInt(seed, 16) };
             if (!startOver(land)) newWorld(world, land);
             return `Building map ${land.seed.toString(16).padStart(8, "0")}`;

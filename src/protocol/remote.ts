@@ -24,6 +24,8 @@ export class Remote implements Transport {
     /** seconds that passed on the page and not yet in the rules */
     private seconds = 0;
     private busy = false;
+    /** how many looks at something new haven't been answered */
+    private looks = 0;
     private arrived: { step: Stepped; /** orders that were answered before it, so that it has what they changed */ answered: (() => void)[] } | null;
     private answered: (() => void)[] = [];
 
@@ -40,7 +42,9 @@ export class Remote implements Transport {
         return new Promise((resolve, reject) => {
             const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
             worker.onmessage = ({ data }: MessageEvent<FromRules>) => {
-                if (data.type === "stepped") resolve(new Remote(worker, data));
+                if (data.type === "stepped") return resolve(new Remote(worker, data));
+                worker.terminate();
+                reject(new Error(data.type === "failed" ? data.reason : "no first step"));
             };
             worker.onerror = (event) => {
                 worker.terminate();
@@ -68,11 +72,17 @@ export class Remote implements Transport {
         if (!known || (!ALWAYS.has(key) && forgotten(now - known.at, step - known.step))) {
             this.shown.set(key, { data: undefined, at: now, step });
             // At once, and not with the next step: a panel that opens is waited for.
+            this.looks++;
             this.post({ type: "look", ask });
             return undefined;
         }
         Object.assign(known, { at: now, step });
         return known.data as PanelData<P> | null;
+    }
+
+    /** Whether something was ordered, or looked at for the first time, that the page has no answer to yet. */
+    get unanswered(): boolean {
+        return this.looks > 0 || this.waiting.size > 0 || this.answered.length > 0 || (this.arrived?.answered.length ?? 0) > 0;
     }
 
     /** Let time pass in the rules. While they are still at the last step it adds up. */
@@ -138,7 +148,10 @@ export class Remote implements Transport {
             this.answered = [];
             return this.take(message.shown);
         }
-        if (message.type === "shown") return this.take(message.shown);
+        if (message.type === "shown") {
+            this.looks--;
+            return this.take(message.shown);
+        }
         const asked = this.waiting.get(message.id);
         this.waiting.delete(message.id);
         if (message.type === "failed") return asked?.reject(new Error(message.reason));

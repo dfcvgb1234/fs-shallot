@@ -1,6 +1,7 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices, setInputEnabled } from "@dylanebert/shallot/input";
 import { Build, leavePlanning } from "./build";
+import { planOpen } from "./open-plan";
 import { Console } from "./console";
 import { DepthOfField } from "./depth-of-field";
 import { Dock, DockPlugin } from "./dock";
@@ -73,7 +74,7 @@ export function draftMap(world: World, change: Partial<MapDraft>): void {
 }
 
 /** Why the drafted map can't be created now, or null. */
-export const createProblem = (world: World): string | null => (look(world, "dock")?.planning ? "Close the plan first: a new map would lose it" : null);
+export const createProblem = (world: World): string | null => (planOpen(world) ? "Close the plan first: a new map would lose it" : null);
 
 /** Make the drafted map, unless it is the one there is. */
 export async function applyDraft(world: World): Promise<void> {
@@ -185,7 +186,7 @@ export const SettingsPlugin: Plugin = {
                 state.busy = busy(world);
                 if (state.open || wasBusy || !world.resource(Devices).keys.pressed.has("Escape")) return;
                 const dock = world.resource(Dock);
-                if (look(world, "dock")?.planning) leavePlanning(world);
+                if (planOpen(world)) leavePlanning(world);
                 else if (dock.panel !== null) dock.panel = null;
                 else openSettings(world);
             },

@@ -103,7 +103,7 @@ In the full game `app.world` is the page's: it has the picture, the tools, and a
 
 ## Browser checks have the rules on another thread
 
-In the browser the rules run in a worker, so what a click does shows a few frames later: wait for it with `until(frames, …)`, never with a bare `expect` right after the click. A global that a check sets on the page, or its own `Math.random`, doesn't reach the worker: it has to come with `Starting` (`src/protocol/local.ts`), as the seed and the weather do. `src/protocol/remote.test.ts` checks the way between the threads, with a real worker and without a browser. Renderer checks have it all on one thread.
+In the browser the rules run in a worker, so what a click does shows a few frames later: wait for it with `until(frames, …)`, never with a bare `expect` right after the click. Don't count frames for it either: on a fast page many pass before the answer. `clickSpots` waits until `farmUnanswered()` says there is nothing left to answer. A global that a check sets on the page, or its own `Math.random`, doesn't reach the worker: it has to come with `Starting` (`src/protocol/local.ts`), as the seed and the weather do. `src/protocol/remote.test.ts` checks the way between the threads, with a real worker and without a browser. Renderer checks have it all on one thread.
 
 ## Browser checks don't draw the map
 
