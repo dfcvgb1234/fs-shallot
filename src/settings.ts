@@ -8,6 +8,7 @@ import { Dock, DockPlugin } from "./dock";
 import { FrameStats } from "./frame-stats";
 import { newWorld } from "./game";
 import { LoanDesk } from "./loan-desk";
+import { applyControls, CONTROLS, currentControls } from "./controls";
 import type { MapChoice } from "./countryside/choice";
 import { startOver } from "./new-game";
 import { CROP_DISTANCES, INTERFACE_SIZES, LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
@@ -16,6 +17,7 @@ import { look, send } from "./protocol";
 import { confirmRemoval } from "./removal";
 import { Shop } from "./shop";
 import { Selection } from "./selection";
+import { readLayout } from "./shortcuts";
 import { applyAudio, AUDIO, currentAudio } from "./sound/volumes";
 import { DEFAULT_SETTINGS } from "./terrain";
 
@@ -159,6 +161,7 @@ export function currentGraphics(world: World): Graphics {
 const KEPT: readonly Group[] = [
     group({ storedAs: "farm-graphics", checks: GRAPHICS, now: currentGraphics, apply: applyGraphics }),
     group({ storedAs: "farm-audio", checks: AUDIO, now: currentAudio, apply: applyAudio }),
+    group({ storedAs: "farm-controls", checks: CONTROLS, now: currentControls, apply: applyControls }),
 ];
 
 /** Whether Esc has something to put away, deselect or close before it is the menu's turn. */
@@ -177,6 +180,7 @@ export const SettingsPlugin: Plugin = {
     dependencies: [DockPlugin],
     initialize(world) {
         world.resource(Settings).stored = KEPT.map((choices) => choices.load(world));
+        void readLayout(world);
     },
     systems: [
         {

@@ -21,7 +21,8 @@ const PAGES: { page: SettingsPage; title: string; icon: IconName }[] = [
 /** The menu under Esc: the player's choices, and making a new map. The main menu opens it too, for its settings or for the land of a new game. */
 export function settingsWindow(world: World): { node: HTMLElement; update(): void; dispose(): void } {
     const state = world.resource(Settings);
-    const pages: Record<SettingsPage, Page> = { graphics: graphicsPage(world), audio: audioPage(world), controls: controlsPage(), map: mapPage(world) };
+    const controls = controlsPage(world);
+    const pages: Record<SettingsPage, Page> = { graphics: graphicsPage(world), audio: audioPage(world), controls, map: mapPage(world) };
     const tabs = PAGES.map(({ page, title, icon: drawing }) => {
         const button = element("button", { className: "button settings-tab" }, icon(drawing), title);
         button.addEventListener("click", () => (state.page = page));
@@ -81,6 +82,7 @@ export function settingsWindow(world: World): { node: HTMLElement; update(): voi
         },
         dispose() {
             window.removeEventListener("keydown", onKey, true);
+            controls.dispose();
             node.remove();
         },
     };

@@ -2,6 +2,7 @@ import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import { LinesPlugin } from "@dylanebert/shallot/extras";
 import { LoanDesk } from "./loan-desk";
+import { pressed } from "./shortcuts";
 import { closePreview, turnPreview } from "./shop-preview";
 import type { Bay } from "./economy/purchases";
 import { look } from "./protocol";
@@ -53,11 +54,10 @@ export const ShopPlugin: Plugin = {
             name: "Shop/Input",
             update(world) {
                 const shop = world.resource(Shop);
-                const { pressed } = world.resource(Devices).keys;
-                if (pressed.has("KeyV")) {
+                if (pressed(world, "shop")) {
                     if (shop.open) closeShop(world);
                     else openShop(world);
-                } else if (shop.open && pressed.has("Escape") && !world.resource(LoanDesk).request) closeShop(world);
+                } else if (shop.open && world.resource(Devices).keys.pressed.has("Escape") && !world.resource(LoanDesk).request) closeShop(world);
             },
         },
         {

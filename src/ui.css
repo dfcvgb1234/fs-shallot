@@ -381,7 +381,13 @@ button.bay-row > * { cursor: pointer !important; }
 .switch-row input:checked + .switch { background: var(--green); border-color: var(--green-dark); }
 .switch-row input:checked + .switch::after { background: var(--paper-light); transform: translateX(16px); }
 .switch-row input:focus-visible + .switch { outline: 2px solid var(--selected-line); outline-offset: 1px; }
-.controls-row { display: grid; grid-template-columns: 190px 1fr; gap: 10px; align-items: baseline; padding: 3px 0; }
+.shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px; gap: 2px 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--rule); }
+.shortcut-row.fixed { grid-template-columns: minmax(0, 1fr) auto; min-height: 32px; }
+.shortcut-key { padding: 2px 6px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shortcut-key.empty { color: var(--ink-soft); font-weight: 400; }
+.shortcut-note { grid-column: 1 / -1; color: var(--red); }
+.keys-foot { position: sticky; bottom: -18px; display: flex; gap: 12px; align-items: center; margin: 4px -20px -18px; padding: 10px 20px 14px; border-top: 1px solid var(--rule-strong); background: #f0e4c9; }
+.keys-foot .button { flex: none; }
 .controls-keys { color: var(--ink-soft); }
 .create-map { position: sticky; bottom: -18px; display: grid; gap: 6px; margin: 4px -20px -18px; padding: 10px 20px 14px; border-top: 1px solid var(--rule-strong); background: #f0e4c9; }
 .create-map .button { justify-self: end; min-width: 150px; }

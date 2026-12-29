@@ -1,9 +1,9 @@
 import type { Plugin, World } from "@dylanebert/shallot";
-import { Devices } from "@dylanebert/shallot/input";
 import type { MapChoice } from "./countryside/choice";
 import { look, send } from "./protocol";
 import { ConnectPlugin } from "./protocol/local";
 import { lookAtStart } from "./rts-camera";
+import { pressed } from "./shortcuts";
 import { ViewPlugin } from "./view";
 
 /** Whether the camera should go to the start of a map that is still being made. */
@@ -23,7 +23,7 @@ export const GamePlugin: Plugin = {
         {
             name: "Game/Pause",
             update(world) {
-                if (world.resource(Devices).keys.pressed.has("Space")) send(world, { type: "pause" });
+                if (pressed(world, "pause")) send(world, { type: "pause" });
             },
         },
         {

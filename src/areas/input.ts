@@ -6,6 +6,7 @@ import { corners } from "../protocol/fits";
 import { confirmRemoval } from "../removal";
 import { pick, picked } from "../selection";
 import { cornerOnLand, nearestCorner, outlineClick, pickAt } from "../view/ground";
+import { pressed } from "../shortcuts";
 import { addAreaCorner, AreaDraft, cancelArea, finishArea, undoAreaCorner } from "./draft";
 
 /** Where a corner placed at (x, z) lands: on a nearby corner of a field or another area. */
@@ -34,7 +35,7 @@ export const AreasInputPlugin: Plugin = {
                     if (keys.pressed.has("Escape")) cancelArea(world);
                     if (keys.pressed.has("Backspace")) undoAreaCorner(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishArea(world);
-                } else if (selected && keys.pressed.has("Delete")) {
+                } else if (selected && pressed(world, "remove")) {
                     if (confirmRemoval(world, `area ${selected}`)) send(world, { type: "removeArea", area: selected });
                 } else if (selected && keys.pressed.has("Escape")) pick(world, null);
                 state.cursor = null;

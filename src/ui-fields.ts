@@ -7,6 +7,7 @@ import { Dock } from "./dock";
 import { look, type PanelData, send } from "./protocol";
 import { confirmRemoval, removalAsked } from "./removal";
 import { pick, picked } from "./selection";
+import { keyTitle } from "./ui-keys";
 import { soilFactor, TILLAGE } from "./fields/tillage";
 import { TREATMENTS } from "./fields/treatment";
 import { TILLAGE_GAIN } from "./vehicles";
@@ -32,7 +33,8 @@ export function element<K extends keyof HTMLElementTagNameMap>(
 
 /** A Delete button that has to be pressed twice. `refreshDeleteButtons` keeps what it says current. */
 export function deleteButton(world: World, subject: string, title: string, remove: () => void, label = "Delete"): HTMLButtonElement {
-    const button = element("button", { className: "button danger delete", title: `${title}${label === "Delete" ? " (Del)" : ""}. Nothing is paid back` }, label);
+    const button = element("button", { className: "button danger delete" }, label);
+    keyTitle(world, button, `${title}${label === "Delete" ? " ({remove})" : ""}. Nothing is paid back`);
     button.dataset.subject = subject;
     button.dataset.label = label;
     button.addEventListener("click", () => {
@@ -70,7 +72,7 @@ function describe(value: number, labels: [number, string][]): string {
  */
 export function fieldsPanel(world: World): { node: HTMLElement; update(): void } {
     const dock = world.resource(Dock);
-    const draw = element("button", { className: "button primary draw-field", title: "Draw a new field on the map (F)" }, "Draw field");
+    const draw = keyTitle(world, element("button", { className: "button primary draw-field" }, "Draw field"), "Draw a new field on the map ({field})");
     draw.addEventListener("click", () => setTool(world, "field"));
     const hint = element("div", { className: "hint" }, "No fields yet. Draw one by clicking its corners on the map.");
     const list = element("div", { className: "list-rows field-list" });

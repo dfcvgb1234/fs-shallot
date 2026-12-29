@@ -3,6 +3,7 @@ import { FrameStats } from "./frame-stats";
 import { Picture } from "./picture";
 import { openSettings } from "./settings";
 import { answers } from "./protocol";
+import { Shortcuts } from "./shortcuts";
 import { auctionNote, auctionWindow } from "./ui-auction";
 import { bankNote, bankPanel } from "./ui-bank";
 import { buildBar } from "./ui-build";
@@ -13,6 +14,7 @@ import { dockBar } from "./ui-dock";
 import { economyBar } from "./ui-economy";
 import { element, fieldCard, fieldsPanel, refreshDeleteButtons } from "./ui-fields";
 import { icon } from "./ui-icons";
+import { refreshKeys } from "./ui-keys";
 import { landPanel, plotCard } from "./ui-land";
 import { loanWindow } from "./ui-loan";
 import { machinesPanel } from "./ui-machines";
@@ -156,11 +158,15 @@ export function hud(container: HTMLElement, world: World): () => void {
     let answered = 0;
     /** frames to refresh in because of an answer */
     let fresh = 0;
+    let keys = -1;
     const update = () => {
         updated = performance.now();
         card.update();
         for (const part of parts) part.update();
         refreshDeleteButtons(world, cards);
+        const { version } = world.resource(Shortcuts);
+        if (version !== keys) refreshKeys(world, sheet);
+        keys = version;
     };
     let frame = 0;
     // What a click or key does may only show a few frames later.

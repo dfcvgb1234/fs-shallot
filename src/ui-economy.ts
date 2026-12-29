@@ -4,13 +4,14 @@ import { formatMoney } from "./economy/money";
 import { look, send } from "./protocol";
 import { seasonName } from "./seasons";
 import { element } from "./ui-fields";
+import { keyTitle } from "./ui-keys";
 import { weatherSign } from "./ui-weather";
 
 /** The bar along the top: the date, how fast time goes, and the money. */
 export function economyBar(world: World): { node: HTMLElement; update(): void } {
     const date = element("span", { className: "top-date" });
     const balance = element("span", { className: "top-money", title: "Money" });
-    const pause = element("button", { className: "button speed", title: "Pause (Space)" }, "❚❚");
+    const pause = keyTitle(world, element("button", { className: "button speed" }, "❚❚"), "Pause ({pause})");
     pause.addEventListener("click", () => send(world, { type: "pause" }));
     const speeds = SPEEDS.map((speed) => {
         const button = element("button", { className: "button speed", title: `Time at ${speed}× speed` }, `${speed}×`);

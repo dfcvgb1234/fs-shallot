@@ -7,6 +7,7 @@ import { look, send } from "./protocol";
 import { closeShop, Shop } from "./shop";
 import { Preview } from "./shop-preview";
 import { type Model, PLURALS } from "./structures";
+import { keyTitle } from "./ui-keys";
 import { element, row } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
 import { SHOP, vehicleStats } from "./vehicles";
@@ -44,7 +45,7 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     const place = element("select", { className: "control-input shop-bay", title: "Where it is kept" });
     const problemLine = element("div", { className: "field-hint harvest-hint shop-problem" });
     const buy = element("button", { className: "button primary shop-buy" });
-    const close = element("button", { className: "button shop-close", title: "Close (V or Esc)" }, "×");
+    const close = keyTitle(world, element("button", { className: "button shop-close" }, "×"), "Close ({shop} or Esc)");
     close.addEventListener("click", () => closeShop(world));
     /** the bays in the list, after "any" */
     let bays: Bay[] = [];
