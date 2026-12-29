@@ -33,11 +33,12 @@ import { ANIMAL_KINDS } from "./animals/buildings";
 import { PRODUCTION_KINDS } from "./production/buildings";
 import { type Action, keyOf, Shortcuts } from "./shortcuts";
 import { SURFACES } from "./terrain";
-import { element, formatArea } from "./ui-fields";
+import { element } from "./ui-fields";
 import { icon, type IconName, TOOL_ICONS } from "./ui-icons";
 import { keyCap, keyHint, keyTitle } from "./ui-keys";
 import { SPECIES, SPECIES_LIST } from "./vegetation";
 import { Planting } from "./vegetation/planting";
+import { formatArea, inUnits, landUnit } from "./units";
 
 interface ToolButton {
     tool: Exclude<Tool, null>;
@@ -274,7 +275,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                   ? Math.round(barrierDraftLength(world))
                   : 0;
             const road = roadDraft(world);
-            const area = isAreaTool(tool) ? formatArea(draftSurface(world)) : "";
+            const area = isAreaTool(tool) ? formatArea(world, draftSurface(world)) : "";
             const field = tool === "field" ? Math.round(draftArea(world)) : 0;
             // Adding up the earth is not for every frame.
             const now = performance.now();
@@ -283,7 +284,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const { brushAt } = build;
             const outside = brushAt && !mayChange(world, ...brushAt) ? landProblem(world, [brushAt]) : "";
             const missing = tool === "field" ? plough : "";
-            const key = [world.resource(Shortcuts).version, outside, missing, build.version, fields.version, roads.version, structures.version, areas.version, barriers.version, planted.version, length, road.cost, area, field, volume, JSON.stringify(menu), ...brushRange(world)].join(":");
+            const key = [world.resource(Shortcuts).version, landUnit(world), outside, missing, build.version, fields.version, roads.version, structures.version, areas.version, barriers.version, planted.version, length, road.cost, area, field, volume, JSON.stringify(menu), ...brushRange(world)].join(":");
             if (key === shown) return;
             shown = key;
             // A tool picked up any other way (a key, the Fields panel) opens its tab.
@@ -305,7 +306,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             if (tool === "field") {
                 text =
                     "Click to place corners · click the first corner, double-click or Enter to close · Backspace undo · Esc cancel" +
-                    (field > 0 ? ` · ${formatArea(field)}` : "");
+                    (field > 0 ? ` · ${formatArea(world, field)}` : "");
                 problem = fields.message || missing;
             } else if (isAreaTool(tool)) {
                 text =
@@ -346,7 +347,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             }
             const price = sandbox ? "" : draftPrice(tool, { length, road, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
             if (price) text = `${price} · ${text}`;
-            message.textContent = problem;
+            message.textContent = inUnits(world, problem);
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));
             hint.hidden = !tool;
             const clearing = tool === "clear-plants";

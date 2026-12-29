@@ -7,6 +7,7 @@ import { element } from "./ui-fields";
 import { icon, type IconName } from "./ui-icons";
 import { audioPage } from "./ui-settings-audio";
 import { controlsPage } from "./ui-settings-controls";
+import { gameplayPage } from "./ui-settings-gameplay";
 import { graphicsPage } from "./ui-settings-graphics";
 import { mapPage } from "./ui-settings-map";
 import type { Page } from "./ui-settings-rows";
@@ -15,6 +16,7 @@ const PAGES: { page: SettingsPage; title: string; icon: IconName }[] = [
     { page: "graphics", title: "Graphics", icon: "graphics" },
     { page: "audio", title: "Audio", icon: "audio" },
     { page: "controls", title: "Controls", icon: "controls" },
+    { page: "gameplay", title: "Gameplay", icon: "gameplay" },
     { page: "map", title: "New map", icon: "map" },
 ];
 
@@ -22,7 +24,7 @@ const PAGES: { page: SettingsPage; title: string; icon: IconName }[] = [
 export function settingsWindow(world: World): { node: HTMLElement; update(): void; dispose(): void } {
     const state = world.resource(Settings);
     const controls = controlsPage(world);
-    const pages: Record<SettingsPage, Page> = { graphics: graphicsPage(world), audio: audioPage(world), controls, map: mapPage(world) };
+    const pages: Record<SettingsPage, Page> = { graphics: graphicsPage(world), audio: audioPage(world), controls, gameplay: gameplayPage(world), map: mapPage(world) };
     const tabs = PAGES.map(({ page, title, icon: drawing }) => {
         const button = element("button", { className: "button settings-tab" }, icon(drawing), title);
         button.addEventListener("click", () => (state.page = page));

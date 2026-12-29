@@ -1,5 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices, setInputEnabled } from "@dylanebert/shallot/input";
+import { AutoPausePlugin } from "./auto-pause";
 import { Build, leavePlanning } from "./build";
 import { planOpen } from "./open-plan";
 import { Console } from "./console";
@@ -7,6 +8,7 @@ import { DepthOfField } from "./depth-of-field";
 import { Dock, DockPlugin } from "./dock";
 import { FrameStats } from "./frame-stats";
 import { newWorld } from "./game";
+import { applyGameplay, currentGameplay, GAMEPLAY } from "./gameplay";
 import { LoanDesk } from "./loan-desk";
 import { applyControls, CONTROLS, currentControls } from "./controls";
 import type { MapChoice } from "./countryside/choice";
@@ -21,7 +23,7 @@ import { readLayout } from "./shortcuts";
 import { applyAudio, AUDIO, currentAudio } from "./sound/volumes";
 import { DEFAULT_SETTINGS } from "./terrain";
 
-export type SettingsPage = "graphics" | "audio" | "controls" | "map";
+export type SettingsPage = "graphics" | "audio" | "controls" | "gameplay" | "map";
 
 /** A map as it is being thought up on the New map page: nothing of it is real until it is created. */
 export type MapDraft = MapChoice;
@@ -162,6 +164,7 @@ const KEPT: readonly Group[] = [
     group({ storedAs: "farm-graphics", checks: GRAPHICS, now: currentGraphics, apply: applyGraphics }),
     group({ storedAs: "farm-audio", checks: AUDIO, now: currentAudio, apply: applyAudio }),
     group({ storedAs: "farm-controls", checks: CONTROLS, now: currentControls, apply: applyControls }),
+    group({ storedAs: "farm-gameplay", checks: GAMEPLAY, now: currentGameplay, apply: applyGameplay }),
 ];
 
 /** Whether Esc has something to put away, deselect or close before it is the menu's turn. */
@@ -177,7 +180,7 @@ function busy(world: World): boolean {
 
 export const SettingsPlugin: Plugin = {
     name: "Settings",
-    dependencies: [DockPlugin],
+    dependencies: [DockPlugin, AutoPausePlugin],
     initialize(world) {
         world.resource(Settings).stored = KEPT.map((choices) => choices.load(world));
         void readLayout(world);

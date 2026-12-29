@@ -5,6 +5,7 @@ import { SPREAD_RATE, type Good, goodName, GOODS, amountText, lotOf, SEED_RATE }
 import { look, send } from "./protocol";
 import { LIQUIDS } from "./structures";
 import { element, row } from "./ui-fields";
+import { landSize, landUnit, perLand } from "./units";
 
 /** The good each store's card has open, and how much of it is to be bought, by the store's id, in each world. */
 const Opened = { create: () => new Map<number, { good: Good; amount: number }>() };
@@ -12,8 +13,8 @@ const Opened = { create: () => new Map<number, { good: Good; amount: number }>()
 /** What is bought at a time, to begin with, in L. */
 const USUAL = 1000;
 
-/** L of a supply that go on a hectare. */
-const perHectare = (good: Good): number => 10_000 * (good === "solid-fertilizer" ? SPREAD_RATE.solid : good === "liquid-fertilizer" ? SPREAD_RATE.liquid : good === "herbicide" ? SPREAD_RATE.herbicide : SEED_RATE);
+/** L of a supply that go on a square meter. */
+const perMeter = (good: Good): number => (good === "solid-fertilizer" ? SPREAD_RATE.solid : good === "liquid-fertilizer" ? SPREAD_RATE.liquid : good === "herbicide" ? SPREAD_RATE.herbicide : SEED_RATE);
 
 /** Rows of a supply store's card: what is in it, buying more, and whether that is done by itself. `update` keeps the live figures current. Null while nothing is known of it. */
 export function supplyRows(world: World, id: number): { rows: HTMLElement[]; update(): void } | null {
@@ -90,7 +91,7 @@ export function supplyRows(world: World, id: number): { rows: HTMLElement[]; upd
         }
         write(level, `${Math.round(store.inside).toLocaleString("en")} of ${store.room.toLocaleString("en")} L`);
         write(title, `Buy ${goodName(good)}`);
-        write(lasts, `${(stock / perHectare(good)).toFixed(1)} ha, at ${perHectare(good)} L/ha`);
+        write(lasts, `${(stock / perMeter(good) / landSize(world)).toFixed(1)} ${landUnit(world)}, at ${perLand(world, perMeter(good))}`);
         const { problem } = store;
         write(buy, order.amount > 0 ? `Buy · ${formatMoney(store.cost)}` : "Buy");
         buy.disabled = problem !== null;

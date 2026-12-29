@@ -2,7 +2,8 @@ import type { World } from "@dylanebert/shallot";
 import { cropMonths, CROP_TYPES, CROPS } from "./fields";
 import { FALLOW_GAIN, MAX_STEPS, REPEAT_LOSS, type Step } from "./fields/rotation";
 import { ask, look, type PanelData, send } from "./protocol";
-import { deleteButton, element, type FieldData, perHectare } from "./ui-fields";
+import { deleteButton, element, type FieldData, yieldText } from "./ui-fields";
+import { landUnit } from "./units";
 
 type Rotation = PanelData<"rotations">[number];
 type Effect = Rotation["steps"][number]["effect"];
@@ -65,7 +66,7 @@ export function rotationRows(world: World, { id: field, rotation, rotations }: F
                 element("span", { className: "crop-name" }, `${i + 1}. ${stepName(step)}`, ...(i === next ? [element("span", { className: "step-next" }, " · next")] : [])),
                 element("span", { className: "step-marks" }, ...effectTag(effect)),
                 element("span", { className: "crop-months" }, stepMonths(step)),
-                element("span", { className: "crop-yield" }, step === "fallow" || gives === null ? "" : perHectare(gives, step)),
+                element("span", { className: "crop-yield" }, step === "fallow" || gives === null ? "" : yieldText(world, gives, step)),
             );
             button.addEventListener("click", () => {
                 if (i !== next) send(world, { type: "chooseStep", field, step: i });
@@ -168,7 +169,7 @@ export function rotationsPage(world: World): { node: HTMLElement; update(): void
     function update(): void {
         const rotations = look(world, "rotations");
         if (!rotations) return;
-        const key = JSON.stringify([open, rotations]);
+        const key = JSON.stringify([open, rotations, landUnit(world)]);
         if (key === shown || inUse(list)) return;
         shown = key;
         const top = list.scrollTop;

@@ -5,6 +5,7 @@ import { look, send } from "./protocol";
 import { confirmRemoval, removalAsked } from "./removal";
 import { element } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
+import { inUnits, landUnit } from "./units";
 
 const priceText = (cost: number) => (cost > 0 ? formatMoney(cost) : "Free");
 
@@ -59,7 +60,7 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
             if (now === undefined || !going) return;
             plan.hidden = !now;
             const asked = removalAsked(world, "plan");
-            const key = `${JSON.stringify(now)}:${asked}`;
+            const key = `${JSON.stringify(now)}:${asked}:${landUnit(world)}`;
             if (now && key !== shownPlan) {
                 shownPlan = key;
                 const { jobs, cost, left, problem: why } = now;
@@ -71,7 +72,7 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
                         return element(
                             "div",
                             { className: `plan-row${wrong ? " wrong" : ""}` },
-                            element("span", { className: "plan-name" }, label, ...(detail ? [element("span", { className: "muted" }, ` ${detail}`)] : [])),
+                            element("span", { className: "plan-name" }, label, ...(detail ? [element("span", { className: "muted" }, ` ${inUnits(world, detail)}`)] : [])),
                             element("span", { className: "plan-cost" }, priceText(price)),
                             remove,
                             element("span", { className: "plan-note" }, wrong || time),
@@ -92,7 +93,7 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
                 discard.textContent = asked ? "Sure?" : "Discard";
             }
             building.hidden = going.length === 0;
-            const ids = going.map(({ id }) => id).join();
+            const ids = [landUnit(world), ...going.map(({ id }) => id)].join();
             if (ids !== shownProjects) {
                 shownProjects = ids;
                 lines = going.map(({ id }) => {
@@ -108,7 +109,7 @@ export function planPanel(world: World): { node: HTMLElement; update(): void } {
                         return element(
                             "div",
                             { className: "plan-row" },
-                            element("span", { className: "plan-name" }, label, ...(detail ? [element("span", { className: "muted" }, ` ${detail}`)] : [])),
+                            element("span", { className: "plan-name" }, label, ...(detail ? [element("span", { className: "muted" }, ` ${inUnits(world, detail)}`)] : [])),
                             element("span", {}),
                             cancel,
                             status,
