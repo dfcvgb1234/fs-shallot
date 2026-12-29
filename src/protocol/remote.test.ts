@@ -127,6 +127,8 @@ test("the page knows whether it has been answered", async () => {
     await frame(1 / 60);
     expect(look(world, "bank")).toBeDefined();
     expect(remote!.unanswered).toBe(false);
+    const { answers } = remote!;
+    expect(answers).toBeGreaterThan(0);
     // An order is answered once the page's copy has what it did.
     const done = send(world, { type: "speed", speed: 3 });
     await ask(world, "topBar");
@@ -134,4 +136,6 @@ test("the page knows whether it has been answered", async () => {
     await frame(1 / 60);
     await done;
     expect(remote!.unanswered).toBe(false);
+    // The panels go by this to show it at once: that of `ask`, and of the order itself.
+    expect(remote!.answers).toBeGreaterThanOrEqual(answers + 2);
 });

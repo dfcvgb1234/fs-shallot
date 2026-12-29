@@ -26,6 +26,7 @@ export class Remote implements Transport {
     private busy = false;
     /** how many looks at something new haven't been answered */
     private looks = 0;
+    answers = 0;
     private arrived: { step: Stepped; /** orders that were answered before it, so that it has what they changed */ answered: (() => void)[] } | null;
     private answered: (() => void)[] = [];
 
@@ -106,6 +107,7 @@ export class Remote implements Transport {
         this.arrived = null;
         copy.apply(arrived.step.changes);
         for (const answer of arrived.answered) answer();
+        this.answers += arrived.answered.length;
         const record = world.recordSink;
         if (!record || !arrived.step.timings) return;
         const measurement = new Float64Array([performance.now() / 1000, 0]);
@@ -150,6 +152,7 @@ export class Remote implements Transport {
         }
         if (message.type === "shown") {
             this.looks--;
+            this.answers++;
             return this.take(message.shown);
         }
         const asked = this.waiting.get(message.id);
@@ -157,7 +160,9 @@ export class Remote implements Transport {
         if (message.type === "failed") return asked?.reject(new Error(message.reason));
         this.take(message.shown);
         if (!asked) return;
-        if (asked.at === "once") asked.resolve(message.value);
-        else this.answered.push(() => asked.resolve(message.value));
+        if (asked.at === "once") {
+            this.answers++;
+            asked.resolve(message.value);
+        } else this.answered.push(() => asked.resolve(message.value));
     }
 }

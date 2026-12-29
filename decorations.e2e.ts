@@ -21,7 +21,7 @@ test("a shortcut opens its tab, an area gets a card, and typing its name presses
     const { press } = await open(page, frames, "/?sandbox");
     expect(await visible(page, ".build-tab.active")).toEqual(["Ground"]);
     await press("h");
-    expect(await visible(page, ".build-tab.active")).toEqual(["Fences"]);
+    await until(frames, () => visible(page, ".build-tab.active")).toEqual(["Fences"]);
     expect(await visible(page, ".build-tool.active")).toEqual(["Hedge H"]);
 
     // Another tab puts the hedge away.

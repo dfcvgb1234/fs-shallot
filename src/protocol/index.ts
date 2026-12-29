@@ -18,6 +18,8 @@ export interface Transport {
     look<P extends PanelName>(panel: P, ...subject: PanelSubject<P>): PanelData<P> | null | undefined;
     /** What there is to show after all that was sent before. */
     ask<P extends PanelName>(panel: P, ...subject: PanelSubject<P>): Promise<PanelData<P> | null>;
+    /** counts the answers that came later than what they answer. None do where the rules are on the same thread. */
+    readonly answers?: number;
 }
 
 /** The panels that are large and seldom change: asked with the version that was seen last, they answer null until there is another. */
@@ -48,6 +50,9 @@ export const look = <P extends PanelName>(world: World, panel: P, ...subject: Pa
 
 /** What a panel is to show after all that was sent so far, for what looks only once. */
 export const ask = <P extends PanelName>(world: World, panel: P, ...subject: PanelSubject<P>): Promise<PanelData<P> | null> => transportOf(world).ask(panel, ...subject);
+
+/** Another number whenever an answer has come that was waited for: there is something new to show, and to wait on would only make it later. */
+export const answers = (world: World): number => transportOf(world).answers ?? 0;
 
 /** The latest of what is large and seldom changes. The same object until it does, so it can be drawn from in every frame. */
 export function latest<P extends KeptPanel>(world: World, panel: P): PanelData<P> | null {
