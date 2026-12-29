@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { calendarAt, Clock, DAYS_PER_MONTH, MONTH, today } from "../economy/clock";
 import { spend } from "../economy/money";
+import { running } from "../economy/difficulty";
 import { SPRINKLER_DAY, WATER_PRICE } from "../economy/prices";
 import { Intake } from "../planning/intake";
 import { finished, Sprinkler, type Structure, Structures, WaterTank } from "../structures";
@@ -61,7 +62,7 @@ function sprinkle(world: World, sprinkler: Sprinkler, rains: boolean): void {
     if (!sprinkler.on || rains) return stop(sprinkler);
     const fields = fieldsInReach(world, sprinkler).filter((field) => needsWater(world, field, watering.has(field.id) ? SPRINKLED : undefined));
     if (!fields.length) return stop(sprinkler);
-    if (!spend(world, world.resource(Intake).sandbox ? 0 : SPRINKLER_DAY / A_DAY)) return stop(sprinkler, "You can't afford to run it");
+    if (!spend(world, world.resource(Intake).sandbox ? 0 : running(world, SPRINKLER_DAY) / A_DAY)) return stop(sprinkler, "You can't afford to run it");
     sprinkler.running = true;
     sprinkler.problem = "";
     watering.clear();
@@ -74,7 +75,7 @@ function sprinkle(world: World, sprinkler: Sprinkler, rains: boolean): void {
 /** Let a water tank fill up some more, as far as there is money. */
 function fill(world: World, tank: WaterTank): void {
     const liters = Math.min(tank.spaceFor("water"), TANK_FILLS / A_DAY);
-    tank.unpaid = !spend(world, world.resource(Intake).sandbox ? 0 : (liters / 1000) * WATER_PRICE);
+    tank.unpaid = !spend(world, world.resource(Intake).sandbox ? 0 : (liters / 1000) * running(world, WATER_PRICE));
     if (!tank.unpaid) tank.putIn("water", liters);
 }
 
@@ -99,7 +100,7 @@ export function sprinklingStep(world: World): void {
 }
 
 /** Euros a month that the sprinklers that run now cost. */
-export const sprinklerBill = (world: World): number => (world.resource(Intake).sandbox ? 0 : sprinklers(world).filter((s) => s.running).length * SPRINKLER_DAY * DAYS_PER_MONTH);
+export const sprinklerBill = (world: World): number => (world.resource(Intake).sandbox ? 0 : sprinklers(world).filter((s) => s.running).length * running(world, SPRINKLER_DAY) * DAYS_PER_MONTH);
 
 /** What a sprinkler is doing, for its card. */
 export const sprinklerText = (world: World, sprinkler: Sprinkler): string => {

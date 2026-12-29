@@ -2,10 +2,11 @@ import type { World } from "@dylanebert/shallot";
 import { ownerColor } from "./countryside/land-view";
 import { formatMoney } from "./economy/money";
 import { look, type PanelData, send } from "./protocol";
-import { element, formatArea, row } from "./ui-fields";
+import { element, row } from "./ui-fields";
 import { visitPlot } from "./ui-land";
 import { loanButton, loanFits } from "./ui-loan";
 import { swatch } from "./ui-overlays";
+import { formatArea, landUnit } from "./units";
 
 /** Seconds the news of how an auction went stays up. */
 const NEWS_FOR = 12;
@@ -41,7 +42,7 @@ export function auctionNote(world: World): { node: HTMLElement; update(): void }
             const now = look(world, "auctionNews");
             if (!now) return;
             const { news, live } = now;
-            const key = JSON.stringify(now);
+            const key = JSON.stringify([now, landUnit(world)]);
             if (key !== shown) {
                 shown = key;
                 since = world.time.realElapsed;
@@ -51,7 +52,7 @@ export function auctionNote(world: World): { node: HTMLElement; update(): void }
                 close.hidden = coming !== null;
                 if (coming) {
                     const { seller, plot, area, price, days, month, attending } = coming;
-                    text.textContent = `${seller} is selling plot ${plot}, ${formatArea(area)}, worth ${formatMoney(price)}. The auction is in ${days} day${days === 1 ? "" : "s"}, in ${month}.`;
+                    text.textContent = `${seller} is selling plot ${plot}, ${formatArea(world, area)}, worth ${formatMoney(price)}. The auction is in ${days} day${days === 1 ? "" : "s"}, in ${month}.`;
                     go.textContent = attending ? "You will be there" : "Attend";
                     go.title = attending ? "Click to stay away after all" : "Be there to bid. Time stops during the auction";
                     go.classList.toggle("primary", !attending);
@@ -86,7 +87,7 @@ export function auctionWindow(world: World): { node: HTMLElement; update(): void
         update() {
             const now = look(world, "auction");
             if (now === undefined) return;
-            const key = JSON.stringify(now);
+            const key = JSON.stringify([now, landUnit(world)]);
             if (key === shown) return;
             shown = key;
             node.hidden = !now;
@@ -96,7 +97,7 @@ export function auctionWindow(world: World): { node: HTMLElement; update(): void
             title.textContent = `Auction of plot ${plot.id}`;
             facts.replaceChildren(
                 row("Sold by", now.seller),
-                row("Size", `${formatArea(plot.area)}, ${formatArea(plot.usable)} to farm`),
+                row("Size", `${formatArea(world, plot.area)}, ${formatArea(world, plot.usable)} to farm`),
                 row("Comes with", plot.with),
                 row("Worth", formatMoney(plot.price)),
             );

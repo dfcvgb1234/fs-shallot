@@ -1,9 +1,11 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices } from "@dylanebert/shallot/input";
 import type { MapChoice } from "./countryside/choice";
+import { SPEEDS } from "./economy/clock";
 import { look, send } from "./protocol";
 import { ConnectPlugin } from "./protocol/local";
 import { lookAtStart } from "./rts-camera";
+import { pressed, SPEED_KEYS } from "./shortcuts";
 import { ViewPlugin } from "./view";
 
 /** Whether the camera should go to the start of a map that is still being made. */
@@ -21,9 +23,13 @@ export const GamePlugin: Plugin = {
     dependencies: [ConnectPlugin, ViewPlugin],
     systems: [
         {
-            name: "Game/Pause",
+            name: "Game/Time",
             update(world) {
-                if (world.resource(Devices).keys.pressed.has("Space")) send(world, { type: "pause" });
+                if (pressed(world, "pause")) send(world, { type: "pause" });
+                // With one of these the browser goes to another tab.
+                const { held } = world.resource(Devices).keys;
+                if (["Control", "Alt", "Meta"].some((key) => held.has(`${key}Left`) || held.has(`${key}Right`))) return;
+                for (const [i, speed] of SPEEDS.entries()) if (pressed(world, SPEED_KEYS[i]!)) send(world, { type: "speed", speed });
             },
         },
         {

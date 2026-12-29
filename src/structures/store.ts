@@ -1,5 +1,6 @@
 import type { World } from "@dylanebert/shallot";
-import { amountText, type Good, goodName, GOODS, worthOf } from "../goods";
+import { worthHere } from "../economy/difficulty";
+import { amountText, type Good, goodName, GOODS } from "../goods";
 import { finished } from "./finished";
 import type { BarnUse } from "../vehicles/hold";
 import type { Dock } from "./dock";
@@ -65,4 +66,4 @@ export function contentsText(store: Store): string | null {
 }
 
 /** Euros what is in a store is usually worth. */
-export const stockWorth = (store: Store): number => store.goods.reduce((sum, good) => sum + worthOf(good, totalOf(store, good)), 0);
+export const stockWorth = (world: World, store: Store): number => store.goods.reduce((sum, good) => sum + worthHere(world, good, totalOf(store, good)), 0);

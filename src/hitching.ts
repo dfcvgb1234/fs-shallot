@@ -2,14 +2,14 @@ import type { World } from "@dylanebert/shallot";
 import { type Berth, type Departure, leaving, wayHome } from "./fields/field-work";
 import type { Point2 } from "./fields/geometry";
 import { homeParking, parkVehicle } from "./structures";
-import { Carrier, Implement, type Tractor, type Vehicle, Vehicles } from "./vehicles";
+import { Implement, Tractor, type Vehicle, Vehicles } from "./vehicles";
 import { freeDrivers } from "./workers";
 
-/** Tractors picking up implements where they are kept, and combines their headers, and bringing them back. */
+/** Tractors picking up implements where they are kept, and bringing them back. Combines and their headers: ./fields/header-trip. */
 
-/** A tractor and an implement for it to pull, or a combine and a header for it. */
-export interface Rig<I extends Implement = Implement, C extends Carrier = Carrier> {
-    tractor: C;
+/** A tractor and an implement for it to pull. */
+export interface Rig<I extends Implement = Implement> {
+    tractor: Tractor;
     implement: I;
 }
 
@@ -24,15 +24,15 @@ export const isIdle = (vehicle: Vehicle): boolean => vehicle.home !== null && ve
 
 /**
  * The parked tractor nearest a job that can pull one of the implements asked for, with the nearest such implement
- * to it that is free, or of those the one with the most `worth`. Null when no tractor or no implement is. For headers
- * it is a combine (`C`) that takes them. Null too when there is nobody of `drivers` to drive it. Who looks many times
+ * to it that is free, or of those the one with the most `worth`. Null when no tractor or no implement is, and
+ * when there is nobody of `drivers` to drive it. Who looks many times
  * over gives the `idle` machines, in the order of the list.
  */
-export function findRig<I extends Implement, C extends Carrier = Tractor>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I, worth: (implement: I) => number = () => 0, drivers = freeDrivers(world), idle: readonly Vehicle[] = world.resource(Vehicles).list.filter(isIdle)): Rig<I, C> | null {
+export function findRig<I extends Implement>(world: World, near: Point2, match: (vehicle: Vehicle) => vehicle is I, worth: (implement: I) => number = () => 0, drivers = freeDrivers(world), idle: readonly Vehicle[] = world.resource(Vehicles).list.filter(isIdle)): Rig<I> | null {
     if (drivers <= 0) return null;
     const implements_ = idle.filter(match);
     if (!implements_.length) return null;
-    const tractors = idle.filter((v): v is C => v instanceof Carrier && implements_.some((i) => v.canTow(i)));
+    const tractors = idle.filter((v): v is Tractor => v instanceof Tractor && implements_.some((i) => v.canTow(i)));
     const tractor = nearest(tractors, near);
     if (!tractor) return null;
     const takes = implements_.filter((i) => tractor.canTow(i));
@@ -40,17 +40,15 @@ export function findRig<I extends Implement, C extends Carrier = Tractor>(world:
     return { tractor, implement: nearest(takes.filter((i) => worth(i) === most), tractor.position)! };
 }
 
-/** Where a vehicle is kept; for an implement, where what takes it along stands to couple or leave it there. */
-export function berthOf(world: World, vehicle: Vehicle, tractor?: Carrier): Berth | null {
+/** Where a vehicle is kept; for an implement, where the tractor that takes it along stands to couple or leave it there. */
+export function berthOf(world: World, vehicle: Vehicle, tractor?: Tractor): Berth | null {
     const parking = homeParking(world, vehicle);
     if (!parking || !vehicle.home) return null;
     const { bay } = vehicle.home;
-    if (!tractor || !(vehicle instanceof Implement)) return { parking, bay, forward: 0 };
-    const reach = tractor.reachTo(vehicle);
-    return vehicle.noseIn ? { parking, bay, forward: -reach, front: vehicle.length / 2 - reach } : { parking, bay, forward: reach };
+    return { parking, bay, forward: tractor && vehicle instanceof Implement ? tractor.reachTo(vehicle) : parking.standsAt(bay, vehicle) };
 }
 
-/** Send a parked tractor to back up to a parked implement, or a combine to drive up to a header. Both are taken until `unhitch` and `parkVehicle`. */
+/** Send a parked tractor to back up to a parked implement. Both are taken until `unhitch` and `parkVehicle`. */
 export function fetchImplement(world: World, { tractor, implement }: Rig, task: string): void {
     const home = berthOf(world, tractor)!;
     tractor.engaged = implement.engaged = true;
@@ -60,7 +58,7 @@ export function fetchImplement(world: World, { tractor, implement }: Rig, task: 
     tractor.drive([...exit, ...wayHome(world, tractor, from, berthOf(world, implement, tractor)!)]);
 }
 
-/** Send a tractor to back its implement (a combine to drive its header) into the bay that is kept in. */
+/** Send a tractor to back its implement into the bay that is kept in. */
 export function returnImplement(world: World, { tractor, implement }: Rig, { from, exit }: Departure): void {
     tractor.task = "Returning to its space";
     tractor.onMove = null;
@@ -92,8 +90,6 @@ export function shelve(world: World, { tractor, implement }: Rig): void {
 
 /** Whether a vehicle on its way home can still be given something else to do: until it backs into the bay. */
 export function canTurnBack(vehicle: Vehicle): boolean {
-    // With a header on it drives up to the bay front first: until it swings in front of that.
-    if (vehicle instanceof Carrier && vehicle.implement?.noseIn) return vehicle.target <= vehicle.path.length - 3;
     const backing = vehicle.path.findIndex((point) => point.reverse);
     // The swing in front of the bay and the run up to the reversing, longer with something in tow, are part of parking.
     return vehicle.target < backing - (vehicle.towed ? 3 : 2);

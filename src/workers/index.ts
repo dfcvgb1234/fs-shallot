@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
 import { Clock, MONTH } from "../economy/clock";
 import { canAfford, formatMoney, spend } from "../economy/money";
+import { running } from "../economy/difficulty";
 import { NOTICE, SEASONAL_TERM, UNPAID_LIMIT, WAGES } from "../economy/prices";
 import { Intake } from "../planning/intake";
 import { type FarmWorker, finished, Housing, type SeasonalStep, type Structure, type WorkerKind } from "../structures";
@@ -103,7 +104,7 @@ function assignDrivers(world: World): void {
 }
 
 /** Euros a worker of a kind earns in a month. */
-export const wageOf = (world: World, kind: WorkerKind): number => (world.resource(Intake).sandbox ? 0 : WAGES[kind]);
+export const wageOf = (world: World, kind: WorkerKind): number => (world.resource(Intake).sandbox ? 0 : Math.round(running(world, WAGES[kind])));
 
 /** Euros that all wages come to in a month. */
 export const wageBill = (world: World): number => workers(world).reduce((sum, worker) => sum + wageOf(world, worker.kind), 0);

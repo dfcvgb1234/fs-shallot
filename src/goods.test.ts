@@ -32,7 +32,7 @@ test("supplies cost the same for a hectare whatever they come in", () => {
     expect(Object.values(TREATMENTS).map(({ good, rate }) => Math.round(worthOf(good, rate * 10_000)))).toEqual([400, 550, 250, 0]);
 });
 
-test("a store takes no more than fits and gives no more than it has", () => {
+test("a store takes no more than fits and gives no more than it has", async () => {
     const store = new ColdStore();
     expect(isStore(store)).toBe(true);
     expect(isStore(new Shed())).toBe(false);
@@ -41,7 +41,9 @@ test("a store takes no more than fits and gives no more than it has", () => {
     expect(contentsText(store)).toBeNull();
     store.putIn("cheese", 100);
     expect(contentsText(store)).toBe("100 kg of cheese");
-    expect(goodsValue(store)).toBeCloseTo(2800 * 0.8, 6);
+    const app = await createApp({ defaults: false, plugins: [] });
+    expect(goodsValue(app.world, store)).toBeCloseTo(2800 * 0.8, 6);
+    app.dispose();
 
     // A silo keeps to one grain, and bales go whole.
     const silo = new Silo();

@@ -1,5 +1,6 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { setInputEnabled } from "@dylanebert/shallot/input";
+import { LandView } from "./countryside/land-view";
 import { look, send } from "./protocol";
 import { lookAtStart, RtsCamera, RtsCameraPlugin } from "./rts-camera";
 import { Scenery } from "./seasons";
@@ -22,11 +23,12 @@ const PITCH = (15 * Math.PI) / 180;
 /** The land is shown in June, whatever the date a game starts on. */
 const MONTH_SHOWN = 5.3;
 
-/** Open the main menu. No time passes, and the game hears no keys or mouse. */
+/** Open the main menu. No time passes, no land is outlined, and the game hears no keys or mouse. */
 export function openMainMenu(world: World): void {
     world.resource(MainMenu).open = true;
     send(world, { type: "pause", on: true });
     world.resource(Scenery).month = MONTH_SHOWN;
+    world.resource(LandView).hidden = true;
     setInputEnabled(world, false);
     const camera = world.resource(RtsCamera);
     camera.pitch = PITCH;
@@ -56,6 +58,7 @@ function play(world: World): void {
     menu.open = menu.starting = false;
     send(world, { type: "pause", on: false });
     world.resource(Scenery).month = null;
+    world.resource(LandView).hidden = false;
     setInputEnabled(world, true);
     const camera = world.resource(RtsCamera);
     camera.pitch = null;

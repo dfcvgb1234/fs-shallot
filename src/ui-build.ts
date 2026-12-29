@@ -22,25 +22,29 @@ import { draftArea, FieldDraft } from "./fields/draft";
 import { ROAD_SHAPE_LIST, ROAD_TYPE_LIST, ROAD_TYPES, type RoadShape } from "./roads";
 import { choosingBend, draftLength, draftPieces, RoadDraft, setRoadShape } from "./roads/draft";
 import { durationText } from "./economy/clock";
+import { scaled } from "./economy/difficulty";
 import { formatMoney } from "./economy/money";
 import { areaPrice, barrierPrice, bridgePrice, CLEAR_COST, earthworksPrice, GATE_PRICE, plantCost, type Price, roadPrice, STRUCTURE_PRICES } from "./economy/prices";
 import { lineLength } from "./planning";
 import { latest, look, send } from "./protocol";
 import { landProblem, mayChange } from "./protocol/fits";
-import { PARKING_KINDS, STRUCTURE_LIST, type StructureKind } from "./structures";
+import { PARKING_KINDS, ROW_KINDS, STRUCTURE_LIST, type StructureKind } from "./structures";
 import { Placing } from "./structures/placing";
 import { ANIMAL_KINDS } from "./animals/buildings";
 import { PRODUCTION_KINDS } from "./production/buildings";
+import { type Action, keyOf, Shortcuts } from "./shortcuts";
 import { SURFACES } from "./terrain";
-import { element, formatArea } from "./ui-fields";
+import { element } from "./ui-fields";
 import { icon, type IconName, TOOL_ICONS } from "./ui-icons";
+import { keyCap, keyHint, keyTitle } from "./ui-keys";
 import { SPECIES, SPECIES_LIST } from "./vegetation";
 import { Planting } from "./vegetation/planting";
+import { formatArea, inUnits, landUnit } from "./units";
 
 interface ToolButton {
     tool: Exclude<Tool, null>;
     label: string;
-    key?: string;
+    key?: Action;
     swatch?: string;
 }
 
@@ -55,11 +59,11 @@ const TABS: { title: string; icon: IconName; tools: ToolButton[] }[] = [
         title: "Ground",
         icon: "ground",
         tools: [
-            { tool: "field", label: "Field", key: "F" },
+            { tool: "field", label: "Field", key: "field" },
             ...SURFACES.map((surface, i) => ({
                 tool: surface,
                 label: SURFACE_LABELS[surface],
-                key: i === 0 ? "P" : undefined,
+                key: i === 0 ? "ground" as const : undefined,
                 swatch: SURFACE_SWATCHES[surface],
             })),
         ],
@@ -70,14 +74,14 @@ const TABS: { title: string; icon: IconName; tools: ToolButton[] }[] = [
         tools: ROAD_TYPE_LIST.map((type, i) => ({
             tool: type,
             label: ROAD_TYPES[type].label,
-            key: i === 0 ? "G" : undefined,
+            key: i === 0 ? "roads" as const : undefined,
             swatch: ROAD_TYPES[type].surface === "asphalt" ? "#2b2c2e" : "#8a6a44",
         })),
     },
     {
         title: "Parking",
         icon: "parking",
-        tools: STRUCTURE_LIST.filter(({ kind }) => PARKING_KINDS.includes(kind)).map(({ kind, label }) => ({ tool: kind, label, key: kind === "vehicle-barn" ? "B" : undefined })),
+        tools: STRUCTURE_LIST.filter(({ kind }) => PARKING_KINDS.includes(kind)).map(({ kind, label }) => ({ tool: kind, label, key: kind === "vehicle-barn" ? "parking" as const : undefined })),
     },
     {
         title: "Buildings",
@@ -91,7 +95,7 @@ const TABS: { title: string; icon: IconName; tools: ToolButton[] }[] = [
         title: "Fences",
         icon: "fence",
         tools: [
-            ...BARRIER_TYPE_LIST.map((type, i) => ({ tool: type, label: BARRIER_TYPES[type].label, key: i === 0 ? "H" : undefined })),
+            ...BARRIER_TYPE_LIST.map((type, i) => ({ tool: type, label: BARRIER_TYPES[type].label, key: i === 0 ? "fences" as const : undefined })),
             { tool: "gate", label: "Gate" },
         ],
     },
@@ -99,15 +103,15 @@ const TABS: { title: string; icon: IconName; tools: ToolButton[] }[] = [
         title: "Plants",
         icon: "plants",
         tools: [
-            ...SPECIES_LIST.map((species, i) => ({ tool: species, label: SPECIES[species].label, key: i === 0 ? "N" : undefined })),
-            { tool: "clear-plants", label: "Clear plants", key: "X" },
+            ...SPECIES_LIST.map((species, i) => ({ tool: species, label: SPECIES[species].label, key: i === 0 ? "plants" as const : undefined })),
+            { tool: "clear-plants", label: "Clear plants", key: "clearPlants" },
         ],
     },
     {
         title: "Terrain",
         icon: "terrain",
         tools: [
-            { tool: "flatten", label: "Flatten", key: "T" },
+            { tool: "flatten", label: "Flatten", key: "terrain" },
             { tool: "raise", label: "Raise / lower" },
             { tool: "smooth", label: "Smooth" },
         ],
@@ -138,13 +142,13 @@ const TERRAIN_HINTS = {
 };
 
 /** What the road being drawn costs with its bridges, how long the slowest part of it takes, and how much of it is bridge. */
-function roadDraft(world: World): Price & { bridges: number } {
+function roadDraft(world: World, buying: number): Price & { bridges: number } {
     const type = world.resource(RoadDraft).drafting;
     const sum = { cost: 0, months: 0, bridges: 0 };
     if (!type) return sum;
     for (const { points, bridge } of draftPieces(world)) {
         const length = lineLength(points);
-        const { cost, months } = (bridge ? bridgePrice : roadPrice)(type, length);
+        const { cost, months } = scaled((bridge ? bridgePrice : roadPrice)(type, length), buying);
         sum.cost += cost;
         sum.months = Math.max(sum.months, months);
         if (bridge) sum.bridges += length;
@@ -152,14 +156,15 @@ function roadDraft(world: World): Price & { bridges: number } {
     return sum;
 }
 
-/** What is being drawn costs, for the hint line: per piece for what is placed one by one. */
-function draftPrice(tool: Tool, { length, road, area, volume }: { length: number; road: Price; area: number; volume: number }): string {
-    const say = ({ cost, months }: Price) => (cost > 0 ? `${formatMoney(cost)}, ${durationText(months)}` : "Free");
+/** What is being drawn costs, for the hint line, with prices `buying` times those of a normal game: per piece for what is placed one by one. */
+function draftPrice(tool: Tool, buying: number, { length, road, area, volume }: { length: number; road: Price; area: number; volume: number }): string {
+    const text = ({ cost, months }: Price) => (cost > 0 ? `${formatMoney(cost)}, ${durationText(months)}` : "Free");
+    const say = (price: Price) => text(scaled(price, buying));
     if (isStructureTool(tool)) return say(STRUCTURE_PRICES[tool]);
     if (tool === "gate") return say(GATE_PRICE);
-    if (isPlantTool(tool)) return `${formatMoney(plantCost(tool))} each`;
-    if (tool === "clear-plants") return `${formatMoney(CLEAR_COST)} per plant`;
-    if (isRoadTool(tool) && road.cost > 0) return say(road);
+    if (isPlantTool(tool)) return `${formatMoney(Math.round(plantCost(tool) * buying))} each`;
+    if (tool === "clear-plants") return `${formatMoney(Math.round(CLEAR_COST * buying))} per plant`;
+    if (isRoadTool(tool) && road.cost > 0) return text(road);
     if (isBarrierTool(tool) && length > 0) return say(barrierPrice(tool, length));
     if (isAreaTool(tool) && area > 0) return say(areaPrice(tool, area));
     if (tool === "field" && area > 0) return "Free, ploughed by your tractor";
@@ -173,11 +178,12 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
     const makeButton = ({ tool, label, key, swatch }: ToolButton) => {
         const button = element(
             "button",
-            { className: "button build-tool", title: key ? `${label} (${key})` : label },
+            { className: "button build-tool", title: label },
             ...(swatch ? [element("span", { className: "road-swatch" })] : TOOL_ICONS[tool] ? [icon(TOOL_ICONS[tool])] : []),
             label,
-            ...(key ? [element("kbd", {}, key)] : []),
+            ...(key ? [keyCap(world, key)] : []),
         );
+        if (key) keyTitle(world, button, `${label} ({${key}})`);
         const chip = button.querySelector<HTMLElement>(".road-swatch");
         if (chip && swatch) chip.style.background = swatch;
         button.addEventListener("click", () => setTool(world, tool));
@@ -199,7 +205,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
     });
     const shapes = ROAD_SHAPE_LIST.map((shape) => {
         const { label, title } = SHAPES[shape];
-        const button = element("button", { className: "button build-tool", title: `${title} (C for the next shape)` }, label);
+        const button = keyTitle(world, element("button", { className: "button build-tool" }, label), `${title} ({roadShape} for the next shape)`);
         button.addEventListener("click", () => setRoadShape(world, shape));
         return { shape, button };
     });
@@ -208,7 +214,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
         { className: "build-tools road-shapes" },
         element("span", { className: "build-title" }, "Shape"),
         ...shapes.map((s) => s.button),
-        element("kbd", {}, "C"),
+        keyCap(world, "roadShape"),
     );
     const hint = element("div", { className: "build-hint" });
 
@@ -258,7 +264,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const tool = build.tool;
             const menu = look(world, "buildMenu");
             if (!menu) return;
-            const { sandbox, markets, plough, strokes, cleared } = menu;
+            const { sandbox, buying, markets, plough, strokes, cleared } = menu;
             const fields = world.resource(FieldDraft);
             const roads = world.resource(RoadDraft);
             const structures = world.resource(Placing);
@@ -270,8 +276,8 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 : isBarrierTool(tool)
                   ? Math.round(barrierDraftLength(world))
                   : 0;
-            const road = roadDraft(world);
-            const area = isAreaTool(tool) ? formatArea(draftSurface(world)) : "";
+            const road = roadDraft(world, buying);
+            const area = isAreaTool(tool) ? formatArea(world, draftSurface(world)) : "";
             const field = tool === "field" ? Math.round(draftArea(world)) : 0;
             // Adding up the earth is not for every frame.
             const now = performance.now();
@@ -280,7 +286,7 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             const { brushAt } = build;
             const outside = brushAt && !mayChange(world, ...brushAt) ? landProblem(world, [brushAt]) : "";
             const missing = tool === "field" ? plough : "";
-            const key = [outside, missing, build.version, fields.version, roads.version, structures.version, areas.version, barriers.version, planted.version, length, road.cost, area, field, volume, JSON.stringify(menu), ...brushRange(world)].join(":");
+            const key = [world.resource(Shortcuts).version, landUnit(world), outside, missing, build.version, fields.version, roads.version, structures.version, areas.version, barriers.version, planted.version, length, road.cost, area, field, volume, JSON.stringify(menu), ...brushRange(world)].join(":");
             if (key === shown) return;
             shown = key;
             // A tool picked up any other way (a key, the Fields panel) opens its tab.
@@ -294,12 +300,15 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
             }
             for (const { shape, button } of shapes) button.classList.toggle("active", shape === roads.shape);
             shapeRow.hidden = !isRoadTool(tool);
+            const brushKeys = keyHint(world, ["smallerBrush", "largerBrush"], "brush size");
+            const turnKey = keyOf(world, "turn");
+            const turnKeys = ` · Ctrl+wheel${turnKey ? ` or ${turnKey} / Shift+${turnKey}` : ""} rotate`;
             let text = "";
             let problem = "";
             if (tool === "field") {
                 text =
                     "Click to place corners · click the first corner, double-click or Enter to close · Backspace undo · Esc cancel" +
-                    (field > 0 ? ` · ${formatArea(field)}` : "");
+                    (field > 0 ? ` · ${formatArea(world, field)}` : "");
                 problem = fields.message || missing;
             } else if (isAreaTool(tool)) {
                 text =
@@ -318,16 +327,16 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                 text = `${SPECIES[tool].label} · click to plant · Backspace takes back the last one · Esc stop`;
                 problem = planted.problem;
             } else if (tool === "clear-plants") {
-                text = "Hold left mouse to clear trees and bushes · [ ] brush size · Esc stop";
+                text = `Hold left mouse to clear trees and bushes${brushKeys} · Esc stop`;
                 problem = outside;
             } else if (isStructureTool(tool)) {
                 text =
-                    tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)
-                        ? "Click to place, one after another; next to a space it joins the row · Ctrl+wheel or R / Shift+R rotate · Esc stop"
-                        : "Click to place · Ctrl+wheel or R / Shift+R rotate · Esc cancel";
+                    ROW_KINDS.includes(tool)
+                        ? `Click to place, one after another; next to a space it joins the row${turnKeys} · Esc stop`
+                        : `Click to place${turnKeys} · Esc cancel`;
                 problem = structures.problem;
             } else if (isTerrainTool(tool)) {
-                text = `${TERRAIN_HINTS[tool]} · [ ] brush size · Esc stop`;
+                text = `${TERRAIN_HINTS[tool]}${brushKeys} · Esc stop`;
                 problem = outside;
             } else if (isRoadTool(tool)) {
                 const spec = ROAD_TYPES[tool];
@@ -338,9 +347,9 @@ export function buildBar(world: World): { node: HTMLElement; update(): void } {
                     (road.bridges > 0 ? `, bridge ${Math.round(road.bridges)} m` : "");
                 problem = roads.message;
             }
-            const price = sandbox ? "" : draftPrice(tool, { length, road, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
+            const price = sandbox ? "" : draftPrice(tool, buying, { length, road, area: isAreaTool(tool) ? draftSurface(world) : field, volume });
             if (price) text = `${price} · ${text}`;
-            message.textContent = problem;
+            message.textContent = inUnits(world, problem);
             hint.replaceChildren(text, ...(problem ? [element("br"), message] : []));
             hint.hidden = !tool;
             const clearing = tool === "clear-plants";

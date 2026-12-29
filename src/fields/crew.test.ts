@@ -52,7 +52,7 @@ for (const [name, points] of Object.entries(SHAPES))
                     // What it is in now stays its own.
                     expect(2 * keep).toBeGreaterThan(share.vehicle.target);
                     const kept = share.lanes.slice(0, keep);
-                    crew[crew.indexOf(share)] = shareOf({ ...share, fetching: false, from: share.vehicle.position }, kept, share.vehicle.target, share.whole);
+                    crew[crew.indexOf(share)] = shareOf({ ...share, berth: first.berth, fetching: false, from: share.vehicle.position }, kept, share.vehicle.target, share.whole);
                     crew.push(shareOf(other, planLanes(points, other.from, other.cutter, EDGE_MARGIN, strip), 0, share.whole));
                 }
                 expect(crew.length).toBeGreaterThan(1);

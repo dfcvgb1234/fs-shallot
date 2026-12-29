@@ -1,8 +1,9 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { ClockPlugin, gameDelta, MONTH } from "../economy/clock";
+import { worthHere } from "../economy/difficulty";
 import { MarketPlugin, markets, priceNow, setSellOrder } from "../economy/market";
 import { earn, shortage, spend } from "../economy/money";
-import { amountText, type Good, goodName, GOODS, type MarketGood, worthOf } from "../goods";
+import { amountText, type Good, goodName, GOODS, type MarketGood } from "../goods";
 import { carrierProblem, comingTo, GoodsHaul, GoodsHaulPlugin, type GoodsRequest, GoodsRequests, KeptGoods, requestProblem, sellProblem } from "../haul/goods";
 import { fetchable } from "../haul/goods-jobs";
 import { distance } from "../hitching";
@@ -186,14 +187,14 @@ export function breedingProblem(barn: AnimalBarn): string | null {
 }
 
 /** Euros a month a barn's animals earn at usual prices as they are kept now: what they give, less feed and straw. */
-export function monthlyWorth(barn: AnimalBarn): number {
+export function monthlyWorth(world: World, barn: AnimalBarn): number {
     const { feeds, eats, straw, product, gives } = barn.type;
     const feed = feeds.find((good) => barn.stockOf(good) > TINY) ?? [...feeds].sort(byPrice)[0]!;
-    return barn.herd * (worthOf(product, gives * givingAt(barn.care)) - worthOf(feed, eats) - worthOf("straw", straw));
+    return barn.herd * (worthHere(world, product, gives * givingAt(barn.care)) - worthHere(world, feed, eats) - worthHere(world, "straw", straw));
 }
 
 /** Euros an amount of a barn's animals costs to buy. */
-export const buyCost = (world: World, barn: AnimalBarn, count: number): number => (world.resource(Intake).sandbox ? 0 : worthOf(barn.animal, count));
+export const buyCost = (world: World, barn: AnimalBarn, count: number): number => (world.resource(Intake).sandbox ? 0 : worthHere(world, barn.animal, count));
 
 /** Why so many animals can't be bought, or null. */
 export function buyProblem(world: World, barn: AnimalBarn, count: number): string | null {
@@ -268,7 +269,7 @@ export function keepBack(world: World, barn: AnimalBarn, count: number): boolean
 }
 
 /** Euros paid for animals that are sold on the spot. */
-export const atOncePrice = (barn: AnimalBarn, count: number): number => Math.round(worthOf(barn.animal, count) * AT_ONCE);
+export const atOncePrice = (world: World, barn: AnimalBarn, count: number): number => Math.round(worthHere(world, barn.animal, count) * AT_ONCE);
 
 /** Sell animals on the spot, for less than a market pays: first those in the pen, then ones that live here. */
 export function sellAtOnce(world: World, barn: AnimalBarn, count: number): boolean {
@@ -277,7 +278,7 @@ export function sellAtOnce(world: World, barn: AnimalBarn, count: number): boole
     callOff(world, barn, penned - Math.min(penned, unsold(world, barn)));
     barn.takeOut(barn.animal, penned);
     barn.herd -= count - penned;
-    if (!world.resource(Intake).sandbox) earn(world, atOncePrice(barn, count));
+    if (!world.resource(Intake).sandbox) earn(world, atOncePrice(world, barn, count));
     changed(world);
     return true;
 }

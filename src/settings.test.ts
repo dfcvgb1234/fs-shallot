@@ -8,7 +8,7 @@ import { Clock } from "./economy/clock";
 import { FrameStats } from "./frame-stats";
 import { Planning } from "./planning";
 import { connect } from "./protocol";
-import { applyGraphics, closeSettings, createMap, createProblem, currentGraphics, draftMap, openSettings, readGraphics, Settings, SettingsPlugin } from "./settings";
+import { applyGraphics, closeSettings, createMap, createProblem, currentGraphics, draftMap, openSettings, QUALITIES, qualityOf, readGraphics, Settings, SettingsPlugin } from "./settings";
 import { Shop } from "./shop";
 import { inProcess } from "./sim/serve";
 import { Terrain } from "./terrain";
@@ -130,10 +130,25 @@ test("a drafted map is nothing until it is asked for twice, and never while plan
 
 test("graphics choices come back as they were stored, and nonsense is left out", () =>
     withWorld((world) => {
-        const chosen = { depthOfField: false, blur: 0.25, grass: 0, resolution: 0.75, shadows: "soft" as const, fps: true };
+        const chosen = { depthOfField: false, blur: 0.25, grass: 0, resolution: 0.75, shadows: "soft" as const, cropDistance: 200, interfaceSize: 1.25, fps: true };
         applyGraphics(world, readGraphics(JSON.stringify(chosen)));
         expect(currentGraphics(world)).toEqual(chosen);
         expect([world.resource(DepthOfField).enabled, world.resource(FrameStats).shown]).toEqual([false, true]);
         for (const text of [null, "", "{", "null", "3", "[]"]) expect(readGraphics(text)).toEqual({});
-        expect(readGraphics('{"depthOfField":"no","blur":7,"grass":0.5,"fps":null,"resolution":0.1,"shadows":"huge","other":1}')).toEqual({ grass: 0.5 });
+        expect(readGraphics('{"depthOfField":"no","blur":7,"grass":0.5,"fps":null,"resolution":0.1,"shadows":"huge","cropDistance":9000,"interfaceSize":1.03,"other":1}')).toEqual({ grass: 0.5 });
+    }));
+
+test("a quality sets its choices together, and changing one of them makes it the player's own", () =>
+    withWorld((world) => {
+        // As the game has always looked.
+        expect(qualityOf(currentGraphics(world))).toBe("high");
+        applyGraphics(world, { blur: 0.1, interfaceSize: 1.5 });
+        expect(qualityOf(currentGraphics(world))).toBe("high");
+        for (const quality of ["low", "medium", "high"] as const) {
+            applyGraphics(world, QUALITIES[quality]);
+            expect(currentGraphics(world)).toMatchObject(QUALITIES[quality]);
+            expect(qualityOf(currentGraphics(world))).toBe(quality);
+        }
+        applyGraphics(world, { grass: 0.4 });
+        expect(qualityOf(currentGraphics(world))).toBe(null);
     }));

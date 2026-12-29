@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, test } from "playwright/test";
-import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
+import { click, clickSpots, open, pickMachine, texts, until } from "./tests/browser-helpers";
 
 // The path debugging labels and list, in the browser. The lines on the map and every waypoint's reason are
 // checked in tests/hauling.node.ts.
@@ -29,10 +29,9 @@ test("the console's paths command labels each vehicle's waypoints on the map and
     await press("b");
     await clickSpots(page, frames, [[620, 440], [520, 440], [720, 440], [620, 500], [520, 380], [720, 380]], async () => (await texts(page, ".structure-card")).length > 0);
     // Each into the first bay that is still empty.
-    for (const model of ["Combine harvester", "Utility tractor"]) {
+    for (const [category, model] of [["Combines", "Combine harvester"], ["Tractors", "Utility tractor"]] as const) {
         await click(page, ".bay-buy", "Buy");
-        await click(page, ".shop-item", model);
-        await until(frames, () => texts(page, ".shop-view .card-title")).toEqual([model]);
+        await pickMachine(page, frames, category, model);
         await click(page, ".shop-buy", "Get it");
         await until(frames, () => texts(page, ".shop-bought")).toHaveLength(1);
         await click(page, ".shop-close", "×");

@@ -1,7 +1,9 @@
 import type { World } from "@dylanebert/shallot";
 import { FrameStats } from "./frame-stats";
+import { Picture } from "./picture";
 import { openSettings } from "./settings";
 import { answers } from "./protocol";
+import { Shortcuts } from "./shortcuts";
 import { auctionNote, auctionWindow } from "./ui-auction";
 import { bankNote, bankPanel } from "./ui-bank";
 import { buildBar } from "./ui-build";
@@ -12,6 +14,7 @@ import { dockBar } from "./ui-dock";
 import { economyBar } from "./ui-economy";
 import { element, fieldCard, fieldsPanel, refreshDeleteButtons } from "./ui-fields";
 import { icon } from "./ui-icons";
+import { refreshKeys } from "./ui-keys";
 import { landPanel, plotCard } from "./ui-land";
 import { loanWindow } from "./ui-loan";
 import { machinesPanel } from "./ui-machines";
@@ -59,6 +62,29 @@ const REFRESH = 100;
 const TOUCHED = 300;
 const INPUTS = ["pointerdown", "pointerup", "click", "keydown", "keyup", "input", "change"] as const;
 
+/** Pixels of the panels' own below which they make room for each other: narrower than this, or lower. */
+const NARROW = 1180;
+const LOW = 620;
+
+/** Keep the panels as large as the player wants them, on as much room as the window then has for them. */
+function sizing(world: World, container: HTMLElement, sheet: HTMLElement): () => void {
+    const picture = world.resource(Picture);
+    let shown = "";
+    return () => {
+        const size = picture.interfaceSize;
+        const [width, height] = [container.clientWidth / size, container.clientHeight / size];
+        const key = [size, width, height].join();
+        if (key === shown) return;
+        shown = key;
+        sheet.style.setProperty("zoom", String(size));
+        sheet.style.setProperty("--interface-size", String(size));
+        sheet.style.setProperty("--page-width", `${width}px`);
+        sheet.style.setProperty("--page-height", `${height}px`);
+        sheet.classList.toggle("narrow", width <= NARROW);
+        sheet.classList.toggle("low", height <= LOW);
+    };
+}
+
 /** Everything over the map: the top bar, the dock and its panels, the cards, and the menu. Mounted through runApp's `ui`. */
 export function hud(container: HTMLElement, world: World): () => void {
     const fps = fpsCounter(world);
@@ -79,10 +105,12 @@ export function hud(container: HTMLElement, world: World): () => void {
     const commands = consolePanel(world);
     const settings = settingsWindow(world);
     const economy = economyBar(world);
-    const title = mainMenu(world, container);
+    const sheet = element("div", { className: "hud" });
+    const fit = sizing(world, container, sheet);
+    const title = mainMenu(world, sheet);
     const overlays = overlaysPanel(world);
     const foot = [buildBar(world), fieldsPanel(world), machinesPanel(world), landPanel(world), overlays, contractsPanel(world), bankPanel(world), weatherPanel(world), dockBar(world)];
-    const menu = element("button", { className: "button menu-button", title: "Menu: graphics, controls and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
+    const menu = element("button", { className: "button menu-button", title: "Menu: settings and new map (Esc)", ariaLabel: "Menu" }, icon("menu"));
     menu.addEventListener("click", () => openSettings(world));
 
     const nodes = [
@@ -119,7 +147,8 @@ export function hud(container: HTMLElement, world: World): () => void {
             const { target } = event;
             if (target instanceof HTMLInputElement && target.type !== "range" && target.type !== "checkbox") event.stopPropagation();
         });
-    container.append(...nodes);
+    sheet.append(...nodes);
+    container.append(sheet);
 
     /** What follows the map or the pointer, on every frame. */
     const following = [paths, overlays];
@@ -129,11 +158,15 @@ export function hud(container: HTMLElement, world: World): () => void {
     let answered = 0;
     /** frames to refresh in because of an answer */
     let fresh = 0;
+    let keys = -1;
     const update = () => {
         updated = performance.now();
         card.update();
         for (const part of parts) part.update();
         refreshDeleteButtons(world, cards);
+        const { version } = world.resource(Shortcuts);
+        if (version !== keys) refreshKeys(world, sheet);
+        keys = version;
     };
     let frame = 0;
     // What a click or key does may only show a few frames later.
@@ -141,6 +174,7 @@ export function hud(container: HTMLElement, world: World): () => void {
     for (const type of INPUTS) window.addEventListener(type, touch, { capture: true, passive: true });
     const tick = (now: number) => {
         fps.frame(now);
+        fit();
         for (const part of following) part.update();
         const time = performance.now();
         // A card that opens waits for its answer, which may come after that. What was waiting for one may do something
@@ -153,6 +187,7 @@ export function hud(container: HTMLElement, world: World): () => void {
         frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
+    fit();
     update();
 
     return () => {
@@ -160,6 +195,6 @@ export function hud(container: HTMLElement, world: World): () => void {
         for (const type of INPUTS) window.removeEventListener(type, touch, { capture: true });
         settings.dispose();
         commands.dispose();
-        for (const node of nodes) node.remove();
+        sheet.remove();
     };
 }

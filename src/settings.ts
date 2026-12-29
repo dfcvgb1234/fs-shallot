@@ -1,23 +1,30 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Devices, setInputEnabled } from "@dylanebert/shallot/input";
+import { AutoPausePlugin } from "./auto-pause";
 import { Build, leavePlanning } from "./build";
 import { planOpen } from "./open-plan";
 import { Console } from "./console";
 import { DepthOfField } from "./depth-of-field";
 import { Dock, DockPlugin } from "./dock";
+import { LEVELS } from "./economy/difficulty";
 import { FrameStats } from "./frame-stats";
 import { newWorld } from "./game";
+import { applyGameplay, currentGameplay, GAMEPLAY } from "./gameplay";
 import { LoanDesk } from "./loan-desk";
+import { applyControls, CONTROLS, currentControls } from "./controls";
 import type { MapChoice } from "./countryside/choice";
 import { startOver } from "./new-game";
-import { LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
+import { CROP_DISTANCES, INTERFACE_SIZES, LEAST_RESOLUTION, Picture, SHADOWS, type Shadows } from "./picture";
+import { type Checks, type Group, group, oneOf, readChoices, within, yesNo } from "./preferences";
 import { look, send } from "./protocol";
 import { confirmRemoval } from "./removal";
 import { Shop } from "./shop";
-import { DEFAULT_SETTINGS } from "./terrain";
 import { Selection } from "./selection";
+import { readLayout } from "./shortcuts";
+import { applyAudio, AUDIO, currentAudio } from "./sound/volumes";
+import { DEFAULT_SETTINGS } from "./terrain";
 
-export type SettingsPage = "graphics" | "controls" | "map";
+export type SettingsPage = "graphics" | "audio" | "controls" | "gameplay" | "map";
 
 /** A map as it is being thought up on the New map page: nothing of it is real until it is created. */
 export type MapDraft = MapChoice;
@@ -27,7 +34,7 @@ export const Settings = {
     create: () => ({
         open: false,
         page: "graphics" as SettingsPage,
-        draft: { ...DEFAULT_SETTINGS, trees: 0, bushes: 0, repossession: true } as MapDraft,
+        draft: { ...DEFAULT_SETTINGS, trees: 0, bushes: 0, difficulty: { ...LEVELS.normal } } as MapDraft,
         /** goes up when the draft or the page changes other than by its own controls */
         version: 0,
         /** whether the game was paused before the menu paused it */
@@ -36,8 +43,8 @@ export const Settings = {
         heard: true,
         /** whether something was in hand, selected or open over the map at the last look: Esc is for that first */
         busy: false,
-        /** the graphics choices as last stored */
-        stored: "",
+        /** the choices as last stored, by group */
+        stored: [] as string[],
     }),
 };
 
@@ -94,7 +101,7 @@ export function createMap(world: World): boolean {
     return true;
 }
 
-/** The choices kept between visits. */
+/** The choices on the Graphics page. */
 export interface Graphics {
     depthOfField: boolean;
     blur: number;
@@ -102,33 +109,40 @@ export interface Graphics {
     /** share of the screen's resolution the world is drawn at */
     resolution: number;
     shadows: Shadows;
+    cropDistance: number;
+    interfaceSize: number;
     fps: boolean;
 }
 
-const STORED_AS = "farm-graphics";
+const GRAPHICS: Checks<Graphics> = {
+    depthOfField: yesNo,
+    blur: within(0, 1),
+    grass: within(0, 1),
+    resolution: within(LEAST_RESOLUTION, 1),
+    shadows: oneOf(SHADOWS),
+    cropDistance: within(CROP_DISTANCES.least, CROP_DISTANCES.most),
+    interfaceSize: oneOf(INTERFACE_SIZES),
+    fps: yesNo,
+};
 
-/** The stored choices that make sense. */
-export function readGraphics(text: string | null): Partial<Graphics> {
-    let stored: unknown;
-    try {
-        stored = JSON.parse(text ?? "");
-    } catch {
-        return {};
-    }
-    if (typeof stored !== "object" || stored === null) return {};
-    const found = stored as Record<string, unknown>;
-    const graphics: Partial<Graphics> = {};
-    for (const key of ["depthOfField", "fps"] as const) if (typeof found[key] === "boolean") graphics[key] = found[key];
-    for (const key of ["blur", "grass"] as const) {
-        const value = found[key];
-        if (typeof value === "number" && value >= 0 && value <= 1) graphics[key] = value;
-    }
-    if (typeof found.resolution === "number" && found.resolution >= LEAST_RESOLUTION && found.resolution <= 1) graphics.resolution = found.resolution;
-    if (SHADOWS.includes(found.shadows as Shadows)) graphics.shadows = found.shadows as Shadows;
-    return graphics;
+/** The choices that make the picture quicker to draw or finer, set together. High is how a new player has them. */
+export const QUALITIES = {
+    low: { depthOfField: false, grass: 0.2, shadows: "off", resolution: 0.75, cropDistance: 160 },
+    medium: { depthOfField: true, grass: 0.5, shadows: "soft", resolution: 1, cropDistance: 240 },
+    high: { depthOfField: true, grass: 0.7, shadows: "sharp", resolution: 1, cropDistance: 320 },
+} as const satisfies Record<string, Partial<Graphics>>;
+export type Quality = keyof typeof QUALITIES;
+
+/** The quality the choices make up, or null when they are the player's own. */
+export function qualityOf(graphics: Graphics): Quality | null {
+    const names = Object.keys(QUALITIES) as Quality[];
+    return names.find((name) => Object.entries(QUALITIES[name]).every(([key, value]) => graphics[key as keyof Graphics] === value)) ?? null;
 }
 
-export function applyGraphics(world: World, { depthOfField, blur, grass, resolution, shadows, fps }: Partial<Graphics>): void {
+/** The stored choices that make sense. */
+export const readGraphics = (text: string | null): Partial<Graphics> => readChoices(GRAPHICS, text);
+
+export function applyGraphics(world: World, { depthOfField, blur, grass, resolution, shadows, cropDistance, interfaceSize, fps }: Partial<Graphics>): void {
     const effect = world.resource(DepthOfField);
     if (depthOfField !== undefined) effect.enabled = depthOfField;
     if (blur !== undefined) effect.strength = blur;
@@ -136,6 +150,8 @@ export function applyGraphics(world: World, { depthOfField, blur, grass, resolut
     if (grass !== undefined) picture.grass = grass;
     if (resolution !== undefined) picture.resolution = resolution;
     if (shadows !== undefined) picture.shadows = shadows;
+    if (cropDistance !== undefined) picture.cropDistance = cropDistance;
+    if (interfaceSize !== undefined) picture.interfaceSize = interfaceSize;
     if (fps !== undefined) world.resource(FrameStats).shown = fps;
 }
 
@@ -144,14 +160,13 @@ export function currentGraphics(world: World): Graphics {
     return { depthOfField: enabled, blur: strength, ...world.resource(Picture), fps: world.resource(FrameStats).shown };
 }
 
-/** The browser's storage, or null where there is none or it is not allowed. */
-function storage(): Storage | null {
-    try {
-        return typeof localStorage === "undefined" ? null : localStorage;
-    } catch {
-        return null;
-    }
-}
+/** Everything the player chooses for themselves, kept from one visit to the next. A game's own rules aren't among it. */
+const KEPT: readonly Group[] = [
+    group({ storedAs: "farm-graphics", checks: GRAPHICS, now: currentGraphics, apply: applyGraphics }),
+    group({ storedAs: "farm-audio", checks: AUDIO, now: currentAudio, apply: applyAudio }),
+    group({ storedAs: "farm-controls", checks: CONTROLS, now: currentControls, apply: applyControls }),
+    group({ storedAs: "farm-gameplay", checks: GAMEPLAY, now: currentGameplay, apply: applyGameplay }),
+];
 
 /** Whether Esc has something to put away, deselect or close before it is the menu's turn. */
 function busy(world: World): boolean {
@@ -166,15 +181,10 @@ function busy(world: World): boolean {
 
 export const SettingsPlugin: Plugin = {
     name: "Settings",
-    dependencies: [DockPlugin],
+    dependencies: [DockPlugin, AutoPausePlugin],
     initialize(world) {
-        const state = world.resource(Settings);
-        try {
-            applyGraphics(world, readGraphics(storage()?.getItem(STORED_AS) ?? null));
-        } catch {
-            // Storage that can't be read holds no choices.
-        }
-        state.stored = JSON.stringify(currentGraphics(world));
+        world.resource(Settings).stored = KEPT.map((choices) => choices.load(world));
+        void readLayout(world);
     },
     systems: [
         {
@@ -194,15 +204,8 @@ export const SettingsPlugin: Plugin = {
         {
             name: "Settings/Keep",
             update(world) {
-                const state = world.resource(Settings);
-                const text = JSON.stringify(currentGraphics(world));
-                if (text === state.stored) return;
-                state.stored = text;
-                try {
-                    storage()?.setItem(STORED_AS, text);
-                } catch {
-                    // Full or not allowed: the choices last for this visit.
-                }
+                const { stored } = world.resource(Settings);
+                for (const [i, choices] of KEPT.entries()) stored[i] = choices.keep(world, stored[i]!);
             },
         },
     ],

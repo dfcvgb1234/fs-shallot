@@ -1,17 +1,20 @@
 import type { World } from "@dylanebert/shallot";
 import { durationText } from "./economy/clock";
+import { scaled } from "./economy/difficulty";
 import { formatMoney } from "./economy/money";
 import { vehiclePrice } from "./economy/prices";
 import type { Bay } from "./economy/purchases";
 import { look, send } from "./protocol";
-import { closeShop, Shop } from "./shop";
+import { closeCategory, closeShop, openCategory, Shop, suitsBay } from "./shop";
+import { PICTURE, Pictures } from "./shop-pictures";
 import { Preview } from "./shop-preview";
-import { type Model, PLURALS } from "./structures";
+import { CATEGORIES, type Model } from "./structures";
+import { keyTitle } from "./ui-keys";
 import { element, row } from "./ui-fields";
 import { loanButton, loanFits } from "./ui-loan";
-import { SHOP, vehicleStats } from "./vehicles";
+import { vehicleStats } from "./vehicles";
 
-/** The shop's window: what is for sale, the one looked at turning in a picture with its stats, and where to keep it. */
+/** The shop's window: a page with the categories, and one with the machines of the category chosen, the one looked at turning in a picture with its stats, and where to keep it. */
 export function shopWindow(world: World): { node: HTMLElement; update(): void } {
     const shop = world.resource(Shop);
     const sandbox = look(world, "topBar")?.sandbox ?? false;
@@ -19,32 +22,57 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     const canvas = element("canvas", { className: "shop-canvas" });
     world.resource(Preview).canvas = canvas;
 
-    const entries = SHOP.map((Model) => {
+    const tiles = CATEGORIES.map(({ category, label, group, Models, models }) => {
+        const picture = element("canvas", { className: "shop-picture", ...PICTURE });
+        world.resource(Pictures).wanted.push({ vehicle: new Models[0]!(), canvas: picture });
+        const tile = element(
+            "button",
+            { className: "button shop-tile" },
+            picture,
+            element("span", { className: "shop-kind" }, label),
+            element("span", { className: "shop-count" }, `${models.length} ${models.length === 1 ? "machine" : "machines"}`),
+        );
+        tile.addEventListener("click", () => openCategory(world, category));
+        return { tile, group, models };
+    });
+    const categories = element(
+        "div",
+        { className: "shop-categories" },
+        ...["Vehicles", "Implements"].flatMap((group) => [
+            element("div", { className: "card-section" }, group),
+            element("div", { className: "shop-tiles" }, ...tiles.filter((t) => t.group === group).map((t) => t.tile)),
+        ]),
+    );
+
+    const entry = (Model: Model) => {
         const vehicle = new Model();
-        const price = vehiclePrice(vehicle).cost;
+        const usual = vehiclePrice(vehicle);
+        const price = element("span", { className: "shop-price" });
         const button = element(
             "button",
             { className: "button shop-item" },
             element("span", {}, vehicle.model),
-            ...(sandbox ? [] : [element("span", { className: "shop-price" }, formatMoney(price))]),
+            ...(sandbox ? [] : [price]),
         );
         button.addEventListener("click", () => {
             shop.Model = Model;
             shop.version++;
         });
-        return { Model, button, category: vehicle.category };
-    });
-    // A heading over each kind.
-    const list = entries.flatMap(({ button, category }, i) =>
-        category === entries[i - 1]?.category ? [button] : [element("div", { className: "shop-category" }, PLURALS[category]), button],
-    );
+        return { Model, button, price, usual };
+    };
+    /** the machines of the category that is open */
+    let entries: ReturnType<typeof entry>[] = [];
+    const list = element("div", { className: "shop-list" });
+    const heading = element("span", { className: "card-title" });
+    const back = element("button", { className: "button shop-back", title: "Back to the categories (Esc)" }, "‹");
+    back.addEventListener("click", () => closeCategory(world));
 
     const title = element("div", { className: "card-title" });
     const stats = element("div", { className: "shop-stats" });
     const place = element("select", { className: "control-input shop-bay", title: "Where it is kept" });
     const problemLine = element("div", { className: "field-hint harvest-hint shop-problem" });
     const buy = element("button", { className: "button primary shop-buy" });
-    const close = element("button", { className: "button shop-close", title: "Close (V or Esc)" }, "×");
+    const close = keyTitle(world, element("button", { className: "button shop-close" }, "×"), "Close ({shop})");
     close.addEventListener("click", () => closeShop(world));
     /** the bays in the list, after "any" */
     let bays: Bay[] = [];
@@ -71,22 +99,31 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
     });
     const thanks = element("div", { className: "field-hint shop-bought" });
 
-    const node = element(
+    const view = element("div", { className: "shop-view" }, canvas, title, stats);
+    const order = element(
         "div",
-        { className: "shop-window" },
-        element("div", { className: "card-head" }, element("span", { className: "card-title" }, "Shop"), close),
-        element("div", { className: "shop-list" }, ...list),
-        element("div", { className: "shop-view" }, canvas, title, stats),
-        element(
-            "div",
-            { className: "shop-order" },
-            element("label", { className: "row shop-place" }, element("span", {}, "Keep it in"), place),
-            problemLine,
-            thanks,
-            element("div", { className: "shop-buttons" }, loan, buy),
-        ),
+        { className: "shop-order" },
+        element("label", { className: "row shop-place" }, element("span", {}, "Keep it in"), place),
+        problemLine,
+        thanks,
+        element("div", { className: "shop-buttons" }, loan, buy),
     );
+    const node = element("div", { className: "shop-window" }, element("div", { className: "card-head" }, back, heading, close), categories, list, view, order);
     node.hidden = true;
+
+    /** the category whose page was shown last, null for the page of categories, undefined before either */
+    let page: typeof shop.category | undefined;
+    const turnPage = () => {
+        page = shop.category;
+        const chosen = CATEGORIES.find((c) => c.category === page);
+        heading.textContent = chosen ? `Shop · ${chosen.label}` : "Shop";
+        categories.hidden = !!chosen;
+        for (const part of [back, list, view, order]) part.hidden = !chosen;
+        entries = (chosen?.Models ?? []).map(entry);
+        list.replaceChildren(...entries.map((e) => e.button));
+        node.scrollTop = 0;
+        bought = null;
+    };
 
     let shown = "";
     let shownModel: Model | null = null;
@@ -99,6 +136,17 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
                 bought = null;
                 return;
             }
+            if (page !== shop.category) turnPage();
+            if (!page) {
+                const suits = suitsBay(world);
+                for (const { tile, models } of tiles) {
+                    const suited = models.some(suits);
+                    tile.classList.toggle("unsuited", !suited);
+                    tile.title = suited ? "" : "None of these may be kept in the space you chose";
+                }
+                shown = "";
+                return;
+            }
             const vehicle = new shop.Model();
             const now = look(world, "shop", { model: vehicle.model, bay: shop.bay });
             if (!now) return;
@@ -107,7 +155,10 @@ export function shopWindow(world: World): { node: HTMLElement; update(): void } 
             if (key === shown) return;
             shown = key;
 
-            for (const { Model, button } of entries) button.classList.toggle("active", Model === shop.Model);
+            for (const { Model, button, price, usual } of entries) {
+                button.classList.toggle("active", Model === shop.Model);
+                price.textContent = formatMoney(scaled(usual, now.buying).cost);
+            }
             if (shownModel !== shop.Model) {
                 shownModel = shop.Model;
                 bought = null;

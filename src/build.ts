@@ -19,7 +19,8 @@ import { cancelRoad, choosingBend, clearDraft, RoadDraft, setRoadShape, startRoa
 import { roadClick, RoadsInputPlugin } from "./roads/input";
 import { RtsCamera } from "./rts-camera";
 import { pick, picked, pointedAt, Selection, type Target } from "./selection";
-import { PARKING_KINDS, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
+import { pressed } from "./shortcuts";
+import { PARKING_KINDS, ROW_KINDS, STRUCTURE_LIST, structureAt, type StructureKind, Structures } from "./structures";
 import { StructuresInputPlugin } from "./structures/input";
 import { cancelPlacing, Placing, placeStructure, startPlacing } from "./structures/placing";
 import { BRUSH_CORE, brushRadii, DEFAULT_BRUSH, shownMap, type Surface, SURFACES, Terrain, TERRAIN_TOOLS, type TerrainTool } from "./terrain";
@@ -260,7 +261,7 @@ export function buildClick(world: World, x: number, y: number): void {
         // It can't be there.
         if (world.resource(Placing).ghost) return;
         // Parking spaces are built in rows: the next one is in hand at once.
-        if (tool !== "vehicle-barn" && PARKING_KINDS.includes(tool)) startPlacing(world, tool);
+        if (ROW_KINDS.includes(tool)) startPlacing(world, tool);
         else setTool(world, null);
         return;
     }
@@ -307,16 +308,16 @@ export const BuildPlugin: Plugin = {
                 if (build.tool === "field" && !world.resource(FieldDraft).drawing) setTool(world, null);
                 if (isAreaTool(build.tool) && !world.resource(AreaDraft).drawing) setTool(world, null);
 
-                if (keys.pressed.has("KeyF")) setTool(world, "field");
+                if (pressed(world, "field")) setTool(world, "field");
                 // These step through a kind of tool, then put it away.
-                if (keys.pressed.has("KeyB")) setTool(world, cycle(PARKING_KINDS, build.tool));
-                if (keys.pressed.has("KeyG")) setTool(world, cycle(ROAD_TYPE_LIST, build.tool));
-                if (keys.pressed.has("KeyT")) setTool(world, cycle(TERRAIN_TOOLS, build.tool));
-                if (keys.pressed.has("KeyP")) setTool(world, cycle(SURFACES, build.tool));
-                if (keys.pressed.has("KeyH")) setTool(world, cycle([...BARRIER_TYPE_LIST, "gate"], build.tool));
-                if (keys.pressed.has("KeyN")) setTool(world, cycle(SPECIES_LIST, build.tool));
-                if (keys.pressed.has("KeyX")) setTool(world, "clear-plants");
-                if (isRoadTool(build.tool) && keys.pressed.has("KeyC")) {
+                if (pressed(world, "parking")) setTool(world, cycle(PARKING_KINDS, build.tool));
+                if (pressed(world, "roads")) setTool(world, cycle(ROAD_TYPE_LIST, build.tool));
+                if (pressed(world, "terrain")) setTool(world, cycle(TERRAIN_TOOLS, build.tool));
+                if (pressed(world, "ground")) setTool(world, cycle(SURFACES, build.tool));
+                if (pressed(world, "fences")) setTool(world, cycle([...BARRIER_TYPE_LIST, "gate"], build.tool));
+                if (pressed(world, "plants")) setTool(world, cycle(SPECIES_LIST, build.tool));
+                if (pressed(world, "clearPlants")) setTool(world, "clear-plants");
+                if (isRoadTool(build.tool) && pressed(world, "roadShape")) {
                     const next = (ROAD_SHAPE_LIST.indexOf(roads.shape) + 1) % ROAD_SHAPE_LIST.length;
                     setRoadShape(world, ROAD_SHAPE_LIST[next]!);
                 }
@@ -325,9 +326,8 @@ export const BuildPlugin: Plugin = {
                     const [low, high] = brushRange(world);
                     const radius = brushRadius(world);
                     if (radius < low || radius > high) setBrush(world, {});
-                    // [ and ] size the brush.
-                    if (keys.pressed.has("BracketLeft")) setBrush(world, { radius: brushRadius(world) / 1.25 });
-                    if (keys.pressed.has("BracketRight")) setBrush(world, { radius: brushRadius(world) * 1.25 });
+                    if (pressed(world, "smallerBrush")) setBrush(world, { radius: brushRadius(world) / 1.25 });
+                    if (pressed(world, "largerBrush")) setBrush(world, { radius: brushRadius(world) * 1.25 });
                 }
                 if (keys.pressed.has("Escape")) {
                     const barriers = world.resource(BarrierDraft);
@@ -337,7 +337,7 @@ export const BuildPlugin: Plugin = {
                     else if (picked(world, "vehicle") || picked(world, "plot")) pick(world, null);
                 }
                 if (isPlantTool(build.tool) && keys.pressed.has("Backspace")) send(world, { type: "undoPlant" });
-                if (keys.pressed.has("KeyL")) {
+                if (pressed(world, "build")) {
                     if (planOpen(world)) leavePlanning(world);
                     else openPlan(world, true);
                 }

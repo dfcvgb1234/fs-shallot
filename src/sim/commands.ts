@@ -9,7 +9,8 @@ import { buyPlot, buyProblem as landProblem, Land } from "../countryside/land";
 import { type MapChoice, makeMap } from "../countryside/choice";
 import { sampleProblem, takeSample } from "../countryside/samples";
 import { Clock, type Speed } from "../economy/clock";
-import { Loans, payOff, payOffProblem } from "../economy/loans";
+import type { DifficultyChoice } from "../economy/difficulty";
+import { Loans, payOff, payOffProblem, setDifficulty } from "../economy/loans";
 import { markets, setSellOrder } from "../economy/market";
 import { type Bay, borrow } from "../economy/purchases";
 import { buyProblem, buySupply, liquidProblem, setAutoBuy, setLiquid } from "../economy/supplies";
@@ -310,6 +311,11 @@ export const COMMANDS = {
     sell(world: World, { market = markets(world)[0]?.id, good, amount }: { market?: number; good: MarketGood; amount: number }) {
         return market === undefined ? "There is no market" : at(world, market, Market, (to) => setSellOrder(world, to, good, amount));
     },
+    /** Change how hard the game is, as far as it is said. */
+    setDifficulty(world: World, { change }: { change: Partial<DifficultyChoice> }) {
+        setDifficulty(world, change);
+        return null;
+    },
     payOff: (world: World, { loan }: { loan: number }) => attempt(payOffProblem(world, loan), () => payOff(world, loan)),
     borrow,
     /** The player has read what the bank had to say. */
@@ -337,7 +343,7 @@ export const COMMANDS = {
     },
     /** Which models a bay is for, by name, or null for any. */
     setFilter: (world: World, { parking, bay, models }: { parking: number; bay: number; models: string[] | null }) =>
-        at(world, parking, Parking, (kept) => (bay in kept.filters ? setFilter(world, { parking: kept, bay }, models && new Set(models)) : GONE)),
+        at(world, parking, Parking, (kept) => (bay in kept.filters && kept.filterable(bay) ? setFilter(world, { parking: kept, bay }, models && new Set(models)) : GONE)),
     switchProduction: (world: World, { building, on }: { building: number; on: boolean }) => at(world, building, Production, (mill) => setSwitched(world, mill, on)),
     /** Have a good brought to a mill or the like, or to a barn with animals, whenever there is room. */
     keepSupplied: (world: World, { building, good, on }: { building: number; good: Good; on: boolean }) =>

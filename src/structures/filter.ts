@@ -1,4 +1,4 @@
-import { Harvester, Implement, SHOP, type Vehicle, type VehicleCategory } from "../vehicles";
+import { SHOP, type Vehicle, type VehicleCategory } from "../vehicles";
 import type { Parking } from "./parking";
 
 /** What may be kept in a bay: names of models, or null for anything. */
@@ -23,6 +23,7 @@ export const PLURALS: Record<VehicleCategory, string> = {
     trailer: "Trailers",
     drill: "Seeders",
     header: "Headers",
+    "header-wagon": "Header wagons",
     plough: "Ploughs",
     cultivator: "Stubble cultivators",
     "disc-harrow": "Disc harrows",
@@ -74,39 +75,44 @@ const GROUPS: Record<VehicleCategory, "Vehicles" | "Implements"> = {
     "straw-blower": "Implements",
     "manure-spreader": "Implements",
     header: "Implements",
+    "header-wagon": "Implements",
 };
 
+/** The categories with something for sale, each with its models from small to large. */
+export const CATEGORIES = (Object.keys(GROUPS) as VehicleCategory[])
+    .map((category) => ({
+        category,
+        label: PLURALS[category],
+        group: GROUPS[category],
+        Models: SHOP.filter((_, i) => FOR_SALE[i]!.category === category) as readonly Model[],
+        /** the models' names */
+        models: FOR_SALE.filter((v) => v.category === category).map((v) => v.model as string),
+    }))
+    .filter(({ models }) => models.length > 0);
+
 function group(label: "Vehicles" | "Implements"): FilterNode {
-    const categories = (Object.keys(GROUPS) as VehicleCategory[]).filter((category) => GROUPS[category] === label);
-    const children = categories.flatMap((category): FilterNode[] => {
-        const models = FOR_SALE.filter((v) => v.category === category).map((v) => v.model);
-        if (!models.length) return [];
+    const children = CATEGORIES.filter((c) => c.group === label).map(
         // A category's models are told apart only where there are several.
-        return [{ label: PLURALS[category], models, children: models.length > 1 ? models.map((model) => ({ label: model, models: [model], children: [] })) : [] }];
-    });
+        ({ label, models }): FilterNode => ({ label, models, children: models.length > 1 ? models.map((model) => ({ label: model, models: [model], children: [] })) : [] }),
+    );
     return { label, models: children.flatMap((c) => c.models), children };
 }
 
-/** Everything a bay can be set to, from broad to narrow. A category shows once one of its models is for sale. */
+/** Everything a bay can be set to, from broad to narrow. */
 export const FILTER_TREE: readonly FilterNode[] = [group("Vehicles"), group("Implements")];
 
 /** Whether a filter lets a model in. */
 export const accepts = (filter: BayFilter, model: string): boolean => filter === null || filter.has(model);
 
-/** Whether a machine is small enough for a bay, drawbar and a header that stays on included. */
-export function fitsIn(parking: Parking, vehicle: Vehicle): boolean {
-    const width = vehicle instanceof Harvester && !vehicle.detachable ? Math.max(vehicle.width, vehicle.harvestWidth) : vehicle.width;
-    const back = (vehicle instanceof Harvester && !vehicle.detachable ? vehicle.reach : vehicle.length) / 2;
-    const front = vehicle instanceof Implement ? Math.max(back, vehicle.drawbar[2]) : back;
-    return width + 0.5 <= parking.bayWidth && Math.max(back, front) + 0.1 <= parking.depth / 2 && vehicle.height + 0.2 <= parking.clearHeight;
-}
+/** Whether a machine is small enough for a bay, and one that can be kept in such a place. */
+export const fitsIn = (parking: Parking, vehicle: Vehicle, bay = 0): boolean => parking.holds(bay, vehicle);
 
-/** Names of the models for sale that are small enough for a parking's bays. */
-export const modelsFor = (parking: Parking): string[] => FOR_SALE.filter((v) => fitsIn(parking, v)).map((v) => v.model);
+/** Names of the models for sale that are small enough for a parking's bay. */
+export const modelsFor = (parking: Parking, bay = 0): string[] => FOR_SALE.filter((v) => fitsIn(parking, v, bay)).map((v) => v.model);
 
 /** How many models a bay is open to: the fewer, the more it is meant for the ones it takes. */
 export const breadth = (parking: Parking, bay: number): number =>
-    modelsFor(parking).filter((model) => accepts(parking.filters[bay]!, model)).length;
+    modelsFor(parking, bay).filter((model) => accepts(parking.filters[bay]!, model)).length;
 
 /** A filter with every model of a node let in, or kept out. */
 export function withNode(filter: BayFilter, node: FilterNode, on: boolean): BayFilter {

@@ -3,6 +3,7 @@ import { Devices } from "@dylanebert/shallot/input";
 import { confirmRemoval } from "../removal";
 import { pick, picked } from "../selection";
 import { look, send } from "../protocol";
+import { pressed } from "../shortcuts";
 import { addRoadPoint, finishRoad, RoadDraft, undoRoadPoint } from "./draft";
 
 /** Seconds between two clicks that make a double-click. */
@@ -36,7 +37,7 @@ export const RoadsInputPlugin: Plugin = {
                 if (state.drafting) {
                     if (keys.pressed.has("Backspace")) undoRoadPoint(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishRoad(world);
-                } else if (selected && keys.pressed.has("Delete") && look(world, "road", { id: selected })?.public === false) {
+                } else if (selected && pressed(world, "remove") && look(world, "road", { id: selected })?.public === false) {
                     if (confirmRemoval(world, `road ${selected}`)) send(world, { type: "removeRoad", road: selected });
                 } else if (selected && keys.pressed.has("Escape")) pick(world, null);
             },

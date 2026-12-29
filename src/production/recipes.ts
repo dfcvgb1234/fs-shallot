@@ -60,5 +60,5 @@ export const RECIPES: Record<ProductionKind, Recipe> = {
 /** Euros a liter, kg or animal of a good is usually worth. */
 const unitWorth = (good: Good): number => GOODS[good].price / lotOf(good);
 
-/** Euros that working up a liter, kg or animal adds to its worth at usual prices, before running costs. */
-export const gainOf = ({ good, out, yields }: Making): number => yields * unitWorth(out) - unitWorth(good);
+/** Euros that working up a liter, kg or animal adds to its worth at usual prices, before running costs: those of a normal game, unless `worth` says what one is worth. */
+export const gainOf = ({ good, out, yields }: Making, worth = unitWorth): number => yields * worth(out) - worth(good);

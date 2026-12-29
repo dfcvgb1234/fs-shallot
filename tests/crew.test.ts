@@ -129,12 +129,11 @@ test("one can join on the way, and the first drives on as it was", () => {
     until(() => state() === "done");
 });
 
-test("a combine that fetches a header first can help, and a field cleared sends everyone home", () => {
+test("a combine that brings its header on a wagon can help, and a field cleared sends everyone home", () => {
     const { world } = sim;
-    const [x, z] = [0, -130];
-    const bays = (["parking-large", "parking-header"] as const).map((kind, i) => addStructure(world, kind, [x + i * 30, z], 0) as Parking);
-    const medium = buyVehicle(world, bays[0]!, MediumCombine) as MediumCombine;
-    const header = buyVehicle(world, bays[1]!, GrainHeader) as GrainHeader;
+    const parking = addStructure(world, "combine-parking", [0, -130], 0) as Parking;
+    const medium = buyVehicle(world, parking, MediumCombine) as MediumCombine;
+    const header = buyVehicle(world, parking, GrainHeader) as GrainHeader;
     // The others keep out of it.
     for (const combine of combines.slice(1)) Object.assign(combine, { task: "Being washed", engaged: true });
     combines.push(medium);

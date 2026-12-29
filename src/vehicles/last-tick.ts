@@ -6,7 +6,7 @@ import type { Vehicle } from "./vehicle";
 
 /** Every number of a machine that a moving part of it is drawn by. `../view/between.test.ts` fails when one is missing. */
 export const DRAWN_BY = [
-    "arm", "armOut", "augerAngle", "augerOut", "beaterAngle", "cropHeight", "discAngle", "flywheelAngle", "headerAugerAngle", "lift", "odometer",
+    "aboard", "arm", "armOut", "augerAngle", "augerOut", "beaterAngle", "cropHeight", "discAngle", "flywheelAngle", "headerAugerAngle", "lift", "odometer",
     "open", "pickupAngle", "ramp", "reelAngle", "steer", "swing", "tip", "turned",
 ] as const;
 

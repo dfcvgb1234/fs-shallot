@@ -5,6 +5,7 @@ import { GOODS, lotOf, type MarketGood } from "../goods";
 import { chance } from "../sim/chance";
 import { dregsOf, finished, type GoodTrade, Market, MAX_GLUT, type Structure, Structures, StructuresPlugin } from "../structures";
 import { Clock, ClockPlugin, gameDelta, MONTH } from "./clock";
+import { Difficulty } from "./difficulty";
 import { earn } from "./money";
 
 /** Most a market's price drifts from its usual one, and how much of the way back it is pulled each month. */
@@ -19,21 +20,22 @@ const glutOf = (good: MarketGood): number => (isGrain(good) || isBaleGood(good) 
 /** Share of the glut that is left after a month without sales. */
 const GLUT_LEFT = 0.75;
 
-/** Euros a market pays for 1,000 L or kg of a good, or for an animal, `month` (0 to 1) through the month. */
+/** Euros a market pays in a normal game for 1,000 L or kg of a good, or for an animal, `month` (0 to 1) through the month. */
 export function marketPrice(trade: GoodTrade, month: number): number {
     const drift = trade.drift + (trade.nextDrift - trade.drift) * month;
     return trade.base * (1 + drift) * (1 - trade.glut);
 }
 
-export const priceNow = (world: World, trade: GoodTrade) => marketPrice(trade, (world.resource(Clock).elapsed / MONTH) % 1);
+/** What it pays now in this game. */
+export const priceNow = (world: World, trade: GoodTrade) => marketPrice(trade, (world.resource(Clock).elapsed / MONTH) % 1) * world.resource(Difficulty).paid;
 
 /** Where a month's drift goes from here: by chance, but the further out the more surely back. */
 export function nextDrift(drift: number, random: () => number): number {
     return Math.max(-MAX_DRIFT, Math.min(MAX_DRIFT, drift * (1 - PULL) + (random() * 2 - 1) * WANDER));
 }
 
-/** Sell a market an amount of a good at its price as it falls. Returns the euros. */
-export function sellTo(trade: GoodTrade, amount: number, month: number): number {
+/** Sell a market an amount of a good at its price as it falls, `paid` times that of a normal game. Returns the euros. */
+export function sellTo(trade: GoodTrade, amount: number, month: number, paid = 1): number {
     let euros = 0;
     const [glut, per] = [glutOf(trade.good), lotOf(trade.good)];
     // In small lots, so one big load and many small ones earn the same.
@@ -43,6 +45,7 @@ export function sellTo(trade: GoodTrade, amount: number, month: number): number 
         euros += (lot / per) * marketPrice(trade, month);
         trade.glut += (MAX_GLUT - trade.glut) * (1 - Math.exp(-lot / glut));
     }
+    euros *= paid;
     trade.bought += amount;
     trade.paid += euros;
     return euros;
@@ -72,6 +75,7 @@ export function deliverTo(market: Market, good: MarketGood, amount: number): voi
 export function advanceMarkets(world: World, seconds: number): void {
     const trade = world.resource(Trade);
     const now = world.resource(Clock).elapsed / MONTH;
+    const { paid } = world.resource(Difficulty);
     const list = markets(world).flatMap((market) => Object.values(market.trade));
     for (; trade.month < Math.floor(now); trade.month++)
         for (const good of list) {
@@ -81,7 +85,7 @@ export function advanceMarkets(world: World, seconds: number): void {
     for (const good of list) {
         good.glut *= GLUT_LEFT ** (seconds / MONTH);
         if (good.unpaid <= 0) continue;
-        earn(world, sellTo(good, good.unpaid, now % 1));
+        earn(world, sellTo(good, good.unpaid, now % 1, paid));
         good.unpaid = 0;
     }
 }

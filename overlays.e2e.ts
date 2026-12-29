@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, type Page, test } from "playwright/test";
-import { buyLand, click, clickSpots, open, SPOTS, texts, until } from "./tests/browser-helpers";
+import { buyLand, click, clickSpots, open, pickMachine, SPOTS, texts, until } from "./tests/browser-helpers";
 
 // Sampling the soil and laying it over the map, in the browser. What a sample takes is checked in
 // src/countryside/samples.test.ts, and what the map shows in src/overlays/overlays.test.ts and tests/overlays.node.ts.
@@ -75,9 +75,8 @@ test("a field on unsampled land doesn't tell which crop does best, and has the b
     await click(page, ".plan-confirm", "Confirm");
     await until(frames, () => texts(page, ".construction .plan-row")).toHaveLength(1);
     await press("v");
-    for (const model of ["Utility tractor", "Four-furrow plough"]) {
-        await click(page, ".shop-item", model);
-        await until(frames, () => texts(page, ".shop-view .card-title")).toEqual([model]);
+    for (const [category, model] of [["Tractors", "Utility tractor"], ["Ploughs", "Four-furrow plough"]] as const) {
+        await pickMachine(page, frames, category, model);
         await click(page, ".shop-buy", "Buy");
         await until(frames, async () => (await texts(page, ".shop-bought"))[0] ?? "").toContain(model);
     }

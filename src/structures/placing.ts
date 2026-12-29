@@ -2,7 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import { build } from "../drawing";
 import type { Point2 } from "../fields/geometry";
 import { besideSpace, placementProblem } from "../protocol/fits";
-import { makeStructure, ParkingSpace, type Structure, type StructureKind } from ".";
+import { inRow, makeStructure, type Structure, type StructureKind } from ".";
 
 /** Radians a press of R turns the structure being placed. */
 export const ROTATE_STEP = Math.PI / 12;
@@ -46,7 +46,7 @@ export function moveGhost(world: World, at: Point2 | null): void {
     const state = world.resource(Placing);
     const { ghost } = state;
     if (!ghost) return;
-    const row = at && ghost instanceof ParkingSpace ? besideSpace(world, ghost, at) : null;
+    const row = at && inRow(ghost) ? besideSpace(world, ghost, at) : null;
     ghost.heading = row?.heading ?? state.heading;
     ghost.position = row?.position ?? at ?? [0, -1e4];
     const problem = at ? (placementProblem(world, ghost) ?? "") : "Point at the ground";

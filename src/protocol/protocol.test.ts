@@ -6,6 +6,7 @@ import { PANELS, type PanelName } from "../sim/panels";
 import { inProcess, prepare } from "../sim/serve";
 import { createSim, type Sim } from "../sim/testing";
 import { addRoad } from "../roads";
+import { LEVELS } from "../economy/difficulty";
 import { makeOffers } from "../contracts";
 import { announce, Auctions, holdAuction, makeAuction } from "../countryside/auction";
 import { Land, type Plot } from "../countryside/land";
@@ -402,8 +403,8 @@ test("another map is only made when its land is another, and is said to be there
     const terrain = world.resource(Terrain);
     const { choice, there, finished } = look(world, "map")!;
     expect([there, finished]).toEqual([true, true]);
-    await send(world, { type: "newMap", choice: { ...choice, trees: 0.9, repossession: false } });
-    expect(look(world, "map")).toMatchObject({ choice: { trees: 0.9, repossession: false }, there: true, finished: true });
+    await send(world, { type: "newMap", choice: { ...choice, trees: 0.9, difficulty: LEVELS.easy } });
+    expect(look(world, "map")).toMatchObject({ choice: { trees: 0.9, difficulty: LEVELS.easy }, there: true, finished: true });
     expect(terrain.pendingAt).toBe(-1);
     await send(world, { type: "newMap", choice: { seed: choice.seed + 1 } });
     expect(look(world, "map")).toMatchObject({ choice: { seed: choice.seed + 1, size: choice.size, trees: 0.9 }, there: false, finished: false });

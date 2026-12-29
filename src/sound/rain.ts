@@ -3,6 +3,7 @@ import { look } from "../protocol";
 import { RtsCamera } from "../rts-camera";
 import { mulberry32 } from "../terrain/noise";
 import { WeatherLook } from "../weather/look";
+import { gainOf } from "./volumes";
 
 /** The sound of rain, and whether it is heard now. */
 export const RainSound = {
@@ -55,7 +56,7 @@ export function updateRain(world: World): void {
         return;
     }
     state.clip ??= registerClip(world, rainNoise(RATE), RATE, "rain");
-    const volume = rainVolume(rain, world.resource(RtsCamera).shownDistance);
+    const volume = rainVolume(rain, world.resource(RtsCamera).shownDistance) * gainOf(world, "weather");
     if (state.sound === null) state.sound = play(world, state.clip, { loop: true, volume });
     else world.storage(Sound).volume.set(state.sound, volume);
 }

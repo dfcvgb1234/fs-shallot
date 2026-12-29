@@ -23,8 +23,8 @@ function occupied(world: World, structure: Structure): boolean {
 /** Sell a building with the machines and grain in it. What was bought on another loan pays that one. */
 function sellStructure(world: World, structure: Structure, loan: number): void {
     const now = today(world);
-    const inside = structure instanceof Parking ? structure.bays.flatMap((vehicle) => vehicle ?? []).map((v) => ({ loan: v.loan ?? loan, value: vehicleValue(v, now) })) : [];
-    const own = { loan: structure.loan ?? loan, value: structureValue(structure) + goodsValue(structure) };
+    const inside = structure instanceof Parking ? structure.bays.flatMap((vehicle) => vehicle ?? []).map((v) => ({ loan: v.loan ?? loan, value: vehicleValue(world, v, now) })) : [];
+    const own = { loan: structure.loan ?? loan, value: structureValue(world, structure) + goodsValue(world, structure) };
     // What is on order for it is called off, and paid back by this.
     deleteStructure(world, structure.id);
     for (const { loan, value } of [own, ...inside]) refund(world, value * SALE_SHARE, loan);
@@ -77,7 +77,7 @@ export function takeBack(world: World, loan: number, more: () => boolean): { tak
     });
     take(world.resource(Vehicles).list.filter((v) => v.loan === loan), (vehicle) => {
         if (!scrapVehicle(world, vehicle)) return null;
-        refund(world, vehicleValue(vehicle, today(world)) * SALE_SHARE, loan);
+        refund(world, vehicleValue(world, vehicle, today(world)) * SALE_SHARE, loan);
         return `the ${vehicle.model.toLowerCase()}`;
     });
     take(world.resource(Structures).list.filter((s) => s.loan === loan), (structure) => {

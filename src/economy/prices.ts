@@ -20,7 +20,8 @@ export const STRUCTURE_PRICES: Record<StructureKind, Price> = {
     "vehicle-barn": { cost: 40_000, months: 2 },
     "parking-small": { cost: 1_500, months: 0.5 },
     "parking-large": { cost: 2_500, months: 0.5 },
-    "parking-header": { cost: 3_000, months: 0.5 },
+    "combine-parking": { cost: 8_000, months: 0.5 },
+    "combine-barn": { cost: 35_000, months: 2 },
     "carport-small": { cost: 6_000, months: 1 },
     "carport-large": { cost: 11_000, months: 1 },
     farmhouse: { cost: 80_000, months: 5 },
@@ -59,6 +60,8 @@ export const VEHICLE_PRICES: Record<VehicleCategory, Price> = {
     trailer: { cost: 15_000, months: 1 },
     drill: { cost: 20_000, months: 1 },
     header: { cost: 35_000, months: 1 },
+    // It comes with the header.
+    "header-wagon": { cost: 0, months: 0 },
     plough: { cost: 18_000, months: 1 },
     cultivator: { cost: 20_000, months: 1 },
     "disc-harrow": { cost: 24_000, months: 1 },

@@ -1,6 +1,7 @@
 import type { Plugin, World } from "@dylanebert/shallot";
 import { Clock, ClockPlugin, MONTH, today } from "../economy/clock";
 import { canAfford, formatMoney, refund, spend } from "../economy/money";
+import { buyingPrice } from "../economy/difficulty";
 import { vehiclePrice } from "../economy/prices";
 import { fieldAt, FieldsPlugin } from "../fields";
 import { type Point2, pointInPolygon } from "../fields/geometry";
@@ -11,15 +12,15 @@ import { PRODUCTIONS } from "../production/buildings";
 import { planGraph, Roads, RoadsPlugin } from "../roads";
 import { chance } from "../sim/chance";
 import { Terrain, TerrainPlugin } from "../terrain";
-import { addVehicle, Implement, removeVehicle, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
+import { addVehicle, Harvester, Header, removeVehicle, type Vehicle, Vehicles, VehiclesPlugin } from "../vehicles";
 import { Floors } from "../vehicles/floors";
 import { deckAt } from "../roads/bridges";
-import { VehicleBarn } from "./barn";
+import { CombineBarn, VehicleBarn } from "./barn";
 import { FARM_BUILDINGS } from "./farm";
 import { accepts, type BayFilter, breadth, fitsIn, type Model } from "./filter";
 import { Housing } from "./housing";
 import { Market } from "./market";
-import { Parking, PARKING_SPACES, ParkingSpace, type VehicleOrder } from "./parking";
+import { Parking, PARKING_SPACES, type VehicleOrder } from "./parking";
 import { WATER_BUILDINGS } from "./water";
 import { SUPPLY_STORES } from "./supplies";
 import type { Structure, StructureKind } from "./structure";
@@ -40,7 +41,7 @@ export * from "./water";
 export * from "./supplies";
 
 /** Every structure the build menu offers. */
-export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, ...FARM_BUILDINGS, ...SUPPLY_STORES, ...WATER_BUILDINGS, ...PRODUCTIONS, ...ANIMAL_BUILDINGS, Market];
+export const STRUCTURE_TYPES: readonly (new () => Structure)[] = [VehicleBarn, ...PARKING_SPACES, CombineBarn, ...FARM_BUILDINGS, ...SUPPLY_STORES, ...WATER_BUILDINGS, ...PRODUCTIONS, ...ANIMAL_BUILDINGS, Market];
 
 /** What the build menu offers: each kind with its label. */
 export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
@@ -49,7 +50,13 @@ export const STRUCTURE_LIST = STRUCTURE_TYPES.map((Type) => {
 });
 
 /** The kinds that machines are kept in, in the order B steps through them. */
-export const PARKING_KINDS: readonly StructureKind[] = [VehicleBarn, ...PARKING_SPACES].map((Type) => new Type().kind);
+export const PARKING_KINDS: readonly StructureKind[] = [VehicleBarn, ...PARKING_SPACES, CombineBarn].map((Type) => new Type().kind);
+
+/** Those of them that are built in rows. */
+export const ROW_KINDS: readonly StructureKind[] = PARKING_SPACES.map((Type) => new Type()).filter((space) => space.inRows).map((space) => space.kind);
+
+/** Whether a structure is a parking space that joins others in a row. */
+export const inRow = (structure: Structure): structure is Parking => structure instanceof Parking && structure.inRows;
 
 export const Structures = {
     create: () => ({
@@ -92,7 +99,7 @@ export function placementProblem(world: World, structure: Structure): string | n
     const plan = world.resource(Intake);
     const others = [...world.resource(Structures).list, ...plan.structures].filter((s) => s !== structure);
     // Parking spaces stand side by side; everything else keeps a meter apart.
-    const gap = (other: Structure) => (structure instanceof ParkingSpace && other instanceof ParkingSpace ? -0.1 : 1);
+    const gap = (other: Structure) => (inRow(structure) && inRow(other) ? -0.1 : 1);
     // Sample the footprint every couple of meters.
     const steps = (length: number) => Math.max(2, Math.ceil(length / 2));
     const nu = steps(structure.width);
@@ -111,8 +118,8 @@ export function placementProblem(world: World, structure: Structure): string | n
 const SNAP = 3.5;
 
 /** Where a parking space near `at` would stand in line with one that is there already, or null. */
-export function besideSpace(world: World, space: ParkingSpace, at: Point2): { position: Point2; heading: number } | null {
-    const spaces = [...world.resource(Structures).list, ...world.resource(Intake).structures].filter((s) => s instanceof ParkingSpace);
+export function besideSpace(world: World, space: Parking, at: Point2): { position: Point2; heading: number } | null {
+    const spaces = [...world.resource(Structures).list, ...world.resource(Intake).structures].filter(inRow);
     let best: { position: Point2; heading: number } | null = null;
     let nearest = SNAP;
     for (const other of spaces)
@@ -176,7 +183,7 @@ export function deleteProblem(world: World, id: number): string | null {
     const structure = world.resource(Structures).list.find((s) => s.id === id);
     if (structure?.public) return `This ${structure.label.toLowerCase()} isn't yours`;
     if (structure instanceof Parking && structure.bays.some((v) => v?.task))
-        return structure.bayCount > 1 ? "A machine kept here is out working" : "The machine kept here is out working";
+        return structure.bays.length > 1 ? "A machine kept here is out working" : "The machine kept here is out working";
     if (structure instanceof Housing && structure.residents.length) return "Workers live here";
     return null;
 }
@@ -196,10 +203,10 @@ export function deleteStructure(world: World, id: number): boolean {
     return true;
 }
 
-/** Where a machine stands in a bay: facing out, or for a combine's header facing in. */
+/** Put a machine where it stands in a bay, facing out. */
 function stand(parking: Parking, bay: number, vehicle: Vehicle): void {
-    const { at, heading } = parking.bayPose(bay);
-    vehicle.place(at, vehicle instanceof Implement && vehicle.noseIn ? heading + Math.PI : heading);
+    const { at, heading } = parking.bayPose(bay, vehicle);
+    vehicle.place(at, heading);
 }
 
 /** Put a vehicle or implement back in its bay. */
@@ -229,9 +236,33 @@ export function bayFree(world: World, { parking, bay }: BayRef): boolean {
     return !world.resource(Vehicles).list.some((v) => parking.bayAt(...v.position) === bay);
 }
 
-/** Whether a bay can be given to a kind of machine: free, big enough, and meant for it. */
+/** What is kept with a machine in a bay, or on order to be. */
+function partnerIn({ parking, bay }: BayRef): Vehicle | null {
+    const other = parking.partnerOf(bay);
+    if (other === null) return null;
+    const order = parking.orders[other];
+    return parking.bays[other] ?? (order ? new order.Model() : null);
+}
+
+/** Why a combine and a header can't be kept together, for the one that is to join the other in a bay, or null. */
+export function pairProblem(ref: BayRef, vehicle: Vehicle): string | null {
+    const partner = partnerIn(ref);
+    if (partner instanceof Harvester && vehicle instanceof Header && !partner.canTow(vehicle)) return partner.detachable ? "It is too wide for the combine in that bay" : "The combine in that bay keeps the header it has";
+    if (partner instanceof Header && vehicle instanceof Harvester && !vehicle.canTow(partner)) return "It can't take the header in that bay";
+    return null;
+}
+
+/** The header kept behind a combine, there or out working, or null. */
+export function headerOf(world: World, combine: Harvester): Header | null {
+    const parking = homeParking(world, combine);
+    const partner = parking && parking.partnerOf(combine.home!.bay);
+    const header = partner === null ? null : parking!.bays[partner];
+    return header instanceof Header && combine.canTow(header) ? header : null;
+}
+
+/** Whether a bay can be given to a kind of machine: free, big enough, meant for it, and with nothing behind or before it that it doesn't go with. */
 const takes = (world: World, ref: BayRef, vehicle: Vehicle): boolean =>
-    accepts(ref.parking.filters[ref.bay]!, vehicle.model) && fitsIn(ref.parking, vehicle) && bayFree(world, ref);
+    accepts(ref.parking.filters[ref.bay]!, vehicle.model) && fitsIn(ref.parking, vehicle, ref.bay) && pairProblem(ref, vehicle) === null && bayFree(world, ref);
 
 /** Every bay a kind of machine could be given now. */
 export function openBays(world: World, vehicle: Vehicle): BayRef[] {
@@ -241,10 +272,10 @@ export function openBays(world: World, vehicle: Vehicle): BayRef[] {
 /**
  * A bay for a new machine: at random among those with the narrowest filter that lets it in, so that bays meant
  * for tractors fill up before ones meant for anything, even if less than that fits in one. Bays that are finished go
- * before ones being built.
+ * before ones being built, and one that makes a pair of a combine and a header before others like it.
  */
 export function pickBay(world: World, vehicle: Vehicle, random = chance(world, "bays")): BayRef | null {
-    const rank = ({ parking, bay }: BayRef) => (parking.construction === null ? 0 : 1000) + (parking.filters[bay] === null ? 500 : 0) + breadth(parking, bay);
+    const rank = ({ parking, bay }: BayRef) => (parking.construction === null ? 0 : 1000) + (parking.filters[bay] === null ? 500 : 0) + breadth(parking, bay) - (partnerIn({ parking, bay }) ? 0.5 : 0);
     const open = openBays(world, vehicle).map((ref) => ({ ref, rank: rank(ref) }));
     const best = Math.min(...open.map((o) => o.rank));
     const choice = open.filter((o) => o.rank === best);
@@ -303,20 +334,31 @@ function fillBay(world: World, ref: BayRef, vehicle: Vehicle): Vehicle {
     return vehicle;
 }
 
+const COMBINE_PARKING = "It needs a combine parking or a combine barn: build one first";
+/** Whether a machine is only kept where combines have their headers behind them. */
+const needsCombineParking = (vehicle: Vehicle): boolean => vehicle instanceof Header || (vehicle instanceof Harvester && vehicle.detachable);
+
 /** Why there is no place to order a machine for, whatever it costs, or null. */
 export function spaceProblem(world: World, Model: Model, bay: BayRef | null = null): string | null {
     const vehicle = new Model();
     if (bay) {
         const { parking } = bay;
         if (!parkings(world).includes(parking)) return "That space is gone";
-        if (!fitsIn(parking, vehicle)) return "It is too big for that space";
+        if (!fitsIn(parking, vehicle, bay.bay)) {
+            if (parking.partnerOf(bay.bay) !== null) return `That place is for a ${parking.filterable(bay.bay) ? "combine" : "header"}`;
+            return needsCombineParking(vehicle) ? COMBINE_PARKING : "It is too big for that space";
+        }
+        const pair = pairProblem(bay, vehicle);
+        if (pair) return pair;
         if (!accepts(parking.filters[bay.bay]!, vehicle.model)) return "That space is set to other machines";
         if (!bayFree(world, bay)) return "That space is taken";
     } else if (!openBays(world, vehicle).length) {
-        const all = parkings(world).flatMap((parking) => parking.filters.map((filter) => ({ parking, filter })));
+        const all = parkings(world).flatMap((parking) => parking.filters.map((filter, bay) => ({ parking, filter, bay })));
+        const big = all.filter(({ parking, bay }) => fitsIn(parking, vehicle, bay));
+        if (!big.length && needsCombineParking(vehicle)) return COMBINE_PARKING;
         if (!all.length) return "Build a parking space or a vehicle barn first";
-        const big = all.filter(({ parking }) => fitsIn(parking, vehicle));
-        if (!big.length) return vehicle.category === "header" ? "No space is wide enough: build a header space" : "No space is big enough: build a large one";
+        if (!big.length) return "No space is big enough: build a large one";
+        if (vehicle instanceof Header && big.every((ref) => pairProblem(ref, vehicle) || !bayFree(world, ref)) && big.some((ref) => pairProblem(ref, vehicle) && bayFree(world, ref))) return "It is too wide for your combines with a free place behind them";
         return big.some(({ filter }) => accepts(filter, vehicle.model)) ? "Every space for it is taken" : "No space is set to take it";
     }
     return null;
@@ -326,7 +368,7 @@ export function spaceProblem(world: World, Model: Model, bay: BayRef | null = nu
 export function orderProblem(world: World, Model: Model, bay: BayRef | null = null): string | null {
     const problem = spaceProblem(world, Model, bay);
     if (problem) return problem;
-    const { cost } = vehiclePrice(new Model());
+    const { cost } = buyingPrice(world, vehiclePrice(new Model()));
     return world.resource(Intake).sandbox || canAfford(world, cost) ? null : `You can't afford it: it costs ${formatMoney(cost)}`;
 }
 
@@ -334,7 +376,7 @@ export function orderProblem(world: World, Model: Model, bay: BayRef | null = nu
 export function orderVehicle(world: World, Model: Model, bay: BayRef | null = null, loan?: number): BayRef | null {
     const vehicle = new Model();
     if (orderProblem(world, Model, bay)) return null;
-    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : vehiclePrice(vehicle);
+    const { cost, months } = world.resource(Intake).sandbox ? { cost: 0, months: 0 } : buyingPrice(world, vehiclePrice(vehicle));
     const ref = bay ?? pickBay(world, vehicle);
     if (!ref || !spend(world, cost)) return null;
     const order: VehicleOrder = { Model, cost, arrives: world.resource(Clock).elapsed + months * MONTH, loan };

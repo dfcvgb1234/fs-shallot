@@ -6,7 +6,8 @@ import { ownerName, plotAt } from "../countryside/land";
 import { sample } from "../countryside/panels";
 import { unsampledUnder } from "../countryside/samples";
 import { monthText, today } from "../economy/clock";
-import { seedOf, worthOf } from "../goods";
+import { Difficulty, worthHere } from "../economy/difficulty";
+import { seedOf } from "../goods";
 import { haulProblem } from "../haul";
 import { missingToCollect } from "../haul/bales";
 import { Intake } from "../planning/intake";
@@ -99,7 +100,7 @@ function growthData(world: World, field: Field, stats: FieldStats, known: boolea
             until: nextStep(world, field) === "grass" ? null : monthText(sward.until - 0.5, now),
         },
         /** what it will give, liters or for grass kilos of hay, and the share that is lost. These change all the time; null where the soil isn't known */
-        live: { expected: known ? (sward ? hay : growth.yield * left * land) : null, lost: sward ? 1 - (1 - weedLoss(growth, now)) * (1 - weatherLoss(growth)) : 1 - left, worth: sward ? worthOf("hay", hay) : 0 },
+        live: { expected: known ? (sward ? hay : growth.yield * left * land) : null, lost: sward ? 1 - (1 - weedLoss(growth, now)) * (1 - weatherLoss(growth)) : 1 - left, worth: sward ? worthHere(world, "hay", hay) : 0 },
     };
 }
 
@@ -112,13 +113,16 @@ function sowData(world: World, field: Field, stats: FieldStats, known: boolean, 
     const crop = picked ?? CROPS.reduce((best, crop) => (worth(crop) > worth(best) ? crop : best));
     const problem = sowProblem(world, id, crop);
     const seed = seedNeed(world, id);
+    const total = Math.round((expectedYield(world, id, crop) * stats.area * stats.farmable) / 100) * 100;
     return {
         crop,
         crops: CROPS.map((crop) => ({ crop, now: sowable(crop, now), suits: stats.suitability[CROP_TYPES[crop].soil] ?? 0, yield: known ? told(expectedYield(world, id, crop)) : null })),
         problem,
         seed,
         part: problem ? null : partProblem(world, field, seedOf(crop), seed),
-        total: Math.round((expectedYield(world, id, crop) * stats.area * stats.farmable) / 100) * 100,
+        total,
+        /** euros all of it sells for at usual prices */
+        worth: (total / 1000) * CROP_TYPES[crop].price * world.resource(Difficulty).paid,
     };
 }
 

@@ -5,6 +5,7 @@ import { RtsCamera } from "../rts-camera";
 import { pick, picked } from "../selection";
 import { pickAt } from "../view/ground";
 import { send } from "../protocol";
+import { pressed } from "../shortcuts";
 import { moveGhost, Placing, rotatePlacing } from "./placing";
 
 /** Radians a pixel of Ctrl+wheel turns the structure being placed: about 5° a notch. */
@@ -42,11 +43,11 @@ export const StructuresInputPlugin: Plugin = {
                 const { keys, pointer } = world.resource(Devices);
                 const selected = picked(world, "structure");
                 if (state.ghost) {
-                    if (keys.pressed.has("KeyR")) rotatePlacing(world, keys.held.has("ShiftLeft") || keys.held.has("ShiftRight") ? -1 : 1);
+                    if (pressed(world, "turn")) rotatePlacing(world, keys.held.has("ShiftLeft") || keys.held.has("ShiftRight") ? -1 : 1);
                     turnWithWheel(world, Math.min(world.time.deltaTime, 0.1));
                     const cursor = pointer.hover ? pickAt(world, pointer.x, pointer.y) : null;
                     moveGhost(world, cursor ? [cursor[0], cursor[2]] : null);
-                } else if (selected && keys.pressed.has("Delete")) {
+                } else if (selected && pressed(world, "remove")) {
                     if (confirmRemoval(world, `structure ${selected}`)) send(world, { type: "demolish", building: selected });
                 } else if (selected && keys.pressed.has("Escape")) pick(world, null);
             },

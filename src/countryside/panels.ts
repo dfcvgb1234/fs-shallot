@@ -20,7 +20,7 @@ export function sample(world: World, { plot: id }: { plot: number }) {
     const plot = plotOf(world, id);
     const state = plot && sampleState(world, plot);
     if (!plot || state === "known") return null;
-    const { cost, months } = priceOfSample(plot);
+    const { cost, months } = priceOfSample(world, plot);
     return {
         plot: id,
         /** in how long the results come, or null when none was taken */

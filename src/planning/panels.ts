@@ -4,6 +4,7 @@ import { newOffers } from "../contracts";
 import { buildsMarkets } from "../countryside";
 import { Land } from "../countryside/land";
 import { durationText } from "../economy/clock";
+import { Difficulty } from "../economy/difficulty";
 import { Money, spendable } from "../economy/money";
 import { Fields } from "../fields";
 import type { Point2 } from "../fields/geometry";
@@ -46,6 +47,8 @@ export function buildMenu(world: World) {
     const { sandbox } = world.resource(Intake);
     return {
         sandbox,
+        /** what prices of buildings are multiplied by (see ../economy/difficulty) */
+        buying: world.resource(Difficulty).buying,
         /** whether markets can be built, which most maps come with */
         markets: buildsMarkets(world),
         /** why a new field can't be ploughed, or "" */

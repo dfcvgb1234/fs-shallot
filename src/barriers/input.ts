@@ -8,6 +8,7 @@ import { confirmRemoval } from "../removal";
 import { RtsCamera } from "../rts-camera";
 import { pick, picked, pickedGate } from "../selection";
 import { cornerOnLand, nearestCorner } from "../view/ground";
+import { pressed } from "../shortcuts";
 import { addBarrierPoint, BarrierDraft, finishBarrier, undoBarrierPoint } from "./draft";
 
 /** Meters a fence is caught from: a little slack, more from high up, as fences are thin. */
@@ -54,7 +55,7 @@ export const BarriersInputPlugin: Plugin = {
                 if (state.drawing) {
                     if (keys.pressed.has("Backspace")) undoBarrierPoint(world);
                     if (keys.pressed.has("Enter") || keys.pressed.has("NumpadEnter")) finishBarrier(world);
-                } else if (selected && keys.pressed.has("Delete")) {
+                } else if (selected && pressed(world, "remove")) {
                     if (confirmRemoval(world, `barrier ${gate || selected}`)) send(world, gate ? { type: "removeGate", gate } : { type: "removeBarrier", barrier: selected });
                 } else if (selected && keys.pressed.has("Escape")) pick(world, null);
             },

@@ -8,12 +8,14 @@ import { Auctions } from "../countryside/auction";
 import { Land } from "../countryside/land";
 import { Neighbours } from "../countryside/neighbours";
 import { Clock } from "../economy/clock";
+import { Difficulty } from "../economy/difficulty";
 import { Loans } from "../economy/loans";
 import { Trade } from "../economy/market";
 import { Money } from "../economy/money";
 import { Fields } from "../fields";
 import { Baling } from "../fields/baling";
 import { Harvest } from "../fields/harvest";
+import { HeaderTrips } from "../fields/header-trip";
 import { Irrigating } from "../fields/irrigation";
 import { Mowing } from "../fields/mowing";
 import { Rotations } from "../fields/rotation";
@@ -47,12 +49,13 @@ const PARTS = {
     chance: (w) => w.resource(Chance),
     money: (w) => [w.resource(Money).balance, w.resource(Trade)],
     loans: (w) => w.resource(Loans),
+    difficulty: (w) => w.resource(Difficulty),
     vehicles: (w) => w.resource(Vehicles).list,
     structures: (w) => w.resource(Structures).list,
     roads: (w) => w.resource(Roads).graph,
     fields: (w) => w.resource(Fields).list,
     rotations: (w) => w.resource(Rotations).list,
-    work: (w) => [Harvest, Sowing, Tilling, Treating, Irrigating, Mowing, Baling].map((work) => w.resource<object>(work)),
+    work: (w) => [Harvest, HeaderTrips, Sowing, Tilling, Treating, Irrigating, Mowing, Baling].map((work) => w.resource<object>(work)),
     haul: (w) => [Haul, GoodsHaul, BaleHaul, Moves].map((work) => w.resource<object>(work)),
     bales: (w) => w.resource(Bales).onFields,
     animals: (w) => w.resource(AnimalClock),

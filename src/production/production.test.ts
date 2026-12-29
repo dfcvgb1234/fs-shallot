@@ -254,7 +254,7 @@ test("what one month earns follows what is in it, or what it is brought", () =>
 test("buildings, and the stock in them, count toward what the farm is worth", () =>
     onFarm([], ({ world, put }) => {
         const mill = put(new GrainMill());
-        const [before, value] = [assets(world), goodsValue(mill)];
+        const [before, value] = [assets(world), goodsValue(world, mill)];
         expect([before.buildings, value]).toEqual([STRUCTURE_PRICES["grain-mill"].cost * 0.7, 0]);
         mill.putIn("wheat", 10_000);
         mill.putIn("flour", 1000);

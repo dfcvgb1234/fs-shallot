@@ -43,7 +43,7 @@ export function barn(world: World, { id, count }: { id: number; count: number })
         /** of each, how many that would be, what they cost or bring in, and why it can't be, or null */
         buy: { count: buy, price: buyCost(world, barn, buy), problem: buyProblem(world, barn, buy) },
         send: { count: send, problem: sendProblem(world, barn, send) },
-        sell: { count: sell, price: atOncePrice(barn, sell), problem: sell <= all ? null : FEW },
+        sell: { count: sell, price: atOncePrice(world, barn, sell), problem: sell <= all ? null : FEW },
         keep: { count: keep, problem: keep <= keepable(barn) ? null : FEW },
         feeds: type.feeds.map((good) => ({ good, there: barn.stockOf(good) })),
         feedRoom: type.feedRoom,
@@ -53,7 +53,7 @@ export function barn(world: World, { id, count }: { id: number; count: number })
         manure: { there: barn.manure, room: type.manureRoom, goesTo: store ? store.name || store.label : null },
         /** each animal, a month */
         each: { gives: type.gives, eats: type.eats, straw: type.straw },
-        worth: monthlyWorth(barn),
+        worth: monthlyWorth(world, barn),
         supply: [...type.feeds, "straw" as const].map((good) => ({ good, kept: !barn.unsupplied.has(good), coming: comingTo(world, barn, good) })),
     };
 }

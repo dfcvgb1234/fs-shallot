@@ -1,6 +1,7 @@
 import type { World } from "@dylanebert/shallot";
+import { worthHere } from "../economy/difficulty";
 import { earn } from "../economy/money";
-import { amountText, type Good, goodName, worthOf } from "../goods";
+import { amountText, type Good, goodName } from "../goods";
 import { nearest } from "../hitching";
 import { Intake } from "../planning/intake";
 import { DREGS, isStore, stockOf, storesFor, storesWith, stores, Structures, SupplyStore } from "../structures";
@@ -100,7 +101,7 @@ export function storeSupply<T extends WorkTool>({ hold: holdOf, good: goodOf, ra
             const [hold, good] = [holdOf(job.tool), goodOf(world, job)];
             if (restIn(hold, good) > 0) {
                 hold.take(dock.putIn(hold.good, hold.amount));
-                if (hold.amount > 0 && dock.stockOf(good) > 0) earn(world, worthOf(hold.good, hold.take(hold.amount)));
+                if (hold.amount > 0 && dock.stockOf(good) > 0) earn(world, worthHere(world, hold.good, hold.take(hold.amount)));
                 if (hold.amount > 0) return 0;
             }
             const got = dock.takeOut(good, amount);

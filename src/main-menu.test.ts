@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createApp, type World } from "@dylanebert/shallot";
 import { Devices, InputPlugin } from "@dylanebert/shallot/input";
 import { Clock } from "./economy/clock";
+import { LandView } from "./countryside/land-view";
 import { chooseLand, MainMenu, MainMenuPlugin, openMainMenu, startGame } from "./main-menu";
 import { RtsCamera, START_DISTANCE } from "./rts-camera";
 import { Scenery } from "./seasons";
@@ -39,6 +40,7 @@ test("behind the main menu no time passes and no key is heard, also after its se
 test("a game on the land behind the menu starts at once, on its own date and from the usual view", () =>
     atMenu(async (world, frame) => {
         const camera = world.resource(RtsCamera);
+        expect(world.resource(LandView).hidden).toBe(true);
         expect(camera.pitch).not.toBeNull();
         chooseLand(world);
         expect([world.resource(Settings).open, world.resource(Settings).page]).toEqual([true, "map"]);
@@ -47,6 +49,7 @@ test("a game on the land behind the menu starts at once, on its own date and fro
         expect(world.resource(Terrain).pendingAt).toBe(-1);
         expect([world.resource(MainMenu).open, world.resource(Settings).open]).toEqual([false, false]);
         expect(rest(world)).toEqual([false, true]);
+        expect(world.resource(LandView).hidden).toBe(false);
         expect(world.resource(Settings).page).toBe("graphics");
         expect([world.resource(Scenery).month, world.resource(Clock).elapsed]).toEqual([null, 0]);
         expect([camera.pitch, camera.distance]).toEqual([null, START_DISTANCE]);

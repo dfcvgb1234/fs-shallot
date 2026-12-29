@@ -1,10 +1,14 @@
 import type { World } from "@dylanebert/shallot";
+import { gainOf } from "./volumes";
 
 /** The songs, as paths under `public/`. */
 export const SONGS = ["music/harvest-noon.mp3", "music/dewdrops-and-seedlings.mp3", "music/timber-and-stone.mp3", "music/blueprints-of-peace.mp3"] as const;
 
 /** Under the engines, which are what the player acts on. */
 const VOLUME = 0.4;
+
+/** What plays the songs, or null where there is no sound. */
+export const Soundtrack = { create: () => ({ audio: null as Pick<HTMLAudioElement, "volume"> | null }) };
 
 /** Any song but the one that just ended. `random` is 0 up to 1. */
 export function nextSong(last: string | null, random = Math.random()): string {
@@ -19,7 +23,8 @@ export function nextSong(last: string | null, random = Math.random()): string {
 export function startSoundtrack(world: World): void {
     if (typeof Audio === "undefined") return;
     const audio = new Audio();
-    audio.volume = VOLUME;
+    world.resource(Soundtrack).audio = audio;
+    updateSoundtrack(world);
     let song: string | null = null;
     /** songs in a row that would not load */
     let failed = 0;
@@ -50,8 +55,16 @@ export function startSoundtrack(world: World): void {
     document.addEventListener("visibilitychange", () => (document.hidden ? audio.pause() : play()), { signal });
     world.onDispose(() => {
         events.abort();
+        world.resource(Soundtrack).audio = null;
         audio.pause();
         audio.removeAttribute("src");
     });
     next();
+}
+
+/** Play the songs as loud as the player has them. */
+export function updateSoundtrack(world: World): void {
+    const { audio } = world.resource(Soundtrack);
+    const volume = VOLUME * gainOf(world, "music");
+    if (audio && audio.volume !== volume) audio.volume = volume;
 }

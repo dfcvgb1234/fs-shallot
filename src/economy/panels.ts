@@ -11,6 +11,7 @@ import { buildingOf } from "../sim/building";
 import { LiquidTank, Market, SEED_ROOM, SeedSilo, storesWith, SupplyStore } from "../structures";
 import { wageBill } from "../workers";
 import { Clock, DAYS_PER_MONTH, MONTH, realSpeed, today } from "./clock";
+import { Difficulty } from "./difficulty";
 import { nextInstallment, overdraftRate } from "./credit";
 import { borrowable, creditLimit, loanDebt, Loans, MOST_MISSES, payOffProblem } from "./loans";
 import { priceNow, priceTrend } from "./market";
@@ -44,7 +45,7 @@ export function bank(world: World) {
         score,
         borrowable: borrowable(world),
         creditLine: creditLimit(world),
-        overdraftRate: overdraftRate(score),
+        overdraftRate: overdraftRate(score, world.resource(Difficulty).interest),
         /** whether it lends no more until something is paid */
         blocked: list.some((l) => l.misses >= MOST_MISSES),
         loans: list.map(({ id, label, every, rate, payment, owed, overdue, misses, takesAt, due, left }, i) => ({
@@ -55,6 +56,9 @@ export function bank(world: World) {
         })),
     };
 }
+
+/** How hard the game is. */
+export const difficulty = (world: World) => ({ ...world.resource(Difficulty) });
 
 /** What the bank has to say, or "". */
 export const bankNews = (world: World): string => world.resource(Loans).news;

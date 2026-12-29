@@ -3,6 +3,9 @@ import { Views } from "@dylanebert/shallot/rendering";
 import { DirectionalLightShadowMap } from "@dylanebert/shallot/standard/rendering";
 import { lightDrawing } from "./light-drawing";
 import { RtsCamera, RtsCameraPlugin } from "./rts-camera";
+import { CROP_DISTANCE } from "./terrain";
+import { TerrainMaterial } from "./terrain/material";
+import { TerrainView } from "./terrain/view";
 
 /** How sharp shadows are, from the dearest to none. */
 export const SHADOWS = ["sharp", "soft", "off"] as const;
@@ -14,6 +17,12 @@ const SHADOW_SIZE: Record<Shadows, number> = { sharp: 2048, soft: 1024, off: 102
 /** The smallest share of the screen's resolution the world can be drawn at. */
 export const LEAST_RESOLUTION = 0.5;
 
+/** Meters from the camera crops can be set to be drawn as stalks. */
+export const CROP_DISTANCES = { least: 160, most: 480 };
+
+/** The sizes the panels can have, for screens where they come out too small or too large. */
+export const INTERFACE_SIZES = [0.8, 0.9, 1, 1.1, 1.25, 1.5] as const;
+
 /** How finely the world is drawn, for slower machines. The panels are always as sharp as the screen. */
 export const Picture = {
     create: () => ({
@@ -22,6 +31,10 @@ export const Picture = {
         shadows: "sharp" as Shadows,
         /** how thick the grass is, from 0 (none) to 1 */
         grass: 0.7,
+        /** meters from the camera within which crops are stalks; past it the ground is colored like them */
+        cropDistance: CROP_DISTANCE,
+        /** how large the panels are, 1 being as they were drawn */
+        interfaceSize: 1 as number,
     }),
 };
 
@@ -86,11 +99,18 @@ function sizePicture(world: World): void {
     else if (world.storage(Resolution).height.get(camera) !== height) world.storage(Resolution).height.set(camera, height);
 }
 
+/** Color the ground like the crops from where they are no longer drawn. */
+function fadeCrops(world: World): void {
+    const ground = world.resource(TerrainView).material;
+    if (ground) world.resource(TerrainMaterial).update(ground, { cropDistance: world.resource(Picture).cropDistance });
+}
+
 export const PicturePlugin: Plugin = {
     name: "Picture",
     dependencies: [RtsCameraPlugin],
     systems: [
         { name: "Picture/Shadows", update: castShadows },
+        { name: "Picture/Crops", update: fadeCrops },
         { name: "Picture/Size", update: sizePicture },
     ],
 };

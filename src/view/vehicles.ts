@@ -3,7 +3,7 @@ import { loadModels, ModelAssets } from "../assets";
 import { boxMaterial } from "../boxes";
 import { mayBeSeen, RtsCamera, RtsCameraPlugin } from "../rts-camera";
 import { Terrain } from "../terrain";
-import { atRest, buildRig, Carrier, Implement, type Rig, type Vehicle, VEHICLE_MODELS, Vehicles } from "../vehicles";
+import { atRest, buildRig, Carrier, Header, HeaderWagon, Implement, type Rig, type Vehicle, VEHICLE_MODELS, Vehicles } from "../vehicles";
 import { compose, IDENTITY, multiply, type Pose, type Vec3 } from "../vehicles/rig";
 import { shownVehicle } from "./between";
 import { ConnectPlugin } from "../protocol/local";
@@ -63,7 +63,7 @@ export function writeVehiclePose(world: World, vehicle: Vehicle, view: VehicleVi
     };
     const { rig, entities } = view;
     if (rig) {
-        const model: Pose = { ...root, scale: vehicle.modelScale };
+        const model: Pose = { ...root, scale: root.scale * vehicle.modelScale };
         const globals: Pose[] = [];
         for (const node of rig.nodes) {
             const motion = vehicle.nodeMotion(node);
@@ -85,7 +85,7 @@ export function writeVehiclePose(world: World, vehicle: Vehicle, view: VehicleVi
     const parts = vehicle.parts();
     for (let i = 0; i < entities.length; i++) {
         const part = parts[i]!;
-        write(entities[i]!, compose(root, { translation: part.offset, rotation: IDENTITY, scale: 1 }), part.size);
+        write(entities[i]!, compose(root, { translation: part.offset, rotation: IDENTITY, scale: 1 }), [part.size[0] * root.scale, part.size[1] * root.scale, part.size[2] * root.scale]);
     }
 }
 
@@ -105,6 +105,7 @@ export function vehicleView(world: World, vehicle: Vehicle): VehicleView {
 export function poseVehicle(world: World, vehicle: Vehicle): void {
     writeVehiclePose(world, shownVehicle(world, vehicle), vehicleView(world, vehicle));
     if (vehicle instanceof Carrier && vehicle.implement) poseVehicle(world, vehicle.implement);
+    if (vehicle instanceof HeaderWagon && vehicle.header && !vehicle.header.tractor) poseVehicle(world, vehicle.header);
 }
 
 /** Where a node of a vehicle's model was last drawn, or null (no such node, or drawn as boxes). */
@@ -154,8 +155,8 @@ function poseVehicles(world: World): void {
     state.frame++;
     for (const [i, vehicle] of world.resource(Vehicles).list.entries()) {
         const { posed } = vehicleView(world, vehicle);
-        // What is in tow is posed with what tows it.
-        if (vehicle instanceof Implement && vehicle.tractor) continue;
+        // What is in tow is posed with what tows it, and a header with the wagon it is on.
+        if (vehicle instanceof Implement && (vehicle.tractor || vehicle instanceof Header)) continue;
         const { position, shownHeading } = shownVehicle(world, vehicle);
         if (posed && !everything) {
             const turn = (state.frame + i) % (atRest(vehicle) ? RESTING_EVERY : POSED_EVERY) === 0;

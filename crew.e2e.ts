@@ -1,6 +1,6 @@
 import { holdFrames, pipelineWarnings, TIMEOUT } from "@dylanebert/shallot/testing";
 import { expect, test } from "playwright/test";
-import { click, clickSpots, open, texts, until } from "./tests/browser-helpers";
+import { click, clickSpots, open, pickMachine, texts, until } from "./tests/browser-helpers";
 
 // Sending a second combine to a field from its card, in the browser. How they share it is checked in
 // tests/crew.test.ts.
@@ -16,8 +16,7 @@ test("the field's card sends another combine to help, and says why when none can
     await until(frames, () => texts(page, ".build-tool.active")).toEqual(["Vehicle barn B"]);
     await clickSpots(page, frames, [[700, 300], [660, 240], [700, 200], [640, 340], [700, 380]], async () => (await texts(page, ".build-tool.active")).length === 0);
     await press("v");
-    await until(frames, () => texts(page, ".shop-item")).not.toEqual([]);
-    await click(page, ".shop-item", "Combine harvester");
+    await pickMachine(page, frames, "Combines", "Combine harvester");
     for (let bought = 0; bought < 2; bought++) {
         await until(frames, () => texts(page, ".shop-problem")).toEqual([]);
         await click(page, ".shop-buy", "Get it");

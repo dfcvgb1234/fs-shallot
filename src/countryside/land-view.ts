@@ -44,6 +44,9 @@ function outline(world: World, map: Heightmap, eye: readonly number[], points: r
     }
 }
 
+/** Whether the outlines are kept from being drawn, whatever is open: behind the main menu the land is only to look at. */
+export const LandView = { create: () => ({ hidden: false }) };
+
 /** Shows who owns what: all of it with the Land panel open, and the player's own land while building or with an overlay on. */
 export const LandViewPlugin: Plugin = {
     name: "LandView",
@@ -52,6 +55,7 @@ export const LandViewPlugin: Plugin = {
         {
             name: "Land/Draw",
             update(world) {
+                if (world.resource(LandView).hidden) return;
                 const land = latest(world, "land");
                 const map = groundMap(world);
                 if (!land?.enforced || !map) return;

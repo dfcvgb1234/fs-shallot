@@ -3,7 +3,8 @@ import { AnimalBarn, ManureStore } from "../animals";
 import { BALE_GOODS, BALE_KINDS, balesText } from "../bales";
 import { Clock, durationText, MONTH } from "../economy/clock";
 import type { Bay } from "../economy/purchases";
-import { vehiclePrice } from "../economy/prices";
+import { buyingPrice, Difficulty, running } from "../economy/difficulty";
+import { SPRINKLER_DAY, vehiclePrice, WATER_PRICE } from "../economy/prices";
 import { Fields } from "../fields";
 import { fieldsInReach, sprinklerText } from "../fields/sprinkling";
 import { GOODS } from "../goods";
@@ -14,7 +15,7 @@ import { buildingOf } from "../sim/building";
 import { Implement } from "../vehicles";
 import { machineStatus } from "../vehicles/panels";
 import { Workers } from "../workers";
-import { type BayRef, CLEARANCE, contentsText, CORNER, deleteProblem, filterText, HayShelter, Housing, isStore, Market, modelNamed, modelsFor, openBays, orderProblem, Parking, Silo, spaceProblem, Sprinkler, Structure, Structures, SupplyStore, type VehicleOrder, WaterPump, WaterTank } from ".";
+import { type BayRef, CLEARANCE, contentsText, CORNER, deleteProblem, filterText, HayShelter, Housing, isStore, Market, modelNamed, modelsFor, openBays, orderProblem, pairProblem, Parking, Silo, spaceProblem, Sprinkler, Structure, Structures, SupplyStore, type VehicleOrder, WaterPump, WaterTank } from ".";
 
 /** What the cards of buildings show, as plain data (see ../sim/panels). */
 
@@ -82,12 +83,15 @@ export function parking(world: World, { id }: { id: number }) {
         unfinished: parking.construction !== null,
         /** why it can't be taken down, or null */
         problem: deleteProblem(world, id),
-        /** names of the models that are small enough for it */
-        fitting: modelsFor(parking),
         bays: parking.bays.map((vehicle, bay) => {
             const order = parking.orders[bay];
             const filter = parking.filters[bay]!;
             return {
+                name: parking.bayName(bay),
+                /** names of the models that are small enough for it, and go with what else is in it */
+                fitting: modelsFor(parking, bay).filter((model) => pairProblem({ parking, bay }, new (modelNamed(model))()) === null),
+                /** whether what it is for is the player's to say */
+                filterable: parking.filterable(bay),
                 vehicle: vehicle && { id: vehicle.id, model: vehicle.model, color: vehicle.color },
                 /** the model on order for it, or null */
                 ordered: order ? new order.Model().model : null,
@@ -96,7 +100,7 @@ export function parking(world: World, { id }: { id: number }) {
                 /** names of the models that may be kept in it, or null for any */
                 filter: filter && [...filter],
                 /** what has to come for a machine that no longer may be kept in it: null when that may, "" when it goes by itself */
-                movedBy: !misplaced({ parking, bay }) ? null : vehicle instanceof Implement ? (vehicle.noseIn ? "combine" : "tractor") : "",
+                movedBy: !misplaced({ parking, bay }) ? null : vehicle instanceof Implement ? "tractor" : "",
                 corners: parking.bayOutline(bay),
             };
         }),
@@ -105,7 +109,7 @@ export function parking(world: World, { id }: { id: number }) {
 
 /** What the choice of a bay calls it. */
 function bayName({ parking, bay }: BayRef): string {
-    const name = parking.bayCount > 1 ? `${parking.name}, bay ${bay + 1}` : parking.name;
+    const name = parking.bayCount > 1 ? `${parking.name}, ${parking.bayName(bay).toLowerCase()}` : parking.name;
     const filter = parking.filters[bay]!;
     return `${name}${filter ? ` · for ${filterText(filter).toLowerCase()}` : ""}${parking.construction !== null ? " · being built" : ""}`;
 }
@@ -121,7 +125,9 @@ export function shop(world: World, { model, bay }: { model: string; bay: Bay | n
     const listed = chosen && !open.some((ref) => ref.parking === chosen.parking && ref.bay === chosen.bay) ? [chosen, ...open] : open;
     const { orderedFor } = world.resource(Structures);
     return {
-        ...vehiclePrice(vehicle),
+        ...buyingPrice(world, vehiclePrice(vehicle)),
+        /** what the prices of all machines are multiplied by (see ../economy/difficulty) */
+        buying: world.resource(Difficulty).buying,
         /** why it can't be bought, and why not whatever it costs, or null */
         problem: orderProblem(world, Model, chosen),
         spaceProblem: spaceProblem(world, Model, chosen),
@@ -129,7 +135,7 @@ export function shop(world: World, { model, bay }: { model: string; bay: Bay | n
         /** whether the chosen bay is no longer there */
         gone: bay !== null && !chosen,
         /** where the machine bought last goes, or null */
-        orderedFor: orderedFor && (orderedFor.parking.bayCount > 1 ? `bay ${orderedFor.bay + 1} of ${orderedFor.parking.name}` : orderedFor.parking.name),
+        orderedFor: orderedFor && (orderedFor.parking.bayCount > 1 ? `${orderedFor.parking.bayName(orderedFor.bay).toLowerCase()} of ${orderedFor.parking.name}` : orderedFor.parking.name),
     };
 }
 
@@ -138,7 +144,7 @@ export function water(world: World, { id }: { id: number }) {
     const structure = buildingOf(world, id, Structure);
     const { sandbox } = world.resource(Intake);
     if (structure instanceof WaterPump) return { kind: "pump" as const };
-    if (structure instanceof WaterTank) return { kind: "tank" as const, sandbox, there: structure.stockOf("water"), room: structure.capacityOf("water"), unpaid: structure.unpaid };
+    if (structure instanceof WaterTank) return { kind: "tank" as const, sandbox, there: structure.stockOf("water"), room: structure.capacityOf("water"), unpaid: structure.unpaid, price: running(world, WATER_PRICE) };
     if (!(structure instanceof Sprinkler)) return null;
     return {
         kind: "sprinkler" as const,
@@ -146,6 +152,8 @@ export function water(world: World, { id }: { id: number }) {
         on: structure.on,
         status: sprinklerText(world, structure),
         reach: structure.reach,
+        /** euros a day that it runs */
+        price: running(world, SPRINKLER_DAY),
         fields: reached(world, structure),
     };
 }

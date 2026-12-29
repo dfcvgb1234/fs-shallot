@@ -2,6 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import { type Path, PathDebug, pathColor, type PathStep, postTop } from "./path-debug";
 import { look } from "./protocol";
 import { RtsCamera } from "./rts-camera";
+import { withKeys } from "./shortcuts";
 import { element } from "./ui-fields";
 import { projectToScreen } from "./view/screen";
 
@@ -67,7 +68,7 @@ export function pathOverlay(world: World): { labels: HTMLElement; panel: HTMLEle
                 );
             }),
         );
-        if (!all.length) list.replaceChildren(element("div", { className: "muted" }, "No vehicles yet. Buy one in the shop (V)."));
+        if (!all.length) list.replaceChildren(element("div", { className: "muted" }, withKeys(world, "No vehicles yet. Buy one in the shop ({shop}).")));
     };
 
     const placeLabels = (all: Path[]) => {
