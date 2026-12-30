@@ -88,7 +88,8 @@ export function beginRefill(world: World, job: TractorJob, at: "bay" | "open"): 
     list(world, job.refill);
 }
 
-function list(world: World, refill: Refill): void {
+/** Have others hear of a trip, so that they leave its dock alone: of a new one, and of one in a saved farm. */
+export function list(world: World, refill: Refill): void {
     const refills = world.resource(Refills);
     refills.list.add(refill);
     if (refills.listed) return;

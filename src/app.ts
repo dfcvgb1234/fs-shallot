@@ -7,6 +7,7 @@ import type {} from "./light-drawing";
 import { MainMenuPlugin, openMainMenu } from "./main-menu";
 import { NewGame, NewGamePlugin } from "./new-game";
 import { Starting } from "./protocol/local";
+import { beginFarm, OpenSavePlugin, Saving, SavingPlugin } from "./saving";
 import { SettingsPlugin } from "./settings";
 import { SoundPlugin } from "./sound";
 
@@ -33,11 +34,15 @@ const StartPlugin: Plugin = {
 
 export const AppPlugin: Plugin = {
     name: "ShallotRtsApp",
-    dependencies: [StartPlugin, NewGamePlugin, GamePlugin, BenchPlugin, DockPlugin, SettingsPlugin, MainMenuPlugin, SoundPlugin],
+    dependencies: [StartPlugin, NewGamePlugin, OpenSavePlugin, GamePlugin, BenchPlugin, DockPlugin, SettingsPlugin, MainMenuPlugin, SavingPlugin, SoundPlugin],
     initialize(world) {
-        // It goes straight to the map. Where there is no plan to open first, the tools are out from the start.
-        if (world.resource(Starting).sandbox) world.resource(Dock).panel = "build";
-        else if (!world.resource(NewGame).chosen && !stressed()) openMainMenu(world);
         registerCommands(world);
+        // It goes on where it was.
+        if (world.resource(Saving).opened) return;
+        const { sandbox } = world.resource(Starting);
+        // It goes straight to the map. Where there is no plan to open first, the tools are out from the start.
+        if (sandbox) world.resource(Dock).panel = "build";
+        if (sandbox || stressed()) beginFarm(world, sandbox ? "Sandbox" : "Large farm", false);
+        else if (!world.resource(NewGame).chosen) openMainMenu(world);
     },
 };

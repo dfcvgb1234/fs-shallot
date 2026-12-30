@@ -404,10 +404,13 @@ export const RotationPlugin: Plugin = {
                 const { elapsed } = world.resource(Clock);
                 if (!state.round) {
                     if (elapsed < state.next) return;
-                    state.next = elapsed + EVERY;
+                    state.next = elapsed;
                     state.round = round(world);
                 }
-                if (state.round.next().done) state.round = null;
+                if (!state.round.next().done) return;
+                state.round = null;
+                // Counted from when it began. Until now it was due: a farm that is saved meanwhile begins it again.
+                state.next += EVERY;
             },
         },
     ],

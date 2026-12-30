@@ -2,12 +2,15 @@ import { type Plugin, resolvePlugins, World } from "@dylanebert/shallot";
 import { FarmsPlugin, startOnFarm } from "../bench/farms";
 import { SimPlugin } from "../sim";
 import { type Changes, Copier } from "../sim/copy";
+import { readGround, readSave, type Save } from "../sim/save";
 import { prepare, type Start } from "../sim/serve";
 
 /** What the rules start with. */
 export type HostStart = Start & {
     /** machines on the farm it starts with, in place of a new game */
     farm?: number;
+    /** a saved farm to go on with, in place of a new game */
+    save?: Save;
     /** whether the rest of the rules go on when one of them fails, as they do in the game but not in checks */
     carryOn?: boolean;
 };
@@ -25,14 +28,16 @@ export class Host {
     private readonly plugins = allOf(SimPlugin, FarmsPlugin);
     private readonly copier = new Copier(this.world);
 
-    static async start({ farm, carryOn, ...start }: HostStart): Promise<Host> {
+    static async start({ farm, save, carryOn, ...start }: HostStart): Promise<Host> {
         const host = new Host();
         const { world, plugins } = host;
         if (carryOn) world.logAndPauseSystemErrors();
         for (const plugin of plugins) for (const system of plugin.systems ?? []) world.addSystem(system, plugin.name);
         prepare(world, start);
-        if (farm) startOnFarm(world, farm);
+        if (save) readGround(world, save);
+        else if (farm) startOnFarm(world, farm);
         for (const plugin of plugins) await plugin.initialize?.(world);
+        if (save) readSave(world, save);
         return host;
     }
 

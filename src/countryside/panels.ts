@@ -8,7 +8,7 @@ import { farmableFraction, Terrain, waterFraction } from "../terrain";
 import { soilNoise } from "../terrain/soil";
 import { askedPrice, Auctions, bidProblem, mayLeave, winner } from "./auction";
 import { buyProblem, Land, ownerName, ownPlots, PLAYER, type Plot, plotOf } from "./land";
-import { settled } from ".";
+import { landMade } from ".";
 import { choiceNow } from "./choice";
 import { priceOfSample, sampledPlots, sampleProblem, sampleState } from "./samples";
 import { surveyOf } from "./survey";
@@ -141,13 +141,13 @@ export function soil(world: World, { since }: { since: string }) {
 
 /** The map as it was asked for last, and how far that is. */
 export function map(world: World) {
-    const { map: there, settings, pendingAt, inFlight, ready } = world.resource(Terrain);
+    const { map: there, settings } = world.resource(Terrain);
     return {
         choice: choiceNow(world),
         /** whether its land is there */
         there: there?.settings.seed === settings.seed,
         /** whether nothing of it is still being made, its roads and markets included */
-        finished: pendingAt < 0 && !inFlight && !ready && settled(world),
+        finished: landMade(world),
     };
 }
 

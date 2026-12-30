@@ -6,7 +6,7 @@ import { isIdle } from "../hitching";
 import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
 import { Terrain } from "../terrain";
-import { type CareCategory, type CareTool, isCareTool, SelfPropelledSprayer, Tractor, Trailer, type Treatment, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { type CareCategory, type CareTool, isCareTool, SelfPropelledSprayer, Tractor, Trailer, type Treatment, type Vehicle, TakingUp, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { freeDrivers } from "../workers";
 import { CROP_TYPES, dormant, type Field, Fields, FieldsPlugin, lookAt, polygonArea } from ".";
 import { Baling } from "./baling";
@@ -17,7 +17,7 @@ import { Mowing } from "./mowing";
 import { beingSown, fieldBusy, Sowing, sowingWaits, workedOn } from "./sowing";
 import { type Lack, storeSupply, suppliedByFarm, supplyNeed, supplyProblem } from "./supplies";
 import { Tilling } from "./tillage";
-import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
+import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, takeUpJobs, type TractorWork } from "./tractor-work";
 import { weedCover } from "./weeds";
 
 /**
@@ -301,5 +301,6 @@ export const TreatmentPlugin: Plugin = {
     dependencies: [FieldsPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(treatStep);
+        world.resource(TakingUp).push((w) => takeUpJobs(w, WORK, w.resource(Treating).jobs));
     },
 };

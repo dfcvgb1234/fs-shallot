@@ -181,3 +181,33 @@ test("the rules keep up with a brush, so that the plan shows at once what is don
     await drawUntil(() => latest(world, "planMap")!.outlines.length === 0);
     expect(latest(world, "planMap")!.outlines).toEqual([]);
 }, 60_000);
+
+test("a farm is saved on the other thread and goes on there, and one that can't be opened says why", async () => {
+    const { world, frame } = await start();
+    for (let i = 0; i < 20; i++) await frame(0.05);
+    const { problem, save, about } = (await ask(world, "save"))!;
+    expect(problem).toBeNull();
+    expect(about).toMatchObject({ machines: 16, date: "1 July, year 1" });
+    remote!.dispose();
+
+    remote = await Remote.start({ save: save!, budget: Infinity });
+    host = await Host.start({ save: save!, budget: Infinity });
+    page!.dispose();
+    page = await createApp({ defaults: false, plugins: [] });
+    const copy = new Copy(page.world);
+    connect(page.world, remote);
+    remote.update(page.world, copy);
+    expect(page.world.resource(Clock).elapsed).toBe(about!.elapsed);
+    for (let i = 0; i < 20; i++) {
+        host.world.step(0.05);
+        remote.step(0.05, false);
+        await ask(page.world, "topBar");
+        remote.update(page.world, copy);
+    }
+    page.world.resource(Clock).stepCost = host.world.resource(Clock).stepCost;
+    host.changes();
+    expect(differences(host.world, page.world)).toEqual([]);
+
+    const broken = { ...save!, parts: { ...save!.parts, Vehicles: save!.parts.Vehicles!.replace('"$is":"', '"$is":"No ') } };
+    expect(Remote.start({ save: broken })).rejects.toThrow("in this version of the game");
+}, 60_000);

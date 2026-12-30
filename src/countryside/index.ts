@@ -56,6 +56,12 @@ export function settled(world: World): boolean {
     return !enabled || (map !== null && key === keyOf(map));
 }
 
+/** Whether nothing of the map is still being made, its roads and markets included. */
+export function landMade(world: World): boolean {
+    const { pendingAt, inFlight, ready } = world.resource(Terrain);
+    return pendingAt < 0 && !inFlight && !ready && settled(world);
+}
+
 /** Take what came with the last map off it: none of it belongs on another. */
 function clear(world: World): void {
     const { graph } = world.resource(Roads);

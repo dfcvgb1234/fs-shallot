@@ -2,6 +2,7 @@ import type { World } from "@dylanebert/shallot";
 import { MainMenu, startGame } from "./main-menu";
 import { latest } from "./protocol";
 import { removalAsked } from "./removal";
+import { leaveAsked, Saving } from "./saving";
 import { createMap, createProblem, draftMap, type MapDraft, Settings } from "./settings";
 import { MAP_SIZES, PRESETS, randomSeed, type TerrainSettings } from "./terrain";
 import { element } from "./ui-fields";
@@ -108,6 +109,8 @@ export function mapPage(world: World): Page {
         if (/^[0-9a-f]{1,8}$/i.test(seed.value)) state.draft.seed = Number.parseInt(seed.value, 16);
     });
     seed.addEventListener("change", () => (seed.value = seedText()));
+    const farm = element("input", { className: "control-input farm-name", type: "text", spellcheck: false, maxLength: 40, ariaLabel: "Name of the farm" });
+    farm.addEventListener("input", () => (state.farmName = farm.value));
     const dice = element("button", { className: "button dice", title: "Another seed" }, icon("dice"), "Random");
     dice.addEventListener("click", () => draftMap(world, { seed: randomSeed() }));
 
@@ -137,6 +140,7 @@ export function mapPage(world: World): Page {
     const node = pageNode(
         "New map",
         stats,
+        element("label", { className: "row" }, element("span", {}, "Farm"), farm),
         element("label", { className: "row" }, element("span", {}, "Size"), size),
         element("label", { className: "row" }, element("span", {}, "Preset"), preset),
         element("div", { className: "row" }, element("span", {}, "Seed"), element("span", { className: "seed-row" }, seed, dice)),
@@ -165,12 +169,14 @@ export function mapPage(world: World): Page {
             const problem = createProblem(world);
             title.textContent = menu.open ? "Your land" : "New map";
             const asked = removalAsked(world, "map");
-            const key = `${problem}:${asked}:${menu.open}`;
+            const unsaved = leaveAsked(world);
+            const { auto, busy, told } = world.resource(Saving);
+            const key = [problem, asked, menu.open, unsaved, auto, busy !== null, told].join(":");
             if (key !== shownCreate) {
                 shownCreate = key;
-                create.disabled = problem !== null;
-                create.textContent = menu.open ? "Start farming" : asked ? "Sure? Create it" : "Create map";
-                note.textContent = menu.open ? "Start on the land you saw, or change it first." : problem ? `${problem}.` : "This starts a new game on the new land. The farm you have is lost.";
+                create.disabled = problem !== null || busy !== null;
+                create.textContent = menu.open ? "Start farming" : busy ? "Saving…" : unsaved || asked ? "Sure? Create it" : "Create map";
+                note.textContent = menu.open ? "Start on the land you saw, or change it first." : problem ? `${problem}.` : unsaved && told ? told : `This starts a new game on the new land. ${auto ? "The farm you have is saved first." : "The farm you have is lost, unless you save it."}`;
             }
             if (state.version === shownDraft) return;
             shownDraft = state.version;
@@ -178,6 +184,7 @@ export function mapPage(world: World): Page {
             difficulty.show(draft.difficulty);
             size.value = String(draft.size);
             seed.value = seedText();
+            farm.value = state.farmName;
             const is = Object.entries(PRESETS).find(([, values]) => Object.entries(values).every(([k, value]) => draft[k as keyof MapDraft] === value));
             preset.value = is?.[0] ?? "";
             for (const { key, show } of sliders) show(draft[key]);

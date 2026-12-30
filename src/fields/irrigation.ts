@@ -5,7 +5,7 @@ import { isIdle, nearest } from "../hitching";
 import { Intake } from "../planning/intake";
 import { finished, type Structure, StructuresPlugin, WaterPump, WaterTank } from "../structures";
 import { Terrain } from "../terrain";
-import { Tractor, Trailer, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin, WaterTanker } from "../vehicles";
+import { Tractor, Trailer, type Vehicle, TakingUp, VehicleJobs, Vehicles, VehiclesPlugin, WaterTanker } from "../vehicles";
 import { moistureOf, water } from "../weather/moisture";
 import { freeDrivers } from "../workers";
 import { CROP_TYPES, type Field, Fields, FieldsPlugin, lookAt, polygonArea } from ".";
@@ -16,7 +16,7 @@ import { Mowing } from "./mowing";
 import { beingSown, sowingWaits, workedOn } from "./sowing";
 import { sprinklingStep } from "./sprinkling";
 import { Tilling } from "./tillage";
-import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
+import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, takeUpJobs, type TractorWork } from "./tractor-work";
 import { treating, treatingWaits } from "./treatment";
 
 /**
@@ -219,6 +219,7 @@ export const IrrigationPlugin: Plugin = {
     dependencies: [FieldsPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(irrigationStep);
+        world.resource(TakingUp).push((w) => takeUpJobs(w, WORK, w.resource(Irrigating).jobs));
     },
     systems: [{ name: "Irrigation/Sprinkle", update: sprinklingStep }],
 };

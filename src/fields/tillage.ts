@@ -4,12 +4,12 @@ import { MONTH } from "../economy/clock";
 import { Intake } from "../planning/intake";
 import { StructuresPlugin } from "../structures";
 import { CUT, FIELD_ID, Terrain } from "../terrain";
-import { Tillage, TILLAGE_GAIN, type TillageCategory, Tractor, type Vehicle, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
+import { Tillage, TILLAGE_GAIN, type TillageCategory, Tractor, type Vehicle, TakingUp, VehicleJobs, Vehicles, VehiclesPlugin } from "../vehicles";
 import { type Field, Fields, FieldsPlugin, polygonArea, workSoil } from ".";
 import { crewStatus, wholeField } from "./crew";
 import { LANE_OVERLAP } from "./field-work";
 import { fieldBusy } from "./sowing";
-import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, type TractorWork } from "./tractor-work";
+import { pickTractor, sendTractor, shelveJobs, stepJobs, type TractorJob, takeUpJobs, type TractorWork } from "./tractor-work";
 
 /**
  * Working the soil between a harvest and the next sowing. Stubble has to be ploughed, cultivated or harrowed before
@@ -218,5 +218,6 @@ export const TillagePlugin: Plugin = {
     dependencies: [FieldsPlugin, StructuresPlugin, VehiclesPlugin],
     initialize(world) {
         world.resource(VehicleJobs).push(tillStep);
+        world.resource(TakingUp).push((w) => takeUpJobs(w, WORK, w.resource(Tilling).jobs));
     },
 };

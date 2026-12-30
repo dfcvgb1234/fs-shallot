@@ -11,6 +11,8 @@ export const Starting = {
     create: (): HostStart & {
         /** whether the rules get a thread of their own. Checks go without, so that a step has everything done when it returns. */
         thread?: boolean;
+        /** why the saved farm it was to go on with couldn't be opened: it started a new game instead */
+        refused?: string;
     } => ({}),
 };
 
@@ -82,10 +84,21 @@ async function startHere(world: World, start: HostStart): Promise<void> {
 export const ConnectPlugin: Plugin = {
     name: "Connect",
     async initialize(world) {
-        const { thread, choice, ...options } = world.resource(Starting);
+        const starting = world.resource(Starting);
+        const { thread, choice, ...options } = starting;
         // Chance has its say on the page: from there on the same seed gives the same game.
         const start: HostStart = { ...options, choice: { seed: randomSeed(), ...choice } };
-        if (!(thread && (await startThread(world, start)))) await startHere(world, start);
+        const begin = async (from: HostStart) => (thread && (await startThread(world, from))) || startHere(world, from);
+        try {
+            await begin(start);
+        } catch (error) {
+            if (!start.save) throw error;
+            console.error("the saved farm can't be opened:", error);
+            starting.refused = (error as Error).message;
+            await begin({ ...start, save: undefined });
+        }
+        // It is large, and in the game by now.
+        delete starting.save;
         world.resource(Local).update(world);
     },
     systems: [

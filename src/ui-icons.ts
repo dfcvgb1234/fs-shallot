@@ -19,6 +19,7 @@ const PATHS = {
     gameplay: "M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4",
     controls: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8",
     map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14",
+    saves: "M4 3h13l3 3v15H4zM8 3v6h8V3M7 21v-8h10v8M10 16h4",
     resume: "M7 4l12 8-12 8z",
     dice: "M4 4h16v16H4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01",
     // Kinds of building work

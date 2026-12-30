@@ -11,7 +11,7 @@ import { addRoad, bridgeBetween, Roads, RoadsPlugin, spanProblem } from "../road
 import { addStructure, makeStructure, placementProblem, setConstruction, STRUCTURE_LIST, type Structure, Structures, StructuresPlugin } from "../structures";
 import { type Earthwork, moveEarth, previewTerrain, RESOLUTION, settleTerrain, shownMap, type Surface, Terrain, TerrainPlugin } from "../terrain";
 import { addPlant, clearPlanned, showPlannedPlants, VegetationPlugin } from "../vegetation";
-import { Vehicles } from "../vehicles";
+import { TakingUp, Vehicles } from "../vehicles";
 import { Intake, type Spec } from "./intake";
 import { earthVolume, type Job, jobsOf, joinsRoad, type Labels, type PlanItem, sparse, standsOn, type Work } from "./jobs";
 
@@ -449,6 +449,13 @@ function checkMap(world: World): void {
 export const PlanningPlugin: Plugin = {
     name: "Planning",
     dependencies: [ClockPlugin, TerrainPlugin, FieldsPlugin, TillagePlugin, AreasPlugin, RoadsPlugin, StructuresPlugin, BarriersPlugin, VegetationPlugin],
+    initialize(world) {
+        // The plan of a saved farm, closed: what the tools and the ground are to know of it.
+        world.resource(TakingUp).push((w) => {
+            recountEarth(w);
+            changed(w);
+        });
+    },
     systems: [
         {
             name: "Planning/Construct",

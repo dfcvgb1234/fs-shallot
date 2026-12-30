@@ -4,7 +4,7 @@ import { type Brush, brushRadii, deformTerrain, heightAt, settleTerrain, shownMa
 import { keepStroke } from ".";
 
 /** The stroke of a terrain tool that is going on, from pressing the button to letting go. */
-const Shaping = { create: () => ({ stroke: null as Stroke | null }) };
+export const Shaping = { create: () => ({ stroke: null as Stroke | null }) };
 
 /** Shape the ground on show under `at` for `seconds` with a terrain tool; `lower` turns raise into lower. The first begins a stroke. */
 export function shapeGround(world: World, { tool, at, brush, lower, seconds }: { tool: TerrainTool; at: readonly [number, number]; brush: Brush; lower: boolean; seconds: number }): void {
